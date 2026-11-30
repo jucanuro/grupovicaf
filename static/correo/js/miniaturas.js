@@ -8,8 +8,8 @@
 
     function pdfjs() {
         if (!cargando) {
-            cargando = import(BASE + 'pdf.min.mjs').then(function (lib) {
-                lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.mjs';
+            cargando = import(BASE + 'pdf.min.js').then(function (lib) {
+                lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js';
                 return lib;
             });
         }

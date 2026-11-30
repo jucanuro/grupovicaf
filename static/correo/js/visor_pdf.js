@@ -109,9 +109,9 @@
     window.addEventListener('resize', function () { if (doc) { medir(); } });
 
     cont.innerHTML = '<p class="visor__cargando">Cargando documento…</p>';
-    import(BASE + 'pdf.min.mjs').then(function (m) {
+    import(BASE + 'pdf.min.js').then(function (m) {
         lib = m;
-        lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.mjs';
+        lib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js';
         return lib.getDocument({ url: url, isEvalSupported: false }).promise;
     }).then(function (d) {
         doc = d;
