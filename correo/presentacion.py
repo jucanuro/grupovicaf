@@ -66,7 +66,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
         )
         .filter(n__gt=0)
         .select_related('cuenta', 'asignacion__asignado_a__trabajadorprofile')
-        .order_by('-ultima')
+        .order_by('-fijado', '-fijado_en', '-ultima')
     )
     pagina = Paginator(hilos, POR_PAGINA).get_page(request.GET.get('p'))
     ids = [h.pk for h in pagina]

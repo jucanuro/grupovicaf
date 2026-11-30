@@ -5,6 +5,7 @@ Toda consulta pasa por correo.cuentas (acceso validado en el servidor).
 import mimetypes
 import os
 
+from django.utils import timezone
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
@@ -280,7 +281,7 @@ def adjunto(request, token):
 
 # ---------------------------------------------------------------- acciones
 
-ACCIONES = {'leido', 'no_leido', 'archivar', 'eliminar', 'spam', 'mover', 'no_spam'}
+ACCIONES = {'leido', 'no_leido', 'archivar', 'eliminar', 'spam', 'mover', 'no_spam', 'fijar', 'desfijar'}
 
 
 @require_POST
@@ -305,6 +306,22 @@ def acciones(request):
     abierto = request.POST.get('hilo_abierto', '')
     if not hilos and not ids and abierto.isdigit():
         hilos = [int(abierto)]
+
+    roles = roles_de(request.user)
+
+    if accion in ('fijar', 'desfijar'):
+        hilo_ids = hilos or ([int(abierto)] if abierto.isdigit() else [])
+        if not hilo_ids and ids:
+            hilo_ids = list(visibles.filter(pk__in=ids).values_list('hilo_id', flat=True).distinct())
+        hilos_objs = Hilo.objects.filter(pk__in=hilo_ids, cuenta__in=cuentas_de(request.user))
+        if any(not permite(roles.get(h.cuenta_id), GESTIONA) for h in hilos_objs):
+            raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
+        ahora = timezone.now() if accion == 'fijar' else None
+        hilos_objs.update(fijado=(accion == 'fijar'), fijado_en=ahora)
+        texto = 'Conversaciones fijadas.' if accion == 'fijar' else 'Conversaciones desfijadas.'
+        messages.success(request, texto)
+        return redirect(volver)
+
     seleccion = Q(pk__in=ids)
     if hilos:
         filtro_hilos = Q(hilo__in=hilos)
@@ -318,7 +335,6 @@ def acciones(request):
         messages.info(request, 'No seleccionaste ningún correo.')
         return redirect(volver)
 
-    roles = roles_de(request.user)
     if any(not permite(roles.get(m.cuenta_id), GESTIONA) for m in objetivo):
         raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
 

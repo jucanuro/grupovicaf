@@ -326,7 +326,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--acento);
 .contador--aviso { background: var(--rojo-suave); color: var(--rojo); }
 
 /* Barra superior de la app: delgada, búsqueda al centro (como Outlook). */
-:root { --alto-barra: 52px; --alto-comandos: 48px; --ancho-lateral: 248px; --linea: #E2E6EC; --hover: #F1F4F8; --activa: #E8EEFC; }
+:root { --alto-barra: 52px; --alto-comandos: 48px; --ancho-lateral: 248px; --linea: #E2E6EC; --hover: #F1F4F8; --activa: #E8EEFC; --fijada: #FFF7E6; }
 .barra--app { position: sticky; top: 0; z-index: 20; height: var(--alto-barra); padding: 0 12px 0 16px; gap: 12px; border-bottom-color: var(--linea); }
 .barra--app .barra__marca { flex: none; width: calc(var(--ancho-lateral) - 28px); gap: 10px; }
 .barra--app .barra__marca img { height: 26px; }
@@ -472,6 +472,9 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--acento);
 .fila:hover { background: #F7F9FC; }
 .fila::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; }
 .fila--no-leida::before { background: var(--acento); }
+.fila--fijada { background: var(--fijada); }
+.fila--fijada:hover { background: var(--fijada); }
+.fila--fijada::before { background: #D97706; width: 4px; }
 .fila--activa { background: var(--activa); }
 .fila--activa:hover { background: var(--activa); }
 /* La casilla aparece sobre el avatar al pasar el mouse, al enfocarla o si hay selección. */
@@ -508,6 +511,14 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--acento);
 .solo-movil { display: none; }
 
 .hilo__cabeza { margin: 0 0 12px; }
+.hilo__titulo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hilo__titulo .hilo__asunto { min-width: 0; }
+.hilo__fijar { display: inline-flex; margin: 0; }
+.boton-fijar { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 8px; background: transparent; color: var(--tinta-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.boton-fijar svg { width: 15px; height: 15px; }
+.boton-fijar:hover { background: var(--hover); color: var(--acento); }
+.boton-fijar--activo { background: #D97706; border-color: #D97706; color: #fff; }
+.boton-fijar--activo:hover { background: #B45309; color: #fff; }
 .hilo__asunto { margin: 0 0 4px; font-size: 19px; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; }
 .hilo__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--tinta-3); font-size: 12.5px; }
 .hilo__cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
@@ -897,6 +908,7 @@ html.dark {
     --linea: #223047;
     --hover: #162133;
     --activa: rgba(59, 130, 246, .18);
+    --fijada: rgba(245, 158, 11, .14);
 }
 html.dark body {
     background-image:

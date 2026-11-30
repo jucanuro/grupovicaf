@@ -125,9 +125,11 @@ class Hilo(models.Model):
     asunto = models.CharField(max_length=500, blank=True)
     ultimo_mensaje_en = models.DateTimeField(db_index=True)
     participantes = models.ManyToManyField(Contacto, blank=True, related_name='hilos')
+    fijado = models.BooleanField(default=False, db_index=True)
+    fijado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ['-ultimo_mensaje_en']
+        ordering = ['-fijado', '-fijado_en', '-ultimo_mensaje_en']
 
     def __str__(self):
         return self.asunto or '(sin asunto)'

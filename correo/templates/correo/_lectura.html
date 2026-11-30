@@ -3,11 +3,23 @@
 <div class="hilo">
     <header class="hilo__cabeza">
         <h2 class="hilo__asunto">{{ h.asunto|default:lectura.ultimo.asunto|default:'(sin asunto)' }}</h2>
-        <p class="hilo__meta">
+        <div class="hilo__meta">
             <span class="chip">{{ h.cuenta.nombre }}</span>
+            {% if lectura.puede_gestionar %}
+            <form method="post" action="{% url 'acciones' %}" class="hilo__fijar">
+                {% csrf_token %}
+                <input type="hidden" name="hilos" value="{{ h.pk }}">
+                <input type="hidden" name="volver" value="{{ volver }}">
+                {% if h.fijado %}
+                <button class="boton-fijar boton-fijar--activo" name="accion" value="desfijar" aria-pressed="true" title="Quitar fijado">{% include 'correo/_iconos.html' with nombre='fijar' %}<span>Fijado</span></button>
+                {% else %}
+                <button class="boton-fijar" name="accion" value="fijar" aria-pressed="false" title="Fijar arriba">{% include 'correo/_iconos.html' with nombre='fijar' %}<span>Fijar</span></button>
+                {% endif %}
+            </form>
+            {% endif %}
             <span>{{ lectura.mensajes|length }} mensaje{{ lectura.mensajes|length|pluralize }}</span>
             {% if lectura.asignacion %}<span class="chip {% if lectura.asignacion.estado == 'atendido' %}chip--verde{% else %}chip--ambar{% endif %}">{% if lectura.asignacion.estado == 'atendido' %}Atendido{% else %}Atiende{% endif %}: {{ lectura.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:lectura.asignacion.asignado_a.username }}</span>{% endif %}
-        </p>
+        </div>
     </header>
 
     <div class="hilo__cuerpo">

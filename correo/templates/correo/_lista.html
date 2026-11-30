@@ -34,7 +34,7 @@
         <ul class="filas" data-lista>
             {% for f in filas %}
             {% with grupo=f.mensaje.fecha|grupo_fecha %}{% ifchanged grupo %}<li class="filas__grupo" aria-hidden="true">{{ grupo }}</li>{% endifchanged %}{% endwith %}
-            <li class="fila{% if f.no_leido %} fila--no-leida{% endif %}{% if f.seleccionado %} fila--activa{% endif %}" data-fila data-url-completa="{% if carpeta_actual.tipo == 'borradores' %}{{ f.url }}{% else %}{{ f.url_completa }}{% endif %}">
+            <li class="fila{% if f.no_leido %} fila--no-leida{% endif %}{% if f.hilo.fijado %} fila--fijada{% endif %}{% if f.seleccionado %} fila--activa{% endif %}" data-fila data-url-completa="{% if carpeta_actual.tipo == 'borradores' %}{{ f.url }}{% else %}{{ f.url_completa }}{% endif %}">
                 {% if carpeta_actual.tipo != 'borradores' %}
                 <label class="casilla"><input type="checkbox" name="hilos" value="{{ f.hilo.pk }}" aria-label="Seleccionar «{{ f.mensaje.asunto|default:'(sin asunto)' }}»"></label>
                 {% endif %}
@@ -54,6 +54,7 @@
                             {% if unificada %}<span class="chip">{{ f.hilo.cuenta.nombre }}</span>{% endif %}
                             {% if f.asignacion %}<span class="chip {% if f.asignacion.estado == 'atendido' %}chip--verde{% else %}chip--ambar{% endif %}">{% if f.asignacion.estado == 'atendido' %}Atendido{% else %}Atiende{% endif %}: {{ f.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:f.asignacion.asignado_a.username }}</span>{% endif %}
                             {% if f.mensaje.estado_envio == 'fallido' %}<span class="chip chip--rojo">Falló el envío</span>{% elif f.mensaje.estado_envio == 'en_cola' %}<span class="chip chip--ambar">En cola</span>{% endif %}
+                            {% if f.hilo.fijado %}<span class="chip" title="Fijado">{% include 'correo/_iconos.html' with nombre='fijar' %} Fijado</span>{% endif %}
                         </span>
                     </span>
                 </a>
