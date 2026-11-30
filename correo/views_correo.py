@@ -38,7 +38,7 @@ from .models import Adjunto, Asignacion, Carpeta, Contacto, EventoMensaje, Hilo,
 from .permisos import motivo_sin_correo, puede_entrar_correo
 from .presentacion import abrir_hilo, filas_de_hilos, panel_cuentas
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
-from .tipos_archivo import tipo_vista_previa
+from .tipos_archivo import tipo_de, tipo_vista_previa
 from .vista_documento import es_documento_previo, html_de
 
 BACKEND = 'core.backends.UsuarioOCorreoBackend'  # el de AUTHENTICATION_BACKENDS: si no, la sesión no es válida
@@ -249,6 +249,30 @@ LIMITE_VISTA_DOCUMENTO = 25 * 1024 * 1024
 
 
 @never_cache
+def adjunto_visor(request, token):
+    """Visor a pantalla completa de un adjunto (como en Gmail): vista previa + Descargar + Cerrar.
+
+    El enlace firmado vale lo mismo que el de descarga (CORREO_URL_FIRMADA_SEGUNDOS).
+    """
+    from .enlaces import url_adjunto
+    pk = adjunto_de_token(token)
+    if pk is None:
+        raise Http404('El enlace venció. Vuelve a abrir el correo.')
+    adj = get_object_or_404(Adjunto, pk=pk)
+    vista = bool(tipo_vista_previa(adj.nombre, adj.tipo_mime) or es_documento_previo(adj.nombre))
+    tipo_clave, tipo_etiqueta = tipo_de(adj.nombre, adj.tipo_mime)
+    respuesta = render(request, 'correo/visor_adjunto.html', {
+        'adjunto': adj,
+        'tipo_clave': tipo_clave,
+        'tipo_etiqueta': tipo_etiqueta,
+        'vista_src': url_adjunto(adj) + '?ver=1' if vista else '',
+        'descarga': url_adjunto(adj),
+    })
+    return respuesta
+
+
+@never_cache
+@xframe_options_sameorigin  # el visor muestra la vista previa en un iframe del mismo origen
 def adjunto(request, token):
     """Descarga con enlace firmado de corta duración (como una URL prefirmada de R2).
 
@@ -264,7 +288,8 @@ def adjunto(request, token):
             html = html_de(f.read(), adj.nombre)
         if html:
             respuesta = HttpResponse(html, content_type='text/html; charset=utf-8')
-            respuesta['Content-Security-Policy'] = "default-src 'none'; sandbox"
+            # Sin scripts ni recursos externos; solo se permiten los estilos en línea de la tabla.
+            respuesta['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
             respuesta['X-Content-Type-Options'] = 'nosniff'
             respuesta['Cache-Control'] = 'private, max-age=300'
             return respuesta

@@ -40,6 +40,7 @@ urlpatterns = [
     path('h/<int:pk>/asignar/', v.asignar, name='asignar'),
     path('h/<int:pk>/atendido/', v.atendido, name='atendido'),
     path('a/<str:token>/', v.adjunto, name='adjunto'),
+    path('a/<str:token>/ver/', v.adjunto_visor, name='adjunto_visor'),
 
     # Búsqueda e historial
     path('buscar/', v.buscar, name='buscar'),

@@ -64,3 +64,4 @@ class VistaDocumentoTests(SimpleTestCase):
 
     def test_archivo_danado_no_da_vista(self):
         self.assertIsNone(html_de(b'no es un zip', 'roto.docx'))
+

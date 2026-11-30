@@ -186,9 +186,25 @@ class AdjuntosFirmadosTests(BasePlataforma):
     def enlace_desde_la_lectura(self):
         self.entrar(self.gestor)
         html = self.get('bandeja_cuenta', 'informes', h=self.m.hilo_id).content.decode()
-        encontrado = re.search(r'href="(/a/[^"]+/)"', html)
+        encontrado = re.search(r'href="(/a/[^"/]+/)"', html)
         self.assertIsNotNone(encontrado, 'La lectura no muestra el enlace del adjunto')
         return encontrado.group(1)
+
+    def test_el_visor_abre_con_el_enlace_firmado_y_ofrece_descargar(self):
+        self.entrar(self.gestor)
+        html = self.get('bandeja_cuenta', 'informes', h=self.m.hilo_id).content.decode()
+        visor = re.search(r'href="(/a/[^"/]+/ver/)"', html)
+        self.assertIsNotNone(visor, 'La lectura no muestra el visor del adjunto')
+        self.client.logout()  # el enlace firmado es la credencial
+        respuesta = self.client.get(visor.group(1), HTTP_HOST=HOST)
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.content.decode()
+        self.assertIn('planos.pdf', cuerpo)
+        self.assertIn('download', cuerpo)
+        self.assertIn('?ver=1', cuerpo)
+
+    def test_visor_con_enlace_invalido_da_404(self):
+        self.assertEqual(self.client.get('/a/falso/ver/', HTTP_HOST=HOST).status_code, 404)
 
     def test_el_enlace_firmado_descarga_el_adjunto(self):
         url = self.enlace_desde_la_lectura()

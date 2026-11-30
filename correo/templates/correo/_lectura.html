@@ -88,19 +88,35 @@
                 {% endif %}
 
                 {% if m.lista_adjuntos %}
-                <ul class="adjuntos" aria-label="Adjuntos">
-                    {% for a in m.lista_adjuntos %}
-                    <li class="adjunto-fila">
-                        <span class="adjunto adjunto--info">
-                            {% tipo_archivo a.nombre a.tipo_mime %}
-                            <span class="adjunto__nombre">{{ a.nombre }}</span>
-                            <span class="adjunto__peso mono">{{ a.tamano|filesizeformat }}</span>
-                        </span>
-                        {% if a.url_ver %}<a class="adjunto__accion" href="{{ a.url_ver }}" target="_blank" rel="noopener" aria-label="Ver {{ a.nombre }}">Ver</a>{% endif %}
-                        <a class="adjunto__accion" href="{{ a.url }}" download aria-label="Descargar {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='descargar' %}Descargar</a>
-                    </li>
-                    {% endfor %}
-                </ul>
+                <section class="adj-galeria" aria-label="Archivos adjuntos">
+                    <p class="adj-galeria__cab">{% include 'correo/_iconos.html' with nombre='clip' %}<strong>{{ m.lista_adjuntos|length }} archivo{{ m.lista_adjuntos|length|pluralize }} adjunto{{ m.lista_adjuntos|length|pluralize }}</strong></p>
+                    <ul class="adj-galeria__lista">
+                        {% for a in m.lista_adjuntos %}
+                        <li class="adj-tile">
+                            <a class="adj-tile__vista" href="{{ a.url_visor }}" target="_blank" rel="noopener" aria-label="Abrir {{ a.nombre }}">
+                                {% if a.es_imagen and a.url_ver %}
+                                <img src="{{ a.url_ver }}" alt="" loading="lazy">
+                                {% else %}
+                                <span class="adj-tile__icono tipo--{{ a.tipo_clave }}" aria-hidden="true">
+                                    <svg viewBox="0 0 48 60" focusable="false"><path class="hoja" d="M8 2h21l13 13v41a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="pliegue" d="M29 2v11a2 2 0 0 0 2 2h11z"/><rect class="banda" x="6" y="34" width="36" height="18" rx="2.5"/><text class="etq" x="24" y="47" text-anchor="middle">{{ a.tipo_etiqueta }}</text></svg>
+                                </span>
+                                {% endif %}
+                            </a>
+                            <span class="adj-tile__acciones">
+                                <a class="adj-tile__boton" href="{{ a.url_visor }}" target="_blank" rel="noopener" title="Ver" aria-label="Ver {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='ojo' %}</a>
+                                <a class="adj-tile__boton" href="{{ a.url }}" download title="Descargar" aria-label="Descargar {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='descargar' %}</a>
+                            </span>
+                            <div class="adj-tile__pie">
+                                {% tipo_archivo a.nombre a.tipo_mime %}
+                                <span class="adj-tile__datos">
+                                    <span class="adj-tile__nombre" title="{{ a.nombre }}">{{ a.nombre }}</span>
+                                    <span class="adj-tile__peso">{{ a.tamano|filesizeformat }}</span>
+                                </span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </section>
                 {% endif %}
 
                 {% if m.imagenes_remotas %}

@@ -43,13 +43,14 @@
                     <span class="fila__cuerpo">
                         <span class="fila__linea">
                             <span class="fila__de">{% if f.enviado %}Para: {{ f.mensaje|primer_destinatario|default:'(sin destinatario)' }}{% else %}{{ f.mensaje|remitente }}{% endif %}{% if f.n > 1 %} <span class="fila__n">({{ f.n }})</span>{% endif %}</span>
-                            {% if f.tipos %}<span class="fila__tipos" title="Con adjuntos">{% for t in f.tipos %}<span class="tipo tipo--{{ t.clave }}" aria-hidden="true">{{ t.etiqueta }}</span>{% endfor %}<span class="solo-lector">Con adjuntos</span></span>{% elif f.adjunto %}<span class="fila__clip" title="Con adjuntos">{% include 'correo/_iconos.html' with nombre='clip' %}<span class="solo-lector">Con adjuntos</span></span>{% endif %}
+                            
                         </span>
                         <span class="fila__linea">
                             <span class="fila__asunto">{% if f.no_leido %}<span class="solo-lector">No leído. </span>{% endif %}{{ f.mensaje.asunto|default:'(sin asunto)' }}</span>
                             <time class="fila__fecha" datetime="{{ f.mensaje.fecha|date:'c' }}">{{ f.mensaje.fecha|fecha_corta }}</time>
                         </span>
                         <span class="fila__previa">{{ f.mensaje.vista_previa }}</span>
+                        {% if f.adjuntos_chips %}<span class="fila__adjuntos" aria-label="Con adjuntos">{% for c in f.adjuntos_chips %}<span class="adj-chip" title="{{ c.nombre }}"><span class="tipo tipo--{{ c.clave }}" aria-hidden="true">{{ c.etiqueta }}</span><span class="adj-chip__nombre">{{ c.nombre }}</span></span>{% endfor %}{% if f.adjuntos_extra %}<span class="adj-chip adj-chip--mas" title="{{ f.adjuntos_extra }} adjunto{{ f.adjuntos_extra|pluralize }} más">+{{ f.adjuntos_extra }}</span>{% endif %}</span>{% elif f.adjunto %}<span class="fila__clip" title="Con adjuntos">{% include 'correo/_iconos.html' with nombre='clip' %}<span class="solo-lector">Con adjuntos</span></span>{% endif %}
                         <span class="fila__etiquetas">
                             {% if unificada %}<span class="chip">{{ f.hilo.cuenta.nombre }}</span>{% endif %}
                             {% if f.asignacion %}<span class="chip {% if f.asignacion.estado == 'atendido' %}chip--verde{% else %}chip--ambar{% endif %}">{% if f.asignacion.estado == 'atendido' %}Atendido{% else %}Atiende{% endif %}: {{ f.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:f.asignacion.asignado_a.username }}</span>{% endif %}
