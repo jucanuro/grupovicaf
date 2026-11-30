@@ -435,7 +435,7 @@ class CarpetasYAsignacionTests(BasePlataforma):
         asignacion.refresh_from_db()
         self.assertEqual(asignacion.estado, Asignacion.ATENDIDO)
         respuesta = self.get('bandeja_cuenta', 'informes')
-        self.assertContains(respuesta, 'Atendido: Jorge Jefe')
+        self.assertContains(respuesta, 'Atendido · Jorge Jefe')
 
 
 # ------------------------------------------------------------------ búsqueda

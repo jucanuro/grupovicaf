@@ -1,6 +1,6 @@
 {% extends 'correo/base.html' %}
 {% load static correo_tags %}
-{% block head %}<script src="{% static 'correo/js/correo.js' %}" defer></script><script src="{% static 'correo/js/avisos.js' %}" defer></script>{% block head_extra %}{% endblock %}{% endblock %}
+{% block head %}<script src="{% static 'correo/js/correo.js' %}?v=3" defer></script><script src="{% static 'correo/js/avisos.js' %}?v=2" defer></script>{% block head_extra %}{% endblock %}{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <header class="barra barra--app">
@@ -17,6 +17,7 @@
         <ul id="q-rapida-lista" class="sugerencias sugerencias--busqueda" role="listbox" aria-label="Sugerencias de búsqueda" hidden></ul>
     </form>
     <div class="barra__acciones" data-avisos="{% url 'api_avisos' %}">
+        <a class="boton-icono ic-ambar" href="{% url 'vencimientos' %}" aria-label="Vencimientos" title="Vencimientos: correos por responder y tareas">{% include 'correo/_iconos.html' with nombre='reloj' %}</a>
         <a class="boton-icono ic-azul campana" href="{% url 'bandeja' %}" aria-label="Correos sin leer" title="Correos sin leer">{% include 'correo/_iconos.html' with nombre='correo' %}<span class="campana__n" data-avisos-n hidden>0</span></a>
         <button type="button" class="boton-icono ic-violeta" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
             <span class="tema-solo-claro">{% include 'correo/_iconos.html' with nombre='luna' %}</span>

@@ -15,7 +15,10 @@ from .mensajeria import registrar_evento
 from .tipos_archivo import tipo_de, tipo_vista_previa
 from .vista_documento import es_documento_previo
 from .sanitizar import tiene_imagenes_remotas
-from .models import AccesoCuenta, Adjunto, Carpeta, EventoMensaje, Hilo, Mensaje
+from . import seguimiento
+from .models import (
+    AccesoCuenta, Adjunto, Asignacion, Carpeta, Etiqueta, EventoMensaje, Hilo, Mensaje, RequerimientoEnsayo, VinculoHilo,
+)
 
 POR_PAGINA = 40
 
@@ -69,8 +72,10 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
         )
         .filter(n__gt=0)
         .select_related('cuenta', 'asignacion__asignado_a__trabajadorprofile')
+        .prefetch_related('etiquetas')
         .order_by('-fijado', '-fijado_en', '-ultima')
     )
+    hilos = aplicar_filtros(hilos, request)
     pagina = Paginator(hilos, POR_PAGINA).get_page(request.GET.get('p'))
     ids = [h.pk for h in pagina]
     ultimos = {}
@@ -104,11 +109,60 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
             'adjuntos_chips': chips.get(h.pk, []),
             'adjuntos_extra': max(totales.get(h.pk, 0) - len(chips.get(h.pk, [])), 0),
             'asignacion': getattr(h, 'asignacion', None), 'seleccionado': h.pk == seleccionado,
+            'vencido': seguimiento.esta_vencido(getattr(h, 'asignacion', None)),
+            'etiquetas': list(h.etiquetas.all()),
             'url': f'{url_base}{"&" if "?" in url_base else "?"}h={h.pk}' + (f'&p={pagina.number}' if pagina.number > 1 else ''),
             'url_completa': reverse('mensaje', args=[m.pk]),
             'enviado': m.estado_envio != Mensaje.RECIBIDO,
         })
     return filas, pagina
+
+
+FILTROS_LISTA = ('asignado', 'estado', 'etiqueta', 'prioridad', 'vencidos')
+
+
+def filtros_activos(request):
+    """Parámetros de filtro de la lista que vienen en la URL (solo los que tienen valor)."""
+    return {k: request.GET[k] for k in FILTROS_LISTA if request.GET.get(k)}
+
+
+def aplicar_filtros(hilos, request):
+    """Responsable, estado, etiqueta, prioridad y vencidos sobre la lista de conversaciones."""
+    g = request.GET
+    asignado = g.get('asignado', '')
+    if asignado == 'ninguno':
+        hilos = hilos.filter(Q(asignacion__isnull=True) | Q(asignacion__asignado_a__isnull=True))
+    elif asignado == 'yo':
+        hilos = hilos.filter(asignacion__asignado_a=request.user)
+    elif asignado.isdigit():
+        hilos = hilos.filter(asignacion__asignado_a_id=int(asignado))
+    if g.get('estado') in dict(Asignacion.ESTADOS):
+        hilos = hilos.filter(asignacion__estado=g['estado'])
+    if g.get('prioridad') in dict(Asignacion.PRIORIDADES):
+        hilos = hilos.filter(asignacion__prioridad=g['prioridad'])
+    if (g.get('etiqueta') or '').isdigit():
+        hilos = hilos.filter(pk__in=Hilo.objects.filter(etiquetas__pk=int(g['etiqueta'])).values('pk'))
+    if g.get('vencidos') == '1':
+        hilos = hilos.filter(asignacion__estado__in=Asignacion.ESTADOS_ABIERTOS, asignacion__vence_en__lte=timezone.now())
+    return hilos
+
+
+def resumen_responsables(cuenta, carpeta):
+    """Cuántas conversaciones de la bandeja tiene cada responsable y cuántas no tienen dueño."""
+    base = Hilo.objects.filter(cuenta=cuenta, mensajes__carpeta=carpeta).distinct()
+    sin_asignar = base.filter(Q(asignacion__isnull=True) | Q(asignacion__asignado_a__isnull=True)).count()
+    abiertas = base.filter(asignacion__estado__in=Asignacion.ESTADOS_ABIERTOS, asignacion__asignado_a__isnull=False)
+    por_persona = (
+        Asignacion.objects.filter(hilo__in=abiertas, estado__in=Asignacion.ESTADOS_ABIERTOS)
+        .values('asignado_a').annotate(n=Count('hilo', distinct=True))
+    )
+    usuarios = get_user_model().objects.filter(pk__in=[p['asignado_a'] for p in por_persona]).select_related('trabajadorprofile')
+    nombres = {u.pk: nombre_usuario(u) for u in usuarios}
+    personas = sorted(
+        ({'id': p['asignado_a'], 'nombre': nombres.get(p['asignado_a'], '—'), 'n': p['n']} for p in por_persona),
+        key=lambda d: d['nombre'],
+    )
+    return {'sin_asignar': sin_asignar, 'personas': personas}
 
 
 def abrir_hilo(request, hilo, carpeta_actual=None):
@@ -162,8 +216,19 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         'participantes': hilo.participantes.select_related('cliente').order_by('nombre', 'correo'),
         'intervinientes': list(intervinientes.values()),
         'eventos': [{'quien': nombre_usuario(e.usuario), 'que': e.get_tipo_display(), 'cuando': e.creado_en,
-                     'detalle': e.detalle} for e in eventos],
+                     'detalle': e.detalle, 'tipo': e.tipo} for e in eventos],
         'asignacion': getattr(hilo, 'asignacion', None),
+        'vencido': seguimiento.esta_vencido(getattr(hilo, 'asignacion', None)),
+        'estados': Asignacion.ESTADOS[:5],
+        'prioridades': Asignacion.PRIORIDADES,
+        'etiquetas_todas': list(Etiqueta.objects.all()),
+        'etiquetas_hilo': set(hilo.etiquetas.values_list('pk', flat=True)),
+        'notas': list(hilo.notas.select_related('autor__trabajadorprofile')),
+        'tareas': list(hilo.tareas.select_related('responsable__trabajadorprofile')),
+        'vinculos': seguimiento.vinculos_con_url(request, hilo),
+        'tipos_vinculo': VinculoHilo.TIPOS,
+        'requerimientos': list(hilo.requerimientos.exclude(estado=RequerimientoEnsayo.ANULADO)),
+        'plazo_cuenta_horas': hilo.cuenta.plazo_respuesta_horas,
         'asignables': [(u.pk, nombre_usuario(u)) for u in asignables],
         'carpetas_destino': hilo.cuenta.carpetas.order_by('orden', 'nombre'),
         'puede_gestionar': permite(rol, GESTIONA),

@@ -167,3 +167,46 @@ def html_de(datos, nombre):
         return None
     nota = '<p class="nota">Vista previa de texto y tablas. Descarga el archivo para ver el formato original.</p>'
     return _pagina(nombre, nota + cuerpo)
+
+
+# ------------------------------------------------------------------ texto para buscar dentro de los adjuntos
+
+LIMITE_TEXTO_ARCHIVO = 20 * 1024 * 1024
+MAX_CARACTERES = 150_000
+
+
+def _texto_de_html(html):
+    html = re.sub(r'<style.*?</style>', ' ', html, flags=re.S | re.I)
+    html = re.sub(r'</(?:p|tr|h2|li)>', '\n', html, flags=re.I)
+    html = re.sub(r'</t[dh]>', ' | ', html, flags=re.I)
+    from html import unescape
+    texto = unescape(re.sub(r'<[^>]+>', ' ', html))
+    return re.sub(r'[ \t]+', ' ', re.sub(r'\n\s*\n+', '\n', texto)).strip()
+
+
+def texto_de(datos, nombre, mime=''):
+    """Texto plano de un adjunto (Excel, Word, PowerPoint, PDF, txt/csv) para indexarlo; '' si no se puede leer."""
+    if not datos or len(datos) > LIMITE_TEXTO_ARCHIVO:
+        return ''
+    extension = os.path.splitext(nombre or '')[1].lstrip('.').lower()
+    try:
+        if extension in EXTENSIONES:
+            html = html_de(datos, nombre)
+            return _texto_de_html(html)[:MAX_CARACTERES] if html else ''
+        if extension == 'pdf' or (mime or '').lower() == 'application/pdf':
+            from pypdf import PdfReader
+            lector = PdfReader(io.BytesIO(datos))
+            partes = []
+            largo = 0
+            for pagina in lector.pages[:60]:
+                texto = pagina.extract_text() or ''
+                partes.append(texto)
+                largo += len(texto)
+                if largo >= MAX_CARACTERES:
+                    break
+            return re.sub(r'[ \t]+', ' ', '\n'.join(partes)).strip()[:MAX_CARACTERES]
+        if extension in ('txt', 'csv', 'log', 'md'):
+            return datos.decode('utf-8', errors='ignore')[:MAX_CARACTERES]
+    except Exception:  # archivo dañado, con clave o formato raro: simplemente no se indexa su contenido
+        return ''
+    return ''

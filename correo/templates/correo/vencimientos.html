@@ -1,0 +1,38 @@
+{% extends 'correo/_app.html' %}
+{% block title %}Vencimientos · Correo VICAF{% endblock %}
+{% block contenido %}
+<div class="pagina">
+    <header class="pagina__cabeza">
+        <div>
+            <h1 class="pagina__titulo">Vencimientos</h1>
+            <p class="lista__sub">Correos por responder y tareas pendientes, ordenados por fecha y por prioridad.</p>
+        </div>
+        <div class="pagina__acciones">
+            <a class="boton {% if not solo_mios %}boton--primario{% else %}boton--suave{% endif %}" href="{% url 'vencimientos' %}{% if prioridad %}?prioridad={{ prioridad }}{% endif %}">Todos</a>
+            <a class="boton {% if solo_mios %}boton--primario{% else %}boton--suave{% endif %}" href="{% url 'vencimientos' %}?mios=1{% if prioridad %}&amp;prioridad={{ prioridad }}{% endif %}">Solo los míos</a>
+        </div>
+    </header>
+
+    <nav class="venc-filtros" aria-label="Filtrar por prioridad">
+        <a class="venc-filtro{% if not prioridad %} venc-filtro--activo{% endif %}" href="{% url 'vencimientos' %}{% if solo_mios %}?mios=1{% endif %}">Todas las prioridades</a>
+        {% for valor, nombre in prioridades %}
+        <a class="venc-filtro venc-filtro--{{ valor }}{% if prioridad == valor %} venc-filtro--activo{% endif %}" href="{% url 'vencimientos' %}?prioridad={{ valor }}{% if solo_mios %}&amp;mios=1{% endif %}">{{ nombre }}</a>
+        {% endfor %}
+    </nav>
+
+    <ul class="venc">
+        {% for f in filas %}
+        <li class="venc__fila{% if f.vencido %} venc__fila--vencido{% endif %}">
+            <span class="marca-prio marca-prio--{{ f.prioridad }}{% if f.prioridad == 'normal' %} marca-prio--normal{% endif %}">{% if f.prioridad == 'alta' %}Alta{% elif f.prioridad == 'baja' %}Baja{% else %}Normal{% endif %}</span>
+            <span class="venc__texto">
+                <a href="{% url 'bandeja_cuenta' f.hilo.cuenta.slug %}?h={{ f.hilo.pk }}"><strong>{{ f.titulo }}</strong></a>
+                <small>{{ f.hilo.cuenta.nombre }} · {{ f.estado }} · {{ f.responsable_nombre }}</small>
+            </span>
+            <span class="venc__fecha">{{ f.vence_en|date:'D d/m H:i' }}{% if f.vencido %}<b> · vencido</b>{% endif %}</span>
+        </li>
+        {% empty %}
+        <li class="nota">No hay correos ni tareas con fecha pendiente.</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

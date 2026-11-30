@@ -4,6 +4,7 @@ Toda consulta pasa por correo.cuentas (acceso validado en el servidor).
 """
 import mimetypes
 import os
+from urllib.parse import urlencode
 
 from django.utils import timezone
 from django.conf import settings
@@ -34,13 +35,25 @@ from .cuentas import (
 from .enlaces import adjunto_de_token, consumir_enlace, destino_seguro, url_adjunto, url_lab
 from .mensajeria import carpeta as carpeta_de, mover, registrar_evento
 from .avisos import resumen_avisos
-from .models import Adjunto, Asignacion, Carpeta, Contacto, EventoMensaje, Hilo, Mensaje
+from .models import Adjunto, Asignacion, Carpeta, Contacto, Etiqueta, EventoMensaje, Hilo, Mensaje
 from .permisos import motivo_sin_correo, puede_entrar_correo
-from .presentacion import abrir_hilo, filas_de_hilos, panel_cuentas
+from .presentacion import (
+    abrir_hilo, aplicar_filtros, filas_de_hilos, filtros_activos, nombre_usuario, panel_cuentas, resumen_responsables,
+)
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
 from .tipos_archivo import tipo_de, tipo_vista_previa
 from .vista_documento import es_documento_previo, html_de
 
+def _extensiones_por_tipo():
+    """{'excel': ['xls', 'xlsx', …], …} a partir de la tabla de tipos de archivo."""
+    from .tipos_archivo import POR_EXTENSION
+    salida = {}
+    for extension, (clave, _etiqueta) in POR_EXTENSION.items():
+        salida.setdefault(clave, []).append(extension)
+    return salida
+
+
+EXTENSIONES_POR_TIPO = _extensiones_por_tipo()
 BACKEND = 'core.backends.UsuarioOCorreoBackend'  # el de AUTHENTICATION_BACKENDS: si no, la sesión no es válida
 URLCONF_LAB = 'grupovicaf.urls_lab'
 
@@ -95,9 +108,20 @@ def salir(request):
 
 # ---------------------------------------------------------- tres paneles
 
+def _responsables_filtro(user):
+    """Personas que gestionan alguna de las cuentas del usuario (para el filtro «Responsable»)."""
+    personas = (get_user_model().objects.filter(accesos_correo__cuenta__in=cuentas_de(user).values('pk'),
+                                                accesos_correo__rol__in=['gestiona', 'administra'])
+                .select_related('trabajadorprofile').distinct().order_by('username'))
+    return [(u.pk, nombre_usuario(u)) for u in personas]
+
+
 def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=None, extra=None, abrir=True):
     """Contexto de la lista (y del hilo abierto con ?h=). Lo usa también Redactar,
     que muestra la lista a la izquierda y el correo nuevo en el panel de lectura."""
+    filtros = filtros_activos(request)
+    if filtros:  # los filtros se conservan al abrir un correo o pasar de página
+        url_base += ('&' if '?' in url_base else '?') + urlencode(filtros)
     hilo_id = request.GET.get('h') if abrir else None
     lectura = None
     if hilo_id and hilo_id.isdigit():
@@ -117,6 +141,13 @@ def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=
         'lectura': lectura,
         'url_inicio_lab': url_lab(request, reverse('inicio', urlconf=URLCONF_LAB)),
         'volver': request.get_full_path() if abrir else url_base,
+        'filtros': filtros,
+        'etiquetas_filtro': list(Etiqueta.objects.all()),
+        'responsables_filtro': _responsables_filtro(request.user),
+        'estados_filtro': Asignacion.ESTADOS[:5],
+        'prioridades_filtro': Asignacion.PRIORIDADES,
+        'resumen_resp': resumen_responsables(cuenta, carpeta) if (
+            cuenta is not None and carpeta is not None and carpeta.tipo == 'entrada' and not cuenta.personal) else None,
         # «Mover a» de la barra de comandos: carpetas de la cuenta (o del hilo abierto).
         'carpetas_mover': (list(cuenta.carpetas.order_by('orden', 'nombre')) if cuenta is not None
                            else list(lectura['carpetas_destino']) if lectura else []),
@@ -508,12 +539,38 @@ def buscar(request):
         resultados = resultados.filter(fecha__date__lte=parse_date(g['hasta']))
     if g.get('adjunto') == '1':
         resultados = resultados.filter(tiene_adjuntos=True)
+    if g.get('asunto'):
+        resultados = resultados.filter(asunto__icontains=g['asunto'])
+    if (g.get('cliente') or '').isdigit():
+        resultados = resultados.filter(hilo__participantes__cliente_id=int(g['cliente']))
+    elif g.get('cliente'):
+        resultados = resultados.filter(hilo__participantes__cliente__razon_social__icontains=g['cliente'])
+    if g.get('proyecto'):
+        resultados = resultados.filter(
+            Q(hilo__requerimientos__proyecto__icontains=g['proyecto']) | Q(hilo__vinculos__codigo__icontains=g['proyecto'])
+        )
+    if g.get('responsable') == 'ninguno':
+        resultados = resultados.filter(Q(hilo__asignacion__isnull=True) | Q(hilo__asignacion__asignado_a__isnull=True))
+    elif (g.get('responsable') or '').isdigit():
+        resultados = resultados.filter(hilo__asignacion__asignado_a_id=int(g['responsable']))
+    if g.get('estado') in dict(Asignacion.ESTADOS):
+        resultados = resultados.filter(hilo__asignacion__estado=g['estado'])
+    if (g.get('etiqueta') or '').isdigit():
+        resultados = resultados.filter(hilo__etiquetas__pk=int(g['etiqueta']))
+    extensiones = EXTENSIONES_POR_TIPO.get(g.get('tipo_archivo') or '')
+    if extensiones:
+        resultados = resultados.filter(
+            adjuntos__incrustado=False, adjuntos__nombre__iregex=r'\.(' + '|'.join(extensiones) + ')$',
+        )
     if (g.get('participante') or '').isdigit():
         resultados = resultados.filter(
             Q(hilo__eventos__usuario_id=int(g['participante'])) | Q(creado_por_id=int(g['participante']))
         ).distinct()
-    hay_filtros = any(g.get(k) for k in ('q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante'))
+    hay_filtros = any(g.get(k) for k in (
+        'q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante', 'asunto', 'cliente',
+        'proyecto', 'responsable', 'estado', 'etiqueta', 'tipo_archivo'))
     resultados = busqueda.buscar(resultados, g.get('q')) if g.get('q') else resultados.order_by('-fecha')
+    resultados = resultados.distinct()
     resultados = list(resultados[:100]) if hay_filtros else []
     for m in resultados:
         m.url = reverse('carpeta', args=[m.cuenta.slug, m.carpeta_id]) + f'?h={m.hilo_id}'
@@ -526,6 +583,9 @@ def buscar(request):
         'cuentas': panel_cuentas(request.user),
         'resultados': resultados, 'hay_filtros': hay_filtros, 'g': g,
         'tipos_carpeta': Carpeta.TIPOS[:-1],
+        'estados': Asignacion.ESTADOS[:5],
+        'etiquetas': list(Etiqueta.objects.all()),
+        'tipos_archivo': [('pdf', 'PDF'), ('excel', 'Excel'), ('word', 'Word'), ('ppt', 'PowerPoint'), ('imagen', 'Imagen'), ('zip', 'Comprimido')],
         'companeros': [(u.pk, nombre_usuario(u)) for u in companeros],
         'url_inicio_lab': url_lab(request, reverse('inicio', urlconf=URLCONF_LAB)),
     })

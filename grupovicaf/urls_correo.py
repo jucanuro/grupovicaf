@@ -8,6 +8,7 @@ from django.urls import path
 from correo import views_correo as v
 from correo import views_firmas as f
 from correo import views_redactar as r
+from correo import views_seguimiento as sg
 from correo import views_admin as ad
 from correo import views_pwa as pwa
 from correo import webhooks as wh
@@ -39,6 +40,20 @@ urlpatterns = [
     path('acciones/', v.acciones, name='acciones'),
     path('h/<int:pk>/asignar/', v.asignar, name='asignar'),
     path('h/<int:pk>/atendido/', v.atendido, name='atendido'),
+
+    # Seguimiento: estado, etiquetas, notas, tareas, vínculos, requerimientos y vencimientos
+    path('h/<int:pk>/seguimiento/', sg.seguimiento, name='seguimiento'),
+    path('h/<int:pk>/etiquetas/', sg.etiquetas, name='etiquetas'),
+    path('h/<int:pk>/notas/', sg.nota_crear, name='nota_crear'),
+    path('h/<int:pk>/notas/<int:nota_id>/borrar/', sg.nota_borrar, name='nota_borrar'),
+    path('h/<int:pk>/tareas/', sg.tarea_crear, name='tarea_crear'),
+    path('h/<int:pk>/tareas/<int:tarea_id>/hecha/', sg.tarea_hecha, name='tarea_hecha'),
+    path('h/<int:pk>/vincular/', sg.vincular, name='vincular'),
+    path('h/<int:pk>/vinculos/<int:vinculo_id>/quitar/', sg.vinculo_quitar, name='vinculo_quitar'),
+    path('h/<int:pk>/requerimiento/', sg.requerimiento_nuevo, name='requerimiento_nuevo'),
+    path('requerimientos/<int:req_id>/', sg.requerimiento_editar, name='requerimiento_editar'),
+    path('vencimientos/', sg.vencimientos, name='vencimientos'),
+    path('api/plantillas/<int:pk>/', sg.api_plantilla, name='api_plantilla'),
     path('a/<str:token>/', v.adjunto, name='adjunto'),
     path('a/<str:token>/ver/', v.adjunto_visor, name='adjunto_visor'),
 

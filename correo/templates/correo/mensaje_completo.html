@@ -1,7 +1,7 @@
 {% extends 'correo/base.html' %}
 {% load static %}
 {% block title %}{{ lectura.hilo.asunto|default:'(sin asunto)' }} · Correo VICAF{% endblock %}
-{% block head %}<script src="{% static 'correo/js/correo.js' %}" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'correo/js/correo.js' %}?v=3" defer></script>{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <header class="barra barra--app">

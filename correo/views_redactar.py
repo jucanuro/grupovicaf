@@ -34,7 +34,7 @@ from .mensajeria import (
 )
 from .busqueda import indexar
 from .directorio import sugerir
-from .models import Adjunto, AccesoCuenta, CuentaCorreo, EventoMensaje, Firma, Mensaje
+from .models import Adjunto, AccesoCuenta, CuentaCorreo, EventoMensaje, Firma, Mensaje, PlantillaRespuesta
 from .sanitizar import reemplazar_cid, sanitizar_html
 from .tasks import adjuntar_cotizacion, enviar_mensaje
 from .views_correo import _csp_cuerpo, contexto_bandeja_cuenta, correo_requerido
@@ -236,6 +236,8 @@ def borrador(request, pk):
         'original': original,
         'modo': 'responder' if b.in_reply_to else ('reenviar' if b.references else 'nuevo'),
         'firmas': firmas_de(request.user, disponibles),
+        'plantillas': list(PlantillaRespuesta.objects.filter(activa=True)),
+        'hilo_borrador': b.hilo_id,
         'adjuntos': _adjuntos_json(b),
         'puede_cotizar': puede_cotizar,
         'completo': request.GET.get('completo') == '1',

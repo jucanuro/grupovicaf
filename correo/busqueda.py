@@ -29,6 +29,7 @@ def indexar(mensaje):
     if not _es_postgres():
         return
     nombres_adjuntos = ' '.join(mensaje.adjuntos.values_list('nombre', flat=True))
+    texto_adjuntos = ' '.join(t for t in mensaje.adjuntos.values_list('texto', flat=True) if t)[:200_000]
     vector = (
         SearchVector(_sin_tildes_sql(F('asunto')), weight='A', config='spanish')
         + SearchVector(
@@ -38,6 +39,7 @@ def indexar(mensaje):
             weight='B', config='spanish',
         )
         + SearchVector(_sin_tildes_sql(F('cuerpo_texto')), weight='C', config='spanish')
+        + SearchVector(_sin_tildes_sql(Value(texto_adjuntos)), weight='D', config='spanish')
     )
     Mensaje.objects.filter(pk=mensaje.pk).update(busqueda=vector)
 
@@ -58,6 +60,7 @@ def buscar(queryset, texto):
         filtro &= (
             Q(asunto__icontains=palabra) | Q(cuerpo_texto__icontains=palabra) | Q(de__icontains=palabra)
             | Q(de_nombre__icontains=palabra) | Q(adjuntos__nombre__icontains=palabra)
+            | Q(adjuntos__texto__icontains=palabra)
         )
     return queryset.filter(filtro).distinct()
 
