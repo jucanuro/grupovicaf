@@ -11,6 +11,7 @@ from .cuentas import GESTIONA, cuentas_de, permite, roles_de
 from .enlaces import url_adjunto
 from .mensajeria import registrar_evento
 from .tipos_archivo import tipo_de, tipo_vista_previa
+from .vista_documento import es_documento_previo
 from .sanitizar import tiene_imagenes_remotas
 from .models import AccesoCuenta, Adjunto, Carpeta, EventoMensaje, Hilo, Mensaje
 
@@ -124,7 +125,7 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         m.lista_adjuntos = [
             {'nombre': a.nombre, 'tamano': a.tamano, 'url': url_adjunto(a), 'es_imagen': a.es_imagen,
              'tipo_mime': a.tipo_mime,
-             'url_ver': url_adjunto(a) + '?ver=1' if tipo_vista_previa(a.nombre, a.tipo_mime) else ''}
+             'url_ver': url_adjunto(a) + '?ver=1' if (tipo_vista_previa(a.nombre, a.tipo_mime) or es_documento_previo(a.nombre)) else ''}
             for a in m.adjuntos.all() if not a.incrustado
         ]
         m.lista_para = ', '.join(d.get('nombre') or d['correo'] for d in m.para)

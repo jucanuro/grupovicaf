@@ -39,6 +39,7 @@ from .permisos import motivo_sin_correo, puede_entrar_correo
 from .presentacion import abrir_hilo, filas_de_hilos, panel_cuentas
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
 from .tipos_archivo import tipo_vista_previa
+from .vista_documento import es_documento_previo, html_de
 
 BACKEND = 'core.backends.UsuarioOCorreoBackend'  # el de AUTHENTICATION_BACKENDS: si no, la sesión no es válida
 URLCONF_LAB = 'grupovicaf.urls_lab'
@@ -244,6 +245,9 @@ def _descarga_por_servidor():
     return valor.strip().lower() == 'servidor'
 
 
+LIMITE_VISTA_DOCUMENTO = 25 * 1024 * 1024
+
+
 @never_cache
 def adjunto(request, token):
     """Descarga con enlace firmado de corta duración (como una URL prefirmada de R2).
@@ -254,6 +258,16 @@ def adjunto(request, token):
     if pk is None:
         raise Http404('El enlace venció. Vuelve a abrir el correo.')
     adj = get_object_or_404(Adjunto, pk=pk)
+    if request.GET.get('ver') == '1' and es_documento_previo(adj.nombre) and adj.tamano <= LIMITE_VISTA_DOCUMENTO:
+        # Excel, Word y PowerPoint: se convierte a HTML de solo texto y tablas (sin scripts).
+        with adj.archivo.open('rb') as f:
+            html = html_de(f.read(), adj.nombre)
+        if html:
+            respuesta = HttpResponse(html, content_type='text/html; charset=utf-8')
+            respuesta['Content-Security-Policy'] = "default-src 'none'; sandbox"
+            respuesta['X-Content-Type-Options'] = 'nosniff'
+            respuesta['Cache-Control'] = 'private, max-age=300'
+            return respuesta
     seguro_en_linea = adj.tipo_mime in ('image/png', 'image/jpeg', 'image/gif', 'image/webp')
     tipo = adj.tipo_mime if seguro_en_linea else (mimetypes.guess_type(adj.nombre)[0] or adj.tipo_mime)
     vista = tipo_vista_previa(adj.nombre, adj.tipo_mime) if request.GET.get('ver') == '1' else None
