@@ -9,6 +9,8 @@ from django.utils import timezone
 
 from .cuentas import GESTIONA, cuentas_de, permite, roles_de
 from .enlaces import url_adjunto, url_visor
+
+LIMITE_MINIATURA = 15 * 1024 * 1024  # más grande: se muestra solo el icono del tipo
 from .mensajeria import registrar_evento
 from .tipos_archivo import tipo_de, tipo_vista_previa
 from .vista_documento import es_documento_previo
@@ -132,6 +134,9 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
             {'nombre': a.nombre, 'tamano': a.tamano, 'url': url_adjunto(a), 'es_imagen': a.es_imagen,
              'tipo_mime': a.tipo_mime, 'url_visor': url_visor(a),
              'tipo_clave': tipo_de(a.nombre, a.tipo_mime)[0], 'tipo_etiqueta': tipo_de(a.nombre, a.tipo_mime)[1],
+             'es_pdf': tipo_vista_previa(a.nombre, a.tipo_mime) == 'application/pdf',
+             'es_office': es_documento_previo(a.nombre),
+             'miniatura_ok': a.tamano <= LIMITE_MINIATURA,
              'url_ver': url_adjunto(a) + '?ver=1' if (tipo_vista_previa(a.nombre, a.tipo_mime) or es_documento_previo(a.nombre)) else ''}
             for a in m.adjuntos.all() if not a.incrustado
         ]

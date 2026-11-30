@@ -266,6 +266,7 @@ def adjunto_visor(request, token):
         'tipo_clave': tipo_clave,
         'tipo_etiqueta': tipo_etiqueta,
         'vista_src': url_adjunto(adj) + '?ver=1' if vista else '',
+        'es_pdf': tipo_vista_previa(adj.nombre, adj.tipo_mime) == 'application/pdf',
         'descarga': url_adjunto(adj),
     })
     return respuesta

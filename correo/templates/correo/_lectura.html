@@ -96,6 +96,13 @@
                             <a class="adj-tile__vista" href="{{ a.url_visor }}" target="_blank" rel="noopener" aria-label="Abrir {{ a.nombre }}">
                                 {% if a.es_imagen and a.url_ver %}
                                 <img src="{{ a.url_ver }}" alt="" loading="lazy">
+                                {% elif a.es_pdf and a.miniatura_ok %}
+                                <canvas class="adj-tile__lienzo" data-miniatura-pdf="{{ a.url_ver }}" hidden></canvas>
+                                <span class="adj-tile__icono tipo--{{ a.tipo_clave }}" data-miniatura-respaldo aria-hidden="true">
+                                    <svg viewBox="0 0 48 60" focusable="false"><path class="hoja" d="M8 2h21l13 13v41a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="pliegue" d="M29 2v11a2 2 0 0 0 2 2h11z"/><rect class="banda" x="6" y="34" width="36" height="18" rx="2.5"/><text class="etq" x="24" y="47" text-anchor="middle">{{ a.tipo_etiqueta }}</text></svg>
+                                </span>
+                                {% elif a.es_office and a.miniatura_ok and a.url_ver %}
+                                <iframe class="adj-tile__mini" src="{{ a.url_ver }}" title="" tabindex="-1" loading="lazy" aria-hidden="true"></iframe>
                                 {% else %}
                                 <span class="adj-tile__icono tipo--{{ a.tipo_clave }}" aria-hidden="true">
                                     <svg viewBox="0 0 48 60" focusable="false"><path class="hoja" d="M8 2h21l13 13v41a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="pliegue" d="M29 2v11a2 2 0 0 0 2 2h11z"/><rect class="banda" x="6" y="34" width="36" height="18" rx="2.5"/><text class="etq" x="24" y="47" text-anchor="middle">{{ a.tipo_etiqueta }}</text></svg>
