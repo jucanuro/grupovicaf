@@ -17,7 +17,8 @@ from .vista_documento import es_documento_previo
 from .sanitizar import tiene_imagenes_remotas
 from . import seguimiento
 from .models import (
-    AccesoCuenta, Adjunto, Asignacion, Carpeta, Etiqueta, EventoMensaje, Hilo, Mensaje, RequerimientoEnsayo, VinculoHilo,
+    AccesoCuenta, Adjunto, Asignacion, Carpeta, Etiqueta, EventoMensaje, Hilo, Mensaje, PlantillaRespuesta,
+    RequerimientoEnsayo, VinculoHilo,
 )
 
 POR_PAGINA = 40
@@ -108,6 +109,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
             'tipos': list(tipos.get(h.pk, {}).values()),
             'adjuntos_chips': chips.get(h.pk, []),
             'adjuntos_extra': max(totales.get(h.pk, 0) - len(chips.get(h.pk, [])), 0),
+            'n_adjuntos': totales.get(h.pk, 0),
             'asignacion': getattr(h, 'asignacion', None), 'seleccionado': h.pk == seleccionado,
             'vencido': seguimiento.esta_vencido(getattr(h, 'asignacion', None)),
             'etiquetas': list(h.etiquetas.all()),
@@ -163,6 +165,19 @@ def resumen_responsables(cuenta, carpeta):
         key=lambda d: d['nombre'],
     )
     return {'sin_asignar': sin_asignar, 'personas': personas}
+
+
+RAPIDAS = (
+    ('Confirmar recepción', 'Confirmar recepción', 'check'),
+    ('Informar plazo de entrega', 'Informar plazo ({horas} h)', 'reloj'),
+    ('Resultados disponibles', 'Resultados listos', 'documento'),
+)
+
+
+def plantillas_rapidas(horas):
+    """Botones de respuesta rápida: (id, texto, icono) de las plantillas más usadas."""
+    por_nombre = {p.nombre: p for p in PlantillaRespuesta.objects.filter(activa=True)}
+    return [(por_nombre[n].pk, texto.format(horas=horas), icono) for n, texto, icono in RAPIDAS if n in por_nombre]
 
 
 def abrir_hilo(request, hilo, carpeta_actual=None):
@@ -229,6 +244,8 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         'tipos_vinculo': VinculoHilo.TIPOS,
         'requerimientos': list(hilo.requerimientos.exclude(estado=RequerimientoEnsayo.ANULADO)),
         'plazo_cuenta_horas': hilo.cuenta.plazo_respuesta_horas,
+        'tareas_pendientes': sum(1 for t in hilo.tareas.all() if not t.hecha),
+        'plantillas_rapidas': plantillas_rapidas(hilo.cuenta.plazo_respuesta_horas),
         'asignables': [(u.pk, nombre_usuario(u)) for u in asignables],
         'carpetas_destino': hilo.cuenta.carpetas.order_by('orden', 'nombre'),
         'puede_gestionar': permite(rol, GESTIONA),

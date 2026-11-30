@@ -12,6 +12,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from .almacen import obtener_almacen
 
@@ -445,6 +446,7 @@ class RequerimientoEnsayo(models.Model):
     tipo_ensayo = models.CharField(max_length=200, blank=True)
     resistencia = models.CharField('resistencia solicitada', max_length=80, blank=True)
     cantidad_probetas = models.PositiveIntegerField(null=True, blank=True)
+    codigo_solicitud = models.CharField('código de la solicitud (SOL-…)', max_length=40, blank=True)
     elemento = models.CharField('elemento', max_length=200, blank=True)
     codigos = models.CharField('códigos de las probetas', max_length=300, blank=True)
     fecha_vaciado = models.DateField(null=True, blank=True)
@@ -462,6 +464,11 @@ class RequerimientoEnsayo(models.Model):
     class Meta:
         ordering = ['-creado_en']
         verbose_name = 'requerimiento de ensayo'
+
+    @property
+    def codigo(self):
+        """REQ-2026-0012: año de creación y número correlativo."""
+        return f'REQ-{(self.creado_en or timezone.now()).year}-{self.pk or 0:04d}'
 
 
 class PlantillaRespuesta(models.Model):

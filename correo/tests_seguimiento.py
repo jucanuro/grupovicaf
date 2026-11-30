@@ -132,3 +132,63 @@ class SeguimientoVistasTests(BasePlataforma):
         sin = self.client.get(base, {'estado': 'cerrado'}, HTTP_HOST=HOST)
         self.assertEqual(len(con.context['filas']), 1)
         self.assertEqual(len(sin.context['filas']), 0)
+
+
+class RediseñoZeroScrollTests(BasePlataforma):
+    """Lista compacta, inspector con pestañas, ventana de requerimiento y respuesta rápida."""
+
+    def setUp(self):
+        super().setUp()
+        self.entrar(self.gestor)
+        self.hilo = self.m.hilo
+
+    def test_la_lectura_trae_el_inspector_con_sus_tres_pestanas(self):
+        r = self.get('bandeja_cuenta', 'informes', h=self.hilo.pk)
+        for texto in ('data-inspector', 'id="panel-gestion"', 'id="panel-lab"', 'id="panel-historial"',
+                      '+ Req. Ensayo', '+ Tarea', 'Respuesta rápida'):
+            self.assertContains(r, texto)
+
+    def test_la_tarjeta_lleva_el_borde_de_prioridad_y_el_contador_de_adjuntos(self):
+        Asignacion.objects.create(hilo=self.hilo, estado='en_proceso', prioridad='alta')
+        r = self.get('bandeja_cuenta', 'informes')
+        self.assertContains(r, 'fila--prio-alta')
+        self.assertContains(r, 'adjunto')           # 📎 N
+        self.assertNotContains(r, 'adj-chip')        # ya no se listan los nombres de los archivos
+
+    def test_filtros_activos_se_muestran_como_chips_que_se_pueden_quitar(self):
+        r = self.get('bandeja_cuenta', 'informes', estado='en_proceso', vencidos='1')
+        self.assertContains(r, 'chip-filtro')
+        self.assertContains(r, 'Quitar este filtro')
+
+    def test_la_ventana_de_requerimiento_es_un_fragmento_sin_el_resto_de_la_pagina(self):
+        r = self.get('requerimiento_nuevo', self.hilo.pk, modal='1')
+        self.assertContains(r, 'Crear requerimiento de ensayo')
+        self.assertContains(r, 'Código (SOL-XXXX)')
+        self.assertNotContains(r, '<html')
+
+    def test_requerimiento_guarda_el_codigo_sol_y_tiene_codigo_req(self):
+        self.post('requerimiento_nuevo', self.hilo.pk, tipo_ensayo='Proctor Modificado', codigo_solicitud='sol-0123',
+                  cantidad_probetas='3', archivo='planos.pdf')
+        req = RequerimientoEnsayo.objects.get(hilo=self.hilo)
+        self.assertEqual(req.codigo_solicitud, 'SOL-0123')
+        self.assertEqual(req.adjuntos_origen, ['planos.pdf'])
+        self.assertRegex(req.codigo, r'^REQ-\d{4}-\d{4}$')
+
+    def test_responder_con_plantilla_rellena_el_borrador(self):
+        plantilla = PlantillaRespuesta.objects.get(nombre='Confirmar recepción')
+        r = self.get('redactar', responder=self.m.pk, plantilla=plantilla.pk)
+        self.assertEqual(r.status_code, 302)
+        from .models import Mensaje
+        borrador = Mensaje.objects.filter(estado_envio=Mensaje.BORRADOR, hilo=self.hilo).latest('pk')
+        self.assertIn('Confirmamos la recepción', borrador.cuerpo_html)
+
+    def test_los_colores_de_las_etiquetas_salen_como_hoja_de_estilos(self):
+        r = self.get('etiquetas_css')
+        self.assertEqual(r['Content-Type'].split(';')[0], 'text/css')
+        self.assertContains(r, '--e: #B91C1C')
+
+    def test_el_inspector_no_usa_estilos_en_linea(self):
+        Etiqueta.objects.get(nombre='Queja')
+        self.hilo.etiquetas.add(Etiqueta.objects.get(nombre='Queja'))
+        r = self.get('bandeja_cuenta', 'informes', h=self.hilo.pk)
+        self.assertNotContains(r, 'style="--e')  # la CSP del correo no admite estilos en línea

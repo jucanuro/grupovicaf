@@ -4,58 +4,71 @@
         {% if carpeta_actual.tipo != 'borradores' %}
         <label class="casilla casilla--todo"><input type="checkbox" data-seleccionar-todo form="form-lista" aria-label="Seleccionar todo"></label>
         {% endif %}
-        <div class="lista__titulos">
-            <h1 id="titulo-lista" class="lista__titulo">{{ titulo }}</h1>
-            <p class="lista__sub">{% if cuenta_actual %}<span class="mono">{{ cuenta_actual.direccion }}</span>{% else %}Todas tus cuentas{% endif %} · {{ pagina.paginator.count }} {% if pagina.paginator.count == 1 %}conversación{% else %}conversaciones{% endif %}</p>
-        </div>
-        {% if unificada and cuentas|length > 1 %}
-        <form method="get" class="filtro-cuenta">
-            <label class="solo-lector" for="filtro-cuenta">Filtrar por cuenta</label>
-            <select id="filtro-cuenta" name="cuenta" data-autoenviar>
-                <option value="">Todas</option>
-                {% for c in cuentas %}<option value="{{ c.slug }}"{% if filtro_cuenta == c.slug %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
-            </select>
-            <noscript><button class="boton boton--suave boton--chico" type="submit">Filtrar</button></noscript>
-        </form>
-        {% endif %}
-        {% if carpeta_actual and carpeta_actual.tipo == 'personal' and cuenta_actual.puede_gestionar %}
-        <form method="post" action="{% url 'carpeta_eliminar' cuenta_actual.slug carpeta_actual.pk %}" data-confirmar="¿Eliminar la carpeta «{{ carpeta_actual.nombre }}»? Sus correos vuelven a la bandeja de entrada.">
-            {% csrf_token %}<button class="boton-icono boton-icono--rojo" type="submit" aria-label="Eliminar la carpeta" title="Eliminar la carpeta">{% include 'correo/_iconos.html' with nombre='papelera' %}</button>
-        </form>
-        {% endif %}
+        <h1 id="titulo-lista" class="lista__titulo" title="{% if cuenta_actual %}{{ cuenta_actual.direccion }}{% else %}Todas tus cuentas{% endif %}">{{ titulo }}</h1>
+        <span class="lista__contador" title="{{ pagina.paginator.count }} {% if pagina.paginator.count == 1 %}conversación{% else %}conversaciones{% endif %}">{{ pagina.paginator.count }}</span>
+        <span class="lista__fin">
+            {% if carpeta_actual.tipo != 'borradores' %}
+            <a class="pildora{% if filtros.vencidos %} pildora--activa{% endif %}" href="{{ url_vencidos }}" title="Solo los correos vencidos"{% if filtros.vencidos %} aria-pressed="true"{% endif %}>{% include 'correo/_iconos.html' with nombre='reloj' %}Vencidos</a>
+            <details class="popover filtros-pop" data-popover>
+                <summary class="pildora pildora--boton" aria-label="Filtros">{% include 'correo/_iconos.html' with nombre='filtro' %}<span class="pildora__txt">Filtros</span>{% if chips_filtro|length %}<span class="pildora__n">{{ chips_filtro|length }}</span>{% endif %}</summary>
+                <form class="popover__caja filtros-pop__caja" method="get" action="{{ request.path }}" aria-label="Filtrar conversaciones">
+                    {% if filtros.vencidos %}<input type="hidden" name="vencidos" value="1">{% endif %}
+                    {% if filtro_cuenta %}<input type="hidden" name="cuenta" value="{{ filtro_cuenta }}">{% endif %}
+                    <div class="filtros-pop__rejilla">
+                        <label>Responsable
+                            <select name="asignado" data-autoenviar data-enviar-vacio>
+                                <option value="">Todos</option>
+                                <option value="yo"{% if filtros.asignado == 'yo' %} selected{% endif %}>Asignados a mí</option>
+                                <option value="ninguno"{% if filtros.asignado == 'ninguno' %} selected{% endif %}>Sin responsable{% if sin_responsable_n is not None %} ({{ sin_responsable_n }}){% endif %}</option>
+                                {% for pk, nombre, n in responsables_filtro %}<option value="{{ pk }}"{% if filtros.asignado == pk|stringformat:'s' %} selected{% endif %}>{{ nombre }}{% if n %} ({{ n }}){% endif %}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Estado
+                            <select name="estado" data-autoenviar data-enviar-vacio>
+                                <option value="">Todos</option>
+                                {% for valor, nombre in estados_filtro %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Etiqueta
+                            <select name="etiqueta" data-autoenviar data-enviar-vacio>
+                                <option value="">Todas</option>
+                                {% for e in etiquetas_filtro %}<option value="{{ e.pk }}"{% if filtros.etiqueta == e.pk|stringformat:'s' %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Prioridad
+                            <select name="prioridad" data-autoenviar data-enviar-vacio>
+                                <option value="">Todas</option>
+                                {% for valor, nombre in prioridades_filtro %}<option value="{{ valor }}"{% if filtros.prioridad == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                    {% if unificada and cuentas|length > 1 %}
+                    <label class="filtros-pop__ancho">Cuenta
+                        <select name="cuenta" data-autoenviar data-enviar-vacio>
+                            <option value="">Todas</option>
+                            {% for c in cuentas %}<option value="{{ c.slug }}"{% if filtro_cuenta == c.slug %} selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    {% endif %}
+                    <div class="filtros-pop__pie">
+                        <a class="boton boton--suave boton--chico" href="{{ request.path }}{% if filtro_cuenta %}?cuenta={{ filtro_cuenta }}{% endif %}">Limpiar todo</a>
+                        <noscript><button class="boton boton--primario boton--chico" type="submit">Aplicar</button></noscript>
+                    </div>
+                </form>
+            </details>
+            {% endif %}
+            {% if carpeta_actual and carpeta_actual.tipo == 'personal' and cuenta_actual.puede_gestionar %}
+            <form method="post" action="{% url 'carpeta_eliminar' cuenta_actual.slug carpeta_actual.pk %}" data-confirmar="¿Eliminar la carpeta «{{ carpeta_actual.nombre }}»? Sus correos vuelven a la bandeja de entrada.">
+                {% csrf_token %}<button class="boton-icono boton-icono--rojo" type="submit" aria-label="Eliminar la carpeta" title="Eliminar la carpeta">{% include 'correo/_iconos.html' with nombre='papelera' %}</button>
+            </form>
+            {% endif %}
+        </span>
     </header>
 
-    {% if carpeta_actual.tipo != 'borradores' %}
-    {% if resumen_resp %}
-    <nav class="resumen-resp" aria-label="Conversaciones por responsable">
-        <a class="sin-dueno" href="?asignado=ninguno"{% if filtros.asignado == 'ninguno' %} aria-current="true"{% endif %}>Sin responsable <b>{{ resumen_resp.sin_asignar }}</b></a>
-        {% for p in resumen_resp.personas %}<a href="?asignado={{ p.id }}"{% if filtros.asignado == p.id|stringformat:'s' %} aria-current="true"{% endif %}>{{ p.nombre }} <b>{{ p.n }}</b></a>{% endfor %}
-    </nav>
-    {% endif %}
-    <form class="lista__filtros" method="get" action="{{ request.path }}" aria-label="Filtrar conversaciones">
-        {% if filtro_cuenta %}<input type="hidden" name="cuenta" value="{{ filtro_cuenta }}">{% endif %}
-        <select name="asignado" data-autoenviar data-enviar-vacio aria-label="Responsable">
-            <option value="">Responsable: todos</option>
-            <option value="yo"{% if filtros.asignado == 'yo' %} selected{% endif %}>Asignados a mí</option>
-            <option value="ninguno"{% if filtros.asignado == 'ninguno' %} selected{% endif %}>Sin responsable</option>
-            {% for pk, nombre in responsables_filtro %}<option value="{{ pk }}"{% if filtros.asignado == pk|stringformat:'s' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-        </select>
-        <select name="estado" data-autoenviar data-enviar-vacio aria-label="Estado">
-            <option value="">Estado: todos</option>
-            {% for valor, nombre in estados_filtro %}<option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-        </select>
-        <select name="etiqueta" data-autoenviar data-enviar-vacio aria-label="Etiqueta">
-            <option value="">Etiqueta: todas</option>
-            {% for e in etiquetas_filtro %}<option value="{{ e.pk }}"{% if filtros.etiqueta == e.pk|stringformat:'s' %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
-        </select>
-        <select name="prioridad" data-autoenviar data-enviar-vacio aria-label="Prioridad">
-            <option value="">Prioridad: todas</option>
-            {% for valor, nombre in prioridades_filtro %}<option value="{{ valor }}"{% if filtros.prioridad == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-        </select>
-        <label class="chk"><input type="checkbox" name="vencidos" value="1" data-autoenviar{% if filtros.vencidos == '1' %} checked{% endif %}> Solo vencidos</label>
-        {% if filtros %}<a class="limpiar" href="{{ request.path }}{% if filtro_cuenta %}?cuenta={{ filtro_cuenta }}{% endif %}">Quitar filtros</a>{% endif %}
-        <noscript><button class="boton boton--suave boton--chico" type="submit">Filtrar</button></noscript>
-    </form>
+    {% if chips_filtro %}
+    <div class="chips-filtro" aria-label="Filtros activos">
+        {% for c in chips_filtro %}<a class="chip-filtro" href="{{ c.quitar }}" title="Quitar este filtro">{{ c.texto }}<span aria-hidden="true">×</span><span class="solo-lector">Quitar filtro</span></a>{% endfor %}
+    </div>
     {% endif %}
 
     <form id="form-lista" method="post" action="{% url 'acciones' %}">
@@ -67,7 +80,7 @@
         <ul class="filas" data-lista>
             {% for f in filas %}
             {% with grupo=f.mensaje.fecha|grupo_fecha %}{% ifchanged grupo %}<li class="filas__grupo" aria-hidden="true">{{ grupo }}</li>{% endifchanged %}{% endwith %}
-            <li class="fila{% if f.no_leido %} fila--no-leida{% endif %}{% if f.hilo.fijado %} fila--fijada{% endif %}{% if f.vencido %} fila--vencida{% endif %}{% if f.seleccionado %} fila--activa{% endif %}" data-fila data-url-completa="{% if carpeta_actual.tipo == 'borradores' %}{{ f.url }}{% else %}{{ f.url_completa }}{% endif %}">
+            <li class="fila{% if f.no_leido %} fila--no-leida{% endif %}{% if f.hilo.fijado %} fila--fijada{% endif %}{% if f.vencido %} fila--vencida{% endif %}{% if f.asignacion %} fila--prio-{{ f.asignacion.prioridad }}{% endif %}{% if f.seleccionado %} fila--activa{% endif %}" data-fila data-url-completa="{% if carpeta_actual.tipo == 'borradores' %}{{ f.url }}{% else %}{{ f.url_completa }}{% endif %}">
                 {% if carpeta_actual.tipo != 'borradores' %}
                 <label class="casilla"><input type="checkbox" name="hilos" value="{{ f.hilo.pk }}" aria-label="Seleccionar «{{ f.mensaje.asunto|default:'(sin asunto)' }}»"></label>
                 {% endif %}
@@ -76,21 +89,21 @@
                     <span class="fila__cuerpo">
                         <span class="fila__linea">
                             <span class="fila__de">{% if f.enviado %}Para: {{ f.mensaje|primer_destinatario|default:'(sin destinatario)' }}{% else %}{{ f.mensaje|remitente }}{% endif %}{% if f.n > 1 %} <span class="fila__n">({{ f.n }})</span>{% endif %}</span>
-                            
-                        </span>
-                        <span class="fila__linea">
-                            <span class="fila__asunto">{% if f.no_leido %}<span class="solo-lector">No leído. </span>{% endif %}{{ f.mensaje.asunto|default:'(sin asunto)' }}</span>
+                            {% if f.vencido %}<span class="marca-vencido">Vencido</span>{% endif %}
+                            {% if f.hilo.fijado %}<span class="fila__pin" title="Fijado">{% include 'correo/_iconos.html' with nombre='fijar' %}<span class="solo-lector">Fijado</span></span>{% endif %}
+                            {% if f.n_adjuntos %}<span class="fila__clip" title="{{ f.n_adjuntos }} adjunto{{ f.n_adjuntos|pluralize }}">{% include 'correo/_iconos.html' with nombre='clip' %}{{ f.n_adjuntos }}<span class="solo-lector"> adjuntos</span></span>{% elif f.adjunto %}<span class="fila__clip" title="Con adjuntos">{% include 'correo/_iconos.html' with nombre='clip' %}<span class="solo-lector">Con adjuntos</span></span>{% endif %}
                             <time class="fila__fecha" datetime="{{ f.mensaje.fecha|date:'c' }}">{{ f.mensaje.fecha|fecha_corta }}</time>
                         </span>
+                        <span class="fila__asunto">{% if f.no_leido %}<span class="solo-lector">No leído. </span>{% endif %}{{ f.mensaje.asunto|default:'(sin asunto)' }}</span>
                         <span class="fila__previa">{{ f.mensaje.vista_previa }}</span>
-                        {% if f.adjuntos_chips %}<span class="fila__adjuntos" aria-label="Con adjuntos">{% for c in f.adjuntos_chips %}<span class="adj-chip" title="{{ c.nombre }}"><span class="tipo tipo--{{ c.clave }}" aria-hidden="true">{{ c.etiqueta }}</span><span class="adj-chip__nombre">{{ c.nombre }}</span></span>{% endfor %}{% if f.adjuntos_extra %}<span class="adj-chip adj-chip--mas" title="{{ f.adjuntos_extra }} adjunto{{ f.adjuntos_extra|pluralize }} más">+{{ f.adjuntos_extra }}</span>{% endif %}</span>{% elif f.adjunto %}<span class="fila__clip" title="Con adjuntos">{% include 'correo/_iconos.html' with nombre='clip' %}<span class="solo-lector">Con adjuntos</span></span>{% endif %}
-                        <span class="fila__etiquetas">
-                            {% if unificada %}<span class="chip">{{ f.hilo.cuenta.nombre }}</span>{% endif %}
-                            {% if f.asignacion %}<span class="marca-estado marca-estado--{{ f.asignacion.estado }}">{{ f.asignacion.get_estado_display }}{% if f.asignacion.asignado_a %} · {{ f.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:f.asignacion.asignado_a.username }}{% endif %}</span>{% if f.asignacion.prioridad != 'normal' %}<span class="marca-prio marca-prio--{{ f.asignacion.prioridad }}">{{ f.asignacion.get_prioridad_display }}</span>{% endif %}{% if f.vencido %}<span class="marca-vencido">Vencido</span>{% endif %}{% endif %}
-                            {% for e in f.etiquetas %}<span class="marca-etiqueta" style="--e: {{ e.color }}">{{ e.nombre }}</span>{% endfor %}
+                        {% if f.asignacion or f.etiquetas or unificada or f.mensaje.estado_envio == 'fallido' or f.mensaje.estado_envio == 'en_cola' %}
+                        <span class="fila__marcas">
+                            {% if f.asignacion %}<span class="marca-estado marca-estado--{{ f.asignacion.estado }}"><i class="marca-estado__punto" aria-hidden="true"></i>{{ f.asignacion.get_estado_display }}{% if f.asignacion.asignado_a %} · {{ f.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:f.asignacion.asignado_a.username|truncatechars:15 }}{% endif %}</span>{% endif %}
+                            {% for e in f.etiquetas|slice:':1' %}<span class="marca-etiqueta et-{{ e.pk }}">{{ e.nombre }}</span>{% endfor %}{% if f.etiquetas|length > 1 %}<span class="marca-mas" title="{% for e in f.etiquetas|slice:'1:' %}{{ e.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}">+{{ f.etiquetas|length|add:'-1' }}</span>{% endif %}
+                            {% if unificada and not f.asignacion and not f.etiquetas %}<span class="chip">{{ f.hilo.cuenta.nombre }}</span>{% endif %}
                             {% if f.mensaje.estado_envio == 'fallido' %}<span class="chip chip--rojo">Falló el envío</span>{% elif f.mensaje.estado_envio == 'en_cola' %}<span class="chip chip--ambar">En cola</span>{% endif %}
-                            {% if f.hilo.fijado %}<span class="chip" title="Fijado">{% include 'correo/_iconos.html' with nombre='fijar' %} Fijado</span>{% endif %}
                         </span>
+                        {% endif %}
                     </span>
                 </a>
             </li>
@@ -102,9 +115,9 @@
 
     {% if pagina.has_other_pages %}
     <nav class="paginacion" aria-label="Páginas">
-        {% if pagina.has_previous %}<a class="boton boton--suave boton--chico" href="?p={{ pagina.previous_page_number }}{% if filtro_cuenta %}&cuenta={{ filtro_cuenta }}{% endif %}">Anteriores</a>{% endif %}
+        {% if pagina.has_previous %}<a class="boton boton--suave boton--chico" href="?p={{ pagina.previous_page_number }}{% if filtro_cuenta %}&cuenta={{ filtro_cuenta }}{% endif %}{{ filtros_qs }}">Anteriores</a>{% endif %}
         <span class="mono">{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
-        {% if pagina.has_next %}<a class="boton boton--suave boton--chico" href="?p={{ pagina.next_page_number }}{% if filtro_cuenta %}&cuenta={{ filtro_cuenta }}{% endif %}">Siguientes</a>{% endif %}
+        {% if pagina.has_next %}<a class="boton boton--suave boton--chico" href="?p={{ pagina.next_page_number }}{% if filtro_cuenta %}&cuenta={{ filtro_cuenta }}{% endif %}{{ filtros_qs }}">Siguientes</a>{% endif %}
     </nav>
     {% endif %}
 </section>

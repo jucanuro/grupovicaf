@@ -149,27 +149,6 @@
         });
     });
 
-    // Panel «Detalles» de la conversación (participantes, quién lo atiende, actividad).
-    // Abierto por defecto en pantallas anchas; se recuerda la preferencia en este navegador.
-    var alternar = document.querySelector('[data-alternar-detalles]');
-    var hilo = document.querySelector('.hilo');
-    if (alternar && hilo) {
-        var leer = function () { try { return window.localStorage.getItem('correo:detalles'); } catch (err) { return null; } };
-        var poner = function (abierto) {
-            hilo.classList.toggle('hilo--sin-detalles', !abierto);
-            alternar.setAttribute('aria-expanded', abierto ? 'true' : 'false');
-        };
-        // Sin preferencia guardada: abierto en pantallas anchas, donde queda sitio para el seguimiento.
-        var preferencia = leer();
-        poner(preferencia === null ? window.innerWidth >= 1400 : preferencia === 'abierto');
-        alternar.addEventListener('click', function () {
-            var abierto = alternar.getAttribute('aria-expanded') !== 'true';
-            poner(abierto);
-            try { window.localStorage.setItem('correo:detalles', abierto ? 'abierto' : 'cerrado'); } catch (err) { /* sin almacenamiento */ }
-            if (abierto) { var lado = document.getElementById('detalles-hilo'); if (lado) { lado.scrollIntoView({ block: 'nearest' }); } }
-        });
-    }
-
     // Barra de búsqueda: sugerencias mientras se escribe (personas y correos), como Outlook.
     // Sin opción marcada, Enter hace la búsqueda completa de siempre.
     var formBusqueda = document.querySelector('form.busqueda-rapida[data-sugerencias]');

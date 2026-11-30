@@ -108,6 +108,33 @@ def salir(request):
 
 # ---------------------------------------------------------- tres paneles
 
+def _url_sin(request, quitar=None, agregar=None):
+    """URL de la lista actual sin el parámetro `quitar` (y con `agregar`), conservando los demás filtros."""
+    params = {k: v for k, v in request.GET.items() if k not in ('p', 'h') and k != quitar and v != ''}
+    params.update(agregar or {})
+    return request.path + ('?' + urlencode(params) if params else '')
+
+
+def _chips_filtro(request, filtros, responsables, etiquetas):
+    """Chips removibles de los filtros activos (texto + enlace que lo quita)."""
+    nombres_resp = {str(pk): nombre for pk, nombre, *_ in responsables}
+    por_etiqueta = {str(e.pk): e.nombre for e in etiquetas}
+    chips = []
+    for clave, valor in filtros.items():
+        if clave == 'asignado':
+            texto = {'yo': 'Asignados a mí', 'ninguno': 'Sin responsable'}.get(valor, nombres_resp.get(valor, 'Responsable'))
+        elif clave == 'estado':
+            texto = dict(Asignacion.ESTADOS).get(valor, valor)
+        elif clave == 'etiqueta':
+            texto = por_etiqueta.get(valor, 'Etiqueta')
+        elif clave == 'prioridad':
+            texto = f"Prioridad {dict(Asignacion.PRIORIDADES).get(valor, valor).lower()}"
+        else:
+            texto = 'Vencidos'
+        chips.append({'texto': texto, 'quitar': _url_sin(request, clave)})
+    return chips
+
+
 def _responsables_filtro(user):
     """Personas que gestionan alguna de las cuentas del usuario (para el filtro «Responsable»)."""
     personas = (get_user_model().objects.filter(accesos_correo__cuenta__in=cuentas_de(user).values('pk'),
@@ -130,6 +157,11 @@ def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=
     if carpeta is not None and carpeta.tipo == 'borradores':
         for fila in filas:
             fila['url'] = reverse('borrador', args=[fila['mensaje'].pk])
+    resumen = resumen_responsables(cuenta, carpeta) if (
+        cuenta is not None and carpeta is not None and carpeta.tipo == 'entrada' and not cuenta.personal) else None
+    por_persona = {p['id']: p['n'] for p in resumen['personas']} if resumen else {}
+    responsables = [(pk, nombre, por_persona.get(pk)) for pk, nombre in _responsables_filtro(request.user)]
+    etiquetas = list(Etiqueta.objects.all())
     contexto = {
         'cuentas': panel_cuentas(request.user),
         'cuenta_actual': cuenta,
@@ -142,13 +174,14 @@ def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=
         'url_inicio_lab': url_lab(request, reverse('inicio', urlconf=URLCONF_LAB)),
         'volver': request.get_full_path() if abrir else url_base,
         'filtros': filtros,
-        'etiquetas_filtro': list(Etiqueta.objects.all()),
-        'responsables_filtro': _responsables_filtro(request.user),
+        'filtros_qs': ('&' + urlencode(filtros)) if filtros else '',
+        'chips_filtro': _chips_filtro(request, filtros, responsables, etiquetas),
+        'etiquetas_filtro': etiquetas,
+        'responsables_filtro': responsables,
+        'sin_responsable_n': resumen['sin_asignar'] if resumen else None,
         'estados_filtro': Asignacion.ESTADOS[:5],
         'prioridades_filtro': Asignacion.PRIORIDADES,
-        'resumen_resp': resumen_responsables(cuenta, carpeta) if (
-            cuenta is not None and carpeta is not None and carpeta.tipo == 'entrada' and not cuenta.personal) else None,
-        # «Mover a» de la barra de comandos: carpetas de la cuenta (o del hilo abierto).
+        'url_vencidos': _url_sin(request, 'vencidos') if filtros.get('vencidos') else _url_sin(request, None, {'vencidos': '1'}),
         'carpetas_mover': (list(cuenta.carpetas.order_by('orden', 'nombre')) if cuenta is not None
                            else list(lectura['carpetas_destino']) if lectura else []),
     }

@@ -1,7 +1,7 @@
 {% extends 'correo/base.html' %}
 {% load static %}
 {% block title %}{{ lectura.hilo.asunto|default:'(sin asunto)' }} · Correo VICAF{% endblock %}
-{% block head %}<script src="{% static 'correo/js/correo.js' %}?v=3" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'correo/js/correo.js' %}?v=4" defer></script><script src="{% static 'correo/js/inspector.js' %}?v=1" defer></script>{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <header class="barra barra--app">
@@ -12,6 +12,10 @@
 <div class="avisos" role="status">{% for m in messages %}<p class="avisos__item avisos__item--{{ m.tags }}">{{ m }}</p>{% endfor %}</div>
 {% endif %}
 <main id="contenido" class="completo" tabindex="-1">
-    {% include 'correo/_lectura.html' %}
+    <div class="paneles paneles--completo paneles--con-inspector" data-paneles>
+        <section class="lectura lectura--completa" aria-label="Lectura">{% include 'correo/_lectura.html' %}</section>
+        {% include 'correo/_inspector.html' %}
+    </div>
 </main>
+{% if lectura.puede_gestionar %}<dialog class="dialogo dialogo--requerimiento" data-dialogo-requerimiento aria-label="Crear requerimiento de ensayo"></dialog>{% endif %}
 {% endblock %}

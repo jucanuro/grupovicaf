@@ -1,0 +1,22 @@
+{% comment %}Menú flotante para cambiar responsable, estado y prioridad sin salir de la lectura.{% endcomment %}
+<form class="popover__caja seg-menu" method="post" action="{% url 'seguimiento' lectura.hilo.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="volver" value="{{ volver }}">
+    <label>Responsable
+        <select name="usuario" data-autoenviar data-enviar-vacio>
+            <option value="">Sin asignar</option>
+            {% for pk, nombre in lectura.asignables %}<option value="{{ pk }}"{% if lectura.asignacion.asignado_a_id == pk %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+    </label>
+    <label>Estado
+        <select name="estado" data-autoenviar>
+            {% for valor, nombre in lectura.estados %}<option value="{{ valor }}"{% if lectura.asignacion.estado == valor or not lectura.asignacion and valor == 'pendiente' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            {% if lectura.asignacion.estado == 'atendido' %}<option value="atendido" selected>Atendido</option>{% endif %}
+        </select>
+    </label>
+    <label>Prioridad
+        <select name="prioridad" data-autoenviar>
+            {% for valor, nombre in lectura.prioridades %}<option value="{{ valor }}"{% if lectura.asignacion.prioridad == valor or not lectura.asignacion and valor == 'normal' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+    </label>
+</form>

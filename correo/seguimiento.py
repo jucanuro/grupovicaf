@@ -12,6 +12,11 @@ from django.utils import timezone
 from .models import Asignacion, Hilo, Mensaje, PlantillaRespuesta, RequerimientoEnsayo, TareaCorreo, VinculoHilo
 from .sanitizar import sin_tildes
 
+TIPOS_ENSAYO = [
+    'Rotura de probetas', 'Proctor Modificado', 'Proctor Estándar', 'Densidad de campo', 'Estudio de suelos',
+    'Granulometría', 'Calibración', 'Otro',
+]
+
 MESES = {
     'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4, 'mayo': 5, 'junio': 6, 'julio': 7, 'agosto': 8,
     'septiembre': 9, 'setiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12,
@@ -145,6 +150,14 @@ def texto_del_hilo(hilo):
     return '\n'.join(partes), ultimo, nombres
 
 
+def nombres_adjuntos(hilo):
+    """Archivos adjuntos del último correo recibido (para vincularlos al requerimiento)."""
+    ultimo = hilo.mensajes.filter(estado_envio=Mensaje.RECIBIDO).order_by('-fecha').first()
+    if ultimo is None:
+        return []
+    return list(ultimo.adjuntos.filter(incrustado=False).values_list('nombre', flat=True))
+
+
 def proponer_requerimiento(hilo):
     """Datos que el sistema propone para un requerimiento, con la lista de los que no pudo leer."""
     texto, ultimo, nombres = texto_del_hilo(hilo)
@@ -166,7 +179,7 @@ def proponer_requerimiento(hilo):
     tipo = ''
     for clave, nombre in (
         ('rotura de probetas', 'Rotura de probetas'), ('compresion', 'Rotura de probetas'),
-        ('densidad de campo', 'Densidad de campo'), ('proctor', 'Proctor'),
+        ('densidad de campo', 'Densidad de campo'), ('proctor modificado', 'Proctor Modificado'), ('proctor', 'Proctor Estándar'),
         ('estudio de suelos', 'Estudio de suelos'), ('granulometria', 'Granulometría'),
     ):
         if clave in llano.lower():
@@ -180,6 +193,8 @@ def proponer_requerimiento(hilo):
     datos['fecha_ensayo'] = _buscar_fecha(llano, r'ensay\w+|rotura', referencia)
     datos['fecha_entrega'] = _buscar_fecha(llano, r'entreg\w+', referencia)
 
+    m = re.search(r'\b(SOL[-\s]?\d[\w-]*)', llano, flags=re.I)
+    datos['codigo_solicitud'] = re.sub(r'\s+', '-', m.group(1).upper()) if m else ''
     m = re.search(r'(?:elemento|estructura)\s*[:\-]\s*([^\n\r.;]{3,80})', llano, flags=re.I)
     datos['elemento'] = m.group(1).strip() if m else ''
     m = re.search(r'codigos?\s*[:\-]\s*([^\n\r;]{3,200})', llano, flags=re.I)
@@ -195,7 +210,7 @@ def proponer_requerimiento(hilo):
 
     # Lo que el sistema no pudo leer queda marcado para que la persona lo revise.
     campos = ['cantidad_probetas', 'resistencia', 'tipo_ensayo', 'fecha_vaciado', 'fecha_recepcion',
-              'fecha_ensayo', 'fecha_entrega', 'elemento', 'codigos', 'proyecto']
+              'fecha_ensayo', 'fecha_entrega', 'elemento', 'codigos', 'proyecto', 'codigo_solicitud']
     datos['por_revisar'] = [c for c in campos if not datos.get(c)] + ([] if cliente else ['cliente'])
     if not datos['fecha_entrega'] and datos['fecha_ensayo']:
         # La entrega de probetas es 24 h después del ensayo (FOR-001); si cae fin de semana pasa al lunes.

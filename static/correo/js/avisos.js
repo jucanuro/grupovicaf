@@ -195,6 +195,13 @@
         var fallidos = (p.fallidos || {}).n || 0;
         var vencidos = (p.vencidos || {}).n || 0;
         var n = (datos.total || 0) + asignados + fallidos + vencidos;
+        var cuentaVencidos = document.querySelector('[data-avisos-vencidos]');
+        if (cuentaVencidos) {
+            cuentaVencidos.textContent = vencidos > 99 ? '99+' : String(vencidos);
+            cuentaVencidos.hidden = vencidos < 1;
+            var pildora = document.querySelector('[data-avisos-vencidos-pildora]');
+            if (pildora) { pildora.classList.toggle('pildora--alerta', vencidos > 0); }
+        }
         if (globoPendientes) {
             globoPendientes.textContent = n > 99 ? '99+' : String(n);
             globoPendientes.hidden = n < 1;

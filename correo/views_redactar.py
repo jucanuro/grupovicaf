@@ -34,6 +34,7 @@ from .mensajeria import (
 )
 from .busqueda import indexar
 from .directorio import sugerir
+from . import seguimiento
 from .models import Adjunto, AccesoCuenta, CuentaCorreo, EventoMensaje, Firma, Mensaje, PlantillaRespuesta
 from .sanitizar import reemplazar_cid, sanitizar_html
 from .tasks import adjuntar_cotizacion, enviar_mensaje
@@ -150,10 +151,15 @@ def redactar(request):
         para = direcciones(g['para'])
 
     firma = firma_por_defecto(request.user, cuenta, respuesta=modo != 'nuevo')
+    cuerpo_inicial = '<p><br></p>'
+    if original is not None and (g.get('plantilla') or '').isdigit():
+        plantilla = PlantillaRespuesta.objects.filter(pk=int(g['plantilla']), activa=True).first()
+        if plantilla is not None:
+            cuerpo_inicial = seguimiento.plantilla_para(original.hilo, plantilla)['html'] + '<p><br></p>'
     with transaction.atomic():
         borrador = crear_mensaje(
             cuenta, 'borradores', de=cuenta.direccion, de_nombre=cuenta.nombre, para=para, cc=cc, asunto=asunto,
-            html='<p><br></p>' + firma, in_reply_to=in_reply_to, references=references, leido=True,
+            html=cuerpo_inicial + firma, in_reply_to=in_reply_to, references=references, leido=True,
             estado=Mensaje.BORRADOR, creado_por=request.user, hilo=original.hilo if original else None,
             message_id=nuevo_message_id(cuenta),
         )

@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -236,6 +236,7 @@ def _campos_requerimiento(post):
     datos = {
         'proyecto': texto('proyecto', 200), 'tipo_ensayo': texto('tipo_ensayo', 200),
         'resistencia': texto('resistencia', 80), 'elemento': texto('elemento', 200), 'codigos': texto('codigos', 300),
+        'codigo_solicitud': texto('codigo_solicitud', 40).upper(),
         'observaciones': (post.get('observaciones') or '').strip()[:2000],
         'cantidad_probetas': int(cantidad) if cantidad.isdigit() else None,
         'cliente': Cliente.objects.filter(pk=cliente_id).first() if (cliente_id or '').isdigit() else None,
@@ -254,7 +255,7 @@ def requerimiento_nuevo(request, pk):
         responsable = _gestores(hilo).filter(pk=request.POST.get('responsable') or 0).first()
         req = RequerimientoEnsayo.objects.create(
             hilo=hilo, responsable=responsable, creado_por=request.user, estado=RequerimientoEnsayo.CONFIRMADO,
-            adjuntos_origen=request.POST.getlist('adjuntos_origen'), **datos,
+            adjuntos_origen=[a for a in request.POST.getlist('archivo') if a][:5], **datos,
         )
         registrar_evento(hilo, EventoMensaje.REQUERIM, request.user, a=req.tipo_ensayo or 'requerimiento')
         # El responsable del requerimiento pasa a ser quien atiende el correo, si nadie lo atendía.
@@ -264,7 +265,8 @@ def requerimiento_nuevo(request, pk):
         messages.success(request, 'Requerimiento de ensayo registrado.')
         return redirect(f"{reverse('bandeja_cuenta', args=[hilo.cuenta.slug])}?h={hilo.pk}")
     propuesta = seg.proponer_requerimiento(hilo)
-    return render(request, 'correo/requerimiento_form.html', _contexto_requerimiento(request, hilo, propuesta, None))
+    plantilla = 'correo/_requerimiento_modal.html' if request.GET.get('modal') == '1' else 'correo/requerimiento_form.html'
+    return render(request, plantilla, _contexto_requerimiento(request, hilo, propuesta, None))
 
 
 @correo_requerido
@@ -280,11 +282,12 @@ def requerimiento_editar(request, req_id):
         if estado in dict(RequerimientoEnsayo.ESTADOS):
             req.estado = estado
         req.responsable = _gestores(hilo).filter(pk=request.POST.get('responsable') or 0).first()
+        req.adjuntos_origen = [a for a in request.POST.getlist('archivo') if a][:5]
         req.save()
         messages.success(request, 'Requerimiento actualizado.')
         return redirect(f"{reverse('bandeja_cuenta', args=[hilo.cuenta.slug])}?h={hilo.pk}")
     propuesta = {c: getattr(req, c) for c in (
-        'proyecto', 'tipo_ensayo', 'resistencia', 'cantidad_probetas', 'elemento', 'codigos',
+        'proyecto', 'tipo_ensayo', 'resistencia', 'cantidad_probetas', 'codigo_solicitud', 'elemento', 'codigos',
         'fecha_vaciado', 'fecha_recepcion', 'fecha_ensayo', 'fecha_entrega', 'observaciones', 'cliente')}
     propuesta.update(adjuntos_origen=req.adjuntos_origen, por_revisar=[])
     return render(request, 'correo/requerimiento_form.html', _contexto_requerimiento(request, hilo, propuesta, req))
@@ -298,6 +301,9 @@ def _contexto_requerimiento(request, hilo, propuesta, req):
         'clientes': Cliente.objects.order_by('razon_social').only('pk', 'razon_social')[:400],
         'estados': RequerimientoEnsayo.ESTADOS,
         'volver': f"{reverse('bandeja_cuenta', args=[hilo.cuenta.slug])}?h={hilo.pk}",
+        'tipos_ensayo': seg.TIPOS_ENSAYO,
+        'adjuntos_hilo': seg.nombres_adjuntos(hilo),
+        'accion': reverse('requerimiento_editar', args=[req.pk]) if req else reverse('requerimiento_nuevo', args=[hilo.pk]),
     }
 
 
@@ -333,3 +339,17 @@ def api_plantilla(request, pk):
         return JsonResponse({'asunto': plantilla.asunto, 'html': plantilla.cuerpo})
     hilo = exigir_hilo(request.user, int(hilo_id))
     return JsonResponse(seg.plantilla_para(hilo, plantilla))
+
+
+@correo_requerido
+@require_GET
+def etiquetas_css(request):
+    """Colores de las etiquetas como hoja de estilos (la CSP del correo no admite estilos en línea)."""
+    import re
+    reglas = []
+    for e in Etiqueta.objects.all():
+        color = e.color if re.fullmatch(r'#[0-9A-Fa-f]{6}', e.color or '') else '#475569'
+        reglas.append(f'.et-{e.pk} {{ --e: {color}; }}')
+    respuesta = HttpResponse('\n'.join(reglas) + '\n', content_type='text/css; charset=utf-8')
+    respuesta['Cache-Control'] = 'private, max-age=60'
+    return respuesta
