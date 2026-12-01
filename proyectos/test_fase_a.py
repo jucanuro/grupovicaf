@@ -190,3 +190,29 @@ class CertificadoVigenteTests(TestCase):
         self.vigente.datos = {}
         self.vigente.save()
         self.assertFalse(_tiene_ajuste_ambiente(self.equipo, D(2026, 6, 1)))
+
+
+class CargaCertificadosPruebaTests(TestCase):
+    """Datos de prueba del libro 5160 para local (solo DEBUG)."""
+
+    def test_se_niega_fuera_de_debug(self):
+        from io import StringIO
+        from django.core.management import CommandError, call_command
+        with self.assertRaises(CommandError):
+            call_command('cargar_certificados_prueba', stdout=StringIO())
+
+    def test_carga_tmg_006_con_los_valores_del_libro(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from django.test import override_settings
+        from .models import CertificadoCalibracion, Equipo
+        # El equipo ya viene cargado por la migración de datos; no se duplica.
+        self.assertTrue(Equipo.objects.filter(codigo='VCF-EQ-TMG-006').exists())
+        with override_settings(DEBUG=True):
+            call_command('cargar_certificados_prueba', stdout=StringIO())
+            call_command('cargar_certificados_prueba', stdout=StringIO())  # idempotente
+        cert = CertificadoCalibracion.objects.get(equipo__codigo='VCF-EQ-TMG-006')
+        from .certificados import ajustes_ambiente, corregir_ambiente
+        a_t, a_hr = ajustes_ambiente(cert.datos)
+        self.assertEqual(corregir_ambiente(a_t, a_hr, Decimal('19.5'), Decimal('75.3')),
+                         (Decimal('19.42'), Decimal('80.40')))
