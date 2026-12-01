@@ -285,3 +285,25 @@ class PantallaCertificadosTests(TestCase):
         self.client.post(self.url(self.prensa), datos)
         cert = CertificadoCalibracion.objects.get(numero='PRC-001-2026')
         self.assertEqual(cert.datos['tabla'], [{'carga_kn': '101', 'u_pct': '0.41'}, {'carga_kn': '200', 'u_pct': '0.23'}])
+
+
+class RenderCertificadosTests(TestCase):
+    """La pantalla de certificados se dibuja para cada tipo de equipo."""
+
+    def setUp(self):
+        from trabajadores.testing import crear_trabajador, rol_con_permisos
+        from .models import Equipo
+        rol = rol_con_permisos('Editor equipos', 'equipos.ver', 'equipos.editar')
+        self.user, _ = crear_trabajador('editor_render', rol, 'Carla Pérez')
+        self.equipos = {e.tipo: e for e in Equipo.objects.filter(
+            tipo__in=[Equipo.TIPO_TERMOHIGROMETRO, Equipo.TIPO_VERNIER, Equipo.TIPO_PRENSA])}
+
+    def test_cada_tipo_muestra_sus_campos(self):
+        from django.urls import reverse
+        self.client.force_login(self.user)
+        for tipo, marca in [('TMG', 'Temperatura'), ('VER', 'Resolución (mm)'), ('PRC', 'Incertidumbre')]:
+            equipo = self.equipos[tipo]
+            r = self.client.get(reverse('proyectos:certificados_equipo', args=[equipo.pk]))
+            self.assertEqual(r.status_code, 200)
+            self.assertContains(r, marca)
+            self.assertContains(r, 'cert-pagina')

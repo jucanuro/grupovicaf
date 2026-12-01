@@ -45,6 +45,17 @@ class CertificadoForm(forms.Form):
         for campo in self.fields.values():
             campo.widget.attrs.setdefault('class', 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white')
 
+    def bloques_termo(self):
+        """Temperatura y humedad, cada una con sus 3 pares (lectura, corrección), para la plantilla."""
+        return [
+            {'etiqueta': nombre, 'pares': [(self[f'{m}_lec{i}'], self[f'{m}_cor{i}']) for i in range(1, 4)]}
+            for m, nombre in (('t', 'Temperatura'), ('h', 'Humedad relativa'))
+        ]
+
+    def filas_prensa(self):
+        """Las 10 filas (carga, incertidumbre) de la tabla de la prensa, para la plantilla."""
+        return [(self[f'carga{i}'], self[f'u{i}']) for i in range(1, FILAS_PRENSA + 1)]
+
     def clean(self):
         datos = super().clean()
         desde, hasta = datos.get('vigente_desde'), datos.get('vigente_hasta')

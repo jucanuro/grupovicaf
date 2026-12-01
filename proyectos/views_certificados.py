@@ -42,4 +42,8 @@ def certificados_equipo(request, equipo_id):
         'vigente': CertificadoCalibracion.vigente_a(equipo, timezone.localdate()),
         'form': form,
         'puede_editar': puede_editar,
+        'tipo': equipo.tipo,
+        'TIPO_TERMO': Equipo.TIPO_TERMOHIGROMETRO,
+        'TIPO_VER': Equipo.TIPO_VERNIER,
+        'TIPO_PRC': Equipo.TIPO_PRENSA,
     })
