@@ -28,30 +28,30 @@
         {% endfor %}
     {% endif %}
 
-    <ul class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
         {% for e in equipos %}
-        <li class="v-tarjeta p-4 {% if not e.activo %}opacity-60{% endif %}" data-equipo="{{ e.codigo }}">
+        <li class="v-tarjeta p-5 {% if not e.activo %}opacity-60{% endif %}" data-equipo="{{ e.codigo }}">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="font-mono font-bold text-slate-900 break-all">{{ e.codigo }}</p>
-                    <p class="text-sm text-slate-700">{{ e.nombre }} <span class="text-slate-400">· {{ e.get_tipo_display }}</span></p>
+                    <p class="text-base text-slate-700">{{ e.nombre }} <span class="text-slate-400">· {{ e.get_tipo_display }}</span></p>
                     {% if e.marca or e.modelo or e.serie %}
-                    <p class="text-xs text-slate-500">{{ e.marca }} {{ e.modelo }}{% if e.serie %} · serie {{ e.serie }}{% endif %}</p>
+                    <p class="text-sm text-slate-500">{{ e.marca }} {{ e.modelo }}{% if e.serie %} · serie {{ e.serie }}{% endif %}</p>
                     {% endif %}
                 </div>
                 {% if not e.activo %}
-                    <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 flex-shrink-0">Inactivo</span>
+                    <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 flex-shrink-0">Inactivo</span>
                 {% elif e.esta_vencido %}
-                    <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-red-100 text-red-700 flex-shrink-0">Vencido</span>
+                    <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-red-100 text-red-700 flex-shrink-0">Vencido</span>
                 {% elif e.vence_pronto %}
-                    <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-amber-100 text-amber-700 flex-shrink-0">Vence pronto</span>
+                    <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 flex-shrink-0">Vence pronto</span>
                 {% elif e.vence_calibracion %}
-                    <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-green-100 text-green-700 flex-shrink-0">Vigente</span>
+                    <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-green-100 text-green-700 flex-shrink-0">Vigente</span>
                 {% else %}
-                    <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-600 flex-shrink-0">Sin datos de calibración</span>
+                    <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 flex-shrink-0">Sin datos de calibración</span>
                 {% endif %}
             </div>
-            <div class="mt-2 flex items-center justify-between text-xs text-slate-600">
+            <div class="mt-3 flex items-center justify-between text-sm text-slate-600">
                 <span>{% if e.vence_calibracion %}Vence {{ e.vence_calibracion|date:"d/m/Y" }}{% if e.certificado %} · cert. {{ e.certificado }}{% endif %}{% else %}Calibración por registrar{% endif %}</span>
                 <span class="flex gap-2"><a href="{% url 'proyectos:certificados_equipo' e.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="file-check"></i> Certificados</a>{% if puede_editar %}<a href="{% url 'proyectos:editar_equipo' e.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="pencil"></i> Editar</a>{% endif %}</span>
             </div>
