@@ -4,7 +4,7 @@ import datetime
 import unittest
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from .calibracion import Ajuste
 from .certificados import SinCertificado, ajustes_ambiente, corregir_ambiente
@@ -218,6 +218,7 @@ class CargaCertificadosPruebaTests(TestCase):
                          (Decimal('19.42'), Decimal('80.40')))
 
 
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
 class PantallaCertificadosTests(TestCase):
     """HU-LIMS-52: cargar certificados desde la pantalla (solo equipos.editar, R16)."""
 
@@ -287,6 +288,7 @@ class PantallaCertificadosTests(TestCase):
         self.assertEqual(cert.datos['tabla'], [{'carga_kn': '101', 'u_pct': '0.41'}, {'carga_kn': '200', 'u_pct': '0.23'}])
 
 
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
 class RenderCertificadosTests(TestCase):
     """La pantalla de certificados se dibuja para cada tipo de equipo."""
 
