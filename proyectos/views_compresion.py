@@ -19,7 +19,7 @@ del cliente. Sin todos los datos, las cinco fotos y una sesión abierta del
 mismo día no se puede terminar.
 """
 import logging
-from datetime import date
+from datetime import date, time
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -38,6 +38,7 @@ from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
 
 from .calculos_compresion import DatosInsuficientes
+from .edad import HorasRequeridas
 from .forms_compresion import AbrirSesionForm, CerrarSesionForm, DatosClienteProbetaForm, DatosProbetaForm, EquipoForm
 from . import trazabilidad
 from .fotos import FotoInvalida, procesar_foto
@@ -253,7 +254,7 @@ def registrar_ensayo_compresion(request, detalle_id):
                 return redirect(url)
             try:
                 ensayo.guardar_resultados()
-            except DatosInsuficientes as exc:
+            except (DatosInsuficientes, HorasRequeridas) as exc:
                 messages.error(request, str(exc))
                 return redirect(url)
             _cerrar_linea(request, detalle, ensayo, sesion=sesion, ejecutor=ejecutor)
@@ -329,6 +330,28 @@ ESTADOS_LINEA = {
     ResultadoEnsayo.ESTADO_TERMINADO: ('Terminado', 'verde'),
     ResultadoEnsayo.ESTADO_APROBADO: ('Aprobado', 'azul'),
 }
+
+
+@login_required
+@require_POST
+@permiso_requerido('ensayos.ver')
+def marcar_incertidumbre(request, solicitud_id):
+    """El cliente pide (o no) la incertidumbre en el informe (DP-LIMS-23 A, propuesto).
+
+    Solo quien ve todos los ensayos. La incertidumbre se calcula y guarda siempre; esto
+    decide si el informe la imprime.
+    """
+    if not ve_todos_los_ensayos(request.user):
+        return HttpResponseForbidden("Solo quien ve todos los ensayos marca la incertidumbre.")
+    solicitud = get_object_or_404(SolicitudEnsayo, pk=solicitud_id)
+    solicitud.pide_incertidumbre = request.POST.get('pide') == '1'
+    solicitud.save(update_fields=['pide_incertidumbre'])
+    messages.success(
+        request,
+        "El informe declarará la incertidumbre." if solicitud.pide_incertidumbre
+        else "El informe no declarará la incertidumbre.",
+    )
+    return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
 
 
 @login_required
@@ -555,6 +578,8 @@ def _cerrar_linea(request, detalle, ensayo, sesion=None, ejecutor=None):
     ensayo.tecnico = ejecutor
     ensayo.registrado_por = propio if propio and propio != ejecutor else None
     ensayo.observacion_revision = ''
+    if ensayo.es_compresion:
+        ensayo.guardar_incertidumbre()  # HU-LIMS-54: siempre se guarda; el informe la imprime si el cliente la pide
     ensayo.save()
     DetalleSolicitudEnsayo.objects.filter(pk=detalle.pk).update(fecha_entrega_real=timezone.localdate())
     solicitud = detalle.solicitud
@@ -585,6 +610,17 @@ def _leer_fecha(request, detalle):
     if minima and fecha < minima:
         return None, f"La fecha de ensayo no puede ser anterior a la recepción ({minima:%d/%m/%Y})."
     return fecha, None
+
+
+def _leer_hora(request):
+    """(hora o None, error o None) de ``hora_ensayo`` (HU-LIMS-50)."""
+    texto_hora = (request.POST.get('hora_ensayo') or '').strip()
+    if not texto_hora:
+        return None, None
+    try:
+        return time.fromisoformat(texto_hora), None
+    except ValueError:
+        return None, "La hora de ensayo no es válida."
 
 
 def _aplicar_datos_cliente(request, detalle, ensayo):
@@ -691,6 +727,9 @@ def _aplicar_datos(request, detalle, ensayo):
     fecha, error = _leer_fecha(request, detalle)
     if error:
         return error
+    hora, error_hora = _leer_hora(request)
+    if error_hora:
+        return error_hora
     etiquetas = {f.name: str(f.verbose_name) for f in ResultadoEnsayo._meta.fields}
     medidas = {}
     for campo in ResultadoEnsayo.CAMPOS_MEDIDOS:
@@ -707,6 +746,7 @@ def _aplicar_datos(request, detalle, ensayo):
 
     antes = trazabilidad.instantanea(ensayo, trazabilidad.CAMPOS_RESULTADO)
     ensayo.fecha_ensayo = fecha
+    ensayo.hora_ensayo = hora
     for campo, valor in medidas.items():
         setattr(ensayo, campo, valor)
     ensayo.tipo_fractura = fractura
@@ -720,7 +760,7 @@ def _aplicar_datos(request, detalle, ensayo):
     ensayo.video_grabado = request.POST.get('video_grabado') == '1'
     ensayo.observaciones = (request.POST.get('observaciones') or '').strip()
     ensayo.save(update_fields=[
-        'fecha_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
+        'fecha_ensayo', 'hora_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
         'tipos_defecto', 'verif_perpendicularidad', 'verif_planitud', 'video_grabado',
         *ResultadoEnsayo.CAMPOS_MEDIDOS,
     ])

@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from .informe_compresion import ANEXOS, FRACTURAS, NOTAS, NOTAS_ITEMS, _negocio, _uri, lineas_resultados
+from .informe_compresion import ANEXOS, FRACTURAS, NOTAS_ITEMS, _negocio, _uri, lineas_resultados, notas_informe
 from .models import FotoEnsayo, Proyecto, ResultadoEnsayo, SesionEnsayo
 
 # --- Bloques de datos ---------------------------------------------------------
@@ -292,6 +292,7 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
             'muestra': d.muestra,
             'ensayo': e,
             'es_compresion': bool(e and e.plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION),
+            'pide_incertidumbre': solicitud.pide_incertidumbre,
             'fotos': fotos,
             'sesion': sesion,
             'equipos': sesion.equipos_usados() if sesion else [],
@@ -346,7 +347,8 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
         'metodos': [{'nombre': n, 'norma': norma, 'cantidad': c} for (n, norma), c in metodos.items()],
         'hay_compresion': any(v['es_compresion'] for v in por_linea.values()),
         'notas_items': NOTAS_ITEMS,
-        'notas': [n.format(direccion=direccion) for n in NOTAS],
+        'notas': notas_informe(direccion, solicitud.pide_incertidumbre),
+        'pide_incertidumbre': solicitud.pide_incertidumbre,
         'anexos': ANEXOS,
         'qr': '',
         'modo': modo,

@@ -2,8 +2,8 @@
 {% for s in datos.equipos %}
 <table>
   <tr><th colspan="4">Sesión del {{ s.sesion.fecha|date:"d/m/Y" }}{% if s.tecnico %} · {{ s.tecnico }}{% endif %}</th></tr>
-  <tr><td><b>Temperatura</b></td><td>{{ s.sesion.temperatura_inicial|floatformat:1 }} °C → {% if s.sesion.temperatura_final is not None %}{{ s.sesion.temperatura_final|floatformat:1 }} °C{% else %}-{% endif %}</td>
-      <td><b>Humedad relativa</b></td><td>{{ s.sesion.humedad_inicial|floatformat:0 }} % → {% if s.sesion.humedad_final is not None %}{{ s.sesion.humedad_final|floatformat:0 }} %{% else %}-{% endif %}</td></tr>
+  <tr><td><b>Temperatura</b></td><td>{{ s.sesion.t_inicial_informe|floatformat:1 }} °C → {% if s.sesion.t_final_informe is not None %}{{ s.sesion.t_final_informe|floatformat:1 }} °C{% else %}-{% endif %}</td>
+      <td><b>Humedad relativa</b></td><td>{{ s.sesion.hr_inicial_informe|floatformat:0 }} % → {% if s.sesion.hr_final_informe is not None %}{{ s.sesion.hr_final_informe|floatformat:0 }} %{% else %}-{% endif %}</td></tr>
   {% for nombre, codigo in s.equipos %}{% if forloop.counter0|divisibleby:2 %}<tr>{% endif %}<td><b>{{ nombre }}</b></td><td>{{ codigo }}</td>{% if not forloop.counter0|divisibleby:2 or forloop.last %}{% if forloop.last and forloop.counter0|divisibleby:2 %}<td></td><td></td>{% endif %}</tr>{% endif %}{% endfor %}
 </table>
 {% if s.comprobacion %}

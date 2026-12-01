@@ -20,10 +20,11 @@ class DatosProbetaForm(forms.ModelForm):
         model = MuestraDetalle
         fields = [
             'codigo_cliente', 'elemento_estructural', 'fc_diseno',
-            'fecha_fabricacion', 'edad_ensayo_dias', 'material', 'tipo_probeta',
+            'fecha_fabricacion', 'hora_moldeo', 'edad_ensayo_dias', 'material', 'tipo_probeta',
         ]
         widgets = {
             'fecha_fabricacion': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'hora_moldeo': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
             'fc_diseno': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'inputmode': 'decimal'}),
             'edad_ensayo_dias': forms.NumberInput(attrs={'min': '0', 'inputmode': 'numeric'}),
         }
@@ -45,7 +46,7 @@ class DatosProbetaForm(forms.ModelForm):
 class DatosClienteProbetaForm(DatosProbetaForm):
     """Lo que el técnico copia de la solicitud al empezar: los datos que da el cliente."""
     class Meta(DatosProbetaForm.Meta):
-        fields = ['codigo_cliente', 'elemento_estructural', 'fc_diseno', 'fecha_fabricacion', 'edad_ensayo_dias']
+        fields = ['codigo_cliente', 'elemento_estructural', 'fc_diseno', 'fecha_fabricacion', 'hora_moldeo', 'edad_ensayo_dias']
 
 
 class EquipoForm(forms.ModelForm):
@@ -71,6 +72,20 @@ class EquipoForm(forms.ModelForm):
         if cal and vence and vence < cal:
             self.add_error('vence_calibracion', "El vencimiento no puede ser anterior a la calibración.")
         return datos
+
+
+def _tiene_ajuste_ambiente(equipo, fecha):
+    """¿El termohigrómetro tiene certificado vigente con puntos válidos de T y HR? (REQ-LIMS-R10)"""
+    from .certificados import SinCertificado, ajustes_ambiente
+    from .models import CertificadoCalibracion
+    cert = CertificadoCalibracion.vigente_a(equipo, fecha)
+    if cert is None:
+        return False
+    try:
+        ajustes_ambiente(cert.datos)
+    except SinCertificado:
+        return False
+    return True
 
 
 class AbrirSesionForm(forms.ModelForm):
@@ -132,6 +147,11 @@ class AbrirSesionForm(forms.ModelForm):
                 equipo = datos.get(campo)
                 if equipo and equipo.vencido(fecha):
                     self.add_error(campo, f"{equipo.codigo} tiene la calibración vencida para esa fecha.")
+            termo = datos.get('termohigrometro')
+            if termo and not self.errors and not _tiene_ajuste_ambiente(termo, fecha):
+                # REQ-LIMS-R10: sin puntos de calibración no se abre la sesión.
+                self.add_error('termohigrometro', f"{termo.codigo} no tiene certificado vigente con puntos "
+                                                  f"de T y HR para el {fecha:%d/%m/%Y}.")
         return datos
 
     def save(self, commit=True):
@@ -139,6 +159,7 @@ class AbrirSesionForm(forms.ModelForm):
         sesion.comprobacion = {
             clave: self.cleaned_data['comp_' + clave] for clave, _, _, _ in SesionEnsayo.COMPROBACION
         }
+        sesion.corregir_ambiente()  # REQ-LIMS-R08: lectura cruda y corregida
         if commit:
             sesion.save()
         return sesion
@@ -156,6 +177,7 @@ class CerrarSesionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _estilar(self)
+
         for campo in self.fields.values():
             campo.required = True
 
@@ -163,6 +185,18 @@ class CerrarSesionForm(forms.ModelForm):
         datos = super().clean()
         _validar_ambiente(self, datos, 'temperatura_final', 'humedad_final')
         return datos
+
+    def save(self, commit=True):
+        from .certificados import SinCertificado
+        sesion = super().save(commit=False)
+        try:
+            sesion.corregir_ambiente()
+        except SinCertificado:
+            # Sesiones abiertas antes del certificado: quedan sin T/HR corregidas.
+            pass
+        if commit:
+            sesion.save()
+        return sesion
 
 
 def _validar_ambiente(form, datos, campo_t, campo_hr):

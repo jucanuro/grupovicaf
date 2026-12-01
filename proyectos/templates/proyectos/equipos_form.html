@@ -2,34 +2,43 @@
 {% load static %}
 {% block title %}{% if equipo %}{{ equipo.codigo }}{% else %}Nuevo equipo{% endif %} | VICAF LIMS{% endblock %}
 
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}">
+<style>
+  /* Formulario en una sola pantalla, sin scroll. */
+  .eqf-pagina { height: calc(100dvh - 6.5rem); min-height: 380px; display: flex; flex-direction: column; gap: .75rem; overflow: hidden; }
+  .eqf-form { background: #fff; border: 1px solid var(--v-borde, #e2e8f0); border-radius: 1rem; padding: 1rem;
+              display: flex; flex-direction: column; gap: .9rem; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .eqf-grid { display: grid; gap: .75rem .9rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .eqf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eqf-pagina { overflow-y: auto; } }
+  .eqf-grid label > span:first-child { display: block; font-size: .7rem; font-weight: 600; color: #475569; }
+  .eqf-grid input:not([type=checkbox]), .eqf-grid select { margin-top: .2rem; width: 100%; font-size: .85rem; padding: .4rem .6rem; border-radius: .6rem; }
+  .eqf-pie { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .eqf-activo { display: flex; align-items: center; gap: .5rem; font-size: .8rem; font-weight: 600; color: #334155; }
+</style>{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 py-5 space-y-4">
-    <a href="{% url 'proyectos:lista_equipos' %}" class="v-volver">
+<div class="eqf-pagina max-w-4xl mx-auto w-full px-4 py-3">
+    <a href="{% url 'proyectos:lista_equipos' %}" class="v-volver text-sm">
         <i data-lucide="arrow-left"></i> Equipos
     </a>
-    <div class="v-cabecera"><div class="v-cabecera__icono"><i data-lucide="gauge"></i></div><div><h1>{% if equipo %}Editar {{ equipo.codigo }}{% else %}Nuevo equipo{% endif %}</h1><p>Código, calibración y certificado del equipo.</p></div></div>
+    <div class="v-cabecera"><div class="v-cabecera__icono"><i data-lucide="gauge"></i></div><div><h1 class="text-base">{% if equipo %}Editar {{ equipo.codigo }}{% else %}Nuevo equipo{% endif %}</h1><p class="text-xs">Código, calibración y certificado del equipo.</p></div></div>
 
-    <form method="post" class="v-tarjeta p-4 space-y-3">
+    <form method="post" class="eqf-form">
         {% csrf_token %}
         {{ form.non_field_errors }}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {% for campo in form %}
-            {% if campo.name == 'activo' %}
-            <label class="flex items-center gap-2 sm:col-span-2 pt-1">
-                {{ campo }} <span class="text-sm font-semibold text-slate-700">Activo (se puede elegir en las sesiones)</span>
-            </label>
-            {% else %}
-            <label class="v-campo block">
-                <span class="v-etiqueta">{{ campo.label }}</span>
+        <div class="eqf-grid">
+            {% for campo in form %}{% if campo.name != 'activo' %}
+            <label>
+                <span>{{ campo.label }}</span>
                 {{ campo }}
                 {% for e in campo.errors %}<span class="block text-xs text-red-600">{{ e }}</span>{% endfor %}
             </label>
-            {% endif %}
-            {% endfor %}
+            {% endif %}{% endfor %}
         </div>
-        <div class="flex justify-end pt-1"><button type="submit" class="v-btn v-btn--primario w-full sm:w-auto"><i data-lucide="save"></i> Guardar</button></div>
+        <div class="eqf-pie">
+            <label class="eqf-activo">{{ form.activo }} <span>Activo (se puede elegir en las sesiones)</span></label>
+            <button type="submit" class="v-btn v-btn--primario v-btn--sm"><i data-lucide="save"></i> Guardar</button>
+        </div>
     </form>
 </div>
 {% endblock %}

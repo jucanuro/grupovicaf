@@ -13,6 +13,14 @@
             <h1 id="rs-titulo">Resultados · {{ solicitud.codigo_solicitud }}</h1>
             <p>{% if ve_todos %}{{ solicitud.cotizacion.cliente.razon_social }} · {% endif %}Cotización {{ solicitud.cotizacion.numero_oferta|default:"—" }}</p>
         </div>
+        {% if ve_todos %}
+        <form method="post" action="{% url 'proyectos:marcar_incertidumbre' solicitud.pk %}" class="flex items-center gap-2 text-xs text-slate-600" data-incertidumbre>
+            {% csrf_token %}
+            <input type="hidden" name="pide" value="{% if solicitud.pide_incertidumbre %}0{% else %}1{% endif %}">
+            <span>Incertidumbre en el informe: <b>{% if solicitud.pide_incertidumbre %}sí{% else %}no{% endif %}</b></span>
+            <button type="submit" class="v-btn v-btn--secundario v-btn--sm">{% if solicitud.pide_incertidumbre %}Quitar{% else %}El cliente la pide{% endif %}</button>
+        </form>
+        {% endif %}
         <a href="{% url 'proyectos:lista_solicitudes' %}" class="rs-cerrar" aria-label="Cerrar y volver a las solicitudes" title="Cerrar (Esc)" data-cerrar>
             <i data-lucide="x" class="w-5 h-5"></i>
         </a>

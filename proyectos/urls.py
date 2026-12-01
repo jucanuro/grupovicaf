@@ -1,6 +1,7 @@
 # proyectos/urls.py
 from django.urls import path, re_path
 from . import views
+from . import views_certificados, views_repetibilidad
 from . import views_compresion
 from . import views_informe_compresion
 from . import views_informe_editor
@@ -33,6 +34,7 @@ urlpatterns = [
     path('resultados/', views_compresion.mis_ensayos_compresion, name='mis_ensayos_compresion'),
     path('resultados/solicitud/<int:solicitud_id>/', views_compresion.resultados_solicitud, name='resultados_solicitud'),
     path('resultados/solicitud/<int:solicitud_id>/medidas/', views_compresion.medidas_solicitud, name='medidas_solicitud'),
+    path('resultados/solicitud/<int:solicitud_id>/incertidumbre/', views_compresion.marcar_incertidumbre, name='marcar_incertidumbre'),
     path('resultados/<int:detalle_id>/', views_compresion.registrar_ensayo_compresion, name='registrar_compresion'),
     path('resultados/<int:detalle_id>/foto/<str:tipo>/', views_compresion.subir_foto_compresion, name='subir_foto_compresion'),
     path('resultados/foto/<int:foto_id>/', views_compresion.foto_compresion, name='foto_compresion'),
@@ -45,6 +47,8 @@ urlpatterns = [
     path('equipos/', views_compresion.lista_equipos, name='lista_equipos'),
     path('equipos/nuevo/', views_compresion.editar_equipo, name='crear_equipo'),
     path('equipos/<int:equipo_id>/', views_compresion.editar_equipo, name='editar_equipo'),
+    path('equipos/repetibilidad/', views_repetibilidad.repetibilidad, name='repetibilidad'),
+    path('equipos/<int:equipo_id>/certificados/', views_certificados.certificados_equipo, name='certificados_equipo'),
     path('resultados/revision/', views_informe_compresion.revision_compresion_lista, name='revision_compresion_lista'),
     path('resultados/revision/<int:solicitud_id>/', views_informe_compresion.revision_compresion, name='revision_compresion'),
     path('resultados/informe/<int:informe_id>/pdf/', views_informe_compresion.pdf_informe_compresion, name='pdf_informe_compresion'),
