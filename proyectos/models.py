@@ -190,6 +190,8 @@ class MuestraDetalle(models.Model):
     )
     fecha_fabricacion = models.DateField(null=True, blank=True, verbose_name="Fecha de fabricación / extracción")
     edad_ensayo_dias = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Edad de ensayo solicitada (días)")
+    # HU-LIMS-50: hora de inicio del moldeo; obligatoria si la edad es menor a 3 días.
+    hora_moldeo = models.TimeField(null=True, blank=True, verbose_name="Hora de inicio del moldeo")
     material = models.CharField(max_length=60, blank=True, default='', verbose_name="Material")
     tipo_probeta = models.CharField(max_length=60, blank=True, default='', verbose_name="Tipo de muestra (informe)")
 
@@ -622,6 +624,44 @@ class Equipo(models.Model):
         )
 
 
+class CertificadoCalibracion(models.Model):
+    """Certificado de un equipo con su vigencia (HU-LIMS-52, REQ-LIMS-R11 a R16).
+
+    `datos` (JSON) depende del tipo del equipo:
+      TMG: {"temperatura": [{"lectura", "correccion"} x3], "humedad": [...]}
+      PRC: {"tabla": [{"carga_kn", "u_pct"}], "resolucion_kn"}
+      VER: {"x", "a", "y", "b", "c", "d", "k", "resolucion_mm"}
+    Los certificados anteriores se conservan: cada ensayo usa el vigente en su fecha.
+    """
+    equipo = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='certificados')
+    numero = models.CharField(max_length=80, verbose_name="N.º de certificado")
+    fecha_emision = models.DateField(verbose_name="Fecha de emisión")
+    vigente_desde = models.DateField(verbose_name="Vigente desde")
+    vigente_hasta = models.DateField(null=True, blank=True, verbose_name="Vigente hasta")
+    datos = models.JSONField(default=dict, blank=True)
+    registrado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Certificado de calibración"
+        verbose_name_plural = "Certificados de calibración"
+        ordering = ['-vigente_desde', '-pk']
+
+    def __str__(self):
+        return f"{self.equipo.codigo} · {self.numero} ({self.vigente_desde:%d/%m/%Y})"
+
+    @classmethod
+    def vigente_a(cls, equipo, fecha):
+        """El certificado que rige en `fecha` (REQ-LIMS-R14)."""
+        return cls.objects.filter(
+            equipo=equipo, vigente_desde__lte=fecha,
+        ).filter(
+            models.Q(vigente_hasta__isnull=True) | models.Q(vigente_hasta__gte=fecha),
+        ).first()
+
+
 class SesionEnsayo(models.Model):
     """Una tanda de ensayos del técnico: condiciones ambientales inicial y
     final y los equipos usados, comunes a todas sus probetas (como en el
@@ -663,6 +703,16 @@ class SesionEnsayo(models.Model):
     humedad_inicial = models.DecimalField(max_digits=5, decimal_places=2, verbose_name="Humedad relativa inicial (%)")
     temperatura_final = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="Temperatura final (°C)")
     humedad_final = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="Humedad relativa final (%)")
+    # HU-LIMS-51: lectura cruda arriba y corregida (Y = A·X + B) con el certificado
+    # vigente a la fecha de la sesión (REQ-LIMS-R08).
+    certificado_ambiente = models.ForeignKey(
+        'CertificadoCalibracion', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+        verbose_name="Certificado del termohigrómetro",
+    )
+    temperatura_inicial_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    humedad_inicial_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    temperatura_final_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    humedad_final_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     prensa = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
     balanza = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
     vernier = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
@@ -692,6 +742,46 @@ class SesionEnsayo(models.Model):
     @property
     def abierta(self):
         return self.cerrada_en is None
+
+    # Valores que sale en el informe (FOR-039, REQ-LIMS-R09): corregidos si existen;
+    # las sesiones anteriores al certificado muestran la lectura cruda.
+    @property
+    def t_inicial_informe(self):
+        return self.temperatura_inicial_corregida if self.temperatura_inicial_corregida is not None else self.temperatura_inicial
+
+    @property
+    def hr_inicial_informe(self):
+        return self.humedad_inicial_corregida if self.humedad_inicial_corregida is not None else self.humedad_inicial
+
+    @property
+    def t_final_informe(self):
+        return self.temperatura_final_corregida if self.temperatura_final_corregida is not None else self.temperatura_final
+
+    @property
+    def hr_final_informe(self):
+        return self.humedad_final_corregida if self.humedad_final_corregida is not None else self.humedad_final
+
+    def corregir_ambiente(self):
+        """Guarda T y HR corregidas con el certificado vigente a la fecha de la sesión.
+
+        Lanza SinCertificado si el termohigrómetro no tiene puntos vigentes (REQ-LIMS-R10).
+        """
+        from .certificados import SinCertificado, ajustes_ambiente, corregir_ambiente
+
+        cert = CertificadoCalibracion.vigente_a(self.termohigrometro, self.fecha)
+        if cert is None:
+            raise SinCertificado(
+                f"{self.termohigrometro.codigo} no tiene certificado vigente el {self.fecha:%d/%m/%Y}."
+            )
+        ajuste_t, ajuste_hr = ajustes_ambiente(cert.datos)
+        self.certificado_ambiente = cert
+        self.temperatura_inicial_corregida, self.humedad_inicial_corregida = corregir_ambiente(
+            ajuste_t, ajuste_hr, self.temperatura_inicial, self.humedad_inicial,
+        )
+        if self.temperatura_final is not None and self.humedad_final is not None:
+            self.temperatura_final_corregida, self.humedad_final_corregida = corregir_ambiente(
+                ajuste_t, ajuste_hr, self.temperatura_final, self.humedad_final,
+            )
 
     def equipos_usados(self):
         """[(etiqueta, código)] en el orden del formato; omite lo que la sesión no tiene."""
@@ -803,7 +893,11 @@ class ResultadoEnsayo(models.Model):
     video_grabado = models.BooleanField(default=False, verbose_name="Se grabó video del ensayo")
 
     # Resultados calculados (proyectos.calculos_compresion), guardados al terminar.
+    # HU-LIMS-50: hora del ensayo (con la fecha de ensayo define la edad) y edad en
+    # horas cuando es menor a 3 días (REQ-LIMS-R03 a R05).
+    hora_ensayo = models.TimeField(null=True, blank=True, verbose_name="Hora de ensayo")
     edad_dias = models.PositiveSmallIntegerField(null=True, blank=True)
+    edad_horas = models.PositiveSmallIntegerField(null=True, blank=True)
     diametro_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     longitud_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     area = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -902,10 +996,11 @@ class ResultadoEnsayo(models.Model):
     def guardar_resultados(self):
         r = self.calcular()
         muestra = self.detalle.muestra
-        self.edad_dias = (
-            (self.fecha_ensayo - muestra.fecha_fabricacion).days
-            if self.fecha_ensayo and muestra.fecha_fabricacion else None
-        )
+        # Lanza HorasRequeridas si la edad es menor a 3 días y falta una hora (REQ-LIMS-R02).
+        from .edad import calcular_edad
+        edad = calcular_edad(muestra.fecha_fabricacion, muestra.hora_moldeo, self.fecha_ensayo, self.hora_ensayo)
+        self.edad_dias = edad.dias if edad else None
+        self.edad_horas = edad.horas if edad else None
         self.diametro_prom = r.diametro_prom
         self.longitud_prom = r.longitud_prom
         self.area = r.area

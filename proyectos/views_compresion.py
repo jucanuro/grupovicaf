@@ -19,7 +19,7 @@ del cliente. Sin todos los datos, las cinco fotos y una sesión abierta del
 mismo día no se puede terminar.
 """
 import logging
-from datetime import date
+from datetime import date, time
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -38,6 +38,7 @@ from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
 
 from .calculos_compresion import DatosInsuficientes
+from .edad import HorasRequeridas
 from .forms_compresion import AbrirSesionForm, CerrarSesionForm, DatosClienteProbetaForm, DatosProbetaForm, EquipoForm
 from . import trazabilidad
 from .fotos import FotoInvalida, procesar_foto
@@ -253,7 +254,7 @@ def registrar_ensayo_compresion(request, detalle_id):
                 return redirect(url)
             try:
                 ensayo.guardar_resultados()
-            except DatosInsuficientes as exc:
+            except (DatosInsuficientes, HorasRequeridas) as exc:
                 messages.error(request, str(exc))
                 return redirect(url)
             _cerrar_linea(request, detalle, ensayo, sesion=sesion, ejecutor=ejecutor)
@@ -587,6 +588,17 @@ def _leer_fecha(request, detalle):
     return fecha, None
 
 
+def _leer_hora(request):
+    """(hora o None, error o None) de ``hora_ensayo`` (HU-LIMS-50)."""
+    texto_hora = (request.POST.get('hora_ensayo') or '').strip()
+    if not texto_hora:
+        return None, None
+    try:
+        return time.fromisoformat(texto_hora), None
+    except ValueError:
+        return None, "La hora de ensayo no es válida."
+
+
 def _aplicar_datos_cliente(request, detalle, ensayo):
     """Datos que da el cliente (f'c, moldeo, edad, su código): el técnico los copia al empezar."""
     muestra = detalle.muestra
@@ -691,6 +703,9 @@ def _aplicar_datos(request, detalle, ensayo):
     fecha, error = _leer_fecha(request, detalle)
     if error:
         return error
+    hora, error_hora = _leer_hora(request)
+    if error_hora:
+        return error_hora
     etiquetas = {f.name: str(f.verbose_name) for f in ResultadoEnsayo._meta.fields}
     medidas = {}
     for campo in ResultadoEnsayo.CAMPOS_MEDIDOS:
@@ -707,6 +722,7 @@ def _aplicar_datos(request, detalle, ensayo):
 
     antes = trazabilidad.instantanea(ensayo, trazabilidad.CAMPOS_RESULTADO)
     ensayo.fecha_ensayo = fecha
+    ensayo.hora_ensayo = hora
     for campo, valor in medidas.items():
         setattr(ensayo, campo, valor)
     ensayo.tipo_fractura = fractura
@@ -720,7 +736,7 @@ def _aplicar_datos(request, detalle, ensayo):
     ensayo.video_grabado = request.POST.get('video_grabado') == '1'
     ensayo.observaciones = (request.POST.get('observaciones') or '').strip()
     ensayo.save(update_fields=[
-        'fecha_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
+        'fecha_ensayo', 'hora_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
         'tipos_defecto', 'verif_perpendicularidad', 'verif_planitud', 'video_grabado',
         *ResultadoEnsayo.CAMPOS_MEDIDOS,
     ])

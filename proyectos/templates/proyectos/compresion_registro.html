@@ -177,6 +177,13 @@
                        {% if solo_lectura %}disabled{% endif %}
                        class="w-full">
             </label>
+            <label class="v-campo block">
+                <span class="v-etiqueta">Hora de ensayo (obligatoria si la edad es menor a 3 días)</span>
+                <input type="time" name="hora_ensayo" id="hora_ensayo"
+                       value="{% if ensayo.hora_ensayo %}{{ ensayo.hora_ensayo|time:'H:i' }}{% endif %}"
+                       {% if solo_lectura %}disabled{% endif %}
+                       class="w-full">
+            </label>
             <div class="grid grid-cols-2 gap-3">
                 {% for m in medidas %}{% if m.campo != 'carga_kn' %}
                 <label class="v-campo block">

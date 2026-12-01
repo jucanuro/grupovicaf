@@ -2,7 +2,7 @@
 
 | Dueño | Versión | Fecha | Estado |
 |---|---|---|---|
-| DLF (Claude) | v0.1 borrador | 2026-12-01 | Pendiente de aprobación del Gerente (G2). Origen: `proc/VCF-LIMS_HU_CU_rotura-probetas_v2.md` (v2.1) |
+| DLF (Claude) | v0.2 borrador (Fase A implementada en rama, sin aprobar) | 2026-12-01 | Pendiente de aprobación del Gerente (G2). Origen: `proc/VCF-LIMS_HU_CU_rotura-probetas_v2.md` (v2.1) |
 
 > Alcance de esta fase: HU-LIMS-50 (edad en horas), HU-LIMS-51 (corrección T/HR), HU-LIMS-52 (certificados de equipos).
 > Fuera: incertidumbre (HU-54), anexo FOR-152 (HU-54), textos condicionales (HU-57) y controles de norma (HU-58). Esperan DP-28, DP-30, DP-23 y DP-31.
@@ -38,6 +38,6 @@
 ## Trazabilidad
 | Requisito | HU | Decisión | Prueba |
 |---|---|---|---|
-| R01-R05 | HU-50 | DP-27 A | `test_edad_horas` |
-| R06-R10 | HU-51 | DP-21 A | `test_calibracion_tmg006` |
-| R11-R16 | HU-52 | — | `test_certificados` |
+| R01-R05 | HU-50 | DP-27 A | `proyectos/test_fase_a.py` · `EdadTests` (implementado: edad.py, hora_moldeo, hora_ensayo, edad_horas). R01 en el formulario de datos de la probeta. |
+| R06-R10 | HU-51 | DP-21 A | `proyectos/test_fase_a.py` · `CorreccionAmbienteTests`, `CertificadoVigenteTests` (implementado: certificados.py, SesionEnsayo.corregir_ambiente, bloqueo R10 al abrir sesión, FOR-039 con corregidos). R06 (guardar puntos) depende de la interfaz de certificados. |
+| R11-R16 | HU-52 | — | Modelo `CertificadoCalibracion` y `vigente_a` implementados. Falta la interfaz para cargar certificados de prensa y vernier (R11, R12, R13, R16), pendiente. |

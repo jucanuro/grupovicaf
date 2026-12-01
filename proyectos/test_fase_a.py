@@ -1,0 +1,192 @@
+"""Fase A: edad en horas (HU-LIMS-50), corrección T/HR (HU-LIMS-51) y
+certificados vigentes (HU-LIMS-52). Casos del libro VCF-INF-2026-5160."""
+import datetime
+import unittest
+from decimal import Decimal
+
+from django.test import TestCase
+
+from .calibracion import Ajuste
+from .certificados import SinCertificado, ajustes_ambiente, corregir_ambiente
+from .edad import Edad, HorasRequeridas, calcular_edad, exige_hora_moldeo
+
+D = datetime.date
+H = datetime.time
+
+
+# Coeficientes de TMG-006 (libro 5160): A_T 1,02037; B_T −0,47531; A_HR 1,24804; B_HR −13,57386.
+# Los puntos se eligen de modo que la regresión dé exactamente esos coeficientes.
+DATOS_TMG_006 = {
+    'temperatura': [
+        {'lectura': '10', 'correccion': '-0.27161'},
+        {'lectura': '20', 'correccion': '-0.06791'},
+        {'lectura': '30', 'correccion': '0.13579'},
+    ],
+    'humedad': [
+        {'lectura': '50', 'correccion': '-1.17186'},
+        {'lectura': '70', 'correccion': '3.78894'},
+        {'lectura': '90', 'correccion': '8.74974'},
+    ],
+}
+
+
+
+def certificar_termohigrometros(desde=D(2000, 1, 1)):
+    """Certificado vigente de prueba para los termohigrómetros de la base (REQ-LIMS-R10)."""
+    from .models import CertificadoCalibracion, Equipo
+    for equipo in Equipo.objects.filter(tipo=Equipo.TIPO_TERMOHIGROMETRO):
+        CertificadoCalibracion.objects.create(
+            equipo=equipo, numero='PRUEBA', fecha_emision=desde, vigente_desde=desde,
+            datos=DATOS_TMG_006,
+        )
+
+
+class EdadTests(unittest.TestCase):
+    # REQ-LIMS-R03: edad = fecha-hora de ensayo − fecha-hora de moldeo.
+    def test_tres_dias_exactos_se_informan_en_dias(self):
+        edad = calcular_edad(D(2026, 11, 28), H(10, 0), D(2026, 12, 1), H(10, 0))
+        self.assertEqual(edad, Edad(dias=3, horas=None))
+        self.assertEqual(edad.texto, "3 d")
+
+    # REQ-LIMS-R05: menos de 3 días, horas enteras (71,5 h → 71).
+    def test_menos_de_tres_dias_en_horas_enteras(self):
+        edad = calcular_edad(D(2026, 11, 28), H(10, 0), D(2026, 12, 1), H(9, 30))
+        self.assertEqual(edad, Edad(dias=None, horas=71))
+        self.assertEqual(edad.texto, "71 h")
+
+    def test_horas_enteras_redondean_hacia_abajo(self):
+        edad = calcular_edad(D(2026, 11, 30), H(8, 0), D(2026, 12, 1), H(14, 20))
+        self.assertEqual(edad.horas, 30)
+        self.assertIsNone(edad.dias)
+
+    # REQ-LIMS-R02: menos de 3 días sin hora de moldeo o de ensayo no se termina.
+    def test_menos_de_tres_dias_sin_hora_se_rechaza(self):
+        with self.assertRaises(HorasRequeridas):
+            calcular_edad(D(2026, 11, 30), None, D(2026, 12, 1), H(9, 0))
+        with self.assertRaises(HorasRequeridas):
+            calcular_edad(D(2026, 11, 30), H(8, 0), D(2026, 12, 1), None)
+
+    def test_tres_dias_o_mas_sin_hora_se_acepta_en_dias(self):
+        edad = calcular_edad(D(2026, 11, 20), None, D(2026, 12, 1), None)
+        self.assertEqual(edad, Edad(dias=11, horas=None))
+
+    def test_sin_fechas_no_hay_edad(self):
+        self.assertIsNone(calcular_edad(None, None, D(2026, 12, 1), H(9, 0)))
+
+    def test_ensayo_anterior_al_moldeo_es_error(self):
+        with self.assertRaises(ValueError):
+            calcular_edad(D(2026, 12, 2), H(8, 0), D(2026, 12, 1), H(9, 0))
+
+    # REQ-LIMS-R02: la edad solicitada menor a 3 días exige hora de moldeo.
+    def test_exige_hora_moldeo_bajo_tres_dias(self):
+        self.assertTrue(exige_hora_moldeo(0))
+        self.assertTrue(exige_hora_moldeo(2))
+        self.assertFalse(exige_hora_moldeo(3))
+        self.assertFalse(exige_hora_moldeo(None))
+
+
+class CorreccionAmbienteTests(unittest.TestCase):
+    def test_ajuste_coincide_con_el_libro(self):
+        a_t, a_hr = ajustes_ambiente(DATOS_TMG_006)
+        self.assertEqual(a_t.a, Decimal('1.02037'))
+        self.assertEqual(a_t.b, Decimal('-0.47531'))
+        self.assertEqual(a_hr.a, Decimal('1.24804'))
+        self.assertEqual(a_hr.b, Decimal('-13.57386'))
+
+    # REQ-LIMS-R08: T 19,5 → 19,42; HR 75,3 → 80,40.
+    def test_caso_de_referencia_del_libro(self):
+        a_t, a_hr = ajustes_ambiente(DATOS_TMG_006)
+        t, hr = corregir_ambiente(a_t, a_hr, Decimal('19.5'), Decimal('75.3'))
+        self.assertEqual(t, Decimal('19.42'))
+        self.assertEqual(hr, Decimal('80.40'))
+
+    def test_sin_puntos_es_sin_certificado(self):
+        # REQ-LIMS-R10: sin puntos no se puede usar el termohigrómetro.
+        with self.assertRaises(SinCertificado):
+            ajustes_ambiente({'temperatura': [], 'humedad': []})
+        with self.assertRaises(SinCertificado):
+            ajustes_ambiente({})
+
+    def test_puntos_con_una_sola_lectura_es_sin_certificado(self):
+        datos = {'temperatura': [{'lectura': '20', 'correccion': '0'}] * 3,
+                 'humedad': DATOS_TMG_006['humedad']}
+        with self.assertRaises(SinCertificado):
+            ajustes_ambiente(datos)
+
+    def test_ajuste_identidad_no_cambia_el_valor(self):
+        identidad = Ajuste(a=Decimal('1'), b=Decimal('0'))
+        self.assertEqual(corregir_ambiente(identidad, identidad, Decimal('22.5'), Decimal('51')),
+                         (Decimal('22.50'), Decimal('51.00')))
+
+
+class CertificadoVigenteTests(TestCase):
+    """REQ-LIMS-R14: cada ensayo usa el certificado vigente en su fecha."""
+
+    def setUp(self):
+        from .models import CertificadoCalibracion, Equipo
+        self.equipo = Equipo.objects.create(
+            codigo='TMG-006', nombre='Termohigrómetro', tipo=Equipo.TIPO_TERMOHIGROMETRO,
+        )
+        self.antiguo = CertificadoCalibracion.objects.create(
+            equipo=self.equipo, numero='C-2025', fecha_emision=D(2025, 1, 10),
+            vigente_desde=D(2025, 1, 10), vigente_hasta=D(2026, 1, 9),
+            datos=DATOS_TMG_006,
+        )
+        self.vigente = CertificadoCalibracion.objects.create(
+            equipo=self.equipo, numero='C-2026', fecha_emision=D(2026, 1, 10),
+            vigente_desde=D(2026, 1, 10), vigente_hasta=None,
+            datos=DATOS_TMG_006,
+        )
+
+    def test_usa_el_certificado_de_la_fecha(self):
+        from .models import CertificadoCalibracion
+        self.assertEqual(CertificadoCalibracion.vigente_a(self.equipo, D(2025, 6, 1)), self.antiguo)
+        self.assertEqual(CertificadoCalibracion.vigente_a(self.equipo, D(2026, 6, 1)), self.vigente)
+
+    def test_sin_certificado_en_la_fecha(self):
+        from .models import CertificadoCalibracion
+        self.assertIsNone(CertificadoCalibracion.vigente_a(self.equipo, D(2024, 6, 1)))
+
+    def test_sesion_corrige_con_el_certificado_de_su_fecha(self):
+        from .models import SesionEnsayo
+        sesion = SesionEnsayo(
+            fecha=D(2025, 6, 1), termohigrometro=self.equipo,
+            temperatura_inicial=Decimal('19.5'), humedad_inicial=Decimal('75.3'),
+            temperatura_final=Decimal('20.0'), humedad_final=Decimal('70.0'),
+        )
+        sesion.corregir_ambiente()
+        self.assertEqual(sesion.certificado_ambiente, self.antiguo)
+        self.assertEqual(sesion.temperatura_inicial_corregida, Decimal('19.42'))
+        self.assertEqual(sesion.humedad_inicial_corregida, Decimal('80.40'))
+        self.assertIsNotNone(sesion.temperatura_final_corregida)
+
+    def test_informe_imprime_los_valores_corregidos(self):
+        # REQ-LIMS-R09: el FOR-039 usa la corregida; una sesión sin corregir muestra la cruda.
+        from .models import SesionEnsayo
+        sesion = SesionEnsayo(
+            fecha=D(2025, 6, 1), termohigrometro=self.equipo,
+            temperatura_inicial=Decimal('19.5'), humedad_inicial=Decimal('75.3'),
+        )
+        self.assertEqual(sesion.t_inicial_informe, Decimal('19.5'))
+        sesion.corregir_ambiente()
+        self.assertEqual(sesion.t_inicial_informe, Decimal('19.42'))
+        self.assertEqual(sesion.hr_inicial_informe, Decimal('80.40'))
+        self.assertIsNone(sesion.t_final_informe)
+
+    def test_sesion_sin_certificado_no_se_corrige(self):
+        from .models import SesionEnsayo
+        sesion = SesionEnsayo(
+            fecha=D(2024, 6, 1), termohigrometro=self.equipo,
+            temperatura_inicial=Decimal('19.5'), humedad_inicial=Decimal('75.3'),
+        )
+        with self.assertRaises(SinCertificado):
+            sesion.corregir_ambiente()
+        self.assertIsNone(sesion.temperatura_inicial_corregida)
+
+    def test_formulario_rechaza_termohigrometro_sin_puntos(self):
+        # REQ-LIMS-R10 en el formulario de apertura de sesión.
+        from .forms_compresion import _tiene_ajuste_ambiente
+        self.assertTrue(_tiene_ajuste_ambiente(self.equipo, D(2026, 6, 1)))
+        self.vigente.datos = {}
+        self.vigente.save()
+        self.assertFalse(_tiene_ajuste_ambiente(self.equipo, D(2026, 6, 1)))

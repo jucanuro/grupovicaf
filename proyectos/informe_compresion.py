@@ -254,8 +254,8 @@ def exportar_excel(ensayos):
             _num(e.masa_g), _num(e.d1), _num(e.d2), _num(e.l1), _num(e.l2), _num(e.l3), _num(e.carga_kn),
             _num(e.diametro_prom), _num(e.longitud_prom), _num(e.area), _num(e.relacion_ld), _num(e.factor),
             _num(e.resistencia_mpa), _num(e.resistencia_kgcm2), e.porcentaje, e.densidad, e.tipo_fractura,
-            _num(s.temperatura_inicial) if s else None, _num(s.humedad_inicial) if s else None,
-            _num(s.temperatura_final) if s else None, _num(s.humedad_final) if s else None,
+            _num(s.t_inicial_informe) if s else None, _num(s.hr_inicial_informe) if s else None,
+            _num(s.t_final_informe) if s else None, _num(s.hr_final_informe) if s else None,
             *equipos, *verificaciones,
             e.tecnico.nombre_completo if e.tecnico else '', e.get_estado_display(),
         ])
