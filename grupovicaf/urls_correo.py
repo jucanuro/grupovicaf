@@ -53,6 +53,7 @@ urlpatterns = [
     path('h/<int:pk>/requerimiento/', sg.requerimiento_nuevo, name='requerimiento_nuevo'),
     path('requerimientos/<int:req_id>/', sg.requerimiento_editar, name='requerimiento_editar'),
     path('vencimientos/', sg.vencimientos, name='vencimientos'),
+    path('etiquetas.css', sg.etiquetas_css, name='etiquetas_css'),
     path('api/plantillas/<int:pk>/', sg.api_plantilla, name='api_plantilla'),
     path('a/<str:token>/', v.adjunto, name='adjunto'),
     path('a/<str:token>/ver/', v.adjunto_visor, name='adjunto_visor'),
