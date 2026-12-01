@@ -6,9 +6,9 @@
 <style>
   /* Sin scroll: la pantalla ocupa el alto disponible debajo de la cabecera. */
   .cert-pagina { height: calc(100dvh - 6.5rem); min-height: 520px; overflow: hidden; }
-  .cert-campo input { width: 100%; border: 1px solid #cbd5e1; border-radius: .6rem; padding: .5rem .65rem; font-size: 1rem; background: #fff; }
-  .cert-campo span { display: block; font-size: .85rem; font-weight: 600; color: #475569; margin-bottom: .2rem; }
-  .cert-tabla td { padding: .2rem .35rem; font-size: .95rem; }
+  .cert-campo input { width: 100%; border: 1px solid #cbd5e1; border-radius: .6rem; padding: .45rem .6rem; font-size: .9rem; background: #fff; }
+  .cert-campo span { display: block; font-size: .72rem; font-weight: 600; color: #475569; margin-bottom: .2rem; }
+  .cert-tabla td { padding: .15rem .3rem; }
 </style>{% endblock %}
 
 {% block content %}
@@ -27,23 +27,23 @@
         {% endfor %}{% endif %}
 
         <div class="rounded-2xl p-4 {% if vigente %}bg-green-50 border border-green-200{% else %}bg-red-50 border border-red-200{% endif %}">
-            <p class="text-sm font-bold uppercase tracking-wide {% if vigente %}text-green-700{% else %}text-red-700{% endif %}">Vigente hoy</p>
+            <p class="text-xs font-bold uppercase tracking-wide {% if vigente %}text-green-700{% else %}text-red-700{% endif %}">Vigente hoy</p>
             {% if vigente %}
                 <p class="font-semibold text-slate-900 mt-1">{{ vigente.numero }}</p>
-                <p class="text-sm text-slate-600">desde {{ vigente.vigente_desde|date:"d/m/Y" }}{% if vigente.vigente_hasta %} hasta {{ vigente.vigente_hasta|date:"d/m/Y" }}{% else %} (sin fecha de fin){% endif %}</p>
+                <p class="text-xs text-slate-600">desde {{ vigente.vigente_desde|date:"d/m/Y" }}{% if vigente.vigente_hasta %} hasta {{ vigente.vigente_hasta|date:"d/m/Y" }}{% else %} (sin fecha de fin){% endif %}</p>
             {% else %}
                 <p class="text-sm text-red-700 mt-1">No hay certificado vigente. Este equipo no se puede usar en una sesión nueva.</p>
             {% endif %}
         </div>
 
         <div class="rounded-2xl bg-white border border-slate-200 p-4 flex-1 min-h-0 flex flex-col">
-            <p class="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">Historial</p>
-            <ul class="space-y-2 text-base overflow-y-auto min-h-0">
+            <p class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">Historial</p>
+            <ul class="space-y-2 text-sm overflow-y-auto min-h-0">
                 {% for c in certificados %}
                 <li class="rounded-lg border border-slate-200 px-3 py-2" data-certificado="{{ c.numero }}">
                     <p class="font-mono font-semibold text-slate-800">{{ c.numero }}</p>
-                    <p class="text-sm text-slate-600">vigente {{ c.vigente_desde|date:"d/m/Y" }}{% if c.vigente_hasta %} a {{ c.vigente_hasta|date:"d/m/Y" }}{% else %} en adelante{% endif %}</p>
-                    <p class="text-xs text-slate-400">cargado por {{ c.registrado_por.nombre_completo|default:"—" }} · {{ c.registrado_en|date:"d/m/Y H:i" }}</p>
+                    <p class="text-xs text-slate-600">vigente {{ c.vigente_desde|date:"d/m/Y" }}{% if c.vigente_hasta %} a {{ c.vigente_hasta|date:"d/m/Y" }}{% else %} en adelante{% endif %}</p>
+                    <p class="text-[11px] text-slate-400">cargado por {{ c.registrado_por.nombre_completo|default:"—" }} · {{ c.registrado_en|date:"d/m/Y H:i" }}</p>
                 </li>
                 {% empty %}
                 <li class="text-slate-500">Sin certificados cargados.</li>
@@ -77,7 +77,7 @@
                 <div class="rounded-xl border border-slate-200 p-3">
                     <p class="text-sm font-bold text-slate-800 mb-2">{{ bloque.etiqueta }}</p>
                     <table class="w-full cert-tabla cert-campo">
-                        <tr><td class="text-xs text-slate-500">Lectura del equipo</td><td class="text-xs text-slate-500">Corrección</td></tr>
+                        <tr><td class="text-[11px] text-slate-500">Lectura del equipo</td><td class="text-[11px] text-slate-500">Corrección</td></tr>
                         {% for lec, cor in bloque.pares %}
                         <tr><td>{{ lec }}</td><td>{{ cor }}</td></tr>
                         {% endfor %}
@@ -100,7 +100,7 @@
             <div class="cert-campo">
                 <label class="block w-40 mb-2"><span>Resolución (kN)</span>{{ form.resolucion_kn }}</label>
                 <table class="w-full cert-tabla">
-                    <tr><td class="text-xs text-slate-500">#</td><td class="text-xs text-slate-500">Carga nominal (kN)</td><td class="text-xs text-slate-500">Incertidumbre (%, k = 2)</td></tr>
+                    <tr><td class="text-[11px] text-slate-500">#</td><td class="text-[11px] text-slate-500">Carga nominal (kN)</td><td class="text-[11px] text-slate-500">Incertidumbre (%, k = 2)</td></tr>
                     {% for carga, u in form.filas_prensa %}
                     <tr><td class="text-xs text-slate-500">{{ forloop.counter }}</td><td>{{ carga }}</td><td>{{ u }}</td></tr>
                     {% endfor %}
