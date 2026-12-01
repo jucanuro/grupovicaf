@@ -22,7 +22,7 @@ from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso
 
 from .informe_compresion import ensayos_para_excel, exportar_excel, lineas_resultados
 from .plazos import estado_plazo, plazo_probeta
-from .models import BorradorInforme, ResultadoEnsayo, InformeFinal, SolicitudEnsayo
+from .models import BorradorInforme, CambioResultado, ResultadoEnsayo, InformeFinal, SolicitudEnsayo
 from .tasks import enviar_informe_cliente, generar_informe_compresion, generar_informe_editor
 
 PERMISO_APROBAR = 'informes.aprobar'
@@ -113,6 +113,8 @@ def revision_compresion(request, solicitud_id):
             return redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
         if accion == 'enviar':
             return _enviar(request, solicitud, informe)
+        if accion == 'u_manual':
+            return _u_manual(request, solicitud, lineas, informe)
         return redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
 
     filas = []
@@ -164,6 +166,55 @@ def marcar_revision(request, detalle_id):
     ensayo.marcas_revision = _leer_marcas(request.POST.get('marcas'))
     ensayo.save(update_fields=['marcas_revision', 'actualizado_en'])
     return JsonResponse({'ok': True, 'n': len(ensayo.marcas_revision)})
+
+
+def _u_manual(request, solicitud, lineas, informe):
+    """P-03: quien aprueba fija la U de una probeta a mano, siempre con motivo (queda en la trazabilidad).
+
+    Valor vacío = volver al cálculo automático. No se cambia con el informe ya emitido.
+    """
+    from decimal import Decimal, InvalidOperation
+    destino = redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
+    if informe and informe.pdf_estado == InformeFinal.PDF_LISTO:
+        messages.error(request, "El informe ya está emitido: no se cambia la incertidumbre.")
+        return destino
+    detalle = next((d for d in lineas if str(d.pk) == request.POST.get('detalle_id')), None)
+    ensayo = getattr(detalle, 'resultado', None) if detalle else None
+    if ensayo is None or not ensayo.es_compresion:
+        messages.error(request, "No se encontró el ensayo de compresión.")
+        return destino
+    texto_valor = (request.POST.get('valor') or '').strip().replace(',', '.')
+    motivo = (request.POST.get('motivo') or '').strip()[:200]
+    anterior = (f"{ensayo.incertidumbre_u} (manual)" if ensayo.incertidumbre_manual
+                else f"{ensayo.incertidumbre_u if ensayo.incertidumbre_u is not None else 'sin valor'} (calculada)")
+    if texto_valor:
+        try:
+            valor = Decimal(texto_valor).quantize(Decimal('0.01'))
+        except InvalidOperation:
+            messages.error(request, "El valor de U no es un número.")
+            return destino
+        if valor <= 0 or valor > Decimal('99999'):
+            messages.error(request, "U debe ser mayor que cero.")
+            return destino
+        if not motivo:
+            messages.error(request, "Escribe el motivo del valor manual.")
+            return destino
+        ensayo.incertidumbre_u, ensayo.incertidumbre_manual = valor, True
+        ensayo.incertidumbre_motivo, ensayo.incertidumbre_aviso = motivo, ''
+        ensayo.incertidumbre_datos = {}
+        nuevo = f"{valor} (manual: {motivo})"
+    else:
+        ensayo.incertidumbre_manual, ensayo.incertidumbre_motivo = False, ''
+        ensayo.guardar_incertidumbre()
+        nuevo = f"{ensayo.incertidumbre_u if ensayo.incertidumbre_u is not None else 'sin valor'} (calculada)"
+    ensayo.save(update_fields=['incertidumbre_u', 'incertidumbre_datos', 'incertidumbre_aviso',
+                               'incertidumbre_manual', 'incertidumbre_motivo'])
+    CambioResultado.objects.create(
+        resultado=ensayo, campo='incertidumbre_u', etiqueta="Incertidumbre expandida U (kg/cm²)",
+        anterior=anterior[:255], nuevo=nuevo[:255], usuario=request.user,
+    )
+    messages.success(request, "Incertidumbre actualizada.")
+    return destino
 
 
 def _devolver(request, solicitud, lineas):

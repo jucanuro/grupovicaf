@@ -15,7 +15,7 @@
 <p class="pr-sec">II. IDENTIFICACIÓN DE LA MUESTRA ENSAYADA</p>
 <table class="pr-t pr-id">
   <tr><th>Tipo de Muestra</th><th>Elemento Estructural (*)</th><th>Resistencia de Diseño<br>f'c (*)</th><th>ID de Cliente (*)</th><th>ID de Laboratorio</th></tr>
-  <tr><td>{{ m.tipo_probeta|default:"-" }}</td><td>{{ m.elemento_estructural|default:"-" }}</td><td>{% if m.fc_diseno %}{{ m.fc_diseno|floatformat:0 }} kg/cm²{% else %}-{% endif %}</td><td>{{ m.codigo_cliente|default:"-" }}</td><td>{{ m.codigo_laboratorio }}</td></tr>
+  <tr><td>{{ m.tipo_probeta|default:"-" }}{% if m.estandar_probeta %} ({{ m.get_estandar_probeta_display }}){% endif %}</td><td>{{ m.elemento_estructural|default:"-" }}</td><td>{% if linea.fc_valor %}{{ linea.fc_valor }} {{ linea.fc_unidad }}{% else %}-{% endif %}</td><td>{{ m.codigo_cliente|default:"-" }}</td><td>{{ m.codigo_laboratorio }}</td></tr>
 </table>
 
 <p class="pr-sec">III. LÍNEA DE TIEMPO DEL SERVICIO</p>
@@ -31,7 +31,7 @@
   <tr><td>Muestra No.</td><td class="c">--</td><td class="c"><b>{{ linea.n|stringformat:"02d" }}</b></td><td colspan="3" class="c"><b>Carga Máxima Registrada</b></td></tr>
   <tr><td rowspan="2">Edad de la muestra (*)</td><td class="c">días</td><td class="c">{% if linea.edad is not None %}{{ linea.edad }}{% else %}-{% endif %}</td>
       <td colspan="3" rowspan="4" class="c pr-carga">{% if linea.foto_carga %}<img src="{{ linea.foto_carga.src }}" alt="Carga máxima registrada">{% endif %}</td></tr>
-  <tr><td class="c">horas</td><td class="c">-</td></tr>
+  <tr><td class="c">horas</td><td class="c">{% if linea.edad_horas is not None %}{{ linea.edad_horas }}{% else %}-{% endif %}</td></tr>
   <tr><td>Masa</td><td class="c">g</td><td class="c">{{ v.masa }}</td></tr>
   <tr><td rowspan="2">Diámetro</td><td class="c">mm</td><td class="c">D1 &nbsp;= &nbsp;{{ v.d1 }}</td></tr>
   <tr><td class="c">mm</td><td class="c">D2 &nbsp;= &nbsp;{{ v.d2 }}</td><th colspan="2" class="c">Muestra antes del Ensayo</th><th class="c">Muestra después del Ensayo</th></tr>
@@ -46,10 +46,10 @@
   <tr><td>Área de la sección transversal</td><td class="c">mm²</td><td class="c">{{ v.area }}</td></tr>
   <tr><td>Relación L/D</td><td class="c">--</td><td class="c">{{ v.ld }}</td></tr>
   <tr><td>Factor</td><td class="c">--</td><td class="c">{{ v.factor }}</td></tr>
-  <tr><td>Carga Máxima Registrada</td><td class="c">kN</td><td class="c">{{ v.carga }}</td></tr>
+  <tr><td>Carga Máxima Registrada</td><td class="c">kN</td><td class="c">{{ v.carga }}{% if e.carga_unidad != 'kN' and e.carga_original is not None %} <small>({{ e.carga_original }} {{ e.carga_unidad }})</small>{% endif %}</td></tr>
   <tr><td><b>Resistencia a la compresión</b></td><td class="c"><b>MPa</b></td><td class="c"><b>{{ v.mpa }}</b></td><td colspan="3"><b>Defectos del Espécimen Ensayado :</b></td></tr>
   <tr><td><b>Resistencia a la compresión</b></td><td class="c"><b>kg/cm²</b></td><td class="c"><b>{{ v.kgcm2 }}</b></td><td colspan="3" rowspan="4" class="pr-def">{{ e.defectos_texto|default:"-" }}</td></tr>
-  <tr><td>Incertidumbre Expandida</td><td class="c">kg/cm²</td><td class="c">-</td></tr>
+  <tr><td>Incertidumbre Expandida</td><td class="c">kg/cm²</td><td class="c">{% if linea.pide_incertidumbre and e.incertidumbre_u is not None %}± {{ e.incertidumbre_u }}{% else %}-{% endif %}</td></tr>
   <tr><td><b>Porcentaje obtenido</b></td><td class="c"><b>%</b></td><td class="c"><b>{{ v.porcentaje }}</b></td></tr>
   <tr><td>Tipo de fractura</td><td class="c">--</td><td class="c">{% if e.tipo_fractura %}TIPO {{ e.tipo_fractura }}{% else %}-{% endif %}</td></tr>
   <tr><td>Densidad</td><td class="c">kg/m³</td><td class="c">{{ v.densidad }}</td><th class="c">EJECUTADO POR</th><td class="c">:</td><td class="c">{% if linea.ejecutor %}Téc. {{ linea.ejecutor }}{% else %}-{% endif %}</td></tr>
@@ -73,6 +73,20 @@
   {% for nombre, codigo in linea.equipos_formato %}{% if forloop.counter0|divisibleby:2 %}<tr>{% endif %}<th>ID {{ nombre }}</th><td class="c">:</td><td class="c">{{ codigo }}</td>{% if not forloop.counter0|divisibleby:2 or forloop.last %}</tr>{% endif %}{% empty %}<tr><td colspan="6" class="c">-</td></tr>{% endfor %}
 </table>
 
+{% if linea.pide_incertidumbre and e.incertidumbre_u is not None %}
+{% with an=e.anexo_incertidumbre %}
+{% if an %}
+<table class="pr-t" data-anexo-incertidumbre>
+  <tr><th colspan="4" class="pr-th-izq">ANEXO FOR-152 · PRESUPUESTO DE INCERTIDUMBRE ({{ m.codigo_laboratorio }})</th></tr>
+  <tr><th>Fuente</th><th>Símbolo</th><th>Valor</th><th>Unidad</th></tr>
+  {% for f in an.filas %}<tr><td>{{ f.fuente }}</td><td class="c">{{ f.simbolo }}</td><td class="c">{{ f.valor }}</td><td class="c">{{ f.unidad }}</td></tr>{% endfor %}
+  <tr><td colspan="4">Aporte a la incertidumbre combinada: {% for n, v in an.aportes %}{{ n }} {{ v|floatformat:1 }} %{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+  <tr><td colspan="4">u<sub>c</sub> = {{ an.uc }} kg/cm² · <b>U = 2·u<sub>c</sub> = {{ an.U }} kg/cm²</b> (k = 2). Certificados: prensa {{ an.prensa_certificado }}, vernier {{ an.vernier_certificado }}; repetibilidad σ = {{ an.sigma }} kg/cm² ({% if an.repetibilidad_laboratorio %}del laboratorio{% else %}del técnico{% endif %}).</td></tr>
+</table>
+{% endif %}
+{% endwith %}
+{% if e.incertidumbre_manual %}<p class="pr-texto"><b>Incertidumbre fijada manualmente:</b> {{ e.incertidumbre_motivo }}</p>{% endif %}
+{% endif %}
 <div class="pr-autoriza">
   <p>AUTORIZADO POR :</p>
   {% if datos.firma %}{% if datos.firma.imagen %}<img src="{{ datos.firma.imagen }}" alt="Firma">{% else %}<div class="cv-firma__esp"></div>{% endif %}<div class="cv-firma__pie"><b>GRUPO VICAF SAC</b><br><b>{{ datos.firma.nombre }}</b><br>{{ datos.firma.cargo }}</div>{% else %}<div class="cv-firma__esp"></div><div class="cv-firma__pie pendiente">Firma de quien emite el informe</div>{% endif %}

@@ -54,6 +54,8 @@ class CompresionBase(TestCase):
         shutil.rmtree(FOTOS_TMP, ignore_errors=True)
 
     def setUp(self):
+        from .test_fase_a import certificar_termohigrometros
+        certificar_termohigrometros()  # la sesión exige un termohigrómetro con certificado vigente
         rol_tecnico = rol_con_permisos('Técnico de Laboratorio', 'ensayos.ver', 'ensayos.registrar')
         rol_super = rol_con_permisos(
             'Supervisor', 'ensayos.ver', 'ensayos.ver_todos', 'ensayos.registrar',

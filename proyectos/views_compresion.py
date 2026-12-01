@@ -20,7 +20,7 @@ del cliente. Sin todos los datos, las cinco fotos y una sesión abierta del
 mismo día no se puede terminar.
 """
 import logging
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -36,9 +36,11 @@ from urllib.parse import urlencode
 from django.views.decorators.http import require_POST
 
 from trabajadores.models import TrabajadorProfile
+from .unidades import KN_POR_UNIDAD, UNIDADES_CARGA, carga_a_kn
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
 
 from .calculos_compresion import DatosInsuficientes
+from .edad import HorasRequeridas
 from .forms_compresion import AbrirSesionForm, CerrarSesionForm, DatosClienteProbetaForm, DatosProbetaForm, EquipoForm
 from . import formularios_ensayo, programa, trazabilidad
 from .fotos import FotoInvalida, procesar_foto
@@ -316,7 +318,7 @@ def _registrar(request, detalle_id, revision=False):
                 return redirect(url)
             try:
                 ensayo.guardar_resultados()
-            except DatosInsuficientes as exc:
+            except (DatosInsuficientes, HorasRequeridas) as exc:
                 messages.error(request, str(exc))
                 return redirect(url)
             _cerrar_linea(request, detalle, ensayo, sesion=sesion, ejecutor=ejecutor)
@@ -406,6 +408,9 @@ def _registrar(request, detalle_id, revision=False):
         'resultado': resultado,
         'error_calculo': error_calculo,
         'medidas': _medidas_para_formulario(ensayo),
+        'unidades_carga': UNIDADES_CARGA,
+        'factores_carga': {u: str(f) for u, f in KN_POR_UNIDAD.items()},
+        'aviso_edad': ensayo.aviso_tolerancia_edad if ensayo else '',
         'fracturas': [n for n in range(1, 7)],
         'verificaciones': [
             {'campo': c, 'etiqueta': ResultadoEnsayo._meta.get_field(c).verbose_name,
@@ -445,6 +450,62 @@ ESTADOS_LINEA = {
     ResultadoEnsayo.ESTADO_TERMINADO: ('Terminado', 'verde'),
     ResultadoEnsayo.ESTADO_APROBADO: ('Aprobado', 'azul'),
 }
+
+
+@login_required
+@require_POST
+@permiso_requerido('ensayos.ver')
+def marcar_incertidumbre(request, solicitud_id):
+    """El cliente pide (o no) la incertidumbre en el informe (DP-LIMS-23 A, propuesto).
+
+    Solo quien ve todos los ensayos. La incertidumbre se calcula y guarda siempre; esto
+    decide si el informe la imprime.
+    """
+    if not ve_todos_los_ensayos(request.user):
+        return HttpResponseForbidden("Solo quien ve todos los ensayos marca la incertidumbre.")
+    solicitud = get_object_or_404(SolicitudEnsayo, pk=solicitud_id)
+    solicitud.pide_incertidumbre = request.POST.get('pide') == '1'
+    solicitud.save(update_fields=['pide_incertidumbre'])
+    messages.success(
+        request,
+        "El informe declarará la incertidumbre." if solicitud.pide_incertidumbre
+        else "El informe no declarará la incertidumbre.",
+    )
+    return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
+
+
+@login_required
+@require_POST
+def marcar_notas_informe(request, solicitud_id):
+    """HU-LIMS-57: notas condicionales, unidad del f'c y reemplazo de informe (solo quien ve todos los ensayos)."""
+    if not ve_todos_los_ensayos(request.user):
+        return HttpResponseForbidden("Solo quien ve todos los ensayos edita las notas del informe.")
+    solicitud = get_object_or_404(SolicitudEnsayo, pk=solicitud_id)
+    curado = request.POST.get('curado', '')
+    unidad = request.POST.get('unidad_fc', 'kgcm2')
+    if curado not in dict(SolicitudEnsayo.CURADOS) or unidad not in dict(SolicitudEnsayo.UNIDADES_FC):
+        messages.error(request, "Opción no válida en las notas del informe.")
+        return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
+    solicitud.vicaf_muestreo = request.POST.get('vicaf_muestreo') == '1'
+    solicitud.curado = curado
+    solicitud.nota_contramuestra = request.POST.get('nota_contramuestra') == '1'
+    solicitud.nota_extraccion = request.POST.get('nota_extraccion') == '1'
+    solicitud.codigo_extraccion = (request.POST.get('codigo_extraccion') or '').strip()[:60]
+    solicitud.unidad_fc = unidad
+    solicitud.reemplaza_codigo = (request.POST.get('reemplaza_codigo') or '').strip()[:60]
+    solicitud.reemplaza_motivo = (request.POST.get('reemplaza_motivo') or '').strip()[:200]
+    if solicitud.reemplaza_codigo and not solicitud.reemplaza_motivo:
+        messages.error(request, "Si reemplazas un informe, escribe el motivo.")
+        return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
+    if solicitud.nota_extraccion and not solicitud.codigo_extraccion:
+        messages.error(request, "La nota de extracción necesita el código del informe de extracción.")
+        return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
+    solicitud.save(update_fields=[
+        'vicaf_muestreo', 'curado', 'nota_contramuestra', 'nota_extraccion', 'codigo_extraccion',
+        'unidad_fc', 'reemplaza_codigo', 'reemplaza_motivo',
+    ])
+    messages.success(request, "Notas del informe guardadas.")
+    return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
 
 
 @login_required
@@ -747,6 +808,8 @@ def _cerrar_linea(request, detalle, ensayo, sesion=None, ejecutor=None):
     ensayo.registrado_por = propio if propio and propio != ejecutor else None
     ensayo.observacion_revision = ''
     ensayo.marcas_revision = {}
+    if ensayo.es_compresion:
+        ensayo.guardar_incertidumbre()  # HU-LIMS-54: siempre se guarda; el informe la imprime si el cliente la pide
     ensayo.save()
     DetalleSolicitudEnsayo.objects.filter(pk=detalle.pk).update(fecha_entrega_real=timezone.localdate())
     solicitud = detalle.solicitud
@@ -781,6 +844,17 @@ def _leer_fecha(request, detalle):
     if minima and fecha < minima:
         return None, f"La fecha de ensayo no puede ser anterior a la recepción ({minima:%d/%m/%Y})."
     return fecha, None
+
+
+def _leer_hora(request):
+    """(hora o None, error o None) de ``hora_ensayo`` (HU-LIMS-50)."""
+    texto_hora = (request.POST.get('hora_ensayo') or '').strip()
+    if not texto_hora:
+        return None, None
+    try:
+        return time.fromisoformat(texto_hora), None
+    except ValueError:
+        return None, "La hora de ensayo no es válida."
 
 
 def _aplicar_datos_cliente(request, detalle, ensayo):
@@ -955,6 +1029,12 @@ def _aplicar_datos(request, detalle, ensayo, omitidos=None):
             return error
         omitidos.append(error)
         fecha = ensayo.fecha_ensayo
+    hora, error_hora = _leer_hora(request)
+    if error_hora:
+        if not tolerante:
+            return error_hora
+        omitidos.append(error_hora)
+        hora = ensayo.hora_ensayo
     etiquetas = {f.name: str(f.verbose_name) for f in ResultadoEnsayo._meta.fields}
     medidas = {}
     for campo in ResultadoEnsayo.CAMPOS_MEDIDOS:
@@ -965,6 +1045,32 @@ def _aplicar_datos(request, detalle, ensayo, omitidos=None):
                 return str(exc)
             omitidos.append(str(exc))
             medidas[campo] = getattr(ensayo, campo)
+    # CA-56.2: la carga se puede leer en otra unidad; se guarda en kN y queda el valor original.
+    unidad_carga = (request.POST.get('carga_unidad') or 'kN').strip()
+    carga_original = None
+    if unidad_carga not in KN_POR_UNIDAD:
+        if not tolerante:
+            return "La unidad de la carga no es válida."
+        omitidos.append("La unidad de la carga no es válida.")
+        unidad_carga = ensayo.carga_unidad or 'kN'
+        carga_original = ensayo.carga_original
+    elif unidad_carga != 'kN':
+        try:
+            carga_original = _leer_decimal(request.POST.get('carga_original'), "Carga leída en la prensa",
+                                           (Decimal('0.01'), Decimal('10000000')))
+            if carga_original is not None:
+                carga_kn = carga_a_kn(carga_original, unidad_carga)
+                minimo, maximo = RANGOS_MEDIDAS['carga_kn']
+                if not (minimo <= carga_kn <= maximo):
+                    raise ValueError(f"La carga convertida ({carga_kn} kN) está fuera del rango razonable.")
+                medidas['carga_kn'] = carga_kn
+            else:
+                unidad_carga = 'kN'
+        except ValueError as exc:
+            if not tolerante:
+                return str(exc)
+            omitidos.append(str(exc))
+            unidad_carga, carga_original = ensayo.carga_unidad or 'kN', ensayo.carga_original
     texto_fractura = (request.POST.get('tipo_fractura') or '').strip()
     fractura = None
     if texto_fractura:
@@ -978,9 +1084,11 @@ def _aplicar_datos(request, detalle, ensayo, omitidos=None):
 
     antes = trazabilidad.instantanea(ensayo, trazabilidad.CAMPOS_RESULTADO)
     ensayo.fecha_ensayo = fecha
+    ensayo.hora_ensayo = hora
     for campo, valor in medidas.items():
         setattr(ensayo, campo, valor)
     ensayo.tipo_fractura = fractura
+    ensayo.carga_unidad, ensayo.carga_original = unidad_carga, carga_original
     validos = dict(ResultadoEnsayo.TIPOS_DEFECTO)
     ensayo.tipos_defecto = ','.join(c for c, _ in ResultadoEnsayo.TIPOS_DEFECTO
                                     if c in set(request.POST.getlist('tipos_defecto')) and c in validos)
@@ -991,9 +1099,9 @@ def _aplicar_datos(request, detalle, ensayo, omitidos=None):
     ensayo.video_grabado = request.POST.get('video_grabado') == '1'
     ensayo.observaciones = (request.POST.get('observaciones') or '').strip()
     ensayo.save(update_fields=[
-        'fecha_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
+        'fecha_ensayo', 'hora_ensayo', 'observaciones', 'tipo_fractura', 'defectos', 'actualizado_en',
         'tipos_defecto', 'verif_perpendicularidad', 'verif_planitud', 'video_grabado',
-        *ResultadoEnsayo.CAMPOS_MEDIDOS,
+        'carga_unidad', 'carga_original', *ResultadoEnsayo.CAMPOS_MEDIDOS,
     ])
     trazabilidad.anotar_cambios(ensayo, ensayo, antes, trazabilidad.CAMPOS_RESULTADO, request.user)
     return None

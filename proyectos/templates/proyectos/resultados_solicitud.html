@@ -13,12 +13,45 @@
             <h1 id="rs-titulo">Resultados · {{ solicitud.codigo_solicitud }}</h1>
             <p>{% if ve_todos %}{{ solicitud.cotizacion.cliente.razon_social }} · {% endif %}Cotización {{ solicitud.cotizacion.numero_oferta|default:"—" }}</p>
         </div>
+        {% if ve_todos %}
+        <form method="post" action="{% url 'proyectos:marcar_incertidumbre' solicitud.pk %}" class="flex items-center gap-2 text-xs text-slate-600" data-incertidumbre>
+            {% csrf_token %}
+            <input type="hidden" name="pide" value="{% if solicitud.pide_incertidumbre %}0{% else %}1{% endif %}">
+            <span>Incertidumbre en el informe: <b>{% if solicitud.pide_incertidumbre %}sí{% else %}no{% endif %}</b></span>
+            <button type="submit" class="v-btn v-btn--secundario v-btn--sm">{% if solicitud.pide_incertidumbre %}Quitar{% else %}El cliente la pide{% endif %}</button>
+        </form>
+        {% endif %}
         <a href="{% url 'proyectos:lista_solicitudes' %}" class="rs-cerrar" aria-label="Cerrar y volver a las solicitudes" title="Cerrar (Esc)" data-cerrar>
             <i data-lucide="x" class="w-5 h-5"></i>
         </a>
     </header>
 
     <div class="rs-cuerpo">
+        {% if ve_todos %}
+        <details class="text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 mb-2" data-notas-informe>
+            <summary class="cursor-pointer font-semibold text-slate-700">Notas del informe: muestreo, curado, unidad del f'c y reemplazo</summary>
+            <form method="post" action="{% url 'proyectos:marcar_notas_informe' solicitud.pk %}" class="mt-2 grid grid-cols-2 gap-2 items-end">
+                {% csrf_token %}
+                <label class="flex items-center gap-2"><input type="checkbox" name="vicaf_muestreo" value="1" {% if solicitud.vicaf_muestreo %}checked{% endif %}> VICAF participó en el muestreo</label>
+                <label>Curado
+                    <select name="curado" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
+                        {% for valor, nombre in solicitud.CURADOS %}<option value="{{ valor }}" {% if solicitud.curado == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="nota_contramuestra" value="1" {% if solicitud.nota_contramuestra %}checked{% endif %}> Nota de contramuestra</label>
+                <label>Unidad del f'c del cliente
+                    <select name="unidad_fc" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
+                        {% for valor, nombre in solicitud.UNIDADES_FC %}<option value="{{ valor }}" {% if solicitud.unidad_fc == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="nota_extraccion" value="1" {% if solicitud.nota_extraccion %}checked{% endif %}> Extracción de núcleos (C42)</label>
+                <label>Código del informe de extracción<input name="codigo_extraccion" maxlength="60" value="{{ solicitud.codigo_extraccion }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                <label>Código del informe que reemplaza<input name="reemplaza_codigo" maxlength="60" value="{{ solicitud.reemplaza_codigo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                <label>Motivo del reemplazo<input name="reemplaza_motivo" maxlength="200" value="{{ solicitud.reemplaza_motivo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                <button type="submit" class="v-btn v-btn--secundario v-btn--sm col-span-2 justify-self-end">Guardar notas</button>
+            </form>
+        </details>
+        {% endif %}
         <ol class="rs-pasos" aria-label="Pasos de la solicitud">
             {% for p in pasos %}
             <li class="rs-paso" {% if p.hecho %}data-hecho{% endif %} {% if p.actual %}data-actual aria-current="step"{% endif %}>

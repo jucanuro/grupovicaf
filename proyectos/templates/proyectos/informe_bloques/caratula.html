@@ -37,6 +37,8 @@
   <td><table class="cv-t">
     <tr><th>Recepción de Ítems de Ensayo</th><td>{{ datos.recepcion|date:"Y-m-d"|default:"-" }}</td></tr>
     <tr><th>Emisión de Informe</th><td>{{ datos.fecha_emision|date:"Y-m-d"|default:"-" }}</td></tr>
+    <tr><th>Código de informe al que reemplaza</th><td>{{ datos.reemplazo.codigo }}</td></tr>
+    <tr><th>Motivo del reemplazo de informe</th><td>{{ datos.reemplazo.motivo }}</td></tr>
   </table></td>
 </tr></table>
 
