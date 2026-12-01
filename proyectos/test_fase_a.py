@@ -216,3 +216,72 @@ class CargaCertificadosPruebaTests(TestCase):
         a_t, a_hr = ajustes_ambiente(cert.datos)
         self.assertEqual(corregir_ambiente(a_t, a_hr, Decimal('19.5'), Decimal('75.3')),
                          (Decimal('19.42'), Decimal('80.40')))
+
+
+class PantallaCertificadosTests(TestCase):
+    """HU-LIMS-52: cargar certificados desde la pantalla (solo equipos.editar, R16)."""
+
+    def setUp(self):
+        from trabajadores.testing import crear_trabajador, rol_con_permisos
+        from .models import Equipo
+        self.tmg = Equipo.objects.get(codigo='VCF-EQ-TMG-006')
+        self.prensa = Equipo.objects.get(codigo='VCF-EQ-PRC-001')
+        rol_ver = rol_con_permisos('Lectura equipos', 'equipos.ver')
+        rol_editor = rol_con_permisos('Editor equipos', 'equipos.ver', 'equipos.editar')
+        self.user_ver, _ = crear_trabajador('lector', rol_ver)
+        self.user_editor, self.editor = crear_trabajador('editor', rol_editor, 'Carla Pérez')
+
+    def url(self, equipo):
+        from django.urls import reverse
+        return reverse('proyectos:certificados_equipo', args=[equipo.pk])
+
+    def datos_tmg(self, **sobre):
+        datos = {
+            'numero': 'TMG-006-2026', 'fecha_emision': '2026-01-10', 'vigente_desde': '2026-01-10',
+            'vigente_hasta': '',
+        }
+        for magnitud, lista in DATOS_TMG_006.items():
+            m = magnitud[0]
+            for i, punto in enumerate(lista, 1):
+                datos[f'{m}_lec{i}'] = punto['lectura']
+                datos[f'{m}_cor{i}'] = punto['correccion']
+        datos.update(sobre)
+        return datos
+
+    def test_quien_solo_ve_no_puede_cargar(self):
+        self.client.force_login(self.user_ver)
+        self.assertEqual(self.client.get(self.url(self.tmg)).status_code, 200)
+        self.assertEqual(self.client.post(self.url(self.tmg), self.datos_tmg()).status_code, 403)
+
+    def test_editor_guarda_certificado_del_termohigrometro(self):
+        from .models import CertificadoCalibracion
+        self.client.force_login(self.user_editor)
+        antes = CertificadoCalibracion.objects.filter(equipo=self.tmg).count()
+        r = self.client.post(self.url(self.tmg), self.datos_tmg())
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(CertificadoCalibracion.objects.filter(equipo=self.tmg).count(), antes + 1)
+        nuevo = CertificadoCalibracion.objects.get(equipo=self.tmg, numero='TMG-006-2026')
+        self.assertEqual(nuevo.registrado_por, self.editor)
+        self.assertEqual(nuevo.datos['temperatura'][0], {'lectura': '10', 'correccion': '-0.27161'})
+
+    def test_termohigrometro_con_lecturas_iguales_se_rechaza(self):
+        from .models import CertificadoCalibracion
+        self.client.force_login(self.user_editor)
+        malo = self.datos_tmg(t_lec1='20', t_lec2='20', t_lec3='20', numero='MALO')
+        r = self.client.post(self.url(self.tmg), malo)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(CertificadoCalibracion.objects.filter(numero='MALO').exists())
+
+    def test_prensa_necesita_dos_cargas_con_incertidumbre(self):
+        from .models import CertificadoCalibracion
+        self.client.force_login(self.user_editor)
+        datos = {
+            'numero': 'PRC-001-2026', 'fecha_emision': '2026-01-10', 'vigente_desde': '2026-01-10',
+            'resolucion_kn': '0.01', 'carga1': '101', 'u1': '0.41',
+        }
+        self.client.post(self.url(self.prensa), datos)
+        self.assertFalse(CertificadoCalibracion.objects.filter(numero='PRC-001-2026').exists())
+        datos.update({'carga2': '200', 'u2': '0.23'})
+        self.client.post(self.url(self.prensa), datos)
+        cert = CertificadoCalibracion.objects.get(numero='PRC-001-2026')
+        self.assertEqual(cert.datos['tabla'], [{'carga_kn': '101', 'u_pct': '0.41'}, {'carga_kn': '200', 'u_pct': '0.23'}])

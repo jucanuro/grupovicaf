@@ -53,7 +53,7 @@
             </div>
             <div class="mt-2 flex items-center justify-between text-xs text-slate-600">
                 <span>{% if e.vence_calibracion %}Vence {{ e.vence_calibracion|date:"d/m/Y" }}{% if e.certificado %} · cert. {{ e.certificado }}{% endif %}{% else %}Calibración por registrar{% endif %}</span>
-                {% if puede_editar %}<a href="{% url 'proyectos:editar_equipo' e.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="pencil"></i> Editar</a>{% endif %}
+                <span class="flex gap-2"><a href="{% url 'proyectos:certificados_equipo' e.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="file-check"></i> Certificados</a>{% if puede_editar %}<a href="{% url 'proyectos:editar_equipo' e.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="pencil"></i> Editar</a>{% endif %}</span>
             </div>
         </li>
         {% empty %}
