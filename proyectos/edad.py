@@ -59,3 +59,25 @@ def calcular_edad(fecha_moldeo, hora_moldeo, fecha_ensayo, hora_ensayo):
     if diferencia >= datetime.timedelta(days=DIAS_LIMITE_HORAS):
         return Edad(dias=diferencia.days, horas=None)
     return Edad(dias=None, horas=int(diferencia.total_seconds() // 3600))
+
+
+# CA-58.1 (ASTM 8.3, INS-001 tabla 03): (edad nominal en horas, tolerancia en horas).
+TOLERANCIAS = [(24, 0.5), (72, 2), (168, 6), (672, 20), (2160, 48)]
+
+
+def aviso_tolerancia(edad_solicitada_dias, fecha_moldeo, hora_moldeo, fecha_ensayo, hora_ensayo):
+    """Texto de aviso si la edad real queda fuera de la tolerancia, o '' si cumple o no se puede medir.
+
+    Solo se mide con fecha y hora de moldeo y de ensayo. Otras edades: ± 2 %.
+    """
+    if None in (edad_solicitada_dias, fecha_moldeo, hora_moldeo, fecha_ensayo, hora_ensayo):
+        return ''
+    inicio = datetime.datetime.combine(fecha_moldeo, hora_moldeo)
+    fin = datetime.datetime.combine(fecha_ensayo, hora_ensayo)
+    real_h = (fin - inicio).total_seconds() / 3600
+    nominal_h = edad_solicitada_dias * 24
+    tol = next((t for n, t in TOLERANCIAS if n == nominal_h), nominal_h * 0.02)
+    if abs(real_h - nominal_h) <= tol:
+        return ''
+    return (f"La edad real ({real_h:.1f} h) está fuera de la tolerancia de la edad solicitada "
+            f"({nominal_h} h ± {tol:g} h).")

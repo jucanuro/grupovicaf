@@ -10,6 +10,8 @@
   <tr><td>Recepción de muestras</td><td>{{ datos.recepcion|date:"d/m/Y"|default:"-" }}</td></tr>
   <tr><td>Fecha de ensayo</td><td>{% for f in datos.fechas_ensayo %}{{ f|date:"d/m/Y" }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}</td></tr>
   <tr><td>Código de informe</td><td>{% if datos.informe %}{{ datos.informe.codigo_informe }}{% else %}<span class="pendiente">Se asigna al emitir</span>{% endif %}</td></tr>
+  <tr><td>Código de informe al que reemplaza</td><td>{{ datos.reemplazo.codigo }}</td></tr>
+  <tr><td>Motivo del reemplazo de informe</td><td>{{ datos.reemplazo.motivo }}</td></tr>
 </table>
 <table>
   <tr><th>Ensayo</th><th>Norma</th><th>Cantidad</th></tr>
