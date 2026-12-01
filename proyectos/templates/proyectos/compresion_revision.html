@@ -95,6 +95,26 @@
                     {% else %}<span class="text-xs text-amber-700 font-semibold">En registro{% if e.observacion_revision %} (devuelta){% endif %}</span>{% endif %}
                 </td>
             </tr>
+            {% if e and e.es_compresion and e.terminado %}
+            <tr data-incertidumbre-fila="{{ f.detalle.muestra.codigo_laboratorio }}">
+                <td colspan="8" class="px-3 py-1.5 text-xs">
+                    <details>
+                        <summary class="cursor-pointer font-semibold text-slate-700">Incertidumbre U: {% if e.incertidumbre_u is not None %}± {{ e.incertidumbre_u }} kg/cm²{% if e.incertidumbre_manual %} (manual){% endif %}{% else %}sin valor{% endif %}{% if e.incertidumbre_aviso %} · <span class="text-amber-700">{{ e.incertidumbre_aviso }}</span>{% endif %}</summary>
+                        {% if not informe or informe.pdf_estado != 'listo' %}
+                        <form method="post" class="mt-1 flex flex-wrap items-end gap-2">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="u_manual">
+                            <input type="hidden" name="detalle_id" value="{{ f.detalle.pk }}">
+                            <label>U manual (kg/cm²)<input name="valor" inputmode="decimal" class="block w-24 rounded-lg border border-slate-300 px-2 py-1" value="{% if e.incertidumbre_manual %}{{ e.incertidumbre_u }}{% endif %}"></label>
+                            <label class="flex-1 min-w-[12rem]">Motivo (obligatorio si hay valor)<input name="motivo" maxlength="200" class="block w-full rounded-lg border border-slate-300 px-2 py-1" value="{{ e.incertidumbre_motivo }}"></label>
+                            <button type="submit" class="v-btn v-btn--secundario v-btn--sm">Guardar</button>
+                            <span class="text-slate-500">Valor vacío = volver al cálculo automático.</span>
+                        </form>
+                        {% endif %}
+                    </details>
+                </td>
+            </tr>
+            {% endif %}
             {% if f.cambios %}
             <tr class="bg-amber-50/60" data-cambios-fila="{{ f.detalle.muestra.codigo_laboratorio }}">
                 <td colspan="8" class="px-3 py-2">

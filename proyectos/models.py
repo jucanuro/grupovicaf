@@ -947,6 +947,9 @@ class ResultadoEnsayo(models.Model):
     incertidumbre_u = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     incertidumbre_datos = models.JSONField(default=dict, blank=True)
     incertidumbre_aviso = models.CharField(max_length=200, blank=True, default='')
+    # P-03: U escrita a mano por quien aprueba, siempre con motivo; el cálculo no la pisa.
+    incertidumbre_manual = models.BooleanField(default=False)
+    incertidumbre_motivo = models.CharField(max_length=200, blank=True, default='')
     diametro_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     longitud_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     area = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -1053,6 +1056,8 @@ class ResultadoEnsayo(models.Model):
         from .certificados import SinCertificado, prensa_de, vernier_de
         from .incertidumbre import FueraDeRangoCalibracion, calcular_incertidumbre
 
+        if self.incertidumbre_manual:
+            return
         self.incertidumbre_u = None
         self.incertidumbre_datos = {}
         self.incertidumbre_aviso = ''
@@ -1086,15 +1091,22 @@ class ResultadoEnsayo(models.Model):
             self.incertidumbre_aviso = str(exc)
             return
         self.incertidumbre_u = _D(str(res.U)).quantize(_D('0.01'))
+        from dataclasses import asdict
         self.incertidumbre_datos = {
-            'U': res.U, 'uc': res.uc, 'u_rep': res.u_rep, 'u_fuerza': res.u_fuerza, 'u_area': res.u_area,
-            'u_diametro': res.u_diametro, 'aportes': res.aportes,
+            **asdict(res),
+            'carga_kn': str(self.carga_kn), 'd1_mm': str(self.d1), 'd2_mm': str(self.d2),
             'prensa_certificado': cert_prensa.numero, 'vernier_certificado': cert_vernier.numero,
             'repetibilidad': {
                 'estudio': estudio.pk, 'sigma_kgcm2': str(estudio.sigma_kgcm2),
                 'del_laboratorio': bool(del_laboratorio),
             },
         }
+
+    @property
+    def anexo_incertidumbre(self):
+        """Presupuesto de incertidumbre de la probeta para el anexo FOR-152 (None si es manual o no hay)."""
+        from .anexo_incertidumbre import anexo
+        return None if self.incertidumbre_manual else anexo(self.incertidumbre_datos)
 
     def guardar_resultados(self):
         r = self.calcular()

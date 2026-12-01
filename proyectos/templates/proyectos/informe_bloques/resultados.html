@@ -16,6 +16,20 @@
   <tr><th>Diámetro prom. (mm)</th><th>Longitud prom. (mm)</th><th>Área (mm²)</th><th>L/D</th><th>Factor</th><th>Densidad (kg/m³)</th><th>Resistencia (MPa)</th><th>Resistencia (kg/cm²)</th><th>% de f'c</th><th>Incertidumbre expandida (kg/cm², k = 2)</th></tr>
   <tr><td class="num">{{ e.diametro_prom|default_if_none:"-" }}</td><td class="num">{{ e.longitud_prom|default_if_none:"-" }}</td><td class="num">{{ e.area|default_if_none:"-" }}</td><td class="num">{{ e.relacion_ld|default_if_none:"-" }}</td><td class="num">{{ e.factor|default_if_none:"-" }}</td><td class="num">{{ e.densidad|default_if_none:"-" }}</td><td class="num">{{ e.resistencia_mpa|default_if_none:"-" }}</td><td class="num"><b>{{ e.resistencia_kgcm2|default_if_none:"-" }}</b></td><td class="num">{{ e.porcentaje|default_if_none:"-" }}</td><td class="num">{% if linea.pide_incertidumbre and e.incertidumbre_u is not None %}± {{ e.incertidumbre_u }}{% else %}-{% endif %}</td></tr>
 </table>
+{% if linea.pide_incertidumbre and e.incertidumbre_u is not None %}
+{% with an=e.anexo_incertidumbre %}
+{% if an %}
+<table class="tabla-compacta" data-anexo-incertidumbre>
+  <tr><th colspan="4">Anexo FOR-152 · presupuesto de incertidumbre ({{ m.codigo_laboratorio }})</th></tr>
+  <tr><th>Fuente</th><th>Símbolo</th><th>Valor</th><th>Unidad</th></tr>
+  {% for f in an.filas %}<tr><td>{{ f.fuente }}</td><td>{{ f.simbolo }}</td><td class="num">{{ f.valor }}</td><td>{{ f.unidad }}</td></tr>{% endfor %}
+  <tr><td colspan="4">Aporte a la incertidumbre combinada: {% for n, v in an.aportes %}{{ n }} {{ v|floatformat:1 }} %{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+  <tr><td colspan="4">u<sub>c</sub> = {{ an.uc }} kg/cm² · <b>U = 2·u<sub>c</sub> = {{ an.U }} kg/cm²</b> (k = 2). Certificados: prensa {{ an.prensa_certificado }}, vernier {{ an.vernier_certificado }}; repetibilidad σ = {{ an.sigma }} kg/cm² ({% if an.repetibilidad_laboratorio %}del laboratorio{% else %}del técnico{% endif %}).</td></tr>
+</table>
+{% endif %}
+{% endwith %}
+{% if e.incertidumbre_manual %}<p><b>Incertidumbre fijada manualmente:</b> {{ e.incertidumbre_motivo }}</p>{% endif %}
+{% endif %}
 <p><b>Tipo de fractura:</b> {% if e.tipo_fractura %}Tipo {{ e.tipo_fractura }}{% if linea.fractura %}: {{ linea.fractura }}{% endif %}{% else %}-{% endif %}</p>
 {% with vd=e.verificacion_diametro %}
 <table class="tabla-compacta">

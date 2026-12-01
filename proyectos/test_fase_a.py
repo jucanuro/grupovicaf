@@ -392,6 +392,68 @@ class IncertidumbrePorProbetaTests(tc.CompresionBase):
         solicitud.refresh_from_db()
         self.assertTrue(solicitud.pide_incertidumbre)
 
+    def _revision(self, accion_extra):
+        from django.urls import reverse
+        if not hasattr(self, 'user_jefe'):
+            from trabajadores.testing import crear_trabajador, rol_con_permisos
+            rol = rol_con_permisos('Jefe', 'informes.aprobar', 'informes.ver')
+            self.user_jefe, _ = crear_trabajador('jefe_u', rol, 'Carla Jefa')
+        self.client.force_login(self.user_jefe)
+        url = reverse('proyectos:revision_compresion', args=[self.mia.solicitud_id])
+        return self.client.post(url, {'accion': 'u_manual', 'detalle_id': self.mia.pk, **accion_extra})
+
+    def test_u_manual_exige_motivo_y_deja_traza(self):
+        from .models import CambioResultado
+        self.cargar_datos_de_prueba()
+        e = self.terminar()
+        calculada = e.incertidumbre_u
+        self._revision({'valor': '12,50', 'motivo': ''})
+        e.refresh_from_db()
+        self.assertFalse(e.incertidumbre_manual)
+        self.assertEqual(e.incertidumbre_u, calculada)
+        self._revision({'valor': '12,50', 'motivo': 'Prensa recalibrada'})
+        e.refresh_from_db()
+        self.assertTrue(e.incertidumbre_manual)
+        self.assertEqual(e.incertidumbre_u, Decimal('12.50'))
+        self.assertTrue(CambioResultado.objects.filter(resultado=e, campo='incertidumbre_u').exists())
+        # El cálculo automático no pisa el valor manual.
+        e.guardar_incertidumbre()
+        self.assertEqual(e.incertidumbre_u, Decimal('12.50'))
+        # Valor vacío = vuelve al cálculo.
+        self._revision({'valor': '', 'motivo': ''})
+        e.refresh_from_db()
+        self.assertFalse(e.incertidumbre_manual)
+        self.assertEqual(e.incertidumbre_u, calculada)
+
+    def test_u_manual_la_pone_solo_quien_aprueba(self):
+        from django.urls import reverse
+        e = self.terminar()   # queda con la sesión del técnico
+        self.client.post(reverse('proyectos:revision_compresion', args=[self.mia.solicitud_id]),
+                         {'accion': 'u_manual', 'detalle_id': self.mia.pk, 'valor': '7', 'motivo': 'y'})
+        e.refresh_from_db()
+        self.assertFalse(e.incertidumbre_manual)
+
+    def test_anexo_for152_muestra_el_presupuesto(self):
+        from django.template.loader import render_to_string
+        from .informe_editor import datos_informe
+        self.cargar_datos_de_prueba()
+        e = self.terminar()
+        self.assertIn('u_prensa_cal', e.incertidumbre_datos)
+        self.assertEqual(e.anexo_incertidumbre['U'], f"{float(e.incertidumbre_u):.2f}".replace('.', ','))
+        solicitud = e.detalle.solicitud
+        solicitud.pide_incertidumbre = True
+        solicitud.save(update_fields=['pide_incertidumbre'])
+        datos = datos_informe(solicitud)
+        html = render_to_string('proyectos/informe_bloques/resultados.html',
+                                {'linea': datos['lineas'][str(e.detalle.pk)], 'datos': datos})
+        self.assertIn('Anexo FOR-152', html)
+        solicitud.pide_incertidumbre = False
+        solicitud.save(update_fields=['pide_incertidumbre'])
+        datos = datos_informe(solicitud)
+        html = render_to_string('proyectos/informe_bloques/resultados.html',
+                                {'linea': datos['lineas'][str(e.detalle.pk)], 'datos': datos})
+        self.assertNotIn('Anexo FOR-152', html)
+
 
 class RepetibilidadTests(TestCase):
     """DP-LIMS-22 C: el estudio del técnico y, si no tiene, el del laboratorio."""
@@ -412,3 +474,25 @@ class RepetibilidadTests(TestCase):
         from .models import EstudioRepetibilidad
         e = EstudioRepetibilidad(sigma_kgcm2=Decimal('4.8643'))
         self.assertAlmostEqual(e.u_rep_kgcm2, 2.8084, places=3)
+
+
+class PantallaRepetibilidadTests(tc.CompresionBase):
+    def test_lista_y_alta_de_estudio(self):
+        from datetime import date
+        from django.urls import reverse
+        from .models import EstudioRepetibilidad
+        url = reverse('proyectos:repetibilidad')
+        self.client.force_login(self.user_tec)
+        self.assertIn(self.client.get(url).status_code, (200, 403))
+        from trabajadores.testing import crear_trabajador, rol_con_permisos
+        rol = rol_con_permisos('Editor equipos', 'equipos.ver', 'equipos.editar')
+        user, _ = crear_trabajador('editor_rep', rol, 'Carla Pérez')
+        self.client.force_login(user)
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(url, {'tecnico': '', 'sigma_kgcm2': '4.8643', 'referencia': 'IC-1',
+                                   'vigente_desde': date.today().isoformat(), 'vigente_hasta': ''})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(EstudioRepetibilidad.objects.filter(tecnico__isnull=True, referencia='IC-1').exists())
+        r = self.client.post(url, {'tecnico': '', 'sigma_kgcm2': '-1', 'vigente_desde': date.today().isoformat()})
+        self.assertEqual(r.status_code, 200)

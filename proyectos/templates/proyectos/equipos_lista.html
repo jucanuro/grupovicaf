@@ -46,6 +46,7 @@
                 <p class="text-xs text-slate-500">Un equipo con la calibración vencida no se puede elegir en una sesión de ensayo.</p>
             </div>
         </div>
+        <a href="{% url 'proyectos:repetibilidad' %}" class="v-btn v-btn--secundario v-btn--sm flex-shrink-0"><i data-lucide="activity"></i> Repetibilidad</a>
         {% if puede_editar %}
         <a href="{% url 'proyectos:crear_equipo' %}" class="v-btn v-btn--primario v-btn--sm flex-shrink-0">
             <i data-lucide="plus"></i> Nuevo
