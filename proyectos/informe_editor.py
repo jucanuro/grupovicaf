@@ -16,8 +16,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from .informe_compresion import ANEXOS, FRACTURAS, NOTAS_ITEMS, _negocio, _uri, lineas_resultados, notas_informe
+from .informe_compresion import ANEXOS, FRACTURAS, _negocio, _uri, lineas_resultados, notas_informe
 from .models import FotoEnsayo, Proyecto, ResultadoEnsayo, SesionEnsayo
+from .textos_informe import notas_items
+from .unidades import fc_en_unidad, porcentaje_en_unidad
 
 # --- Bloques de datos ---------------------------------------------------------
 
@@ -263,6 +265,18 @@ def validar_contenido(doc):
 
 # --- Datos de los bloques -----------------------------------------------------
 
+def _fc_linea(muestra, ensayo, unidad):
+    """f'c y % de f'c en la unidad en que el cliente dio el f'c (CA-57.4)."""
+    valor, texto_unidad = fc_en_unidad(muestra.fc_diseno, unidad)
+    porcentaje = None
+    if ensayo is not None:
+        porcentaje = porcentaje_en_unidad(ensayo.resistencia_kgcm2, ensayo.resistencia_mpa, muestra.fc_diseno, unidad)
+    return {
+        'fc_valor': valor, 'fc_unidad': texto_unidad,
+        'porcentaje_informe': porcentaje if porcentaje is not None else (ensayo.porcentaje if ensayo else None),
+    }
+
+
 def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=None):
     """Lo que dibujan los bloques, leído siempre de la base."""
     cotizacion = solicitud.cotizacion
@@ -297,6 +311,7 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
             'sesion': sesion,
             'equipos': sesion.equipos_usados() if sesion else [],
             'fractura': dict(FRACTURAS).get(e.tipo_fractura) if e is not None and e.tipo_fractura else '',
+            **_fc_linea(d.muestra, e, solicitud.unidad_fc),
         }
 
     etiquetas = ETIQUETAS_EQUIPO
@@ -346,7 +361,16 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
         'firma': firma,
         'metodos': [{'nombre': n, 'norma': norma, 'cantidad': c} for (n, norma), c in metodos.items()],
         'hay_compresion': any(v['es_compresion'] for v in por_linea.values()),
-        'notas_items': NOTAS_ITEMS,
+        'notas_items': notas_items(
+            vicaf_muestreo=solicitud.vicaf_muestreo, curado=solicitud.curado,
+            contramuestra=solicitud.nota_contramuestra, extraccion=solicitud.nota_extraccion,
+            codigo_extraccion=solicitud.codigo_extraccion,
+            fecha_recepcion=(timezone.localtime(recepcion.fecha_recepcion).date()
+                             if recepcion.fecha_recepcion else None),
+            fecha_ensayo=max(fechas) if fechas else None,
+        ),
+        'reemplazo': {'codigo': solicitud.reemplaza_codigo or '-', 'motivo': solicitud.reemplaza_motivo or '-'},
+        'unidad_fc': solicitud.unidad_fc,
         'notas': notas_informe(direccion, solicitud.pide_incertidumbre),
         'pide_incertidumbre': solicitud.pide_incertidumbre,
         'anexos': ANEXOS,

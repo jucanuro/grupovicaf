@@ -21,6 +21,7 @@ class DatosProbetaForm(forms.ModelForm):
         fields = [
             'codigo_cliente', 'elemento_estructural', 'fc_diseno',
             'fecha_fabricacion', 'hora_moldeo', 'edad_ensayo_dias', 'material', 'tipo_probeta',
+            'estandar_probeta',
         ]
         widgets = {
             'fecha_fabricacion': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),

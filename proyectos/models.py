@@ -192,6 +192,10 @@ class MuestraDetalle(models.Model):
     edad_ensayo_dias = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Edad de ensayo solicitada (días)")
     # HU-LIMS-50: hora de inicio del moldeo; obligatoria si la edad es menor a 3 días.
     hora_moldeo = models.TimeField(null=True, blank=True, verbose_name="Hora de inicio del moldeo")
+    # HU-LIMS-56 CA-56.3: dato informativo del tamaño de la probeta.
+    ESTANDARES_PROBETA = [('6x12', '6 × 12 pulg'), ('4x8', '4 × 8 pulg')]
+    estandar_probeta = models.CharField(max_length=4, choices=ESTANDARES_PROBETA, blank=True, default='',
+                                        verbose_name="Estándar de la probeta")
     material = models.CharField(max_length=60, blank=True, default='', verbose_name="Material")
     tipo_probeta = models.CharField(max_length=60, blank=True, default='', verbose_name="Tipo de muestra (informe)")
 
@@ -264,6 +268,17 @@ class SolicitudEnsayo(models.Model):
     
     # DP-LIMS-23 A (propuesto): se marca aquí; el informe declara la incertidumbre solo si el cliente la pidió.
     pide_incertidumbre = models.BooleanField(default=False, verbose_name="El cliente pide incertidumbre")
+    # HU-LIMS-57: notas condicionales de la carátula, unidad de f'c y reemplazo de informe.
+    vicaf_muestreo = models.BooleanField(default=False, verbose_name="VICAF participó en el muestreo")
+    CURADOS = [('', 'Automático'), ('laboratorio', 'En el laboratorio'), ('cliente', 'A cargo del cliente')]
+    curado = models.CharField(max_length=12, choices=CURADOS, blank=True, default='', verbose_name="Curado")
+    nota_contramuestra = models.BooleanField(default=True, verbose_name="Nota de contramuestra")
+    nota_extraccion = models.BooleanField(default=False, verbose_name="Nota de extracción de núcleos (C42)")
+    codigo_extraccion = models.CharField(max_length=60, blank=True, default='', verbose_name="Código del informe de extracción")
+    UNIDADES_FC = [('kgcm2', 'kg/cm²'), ('mpa', 'MPa')]
+    unidad_fc = models.CharField(max_length=6, choices=UNIDADES_FC, default='kgcm2', verbose_name="Unidad del f'c del cliente")
+    reemplaza_codigo = models.CharField(max_length=60, blank=True, default='', verbose_name="Código del informe que reemplaza")
+    reemplaza_motivo = models.CharField(max_length=200, blank=True, default='', verbose_name="Motivo del reemplazo")
     fecha_solicitud = models.DateField(default=timezone.now, verbose_name="FECHA DE SOLICITUD")
     
     fecha_entrega_programada = models.DateField(verbose_name="FECHA DE ENTREGA DE REGISTROS (PROGRAMADA)")
@@ -927,6 +942,10 @@ class ResultadoEnsayo(models.Model):
     l2 = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="L2 (mm)")
     l3 = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="L3 (mm)")
     carga_kn = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, verbose_name="Carga máxima (kN)")
+    # HU-LIMS-56 CA-56.2: si la prensa dio la carga en otra unidad, se guarda el valor original.
+    carga_unidad = models.CharField(max_length=3, default='kN', verbose_name="Unidad en que se leyó la carga")
+    carga_original = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                         verbose_name="Carga leída en la prensa")
     tipo_fractura = models.PositiveSmallIntegerField(
         null=True, blank=True, choices=[(n, f'Tipo {n}') for n in range(1, 7)], verbose_name="Tipo de fractura",
     )
@@ -1101,6 +1120,14 @@ class ResultadoEnsayo(models.Model):
                 'del_laboratorio': bool(del_laboratorio),
             },
         }
+
+    @property
+    def aviso_tolerancia_edad(self):
+        """CA-58.1: aviso si la edad real queda fuera de la tolerancia (vacío si cumple o no se puede medir)."""
+        from .edad import aviso_tolerancia
+        m = self.detalle.muestra
+        return aviso_tolerancia(m.edad_ensayo_dias, m.fecha_fabricacion, m.hora_moldeo,
+                                self.fecha_ensayo, self.hora_ensayo)
 
     @property
     def anexo_incertidumbre(self):
