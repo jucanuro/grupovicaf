@@ -42,8 +42,10 @@ def _pagina(titulo, cuerpo):
         'p{margin:0 0 8px;white-space:pre-wrap}'
         'table{border-collapse:collapse;margin:0 0 16px;font-size:13px}'
         'td{border:1px solid #d1d5db;padding:3px 6px;vertical-align:top;min-width:40px}'
-        '.hoja{overflow:auto;margin:0 0 16px}table.xl{table-layout:fixed;font-family:Calibri,Arial,sans-serif;font-size:11px;color:#000}'
-        'table.xl td{border:1px solid #e5e7eb;padding:1px 3px;line-height:1.25;background:#fff}'
+        'table.xl{table-layout:fixed;font-family:Calibri,Arial,sans-serif;font-size:11px;color:#000}'
+        'table.xl td{border:0;padding:1px 3px;line-height:1.25;background:transparent}'
+        '.hoja{position:relative;background:#fff;display:inline-block;min-width:100%}'
+        '.hoja img{position:absolute;display:block}'
         '.nota{color:#6b7280;font-size:12px;margin-bottom:12px}'
         'hr{border:0;border-top:1px dashed #d1d5db;margin:18px 0}'
         '</style></head><body>'
@@ -144,7 +146,14 @@ def _estilo_celda(celda, ancho_px, alto_px):
         if alineacion.wrap_text:
             partes.append('white-space:pre-wrap;overflow-wrap:anywhere')
         else:
-            partes.append('white-space:nowrap;overflow:hidden')
+            partes.append('white-space:nowrap;overflow:visible')
+        giro = alineacion.text_rotation or 0
+        if giro == 255:                      # texto apilado: una letra debajo de otra
+            partes.append('writing-mode:vertical-rl;text-orientation:upright;text-align:center;white-space:nowrap')
+        elif 91 <= giro <= 180:              # giro horario (se lee de arriba abajo)
+            partes.append('writing-mode:vertical-rl;text-align:left;white-space:nowrap;overflow:hidden')
+        elif 1 <= giro <= 90:                # giro antihorario (se lee de abajo arriba)
+            partes.append('writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;white-space:nowrap;overflow:hidden')
     borde = celda.border
     if borde is not None:
         for lado, prop in (('left', 'border-left'), ('right', 'border-right'), ('top', 'border-top'), ('bottom', 'border-bottom')):
@@ -155,6 +164,46 @@ def _estilo_celda(celda, ancho_px, alto_px):
     if alto_px:
         partes.append(f'height:{alto_px}px')
     return ';'.join(partes)
+
+
+EMU_POR_PX = 9525
+MAX_BYTES_IMAGENES = 3 * 1024 * 1024
+
+
+def _imagenes_hoja(hoja, anchos, alturas):
+    """Imágenes incrustadas en la hoja (logos), colocadas donde las puso quien armó el archivo."""
+    import base64
+    salida = []
+    total = 0
+    for imagen in getattr(hoja, '_images', []) or []:
+        try:
+            ancla = imagen.anchor
+            origen = ancla._from
+            col, fila = origen.col + 1, origen.row + 1
+            izquierda = sum(anchos.get(c, 70) for c in range(1, col)) + (origen.colOff or 0) / EMU_POR_PX
+            arriba = sum(alturas.get(r, 20) for r in range(1, fila)) + (origen.rowOff or 0) / EMU_POR_PX
+            ancho, alto = imagen.width, imagen.height
+            ext = getattr(ancla, 'ext', None)
+            if ext is not None and getattr(ext, 'width', None):
+                ancho, alto = ext.width / EMU_POR_PX, ext.height / EMU_POR_PX
+            elif getattr(ancla, 'to', None) is not None:
+                hasta = ancla.to
+                derecha = sum(anchos.get(c, 70) for c in range(1, hasta.col + 1)) + (hasta.colOff or 0) / EMU_POR_PX
+                abajo = sum(alturas.get(r, 20) for r in range(1, hasta.row + 1)) + (hasta.rowOff or 0) / EMU_POR_PX
+                ancho, alto = max(derecha - izquierda, 4), max(abajo - arriba, 4)
+            datos = imagen._data()
+            total += len(datos)
+            if total > MAX_BYTES_IMAGENES:
+                break
+            tipo = (getattr(imagen, 'format', None) or 'png').lower()
+            tipo = 'jpeg' if tipo == 'jpg' else tipo
+            if tipo not in ('png', 'jpeg', 'gif'):
+                continue
+            uri = f'data:image/{tipo};base64,' + base64.b64encode(datos).decode()
+            salida.append(f'<img alt="" src="{uri}" style="left:{izquierda:.0f}px;top:{arriba:.0f}px;width:{ancho:.0f}px;height:{alto:.0f}px">')
+        except Exception:
+            continue
+    return ''.join(salida)
 
 
 def _html_xlsx(datos):
@@ -186,9 +235,13 @@ def _html_xlsx(datos):
                     if (r, c) != (r1, c1):
                         cubiertas.add((r, c))
         cuerpo = []
+        defecto_pt = getattr(getattr(hoja, 'sheet_format', None), 'defaultRowHeight', None) or 15
+        alturas = {}
         for r in range(1, filas_max + 1):
             alto_pt = hoja.row_dimensions[r].height if r in hoja.row_dimensions else None
-            alto_px = int(round(alto_pt * 4 / 3)) if alto_pt else 0
+            alturas[r] = int(round((alto_pt or defecto_pt) * 4 / 3))
+        for r in range(1, filas_max + 1):
+            alto_px = alturas[r]
             celdas = []
             for c in range(1, cols_max + 1):
                 if (r, c) in cubiertas:
@@ -210,10 +263,11 @@ def _html_xlsx(datos):
                 ancho = sum(anchos[k] for k in range(c, c + (combinadas.get((r, c), (1, 1))[1])))
                 estilo = _estilo_celda(celda, ancho, alto_px)
                 celdas.append(f'<td{extra} style="{estilo}">{escape(_valor_celda(celda))}</td>')
-            cuerpo.append(f'<tr>{"".join(celdas)}</tr>')
+            cuerpo.append(f'<tr style="height:{alto_px}px">{"".join(celdas)}</tr>')
         colgroup = ''.join(f'<col style="width:{anchos[c]}px">' for c in range(1, cols_max + 1))
         partes.append(f'<h2>{escape(hoja.title)}</h2>')
-        partes.append(f'<div class="hoja"><table class="xl"><colgroup>{colgroup}</colgroup>{"".join(cuerpo)}</table></div>')
+        imagenes = _imagenes_hoja(hoja, anchos, alturas)
+        partes.append(f'<div class="hoja"><table class="xl"><colgroup>{colgroup}</colgroup>{"".join(cuerpo)}</table>{imagenes}</div>')
     libro.close()
     return ''.join(partes)
 

@@ -49,8 +49,34 @@ class VistaDocumentoTests(SimpleTestCase):
         html = html_de(_xlsx([['Código', 'Masa'], ['<script>x</script>', 12.0]]), 'orden.xlsx')
         self.assertIn('<h2>Ensayo</h2>', html)
         self.assertIn('&lt;script&gt;x&lt;/script&gt;', html)
-        self.assertIn('<td>12</td>', html)
+        self.assertIn('>12</td>', html)
         self.assertNotIn('<script>x', html)
+
+    def test_xlsx_conserva_celdas_combinadas_colores_y_negritas(self):
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        libro = Workbook()
+        hoja = libro.active
+        hoja.title = 'Orden'
+        hoja.column_dimensions['B'].width = 30
+        hoja['B2'] = 'ORDEN DE ENSAYOS'
+        hoja.merge_cells('B2:D3')
+        hoja['B2'].font = Font(bold=True)
+        hoja['B2'].fill = PatternFill('solid', fgColor='1F3864')
+        lado = Side(style='thin', color='000000')
+        hoja['B5'] = 'Cliente'
+        hoja['B5'].border = Border(left=lado, right=lado, top=lado, bottom=lado)
+        hoja['A1'] = 'Código | Versión'
+        hoja['A1'].alignment = Alignment(text_rotation=180)
+        salida = io.BytesIO()
+        libro.save(salida)
+        html = html_de(salida.getvalue(), 'orden.xlsx')
+        self.assertIn('colspan="3"', html)
+        self.assertIn('rowspan="2"', html)
+        self.assertIn('background:#1F3864', html)
+        self.assertIn('font-weight:700', html)
+        self.assertIn('border-left:1px solid #000000', html)
+        self.assertIn('writing-mode:vertical-rl', html)
 
     def test_docx_texto_y_tabla(self):
         html = html_de(_zip({'word/document.xml': DOCX_XML}), 'informe.docx')

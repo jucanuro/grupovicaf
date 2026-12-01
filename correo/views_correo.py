@@ -354,7 +354,7 @@ def adjunto(request, token):
         if html:
             respuesta = HttpResponse(html, content_type='text/html; charset=utf-8')
             # Sin scripts ni recursos externos; solo se permiten los estilos en línea de la tabla.
-            respuesta['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+            respuesta['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
             respuesta['X-Content-Type-Options'] = 'nosniff'
             respuesta['Cache-Control'] = 'private, max-age=300'
             return respuesta
