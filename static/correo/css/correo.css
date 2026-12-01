@@ -763,7 +763,7 @@ a.adjunto:hover { border-color: var(--acento); background: var(--acento-suave); 
 
 /* Responsivo */
 /* Texto de un comando oculto a la vista pero no al lector de pantalla. */
-@media (max-width: 1440px) {
+@media (max-width: 1600px) {
     .comando__texto-largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 }
 @media (max-width: 1280px) {
