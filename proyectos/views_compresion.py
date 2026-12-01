@@ -333,6 +333,28 @@ ESTADOS_LINEA = {
 
 
 @login_required
+@require_POST
+@permiso_requerido('ensayos.ver')
+def marcar_incertidumbre(request, solicitud_id):
+    """El cliente pide (o no) la incertidumbre en el informe (DP-LIMS-23 A, propuesto).
+
+    Solo quien ve todos los ensayos. La incertidumbre se calcula y guarda siempre; esto
+    decide si el informe la imprime.
+    """
+    if not ve_todos_los_ensayos(request.user):
+        return HttpResponseForbidden("Solo quien ve todos los ensayos marca la incertidumbre.")
+    solicitud = get_object_or_404(SolicitudEnsayo, pk=solicitud_id)
+    solicitud.pide_incertidumbre = request.POST.get('pide') == '1'
+    solicitud.save(update_fields=['pide_incertidumbre'])
+    messages.success(
+        request,
+        "El informe declarará la incertidumbre." if solicitud.pide_incertidumbre
+        else "El informe no declarará la incertidumbre.",
+    )
+    return redirect('proyectos:resultados_solicitud', solicitud_id=solicitud.pk)
+
+
+@login_required
 @permiso_requerido('ensayos.ver')
 def resultados_solicitud(request, solicitud_id):
     """Pantalla completa de una solicitud: los 4 pasos y cada ensayo por registrar.
@@ -556,6 +578,8 @@ def _cerrar_linea(request, detalle, ensayo, sesion=None, ejecutor=None):
     ensayo.tecnico = ejecutor
     ensayo.registrado_por = propio if propio and propio != ejecutor else None
     ensayo.observacion_revision = ''
+    if ensayo.es_compresion:
+        ensayo.guardar_incertidumbre()  # HU-LIMS-54: siempre se guarda; el informe la imprime si el cliente la pide
     ensayo.save()
     DetalleSolicitudEnsayo.objects.filter(pk=detalle.pk).update(fecha_entrega_real=timezone.localdate())
     solicitud = detalle.solicitud

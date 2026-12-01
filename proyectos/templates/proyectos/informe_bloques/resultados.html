@@ -5,15 +5,16 @@
   <tr><td>Muestra</td><td>{{ m.codigo_laboratorio }}</td><td>ID del cliente (*)</td><td>{{ m.codigo_cliente|default:"-" }}</td></tr>
   <tr><td>Elemento estructural (*)</td><td>{{ m.elemento_estructural|default:"-" }}</td><td>f'c de diseño (*)</td><td>{% if m.fc_diseno %}{{ m.fc_diseno|floatformat:0 }} kg/cm²{% else %}-{% endif %}</td></tr>
   <tr><td>Fabricación (*)</td><td>{{ m.fecha_fabricacion|date:"d/m/Y"|default:"-" }}</td><td>Fecha de ensayo</td><td>{{ e.fecha_ensayo|date:"d/m/Y"|default:"-" }}</td></tr>
-  <tr><td>Edad</td><td>{% if e.edad_dias is not None %}{{ e.edad_dias }} días{% else %}-{% endif %}</td><td>Norma</td><td>{{ d.norma }}</td></tr>
+  <tr><td>Edad (días)</td><td>{% if e.edad_dias is not None %}{{ e.edad_dias }}{% else %}-{% endif %}</td><td>Edad (horas)</td><td>{% if e.edad_horas is not None %}{{ e.edad_horas }}{% else %}-{% endif %}</td></tr>
+  <tr><td>Norma</td><td colspan="3">{{ d.norma }}</td></tr>
 </table>
 <table class="tabla-compacta">
   <tr><th>Masa (g)</th><th>D1 (mm)</th><th>D2 (mm)</th><th>L1 (mm)</th><th>L2 (mm)</th><th>L3 (mm)</th><th>Carga máx. (kN)</th></tr>
   <tr><td class="num">{{ e.masa_g|default_if_none:"-" }}</td><td class="num">{{ e.d1|default_if_none:"-" }}</td><td class="num">{{ e.d2|default_if_none:"-" }}</td><td class="num">{{ e.l1|default_if_none:"-" }}</td><td class="num">{{ e.l2|default_if_none:"-" }}</td><td class="num">{{ e.l3|default_if_none:"-" }}</td><td class="num">{{ e.carga_kn|default_if_none:"-" }}</td></tr>
 </table>
 <table class="tabla-compacta">
-  <tr><th>Diámetro prom. (mm)</th><th>Longitud prom. (mm)</th><th>Área (mm²)</th><th>L/D</th><th>Factor</th><th>Densidad (kg/m³)</th><th>Resistencia (MPa)</th><th>Resistencia (kg/cm²)</th><th>% de f'c</th></tr>
-  <tr><td class="num">{{ e.diametro_prom|default_if_none:"-" }}</td><td class="num">{{ e.longitud_prom|default_if_none:"-" }}</td><td class="num">{{ e.area|default_if_none:"-" }}</td><td class="num">{{ e.relacion_ld|default_if_none:"-" }}</td><td class="num">{{ e.factor|default_if_none:"-" }}</td><td class="num">{{ e.densidad|default_if_none:"-" }}</td><td class="num">{{ e.resistencia_mpa|default_if_none:"-" }}</td><td class="num"><b>{{ e.resistencia_kgcm2|default_if_none:"-" }}</b></td><td class="num">{{ e.porcentaje|default_if_none:"-" }}</td></tr>
+  <tr><th>Diámetro prom. (mm)</th><th>Longitud prom. (mm)</th><th>Área (mm²)</th><th>L/D</th><th>Factor</th><th>Densidad (kg/m³)</th><th>Resistencia (MPa)</th><th>Resistencia (kg/cm²)</th><th>% de f'c</th><th>Incertidumbre expandida (kg/cm², k = 2)</th></tr>
+  <tr><td class="num">{{ e.diametro_prom|default_if_none:"-" }}</td><td class="num">{{ e.longitud_prom|default_if_none:"-" }}</td><td class="num">{{ e.area|default_if_none:"-" }}</td><td class="num">{{ e.relacion_ld|default_if_none:"-" }}</td><td class="num">{{ e.factor|default_if_none:"-" }}</td><td class="num">{{ e.densidad|default_if_none:"-" }}</td><td class="num">{{ e.resistencia_mpa|default_if_none:"-" }}</td><td class="num"><b>{{ e.resistencia_kgcm2|default_if_none:"-" }}</b></td><td class="num">{{ e.porcentaje|default_if_none:"-" }}</td><td class="num">{% if linea.pide_incertidumbre and e.incertidumbre_u is not None %}± {{ e.incertidumbre_u }}{% else %}-{% endif %}</td></tr>
 </table>
 <p><b>Tipo de fractura:</b> {% if e.tipo_fractura %}Tipo {{ e.tipo_fractura }}{% if linea.fractura %}: {{ linea.fractura }}{% endif %}{% else %}-{% endif %}</p>
 {% with vd=e.verificacion_diametro %}

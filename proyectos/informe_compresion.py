@@ -40,8 +40,21 @@ NOTAS = [
     "desviaciones o exclusiones respecto a los métodos de ensayo.",
     "Los resultados emitidos no deben ser utilizados como certificación de conformidad con normas de "
     "producto o certificado del sistema de calidad de la entidad que lo produce.",
-    "El reporte de Incertidumbre de Medición, no fue solicitado por el cliente.",
 ]
+
+# E-06: la nota depende de si el cliente pidió la incertidumbre (DP-LIMS-23).
+NOTA_INCERTIDUMBRE_NO = "El reporte de Incertidumbre de Medición, no fue solicitado por el cliente."
+NOTA_INCERTIDUMBRE_SI = (
+    "La incertidumbre expandida de medición se declara con un factor de cobertura k = 2, para un nivel de "
+    "confianza de aproximadamente 95 %."
+)
+
+
+def notas_informe(direccion, pide_incertidumbre=False):
+    """Notas del informe, con la de incertidumbre según lo que pidió el cliente."""
+    notas = [n.format(direccion=direccion) for n in NOTAS]
+    notas.append(NOTA_INCERTIDUMBRE_SI if pide_incertidumbre else NOTA_INCERTIDUMBRE_NO)
+    return notas
 
 ANEXOS = [
     "Los resultados emitidos en el presente informe se relacionan solamente con los ítems sometidos a "
@@ -177,7 +190,7 @@ def contexto_informe(informe):
         'fotos_tipos': FotoEnsayo.tipos_de(ResultadoEnsayo.PLANTILLA_COMPRESION),
         'fracturas': FRACTURAS,
         'notas_items': NOTAS_ITEMS,
-        'notas': [n.format(direccion=direccion) for n in NOTAS],
+        'notas': notas_informe(direccion, solicitud.pide_incertidumbre),
         'anexos': ANEXOS,
         'qr': _uri(informe.qr_code) if informe.qr_code else '',
         'firmante': {

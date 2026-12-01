@@ -1,4 +1,4 @@
-"""Carga certificados de PRUEBA para local con los datos del libro VCF-INF-2026-5160.
+"""Carga certificados y repetibilidad de PRUEBA para local con los datos del libro VCF-INF-2026-5160.
 
 Solo con DEBUG=True. No son certificados reales: los reales llegan con F-05.
 Es idempotente: si el equipo ya tiene el certificado de prueba, no lo duplica.
@@ -9,7 +9,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from proyectos.incertidumbre import RESOLUCION_PRENSA_KN, TABLA_PRENSA_PRC_001
-from proyectos.models import CertificadoCalibracion, Equipo
+from decimal import Decimal
+
+from proyectos.models import CertificadoCalibracion, Equipo, EstudioRepetibilidad
 
 NUMERO = 'PRUEBA-LIBRO-5160'
 DESDE = datetime.date(2000, 1, 1)
@@ -68,4 +70,12 @@ class Command(BaseCommand):
                 datos=fabrica(),
             )
             creados += 1
-        self.stdout.write(self.style.SUCCESS(f"{creados} certificado(s) de prueba cargado(s)."))
+        # Repetibilidad del laboratorio del libro (σ = 4,8643 kg/cm² → u_rep = 2,8084). Real: F-07.
+        estudio, nuevo = EstudioRepetibilidad.objects.get_or_create(
+            tecnico=None, referencia=NUMERO,
+            defaults={'sigma_kgcm2': Decimal('4.8643'), 'vigente_desde': DESDE},
+        )
+        self.stdout.write(self.style.SUCCESS(
+            f"{creados} certificado(s) de prueba cargado(s)."
+            + (" Estudio de repetibilidad del laboratorio cargado." if nuevo else "")
+        ))

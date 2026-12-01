@@ -42,3 +42,28 @@ def corregir_ambiente(ajuste_t, ajuste_hr, temperatura, humedad):
         redondear(ajuste_t.corregir(temperatura), 2),
         redondear(ajuste_hr.corregir(humedad), 2),
     )
+
+
+def prensa_de(datos):
+    """CertificadoPrensa de incertidumbre.py a partir de los datos del certificado (R11)."""
+    from .incertidumbre import CertificadoPrensa
+    try:
+        tabla = tuple(sorted((float(f['carga_kn']), float(f['u_pct'])) for f in datos['tabla']))
+        if len(tabla) < 2:
+            raise ValueError("tabla corta")
+        return CertificadoPrensa(tabla=tabla, resolucion_kn=float(datos['resolucion_kn']))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SinCertificado("El certificado de la prensa no tiene una tabla válida.") from exc
+
+
+def vernier_de(datos):
+    """CertificadoVernier de incertidumbre.py a partir de los datos del certificado (R12)."""
+    from .incertidumbre import CertificadoVernier
+    try:
+        return CertificadoVernier(
+            x=float(datos['x']), a=float(datos['a']), y=float(datos['y']), b=float(datos['b']),
+            c=float(datos['c']), d=float(datos['d']), k=float(datos['k']),
+            resolucion_mm=float(datos['resolucion_mm']),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SinCertificado("El certificado del vernier no tiene los coeficientes completos.") from exc

@@ -262,6 +262,8 @@ class SolicitudEnsayo(models.Model):
         verbose_name="ESTADO OPERATIVO"
     )
     
+    # DP-LIMS-23 A (propuesto): se marca aquí; el informe declara la incertidumbre solo si el cliente la pidió.
+    pide_incertidumbre = models.BooleanField(default=False, verbose_name="El cliente pide incertidumbre")
     fecha_solicitud = models.DateField(default=timezone.now, verbose_name="FECHA DE SOLICITUD")
     
     fecha_entrega_programada = models.DateField(verbose_name="FECHA DE ENTREGA DE REGISTROS (PROGRAMADA)")
@@ -662,6 +664,49 @@ class CertificadoCalibracion(models.Model):
         ).first()
 
 
+class EstudioRepetibilidad(models.Model):
+    """Repetibilidad de la resistencia (HU-LIMS-53, DP-LIMS-22 C).
+
+    Un estudio por técnico y, si el técnico no tiene uno vigente, el del laboratorio
+    (`tecnico` vacío). σ sale de los informes de control; u_rep = σ/√3 (libro 5160:
+    σ = 4,8643 kg/cm² → u_rep = 2,8084 kg/cm²).
+    """
+    tecnico = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+        verbose_name="Técnico (vacío = estudio del laboratorio)",
+    )
+    sigma_kgcm2 = models.DecimalField(max_digits=8, decimal_places=4, verbose_name="σ (kg/cm²)")
+    referencia = models.CharField(max_length=120, blank=True, default='', verbose_name="Informes de control")
+    vigente_desde = models.DateField()
+    vigente_hasta = models.DateField(null=True, blank=True)
+    registrado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Estudio de repetibilidad"
+        verbose_name_plural = "Estudios de repetibilidad"
+        ordering = ['-vigente_desde', '-pk']
+
+    @property
+    def u_rep_kgcm2(self):
+        return float(self.sigma_kgcm2) / (3 ** 0.5)
+
+    @classmethod
+    def vigente_para(cls, tecnico, fecha):
+        """(estudio, es_del_laboratorio) vigente en `fecha`: el del técnico o, si no, el del laboratorio."""
+        base = cls.objects.filter(vigente_desde__lte=fecha).filter(
+            models.Q(vigente_hasta__isnull=True) | models.Q(vigente_hasta__gte=fecha),
+        )
+        if tecnico is not None:
+            propio = base.filter(tecnico=tecnico).first()
+            if propio is not None:
+                return propio, False
+        general = base.filter(tecnico__isnull=True).first()
+        return (general, True) if general is not None else (None, None)
+
+
 class SesionEnsayo(models.Model):
     """Una tanda de ensayos del técnico: condiciones ambientales inicial y
     final y los equipos usados, comunes a todas sus probetas (como en el
@@ -898,6 +943,10 @@ class ResultadoEnsayo(models.Model):
     hora_ensayo = models.TimeField(null=True, blank=True, verbose_name="Hora de ensayo")
     edad_dias = models.PositiveSmallIntegerField(null=True, blank=True)
     edad_horas = models.PositiveSmallIntegerField(null=True, blank=True)
+    # HU-LIMS-54: U expandida (k = 2, kg/cm²), siempre guardada; solo se imprime si el cliente la pide.
+    incertidumbre_u = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    incertidumbre_datos = models.JSONField(default=dict, blank=True)
+    incertidumbre_aviso = models.CharField(max_length=200, blank=True, default='')
     diametro_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     longitud_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     area = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -992,6 +1041,60 @@ class ResultadoEnsayo(models.Model):
             self.d1, self.d2, self.l1, self.l2, self.l3, self.carga_kn,
             masa_g=self.masa_g, fc_kgcm2=muestra.fc_diseno,
         )
+
+    def guardar_incertidumbre(self):
+        """Calcula y deja en el objeto la U de la probeta (no guarda en la base).
+
+        Si falta un certificado vigente, el estudio de repetibilidad o la carga cae fuera de la
+        tabla de la prensa, no se inventa un valor: queda `incertidumbre_u` vacío y el motivo en
+        `incertidumbre_aviso` (E-03, DP-LIMS-29 A). Nunca impide terminar el ensayo.
+        """
+        from decimal import Decimal as _D
+        from .certificados import SinCertificado, prensa_de, vernier_de
+        from .incertidumbre import FueraDeRangoCalibracion, calcular_incertidumbre
+
+        self.incertidumbre_u = None
+        self.incertidumbre_datos = {}
+        self.incertidumbre_aviso = ''
+        sesion = self.sesion
+        if sesion is None or None in (self.d1, self.d2, self.carga_kn, self.area):
+            self.incertidumbre_aviso = "Faltan la sesión o las medidas para calcular la incertidumbre."
+            return
+        cert_prensa = CertificadoCalibracion.vigente_a(sesion.prensa, sesion.fecha)
+        cert_vernier = CertificadoCalibracion.vigente_a(sesion.vernier, sesion.fecha)
+        estudio, del_laboratorio = EstudioRepetibilidad.vigente_para(self.tecnico, sesion.fecha)
+        faltan = []
+        if cert_prensa is None:
+            faltan.append(f"certificado de la prensa {sesion.prensa.codigo}")
+        if cert_vernier is None:
+            faltan.append(f"certificado del vernier {sesion.vernier.codigo}")
+        if estudio is None:
+            faltan.append("estudio de repetibilidad")
+        if faltan:
+            self.incertidumbre_aviso = "Falta: " + ", ".join(faltan) + "."
+            return
+        try:
+            res = calcular_incertidumbre(
+                d1_mm=self.d1, d2_mm=self.d2, carga_kn=self.carga_kn, area_mm2=self.area,
+                u_rep_kgcm2=estudio.u_rep_kgcm2,
+                prensa=prensa_de(cert_prensa.datos), vernier=vernier_de(cert_vernier.datos),
+            )
+        except FueraDeRangoCalibracion:
+            self.incertidumbre_aviso = f"La carga {self.carga_kn} kN está fuera de la tabla del certificado de la prensa."
+            return
+        except SinCertificado as exc:
+            self.incertidumbre_aviso = str(exc)
+            return
+        self.incertidumbre_u = _D(str(res.U)).quantize(_D('0.01'))
+        self.incertidumbre_datos = {
+            'U': res.U, 'uc': res.uc, 'u_rep': res.u_rep, 'u_fuerza': res.u_fuerza, 'u_area': res.u_area,
+            'u_diametro': res.u_diametro, 'aportes': res.aportes,
+            'prensa_certificado': cert_prensa.numero, 'vernier_certificado': cert_vernier.numero,
+            'repetibilidad': {
+                'estudio': estudio.pk, 'sigma_kgcm2': str(estudio.sigma_kgcm2),
+                'del_laboratorio': bool(del_laboratorio),
+            },
+        }
 
     def guardar_resultados(self):
         r = self.calcular()

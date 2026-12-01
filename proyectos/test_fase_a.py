@@ -307,3 +307,108 @@ class RenderCertificadosTests(TestCase):
             self.assertEqual(r.status_code, 200)
             self.assertContains(r, marca)
             self.assertContains(r, 'cert-pagina')
+
+
+from . import test_compresion as tc  # noqa: E402  (base con usuarios, probetas y fotos en carpeta temporal)
+
+
+class IncertidumbrePorProbetaTests(tc.CompresionBase):
+    """HU-LIMS-54: la U se calcula al terminar la probeta y se guarda siempre."""
+
+    def setUp(self):
+        from datetime import date, timedelta
+        super().setUp()
+        self.hace_un_dia = (date.today() - timedelta(days=1)).isoformat()
+
+    def cargar_datos_de_prueba(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from django.test import override_settings
+        with override_settings(DEBUG=True):
+            call_command('cargar_certificados_prueba', stdout=StringIO())
+
+    def terminar(self, **medidas):
+        self.client.force_login(self.user_tec)
+        self.abrir_sesion()
+        self.subir_las_cinco(self.mia)
+        datos = {'accion': 'terminar', 'fecha_ensayo': self.hace_un_dia, 'observaciones': '',
+                 **tc.TerminarTests.MEDIDAS_P1, **medidas}
+        self.client.post(self.url_registro(self.mia), datos)
+        from .models import ResultadoEnsayo
+        return ResultadoEnsayo.objects.get(detalle=self.mia)
+
+    def test_con_certificados_y_repetibilidad_guarda_la_u(self):
+        self.cargar_datos_de_prueba()
+        e = self.terminar()
+        self.assertTrue(e.terminado)
+        self.assertIsNotNone(e.incertidumbre_u)
+        self.assertEqual(e.incertidumbre_aviso, '')
+        self.assertGreater(e.incertidumbre_u, Decimal('0'))
+        self.assertTrue(e.incertidumbre_datos['repetibilidad']['del_laboratorio'])
+        self.assertEqual(e.incertidumbre_datos['prensa_certificado'], 'PRUEBA-LIBRO-5160')
+
+    def test_sin_certificados_termina_igual_y_avisa(self):
+        e = self.terminar()
+        self.assertTrue(e.terminado)
+        self.assertIsNone(e.incertidumbre_u)
+        self.assertIn('Falta', e.incertidumbre_aviso)
+
+    def test_carga_fuera_de_la_tabla_no_inventa_u(self):
+        # E-03, DP-LIMS-29 A: 50 kN está bajo los 101 kN calibrados.
+        self.cargar_datos_de_prueba()
+        e = self.terminar(carga_kn='50')
+        self.assertTrue(e.terminado)
+        self.assertIsNone(e.incertidumbre_u)
+        self.assertIn('fuera de la tabla', e.incertidumbre_aviso)
+
+    def test_el_informe_solo_imprime_la_u_si_el_cliente_la_pide(self):
+        from django.template.loader import render_to_string
+        from .informe_editor import datos_informe
+        self.cargar_datos_de_prueba()
+        e = self.terminar()
+        solicitud = e.detalle.solicitud
+        for pide, esperado in ((False, False), (True, True)):
+            solicitud.pide_incertidumbre = pide
+            solicitud.save(update_fields=['pide_incertidumbre'])
+            datos = datos_informe(solicitud)
+            linea = datos['lineas'][str(e.detalle.pk)]
+            html = render_to_string('proyectos/informe_bloques/resultados.html', {'linea': linea, 'datos': datos})
+            self.assertEqual('± ' in html, esperado)
+
+    def test_la_nota_de_incertidumbre_sigue_lo_que_pidio_el_cliente(self):
+        from .informe_compresion import NOTA_INCERTIDUMBRE_NO, NOTA_INCERTIDUMBRE_SI, notas_informe
+        self.assertEqual(notas_informe('x', False)[-1], NOTA_INCERTIDUMBRE_NO)
+        self.assertEqual(notas_informe('x', True)[-1], NOTA_INCERTIDUMBRE_SI)
+
+    def test_solo_quien_ve_todo_marca_la_incertidumbre(self):
+        from django.urls import reverse
+        e = self.terminar()
+        solicitud = e.detalle.solicitud
+        url = reverse('proyectos:marcar_incertidumbre', args=[solicitud.pk])
+        self.client.force_login(self.user_tec)
+        self.assertEqual(self.client.post(url, {'pide': '1'}).status_code, 403)
+        self.client.force_login(self.user_sup)
+        self.assertEqual(self.client.post(url, {'pide': '1'}).status_code, 302)
+        solicitud.refresh_from_db()
+        self.assertTrue(solicitud.pide_incertidumbre)
+
+
+class RepetibilidadTests(TestCase):
+    """DP-LIMS-22 C: el estudio del técnico y, si no tiene, el del laboratorio."""
+
+    def test_tecnico_con_estudio_propio_y_sin_el(self):
+        from trabajadores.testing import crear_trabajador, rol_con_permisos
+        from .models import EstudioRepetibilidad
+        rol = rol_con_permisos('Técnico', 'ensayos.ver')
+        _, con = crear_trabajador('con_estudio', rol, 'Ana')
+        _, sin = crear_trabajador('sin_estudio', rol, 'Luis')
+        lab = EstudioRepetibilidad.objects.create(sigma_kgcm2=Decimal('4.8643'), vigente_desde=D(2026, 1, 1))
+        propio = EstudioRepetibilidad.objects.create(tecnico=con, sigma_kgcm2=Decimal('3.0000'), vigente_desde=D(2026, 1, 1))
+        self.assertEqual(EstudioRepetibilidad.vigente_para(con, D(2026, 6, 1)), (propio, False))
+        self.assertEqual(EstudioRepetibilidad.vigente_para(sin, D(2026, 6, 1)), (lab, True))
+        self.assertEqual(EstudioRepetibilidad.vigente_para(sin, D(2025, 6, 1)), (None, None))
+
+    def test_u_rep_es_sigma_entre_raiz_de_tres(self):
+        from .models import EstudioRepetibilidad
+        e = EstudioRepetibilidad(sigma_kgcm2=Decimal('4.8643'))
+        self.assertAlmostEqual(e.u_rep_kgcm2, 2.8084, places=3)
