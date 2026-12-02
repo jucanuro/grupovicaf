@@ -145,7 +145,7 @@ class RediseñoZeroScrollTests(BasePlataforma):
     def test_la_lectura_trae_el_inspector_con_sus_tres_pestanas(self):
         r = self.get('bandeja_cuenta', 'informes', h=self.hilo.pk)
         for texto in ('data-inspector', 'id="panel-gestion"', 'id="panel-lab"', 'id="panel-historial"',
-                      '+ Req. Ensayo', '+ Tarea', 'Respuesta rápida'):
+                      '+ Tarea', 'Respuesta rápida'):
             self.assertContains(r, texto)
 
     def test_la_tarjeta_lleva_el_borde_de_prioridad_y_el_contador_de_adjuntos(self):

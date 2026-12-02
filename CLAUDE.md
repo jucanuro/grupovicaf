@@ -320,6 +320,16 @@ el PDF antiguo (`informe_compresion_pdf.html`, `generar_informe_compresion`)
 solo queda para regenerar informes emitidos antes del editor. Excel con openpyxl (`informes.exportar`); envío al cliente con
 `enviar_informe_cliente`.
 
+**Cotización y tareas desde el correo (HU-LIMS-50).** «+ Req. Ensayo» se quitó (el ensayo siempre sale de una cotización);
+en su lugar «+ Cotización» (barra y panel Lab / Tareas, solo con `cotizaciones.crear` y rol «gestiona») abre una ventana con lo que
+`correo/cotizacion.py` leyó del correo: cliente (contacto guardado → correo del cliente → cotización anterior → RUC → participante →
+dominio no gratuito → razón social en el texto), contacto, teléfono, proyecto, referencia SOL y ensayos del catálogo con cantidad
+(`REGLAS_ENSAYO` por código del tarifario). Verde = leído, ámbar = falta o dudoso. «Continuar» (fetch: la CSP del correo no deja un POST
+que termine en otro host) firma los datos (`token_cotizacion`, 2 h, atado al usuario) y abre `servicios:crear_cotizacion?desde_correo=`
+en el LIMS: la pantalla de siempre sin guardar nada (el número de oferta se asigna al guardar); al guardar queda un `VinculoHilo`.
+Los requerimientos viejos siguen visibles. Las tareas se crean en una ventana como la del calendario (`_tarea_modal.html`:
+título, fecha y hora, prioridad, responsable, correo vinculado, vista previa); `tarea_crear` acepta `vence_fecha`/`vence_hora`.
+
 **Calendario ↔ correo (HU-LIMS-49).** El icono de dashboard del correo también abre en la misma pestaña. El calendario del LIMS trae «✉ Correo» (`data-abrir-correo`, solo si `puede_entrar_correo`) que abre `correo:abrir` — el correo con la sesión actual — en la misma pestaña (hay iconos para ir y volver); el icono de calendario de la barra del correo también. La barra superior del LIMS (`cabecera_base.html`) trae el mismo acceso como icono celeste de correo junto a Cotizaciones/Muestras/Ensayos (`puede_ver_correo` en `permisos_usuario`).
 
 **Calendario (HU-LIMS-21).** `CalendarioCategoria` es el «calendario»: de

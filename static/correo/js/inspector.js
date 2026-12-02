@@ -1,5 +1,5 @@
 /* Rediseño «Zero-Scroll» del correo: panel izquierdo plegable, inspector con pestañas, ventanas flotantes,
- * ventana de requerimiento de ensayo y atajos. Todo es mejora progresiva: sin JS, las páginas siguen funcionando. */
+ * ventanas de cotización y de tarea, y atajos. Todo es mejora progresiva: sin JS, las páginas siguen funcionando. */
 (function () {
     'use strict';
 
@@ -83,16 +83,6 @@
                 recordar();
             });
         });
-        document.querySelectorAll('[data-abrir-tarea]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                estado.pestana = 'lab';
-                estado.plegado = false;
-                pintarInspector();
-                recordar();
-                var campo = inspector.querySelector('[data-tarea-input]');
-                if (campo) { window.setTimeout(function () { campo.focus(); }, 60); }
-            });
-        });
     }
 
     // ----------------------------------------------------------------- ventanas flotantes (popover)
@@ -110,26 +100,111 @@
         });
     });
 
-    // ----------------------------------------------------------------- ventana «+ Req. Ensayo»
-    var dialogo = document.querySelector('[data-dialogo-requerimiento]');
-    if (dialogo && typeof dialogo.showModal === 'function') {
-        document.querySelectorAll('[data-abrir-requerimiento]').forEach(function (b) {
+    // ----------------------------------------------------------------- ventana «+ Cotización» (HU-LIMS-50)
+    // Muestra lo que el sistema leyó del correo; al continuar abre «Nueva cotización» del LIMS (otro host)
+    // con esos datos. El POST se hace por fetch: la CSP del correo (form-action 'self') no deja que un
+    // formulario termine en otro host.
+    var dialogoCot = document.querySelector('[data-dialogo-cotizacion]');
+    if (dialogoCot && typeof dialogoCot.showModal === 'function') {
+        var enviarCotizacion = function (form) {
+            var boton = form.querySelector('[type="submit"]');
+            // La pestaña se abre ya (en el clic) para que el navegador no la bloquee; luego se le pone la URL.
+            var pestana = window.open('', '_blank');
+            if (boton) { boton.disabled = true; }
+            fetch(form.action, {
+                method: 'POST', body: new FormData(form), credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'fetch' }
+            })
+                .then(function (r) { if (!r.ok) { throw new Error('No se pudo preparar la cotización.'); } return r.json(); })
+                .then(function (datos) {
+                    dialogoCot.close();
+                    if (pestana) { pestana.opener = null; pestana.location.href = datos.url; } else { window.location.href = datos.url; }
+                })
+                .catch(function (e) {
+                    if (pestana) { pestana.close(); }
+                    window.alert(e.message || 'No se pudo preparar la cotización.');
+                })
+                .then(function () { if (boton) { boton.disabled = false; } });
+        };
+        document.querySelectorAll('[data-abrir-cotizacion]').forEach(function (b) {
             b.addEventListener('click', function () {
                 b.disabled = true;
                 fetch(b.getAttribute('data-url'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
                     .then(function (r) { if (!r.ok) { throw new Error('No se pudo leer el correo.'); } return r.text(); })
                     .then(function (html) {
-                        dialogo.innerHTML = html;
-                        dialogo.querySelectorAll('[data-cerrar]').forEach(function (c) {
-                            c.addEventListener('click', function () { dialogo.close(); });
+                        dialogoCot.innerHTML = html;
+                        dialogoCot.querySelectorAll('[data-cerrar]').forEach(function (c) {
+                            c.addEventListener('click', function () { dialogoCot.close(); });
                         });
-                        dialogo.showModal();
+                        var form = dialogoCot.querySelector('[data-form-cotizacion]');
+                        if (form) {
+                            form.addEventListener('submit', function (e) { e.preventDefault(); enviarCotizacion(form); });
+                            // Al cambiar un dato leído, deja de contar como «encontrado en el correo».
+                            form.addEventListener('input', function (e) {
+                                var campo = e.target.closest('.req__campo');
+                                var marca = campo && campo.querySelector('input[name="encontrado"]');
+                                if (marca) { marca.remove(); campo.classList.remove('req__campo--leido'); }
+                            });
+                            form.addEventListener('change', function (e) {
+                                if (e.target.name === 'item_incluir') {
+                                    e.target.closest('.cot__item').classList.toggle('cot__item--fuera', !e.target.checked);
+                                }
+                            });
+                        }
+                        dialogoCot.showModal();
                     })
-                    .catch(function (e) { window.alert(e.message || 'No se pudo abrir el requerimiento.'); })
+                    .catch(function (e) { window.alert(e.message || 'No se pudo abrir la cotización.'); })
                     .then(function () { b.disabled = false; });
             });
         });
-        dialogo.addEventListener('click', function (e) { if (e.target === dialogo) { dialogo.close(); } });
+        dialogoCot.addEventListener('click', function (e) { if (e.target === dialogoCot) { dialogoCot.close(); } });
+    }
+
+    // ----------------------------------------------------------------- ventana «Nueva tarea» (como la del calendario)
+    var dialogoTarea = document.querySelector('[data-dialogo-tarea]');
+    if (dialogoTarea && typeof dialogoTarea.showModal === 'function') {
+        var formTarea = dialogoTarea.querySelector('[data-form-tarea]');
+        var campo = function (nombre) { return formTarea.querySelector('[data-tf="' + nombre + '"]'); };
+        var res = function (nombre) { return dialogoTarea.querySelector('[data-tf-res="' + nombre + '"]'); };
+        var textoVence = function () {
+            var fecha = campo('fecha').value;
+            if (!fecha) { return 'Sin fecha límite'; }
+            var p = fecha.split('-');
+            var dia = new Date(+p[0], +p[1] - 1, +p[2]);
+            var texto = dia.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
+            return texto + ' · ' + (campo('hora').value || '18:00');
+        };
+        var pintarTarea = function () {
+            var titulo = campo('titulo').value.trim() || campo('titulo').getAttribute('data-por-defecto');
+            var prio = formTarea.querySelector('[data-tf="prioridad"]:checked');
+            var resp = campo('responsable');
+            var nombreResp = resp.selectedIndex >= 0 ? resp.options[resp.selectedIndex].text : '—';
+            var vence = textoVence();
+            dialogoTarea.querySelector('[data-tf-prev-titulo]').textContent = titulo;
+            dialogoTarea.querySelector('[data-tf-prev-sub]').textContent = nombreResp + (campo('fecha').value ? ' · ' + vence : '');
+            var prev = dialogoTarea.querySelector('[data-tf-prev]');
+            ['alta', 'normal', 'baja'].forEach(function (p) { prev.classList.toggle('tf__prev--' + p, !!prio && prio.value === p); });
+            res('vence').textContent = vence;
+            res('prioridad').textContent = prio ? prio.parentNode.textContent.trim() : 'Normal';
+            res('responsable').textContent = nombreResp;
+        };
+        formTarea.addEventListener('input', pintarTarea);
+        formTarea.addEventListener('change', pintarTarea);
+        formTarea.addEventListener('submit', function () {
+            var boton = formTarea.querySelector('[type="submit"]');
+            window.setTimeout(function () { if (boton) { boton.disabled = true; } }, 0);
+        });
+        dialogoTarea.querySelectorAll('[data-cerrar]').forEach(function (c) {
+            c.addEventListener('click', function () { dialogoTarea.close(); });
+        });
+        dialogoTarea.addEventListener('click', function (e) { if (e.target === dialogoTarea) { dialogoTarea.close(); } });
+        document.querySelectorAll('[data-abrir-tarea]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                pintarTarea();
+                dialogoTarea.showModal();
+                window.setTimeout(function () { campo('titulo').focus(); }, 30);
+            });
+        });
     }
 
     // ----------------------------------------------------------------- atajos y avisos

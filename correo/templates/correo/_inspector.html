@@ -120,17 +120,23 @@ Plegado muestra solo el dock con tres botones; desplegado, un panel de 320 px co
         {# ───────────── Laboratorio y tareas ───────────── #}
         <section class="inspector__seccion" role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" data-panel="lab" hidden>
             <div class="bloque">
-                <h3 class="bloque__titulo">Requerimiento de ensayo</h3>
+                <h3 class="bloque__titulo">Cotización</h3>
+                {% for v in lectura.cotizaciones %}
+                <a class="req-tarjeta" href="{{ v.url }}" target="_blank" rel="noopener">
+                    <span class="req-tarjeta__codigo mono">{{ v.vinculo.codigo }}</span>
+                    <small>Cotización vinculada a este correo</small>
+                </a>
+                {% endfor %}
                 {% for r in lectura.requerimientos %}
                 <a class="req-tarjeta" href="{% url 'requerimiento_editar' r.pk %}">
                     <span class="req-tarjeta__codigo mono">{{ r.codigo }}</span>
                     <strong>{{ r.tipo_ensayo|default:'Requerimiento' }}{% if r.cantidad_probetas %} · {{ r.cantidad_probetas }}{% endif %}</strong>
-                    <small>{{ r.get_estado_display }}{% if r.fecha_entrega %} · entrega {{ r.fecha_entrega|date:'d/m' }}{% endif %}{% if r.codigo_solicitud %} · {{ r.codigo_solicitud }}{% endif %}</small>
+                    <small>Requerimiento anterior · {{ r.get_estado_display }}{% if r.codigo_solicitud %} · {{ r.codigo_solicitud }}{% endif %}</small>
                 </a>
                 {% endfor %}
-                {% if lectura.puede_gestionar %}
-                <button class="boton boton--chico boton--bloque{% if lectura.requerimientos %} boton--suave{% endif %}" type="button" data-abrir-requerimiento data-url="{% url 'requerimiento_nuevo' h.pk %}?modal=1">+ Generar desde este correo</button>
-                {% elif not lectura.requerimientos %}<p class="nota">Aún no se registró ninguno.</p>{% endif %}
+                {% if lectura.puede_cotizar %}
+                <button class="boton boton--chico boton--bloque{% if lectura.cotizaciones %} boton--suave{% endif %}" type="button" data-abrir-cotizacion data-url="{% url 'cotizacion_desde_correo' h.pk %}">+ Crear cotización desde este correo</button>
+                {% elif not lectura.cotizaciones %}<p class="nota">Sin cotización vinculada.</p>{% endif %}
             </div>
 
             <div class="bloque">
@@ -148,12 +154,7 @@ Plegado muestra solo el dock con tres botones; desplegado, un panel de 320 px co
                     {% empty %}<li class="nota">Sin tareas.</li>{% endfor %}
                 </ul>
                 {% if lectura.puede_gestionar %}
-                <form class="tarea-nueva" method="post" action="{% url 'tarea_crear' h.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="volver" value="{{ volver }}">
-                    <label class="solo-lector" for="tarea-nueva-{{ h.pk }}">Nueva tarea</label>
-                    <input id="tarea-nueva-{{ h.pk }}" type="text" name="titulo" maxlength="200" placeholder="+ Nueva tarea (Enter para agregar)" autocomplete="off" data-tarea-input required>
-                </form>
+                <button class="tarea-nueva" type="button" data-abrir-tarea>+ Nueva tarea</button>
                 {% endif %}
             </div>
 

@@ -51,7 +51,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    const loadClientData = (opt) => {
+    // soloVacios: al abrir desde un correo (HU-LIMS-50) se conserva el contacto que escribió, no el guardado del cliente.
+    const loadClientData = (opt, soloVacios = false) => {
         const fields = {
             'id_razon_social': opt?.dataset?.razonSocial || '',
             'id_persona_contacto': opt?.dataset?.contacto || '',
@@ -61,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         for (const [id, value] of Object.entries(fields)) {
             const el = document.getElementById(id);
-            if (el) el.value = value;
+            if (el && !(soloVacios && el.value && id !== 'id_razon_social')) el.value = value;
         }
     };
 
@@ -83,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 this.wrapper.classList.add('vicaf-search');
                 if (this.getValue()) {
                     const selected = clientesSelect.options[clientesSelect.selectedIndex];
-                    loadClientData(selected);
+                    loadClientData(selected, !!config.desdeCorreo);
                 }
             },
             onChange: function (value) {

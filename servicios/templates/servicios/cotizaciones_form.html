@@ -234,8 +234,46 @@
         <span id="cotizacion-error-text">{{ error|default:'' }}</span>
     </div>
 
+    {% if desde_correo %}
+    {# HU-LIMS-50: datos traídos de un correo. Verde = lo leyó; ámbar = falta, se completa aquí. #}
+    <section class="desde-correo" aria-label="Datos traídos del correo">
+        <div class="desde-correo__cab">
+            <strong>Datos traídos del correo</strong>
+            {% if desde_correo.asunto_correo %}<span>«{{ desde_correo.asunto_correo }}»</span>{% endif %}
+            <small>Verde: lo encontró en el correo · Ámbar: falta, complétalo aquí. Al guardar, la cotización queda vinculada a ese correo.</small>
+        </div>
+        <ul class="desde-correo__chips">
+            {% for r in desde_correo.resumen %}
+            <li class="desde-correo__chip {% if r.leido %}desde-correo__chip--ok{% elif r.valor %}desde-correo__chip--editado{% else %}desde-correo__chip--falta{% endif %}">
+                <b>{{ r.etiqueta }}</b> {{ r.valor|default:'falta' }}</li>
+            {% endfor %}
+            <li class="desde-correo__chip {% if desde_correo.ensayos %}desde-correo__chip--ok{% else %}desde-correo__chip--falta{% endif %}">
+                <b>Ensayos</b> {% if desde_correo.ensayos %}{{ desde_correo.ensayos|join:' · ' }}{% else %}falta: agrégalos en «Servicios»{% endif %}</li>
+        </ul>
+    </section>
+    <style>
+        .desde-correo { margin-bottom: 1.25rem; padding: 14px 18px; border: 1px solid #bfdbfe; border-radius: 14px; background: #eff6ff; }
+        .desde-correo__cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; color: #1e3a8a; }
+        .desde-correo__cab small { flex-basis: 100%; color: #475569; font-size: 11.5px; }
+        .desde-correo__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+        .desde-correo__chip { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; border: 1px solid; max-width: 100%; overflow-wrap: anywhere; }
+        .desde-correo__chip b { font-weight: 800; text-transform: uppercase; font-size: 10px; letter-spacing: .03em; margin-right: 4px; }
+        .desde-correo__chip--ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+        .desde-correo__chip--editado { background: #f8fafc; border-color: #cbd5e1; color: #334155; }
+        .desde-correo__chip--falta { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+        html.dark .desde-correo { background: #0f172a; border-color: #1e3a8a; }
+        html.dark .desde-correo__cab { color: #bfdbfe; }
+        html.dark .desde-correo__cab small { color: #94a3b8; }
+        html.dark .desde-correo__chip--ok { background: rgba(16, 185, 129, .12); color: #6ee7b7; }
+        html.dark .desde-correo__chip--editado { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+        html.dark .desde-correo__chip--falta { background: rgba(245, 158, 11, .12); color: #fcd34d; }
+    </style>
+    {% endif %}
+
     <form method="post" id="cotizacion-form" novalidate>
         {% csrf_token %}
+        {% if token_correo %}<input type="hidden" name="desde_correo" value="{{ token_correo }}">
+        <input type="hidden" name="proyecto_asociado" value="{{ cotizacion.proyecto_asociado|default:'' }}">{% endif %}
 
         <div id="tab-panel-cliente" class="cot-tab-panel active cot-tab-panel-enter">
             <div class="bg-white border border-slate-200 rounded-2xl shadow-sm mb-6 transition-all duration-300 relative">
@@ -723,7 +761,8 @@
         urlCrearSubcategoria: "{% url 'servicios:crear_subcategoria_ajax' %}",
         urlCrearServicio: "{% url 'servicios:crear_servicio_ajax' %}",
         urlPlantillaBase: "/servicios/api/plantilla/",
-        csrfToken: "{{ csrf_token }}"
+        csrfToken: "{{ csrf_token }}",
+        desdeCorreo: {% if desde_correo %}true{% else %}false{% endif %}
     };
 
     function switchCotizacionTab(tabName) {
@@ -798,5 +837,5 @@
         });
     }
 </script>
-<script src="{% static 'js/cotizacion-config.js' %}?v=20261125d"></script>
+<script src="{% static 'js/cotizacion-config.js' %}?v=20261202a"></script>
 {% endblock %}

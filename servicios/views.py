@@ -803,6 +803,9 @@ def crear_editar_cotizacion(request, pk=None):
                         'fecha_actualizacion',
                     ])
 
+                if not is_editing and not cotizacion.es_plantilla and request.POST.get('desde_correo'):
+                    _vincular_con_correo(request, request.POST['desde_correo'], cotizacion)
+
                 identificador = cotizacion.nombre_plantilla if cotizacion.es_plantilla else cotizacion.numero_oferta
                 mensaje_exito = f"¡Cotización/Plantilla {identificador} procesada con éxito! ✅"
                 messages.success(request, mensaje_exito)
@@ -853,6 +856,17 @@ def crear_editar_cotizacion(request, pk=None):
                 except (TypeError, ValueError):
                     pass
 
+    desde_correo = None
+    token_correo = '' if is_editing else (request.POST.get('desde_correo') or request.GET.get('desde_correo') or '')
+    if token_correo:
+        desde_correo = _datos_desde_correo(request, token_correo)
+        if desde_correo is None:
+            token_correo = ''
+            if request.method == 'GET':
+                messages.warning(request, 'El enlace desde el correo venció o no es tuyo: la cotización se abrió vacía.')
+        elif request.method == 'GET':
+            cotizacion = desde_correo['cotizacion']
+
     clientes = Cliente.objects.all().order_by('razon_social')
     servicios_queryset = Servicio.objects.all().select_related('norma', 'metodo')
     categorias_principales = CategoriaServicio.objects.all()
@@ -894,6 +908,9 @@ def crear_editar_cotizacion(request, pk=None):
                     'total_detalle': str(detalle.total_detalle)
                 })
 
+    if desde_correo and request.method == 'GET':
+        detalles_list = desde_correo['detalles']
+
     if cotizacion and cotizacion.pk and cotizacion.condiciones_secciones.exists():
         condiciones_list = _obtener_condiciones_desde_snapshot(cotizacion)
     else:
@@ -916,8 +933,79 @@ def crear_editar_cotizacion(request, pk=None):
         'trabajadores': trabajadores,
         'es_clonacion': es_clonacion,
         'plantillas': plantillas,
+        'desde_correo': desde_correo,
+        'token_correo': token_correo,
     }
     return render(request, 'servicios/cotizaciones_form.html', context)
+
+
+# ------------------------------------------------------------------ cotización desde un correo (HU-LIMS-50)
+
+
+def _datos_desde_correo(request, token):
+    """Cotización sin guardar y sus ítems con lo que se revisó en la ventana del correo, o None.
+
+    No se crea nada: el número de oferta se asigna recién al guardar, como siempre."""
+    from correo.cotizacion import leer_token
+    carga = leer_token(token, request.user)
+    if carga is None:
+        return None
+    asunto = carga.get('as') or ''
+    referencia = carga.get('rf') or ''
+    if referencia and referencia.lower() not in asunto.lower():
+        asunto = f'{asunto} (Ref. {referencia})'.strip()
+    cliente = Cliente.objects.filter(pk=carga.get('c')).first() if carga.get('c') else None
+    cotizacion = Cotizacion(
+        cliente_id=cliente.pk if cliente else None, persona_contacto=carga.get('pc') or '', correo_contacto=carga.get('cc') or '',
+        telefono_contacto=carga.get('tc') or '', asunto_servicio=asunto[:255],
+        proyecto_asociado=carga.get('pr') or '',
+    )
+    servicios = Servicio.objects.in_bulk([s for s, _ in carga.get('i', [])])
+    detalles, ensayos = [], []
+    for servicio_id, cantidad in carga.get('i', []):
+        servicio = servicios.get(servicio_id)
+        if servicio is None:
+            continue
+        cantidad = Decimal(max(1, int(cantidad)))
+        detalles.append({
+            'tipo_fila': 'servicio', 'servicio_id': servicio.pk, 'descripcion_especifica': servicio.nombre,
+            'norma_manual': servicio.norma.codigo if servicio.norma_id else '',
+            'metodo_manual': servicio.metodo.codigo if servicio.metodo_id else '',
+            'unidad_medida': servicio.unidad_base, 'cantidad': str(cantidad),
+            'precio_unitario': str(servicio.precio_base), 'total_detalle': str(servicio.precio_base * cantidad),
+        })
+        ensayos.append(f'{int(cantidad)} × {servicio.nombre}')
+    encontrados = set(carga.get('ok') or [])
+    campos = [
+        ('cliente', 'Cliente', cliente.razon_social if cliente else ''),
+        ('persona_contacto', 'Contacto', cotizacion.persona_contacto),
+        ('correo_contacto', 'Correo', cotizacion.correo_contacto),
+        ('telefono_contacto', 'Teléfono', cotizacion.telefono_contacto),
+        ('asunto_servicio', 'Asunto', carga.get('as') or ''),
+        ('proyecto_asociado', 'Proyecto', cotizacion.proyecto_asociado),
+        ('referencia', 'Referencia', referencia),
+    ]
+    resumen = [
+        {'etiqueta': etiqueta, 'valor': valor, 'leido': bool(valor) and clave in encontrados}
+        for clave, etiqueta, valor in campos
+    ]
+    return {
+        'cotizacion': cotizacion, 'detalles': detalles, 'ensayos': ensayos, 'resumen': resumen,
+        'asunto_correo': carga.get('a') or '', 'faltan': [r['etiqueta'] for r in resumen if not r['valor']],
+    }
+
+
+def _vincular_con_correo(request, token, cotizacion):
+    """La cotización nueva queda vinculada a la conversación del correo de la que salió."""
+    from correo.cotizacion import leer_token, vincular_cotizacion
+    carga = leer_token(token, request.user)
+    if carga is None:
+        return
+    try:
+        with transaction.atomic():  # punto de guardado: un fallo aquí no anula la cotización
+            vincular_cotizacion(carga, cotizacion, request.user)
+    except Exception:  # el vínculo es un extra: nunca debe impedir guardar la cotización
+        logger.exception('No se pudo vincular la cotización %s con el correo', cotizacion.pk)
 
 crear_cotizacion = crear_editar_cotizacion
 editar_cotizacion = crear_editar_cotizacion

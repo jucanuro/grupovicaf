@@ -20,5 +20,6 @@
     </section>
     {% if lectura %}{% include 'correo/_inspector.html' %}{% endif %}
 </div>
-{% if lectura and lectura.puede_gestionar %}<dialog class="dialogo dialogo--requerimiento" data-dialogo-requerimiento aria-label="Crear requerimiento de ensayo"></dialog>{% endif %}
+{% if lectura and lectura.puede_gestionar %}<dialog class="dialogo dialogo--requerimiento" data-dialogo-cotizacion aria-label="Crear cotización desde este correo"></dialog>
+{% include 'correo/_tarea_modal.html' %}{% endif %}
 {% endblock %}
