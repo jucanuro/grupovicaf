@@ -34,7 +34,7 @@ lista: actúan sobre las conversaciones marcadas o, si no hay ninguna, sobre la 
     {% endif %}
     <span class="comandos__fin">
         {% if lectura.puede_gestionar %}
-        <button class="comando comando--accion" type="button" data-abrir-requerimiento data-url="{% url 'requerimiento_nuevo' lectura.hilo.pk %}?modal=1">{% include 'correo/_iconos.html' with nombre='probeta' %}<span>+ Req. Ensayo</span></button>
+        {% if lectura.puede_cotizar %}<button class="comando comando--accion" type="button" data-abrir-cotizacion data-url="{% url 'cotizacion_desde_correo' lectura.hilo.pk %}">{% include 'correo/_iconos.html' with nombre='documento' %}<span>+ Cotización</span></button>{% endif %}
         <button class="comando comando--accion" type="button" data-abrir-tarea>{% include 'correo/_iconos.html' with nombre='check' %}<span>+ Tarea</span></button>
         <span class="comandos__separador" aria-hidden="true"></span>
         {% endif %}

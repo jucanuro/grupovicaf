@@ -17,9 +17,10 @@ from django.views.decorators.http import require_GET, require_POST
 
 from clientes.models import Cliente
 
+from . import cotizacion as cot
 from . import seguimiento as seg
 from .cuentas import GESTIONA, cuentas_de, exigir_hilo, permite, roles_de
-from .enlaces import destino_seguro
+from .enlaces import destino_seguro, url_lab
 from .mensajeria import registrar_evento
 from .models import (
     AccesoCuenta, Asignacion, Etiqueta, EventoMensaje, Hilo, NotaInterna, PlantillaRespuesta, RequerimientoEnsayo,
@@ -167,8 +168,13 @@ def tarea_crear(request, pk):
     titulo = (request.POST.get('titulo') or '').strip()[:200] or (hilo.asunto or 'Tarea')[:200]
     responsable = _gestores(hilo).filter(pk=request.POST.get('responsable') or 0).first() or request.user
     aviso = request.POST.get('aviso_horas', '24')
+    # La ventana (como la del calendario) manda fecha y hora por separado; la forma vieja, vence_en.
+    vence = request.POST.get('vence_en')
+    if not vence and request.POST.get('vence_fecha'):
+        hora = (request.POST.get('vence_hora') or '').strip()
+        vence = f"{request.POST['vence_fecha']}T{hora or '18:00'}"
     TareaCorreo.objects.create(
-        hilo=hilo, titulo=titulo, responsable=responsable, vence_en=_momento(request.POST.get('vence_en')),
+        hilo=hilo, titulo=titulo, responsable=responsable, vence_en=_momento(vence),
         aviso_horas=int(aviso) if aviso.isdigit() else 24, creada_por=request.user,
         prioridad=request.POST.get('prioridad') if request.POST.get('prioridad') in dict(Asignacion.PRIORIDADES) else Asignacion.NORMAL,
     )
@@ -305,6 +311,63 @@ def _contexto_requerimiento(request, hilo, propuesta, req):
         'adjuntos_hilo': seg.nombres_adjuntos(hilo),
         'accion': reverse('requerimiento_editar', args=[req.pk]) if req else reverse('requerimiento_nuevo', args=[hilo.pk]),
     }
+
+
+# ------------------------------------------------------------------ cotización desde el correo (HU-LIMS-50)
+
+
+def puede_cotizar(usuario):
+    from trabajadores.permissions import trabajador_tiene_permiso
+    return trabajador_tiene_permiso(usuario, 'cotizaciones.crear')
+
+
+@correo_requerido
+def cotizacion_desde_correo(request, pk):
+    """Ventana «+ Cotización»: lo que el sistema leyó del correo; al continuar abre «Nueva cotización»
+    en el LIMS con esos datos puestos. Aquí no se guarda nada (el número de oferta se asigna allí)."""
+    hilo = exigir_hilo(request.user, pk, GESTIONA)
+    if not puede_cotizar(request.user):
+        raise PermissionDenied('No tienes permiso para crear cotizaciones.')
+    if request.method == 'POST':
+        p = request.POST
+        cliente_id = p.get('cliente') or ''
+        items = []
+        for servicio, cantidad in zip(p.getlist('item_servicio'), p.getlist('item_cantidad')):
+            if servicio.isdigit() and servicio in p.getlist('item_incluir'):
+                items.append((int(servicio), int(cantidad) if cantidad.isdigit() and int(cantidad) > 0 else 1))
+        datos = {
+            'cliente_id': int(cliente_id) if cliente_id.isdigit() and Cliente.objects.filter(pk=cliente_id).exists() else None,
+            'persona_contacto': (p.get('persona_contacto') or '').strip(),
+            'correo_contacto': (p.get('correo_contacto') or '').strip(),
+            'telefono_contacto': (p.get('telefono_contacto') or '').strip(),
+            'asunto_servicio': (p.get('asunto_servicio') or '').strip(),
+            'proyecto_asociado': (p.get('proyecto_asociado') or '').strip(),
+            'referencia': (p.get('referencia') or '').strip().upper(),
+            'items': items,
+            'encontrados': [c for c in p.getlist('encontrado') if c.isidentifier()],
+        }
+        token = cot.token_cotizacion(request.user, hilo, datos)
+        ruta = reverse('servicios:crear_cotizacion', urlconf='grupovicaf.urls_lab')
+        destino = url_lab(request, ruta, desde_correo=token)
+        if request.headers.get('X-Requested-With') == 'fetch':
+            # El navegador va al LIMS desde JS: la CSP del correo (form-action 'self') frena un POST que
+            # termina en otro host.
+            return JsonResponse({'url': destino})
+        return redirect(destino)
+    propuesta = cot.proponer_cotizacion(hilo)
+    clientes = list(Cliente.objects.order_by('razon_social').only('pk', 'razon_social', 'ruc'))
+    return render(request, 'correo/_cotizacion_modal.html', {
+        'hilo': hilo, 'propuesta': propuesta, 'por_revisar': set(propuesta['por_revisar']), 'clientes': clientes,
+        'accion': reverse('cotizacion_desde_correo', args=[hilo.pk]),
+        'campos_texto': [
+            (nombre, etiqueta, largo, tipo, propuesta.get(nombre) or '') for nombre, etiqueta, largo, tipo in (
+                ('persona_contacto', 'Persona de contacto', 150, 'text'),
+                ('correo_contacto', 'Correo de contacto', 150, 'email'),
+                ('telefono_contacto', 'Teléfono', 30, 'text'),
+                ('proyecto_asociado', 'Proyecto', 200, 'text'),
+            )
+        ],
+    })
 
 
 # ------------------------------------------------------------------ vencimientos

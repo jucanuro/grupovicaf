@@ -51,6 +51,7 @@ urlpatterns = [
     path('h/<int:pk>/vincular/', sg.vincular, name='vincular'),
     path('h/<int:pk>/vinculos/<int:vinculo_id>/quitar/', sg.vinculo_quitar, name='vinculo_quitar'),
     path('h/<int:pk>/requerimiento/', sg.requerimiento_nuevo, name='requerimiento_nuevo'),
+    path('h/<int:pk>/cotizacion/', sg.cotizacion_desde_correo, name='cotizacion_desde_correo'),
     path('requerimientos/<int:req_id>/', sg.requerimiento_editar, name='requerimiento_editar'),
     path('vencimientos/', sg.vencimientos, name='vencimientos'),
     path('etiquetas.css', sg.etiquetas_css, name='etiquetas_css'),

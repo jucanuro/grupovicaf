@@ -1419,3 +1419,85 @@ body:has(.app), body:has(.completo) { overflow: hidden; }
 .marca-etiqueta { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila__marcas .marca-etiqueta, .fila__marcas .chip { flex: 0 1 auto; min-width: 0; }
 .fila__marcas .chip { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* =====================================================================
+   HU-LIMS-50 · «+ Cotización» desde el correo y «Nueva tarea» con la forma del calendario
+   ===================================================================== */
+.cot__como { color: #166534; }
+.cot__como--duda { color: #92400E; }
+.cot__subtitulo { margin: 18px 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--tinta-3); }
+.cot__items { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.cot__item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--linea); border-left: 4px solid #34D399; border-radius: 10px; background: var(--blanco); }
+.cot__item--revisar { border-left-color: #F59E0B; background: #FFFBEB; }
+.cot__item--fuera { opacity: .5; }
+.cot__incluir { flex: 1; display: flex; align-items: flex-start; gap: 10px; min-width: 0; cursor: pointer; }
+.cot__incluir input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--acento); flex: none; }
+.cot__incluir span { display: grid; min-width: 0; font-size: 13.5px; }
+.cot__incluir small { color: var(--tinta-3); font-size: 12px; overflow-wrap: anywhere; }
+.cot__cant input { width: 74px; min-height: 34px; padding: 4px 8px; font-size: 14px; text-align: right; border: 1px solid var(--linea); border-radius: 8px; background: var(--blanco); color: var(--tinta); font-family: inherit; }
+.cot__vacio { margin: 0; padding: 10px 12px; border-radius: 10px; background: #FFFBEB; color: #92400E; font-size: 13px; }
+html.dark .cot__como { color: #6EE7B7; }
+html.dark .cot__como--duda, html.dark .cot__vacio { color: #FCD34D; }
+html.dark .cot__item--revisar, html.dark .cot__vacio { background: rgba(245, 158, 11, .1); }
+
+/* El botón que reemplaza al campo de una línea del panel Lab / Tareas. */
+button.tarea-nueva { width: 100%; min-height: 34px; padding: 4px 10px; font: inherit; font-size: 13px; text-align: left; border: 1px dashed var(--linea); border-radius: 8px; background: var(--blanco); color: var(--tinta-3); cursor: pointer; }
+button.tarea-nueva:hover, button.tarea-nueva:focus-visible { border-style: solid; border-color: var(--acento); color: var(--acento); outline: none; }
+
+/* Ventana «Nueva tarea»: dos paneles como el formulario del calendario del LIMS (static/css/calendario.css). */
+.dialogo--tarea { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border-radius: 20px; overflow: hidden; }
+.tf { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.tf__cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 22px; border-bottom: 1px solid var(--linea); }
+.tf__h { display: inline; margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.tf__cab small { margin-left: 10px; color: var(--tinta-3); font-size: 12.5px; }
+.tf__cuerpo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
+.tf__izq { padding: 20px 24px 22px; border-right: 1px solid var(--linea); overflow-y: auto; }
+.tf__der { padding: 20px 22px; background: var(--lienzo); overflow-y: auto; }
+.tf__titulo { width: 100%; box-sizing: border-box; margin-bottom: 18px; padding: 4px 2px 10px; border: 0; box-shadow: inset 0 -1px 0 var(--linea); background: transparent; color: var(--tinta); font: inherit; font-size: 22px; font-weight: 700; letter-spacing: -.015em; outline: 0; }
+.tf__titulo:focus { box-shadow: inset 0 -2px 0 var(--acento); }
+.tf__titulo::placeholder { color: var(--tinta-3); font-weight: 600; }
+.tf__fila { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.tf__fila--arriba { align-items: flex-start; }
+.tf__lbl { flex: none; width: 104px; font-size: 12.5px; font-weight: 600; color: var(--tinta-3); }
+.tf__cuando { display: flex; flex-wrap: wrap; gap: 8px; }
+.tf__in { height: 38px; min-width: 0; padding: 0 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--blanco); color: var(--tinta); font: inherit; font-size: 13px; font-weight: 500; outline: 0; }
+.tf__in:focus { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+.tf__in--hora { width: 112px; }
+.tf__in--ancho { flex: 1; }
+.tf__seg { display: inline-flex; gap: 2px; padding: 3px; height: 38px; box-sizing: border-box; border: 1px solid var(--linea); border-radius: 11px; background: var(--lienzo); }
+.tf__seg-op { position: relative; display: inline-flex; }
+.tf__seg-op input { position: absolute; opacity: 0; pointer-events: none; }
+.tf__seg-op span { display: inline-flex; align-items: center; padding: 0 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--tinta-3); cursor: pointer; }
+.tf__seg-op input:checked + span { background: var(--blanco); color: var(--tinta); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.tf__seg-op--alta input:checked + span { color: #B91C1C; }
+.tf__seg-op input:focus-visible + span { box-shadow: 0 0 0 3px var(--acento-suave); }
+.tf__correo { display: flex; gap: 10px; align-items: flex-start; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--lienzo); }
+.tf__correo svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--acento); }
+.tf__correo span { display: grid; min-width: 0; font-size: 13px; }
+.tf__correo strong { overflow-wrap: anywhere; }
+.tf__correo small { color: var(--tinta-3); }
+.tf__sec { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); }
+.tf__prev { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 20px; padding: 12px; border: 1px solid var(--linea); border-left: 4px solid var(--acento); border-radius: 10px; background: var(--blanco); font-size: 13px; }
+.tf__prev--alta { border-left-color: #DC2626; }
+.tf__prev--baja { border-left-color: #94A3B8; }
+.tf__resumen { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
+.tf__resumen dt { color: var(--tinta-3); }
+.tf__resumen dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tf__pie { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--linea); }
+@media (max-width: 720px) {
+    .tf__cuerpo { grid-template-columns: 1fr; overflow-y: auto; }
+    .tf__izq { border-right: 0; overflow: visible; }
+    .tf__der { overflow: visible; }
+    .tf__fila { flex-wrap: wrap; gap: 6px; }
+    .tf__lbl { width: 100%; }
+    .tf__cab small { display: block; margin: 2px 0 0; }
+}
+/* La regla general de input:not(...) pesa (0,3,1): estas reglas suben a 4 clases. */
+.dialogo.dialogo--tarea .tf .tf__titulo { width: 100%; min-height: 0; padding: 4px 2px 10px; border: 0; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--linea); font-size: 22px; }
+.dialogo.dialogo--tarea .tf .tf__titulo:focus, .dialogo.dialogo--tarea .tf .tf__titulo:focus-visible { outline: 0; box-shadow: inset 0 -2px 0 var(--acento); }
+.dialogo.dialogo--tarea .tf .tf__in { width: auto; height: 38px; min-height: 0; padding: 0 12px; border-radius: 10px; }
+.dialogo.dialogo--tarea .tf .tf__in[type="date"] { width: 160px; }
+.dialogo.dialogo--tarea .tf .tf__in--hora { width: 120px; }
+.dialogo.dialogo--tarea .tf .tf__in--ancho { flex: 1; width: auto; }
+.dialogo.dialogo--tarea .tf .tf__cuando { flex-wrap: nowrap; }
+@media (max-width: 720px) { .dialogo.dialogo--tarea .tf .tf__cuando { flex-wrap: wrap; } }

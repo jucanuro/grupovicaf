@@ -1,0 +1,74 @@
+{% comment %}Ventana «Nueva tarea» (HU-LIMS-50): la misma forma que el formulario del calendario del LIMS
+(título grande, filas Cuándo / Prioridad / Responsable, vista previa y resumen a la derecha), ligada al correo.
+Va fuera del inspector para que se vea aunque su pestaña esté cerrada.{% endcomment %}
+{% with h=lectura.hilo m=lectura.ultimo %}
+<dialog class="dialogo dialogo--tarea" data-dialogo-tarea aria-labelledby="tarea-titulo-dialogo">
+    <form class="tf" method="post" action="{% url 'tarea_crear' h.pk %}" data-form-tarea>
+        {% csrf_token %}
+        <input type="hidden" name="volver" value="{{ volver }}">
+        <header class="tf__cab">
+            <div><h2 class="tf__h" id="tarea-titulo-dialogo">Nueva tarea</h2><small>Queda ligada a este correo y entra en Vencimientos.</small></div>
+            <button class="boton-icono" type="button" data-cerrar aria-label="Cerrar">×</button>
+        </header>
+        <div class="tf__cuerpo">
+            <div class="tf__izq">
+                <label class="solo-lector" for="tf-titulo">Título de la tarea</label>
+                <input id="tf-titulo" class="tf__titulo" type="text" name="titulo" maxlength="200" autocomplete="off"
+                       placeholder="Título de la tarea (p. ej. Llamar al cliente)" data-tf="titulo" data-por-defecto="{{ h.asunto|default:'Tarea' }}">
+
+                <div class="tf__fila">
+                    <span class="tf__lbl">Cuándo</span>
+                    <div class="tf__cuando">
+                        <input class="tf__in" type="date" name="vence_fecha" value="{{ lectura.tarea_fecha|date:'Y-m-d' }}" aria-label="Fecha límite" data-tf="fecha">
+                        <input class="tf__in tf__in--hora" type="time" name="vence_hora" value="09:00" step="300" aria-label="Hora límite" data-tf="hora">
+                    </div>
+                </div>
+
+                <div class="tf__fila">
+                    <span class="tf__lbl" id="tf-prio-lbl">Prioridad</span>
+                    <div class="tf__seg" role="radiogroup" aria-labelledby="tf-prio-lbl">
+                        {% for valor, nombre in lectura.prioridades %}
+                        <label class="tf__seg-op tf__seg-op--{{ valor }}"><input type="radio" name="prioridad" value="{{ valor }}" data-tf="prioridad"{% if valor == 'normal' %} checked{% endif %}><span>{{ nombre }}</span></label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="tf__fila">
+                    <label class="tf__lbl" for="tf-resp">Responsable</label>
+                    <select id="tf-resp" class="tf__in tf__in--ancho" name="responsable" data-tf="responsable">
+                        {% for pk, nombre in lectura.asignables %}<option value="{{ pk }}"{% if pk == user.pk %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+
+                <div class="tf__fila tf__fila--arriba">
+                    <span class="tf__lbl">Correo vinculado</span>
+                    <div class="tf__correo">
+                        {% include 'correo/_iconos.html' with nombre='correo' %}
+                        <span><strong>{{ h.asunto|default:'(sin asunto)' }}</strong>
+                            <small>{{ m.de_nombre|default:m.de }} · {{ m.fecha|date:'d/m/Y H:i' }}</small></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tf__der" aria-live="polite">
+                <p class="tf__sec">Así se verá en el panel</p>
+                <div class="tf__prev" data-tf-prev>
+                    <span class="tarea__check" aria-hidden="true"></span>
+                    <span class="tarea__texto"><strong data-tf-prev-titulo>{{ h.asunto|default:'Tarea' }}</strong><small data-tf-prev-sub></small></span>
+                </div>
+                <p class="tf__sec">Resumen</p>
+                <dl class="tf__resumen">
+                    <dt>Vence</dt><dd data-tf-res="vence">—</dd>
+                    <dt>Prioridad</dt><dd data-tf-res="prioridad">Normal</dd>
+                    <dt>Responsable</dt><dd data-tf-res="responsable">—</dd>
+                    <dt>Correo</dt><dd>{{ h.asunto|default:'(sin asunto)'|truncatechars:60 }}</dd>
+                </dl>
+            </div>
+        </div>
+        <footer class="tf__pie">
+            <button class="boton boton--suave" type="button" data-cerrar>Cancelar</button>
+            <button class="boton boton--primario" type="submit">Guardar tarea</button>
+        </footer>
+    </form>
+</dialog>
+{% endwith %}

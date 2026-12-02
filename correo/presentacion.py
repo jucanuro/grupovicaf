@@ -16,6 +16,7 @@ from .tipos_archivo import tipo_de, tipo_vista_previa
 from .vista_documento import es_documento_previo
 from .sanitizar import tiene_imagenes_remotas
 from . import seguimiento
+from trabajadores.permissions import trabajador_tiene_permiso
 from .models import (
     AccesoCuenta, Adjunto, Asignacion, Carpeta, Etiqueta, EventoMensaje, Hilo, Mensaje, PlantillaRespuesta,
     RequerimientoEnsayo, VinculoHilo,
@@ -224,6 +225,7 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
     asignables = get_user_model().objects.filter(
         accesos_correo__cuenta=hilo.cuenta, accesos_correo__rol__in=[AccesoCuenta.GESTIONA, AccesoCuenta.ADMINISTRA],
     ).select_related('trabajadorprofile').order_by('username')
+    vinculos = seguimiento.vinculos_con_url(request, hilo)
     return {
         'hilo': hilo,
         'mensajes': mensajes,
@@ -240,7 +242,7 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         'etiquetas_hilo': set(hilo.etiquetas.values_list('pk', flat=True)),
         'notas': list(hilo.notas.select_related('autor__trabajadorprofile')),
         'tareas': list(hilo.tareas.select_related('responsable__trabajadorprofile')),
-        'vinculos': seguimiento.vinculos_con_url(request, hilo),
+        'vinculos': vinculos,
         'tipos_vinculo': VinculoHilo.TIPOS,
         'requerimientos': list(hilo.requerimientos.exclude(estado=RequerimientoEnsayo.ANULADO)),
         'plazo_cuenta_horas': hilo.cuenta.plazo_respuesta_horas,
@@ -249,4 +251,8 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         'asignables': [(u.pk, nombre_usuario(u)) for u in asignables],
         'carpetas_destino': hilo.cuenta.carpetas.order_by('orden', 'nombre'),
         'puede_gestionar': permite(rol, GESTIONA),
+        # «+ Cotización» (HU-LIMS-50): gestiona la cuenta y puede crear cotizaciones en el LIMS.
+        'puede_cotizar': permite(rol, GESTIONA) and trabajador_tiene_permiso(usuario, 'cotizaciones.crear'),
+        'cotizaciones': [v for v in vinculos if v['vinculo'].tipo == VinculoHilo.COTIZACION],
+        'tarea_fecha': timezone.localdate() + timedelta(days=1),
     }
