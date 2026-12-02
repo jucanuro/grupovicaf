@@ -100,6 +100,150 @@
         });
     });
 
+    // ----------------------------------------------------------------- buscador dentro de una lista (<select data-buscador>)
+    // Convierte una lista larga (p. ej. los clientes) en un campo con buscador: filtra por cualquier palabra, sin tildes,
+    // y se maneja con el teclado (↑ ↓ Enter Esc). El <select> sigue en el formulario: es lo que se envía.
+    function sinTildes(t) { return (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+    var buscadores = 0;
+    function activarBuscador(select) {
+        if (!select || select.getAttribute('data-buscador-listo')) { return; }
+        select.setAttribute('data-buscador-listo', '1');
+        buscadores += 1;
+        var id = 'buscador-' + buscadores;
+        var vistos = {};
+        var opciones = [];
+        Array.prototype.forEach.call(select.options, function (o) {
+            if (!o.value || vistos[o.value]) { return; }
+            vistos[o.value] = true;
+            var grupo = o.parentNode && o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '';
+            opciones.push({ valor: o.value, texto: o.text.trim(), llano: sinTildes(o.text), posible: /posible/i.test(grupo) });
+        });
+
+        var caja = document.createElement('div');
+        caja.className = 'buscador';
+        var entrada = document.createElement('input');
+        entrada.type = 'search';
+        entrada.className = 'buscador__entrada';
+        entrada.id = select.id ? select.id + '-buscar' : id + '-entrada';
+        entrada.placeholder = select.getAttribute('data-buscador-placeholder') || 'Buscar…';
+        entrada.autocomplete = 'off';
+        entrada.setAttribute('role', 'combobox');
+        entrada.setAttribute('aria-autocomplete', 'list');
+        entrada.setAttribute('aria-expanded', 'false');
+        entrada.setAttribute('aria-controls', id + '-lista');
+        var lista = document.createElement('ul');
+        lista.className = 'buscador__lista';
+        lista.id = id + '-lista';
+        lista.setAttribute('role', 'listbox');
+        lista.hidden = true;
+        caja.appendChild(entrada);
+        caja.appendChild(lista);
+        select.parentNode.insertBefore(caja, select.nextSibling);
+        select.classList.add('solo-lector');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+        var etiqueta = select.id && document.querySelector('label[for="' + select.id + '"]');
+        if (etiqueta) { etiqueta.htmlFor = entrada.id; }
+
+        var textoElegido = function () {
+            var o = select.options[select.selectedIndex];
+            return o && o.value ? o.text.trim() : '';
+        };
+        entrada.value = textoElegido();
+        var visibles = [];
+        var activo = -1;
+
+        var marcar = function (i) {
+            activo = i;
+            Array.prototype.forEach.call(lista.children, function (li, n) {
+                var si = n === i;
+                li.classList.toggle('buscador__op--activa', si);
+                li.setAttribute('aria-selected', si ? 'true' : 'false');
+                if (si) { li.scrollIntoView({ block: 'nearest' }); entrada.setAttribute('aria-activedescendant', li.id); }
+            });
+        };
+        var pintar = function (consulta) {
+            var palabras = sinTildes(consulta).split(/\s+/).filter(Boolean);
+            visibles = opciones.filter(function (o) {
+                return palabras.every(function (p) { return o.llano.indexOf(p) !== -1; });
+            });
+            visibles.sort(function (a, b) { return (b.posible ? 1 : 0) - (a.posible ? 1 : 0); });
+            lista.textContent = '';
+            visibles.slice(0, 60).forEach(function (o, n) {
+                var li = document.createElement('li');
+                li.id = id + '-op-' + n;
+                li.className = 'buscador__op' + (o.valor === select.value ? ' buscador__op--elegida' : '');
+                li.setAttribute('role', 'option');
+                li.textContent = o.texto;
+                if (o.posible) {
+                    var marca = document.createElement('small');
+                    marca.textContent = 'posible según el correo';
+                    li.appendChild(marca);
+                }
+                li.addEventListener('mousedown', function (e) { e.preventDefault(); elegir(o); });
+                lista.appendChild(li);
+            });
+            if (!visibles.length) {
+                var vacio = document.createElement('li');
+                vacio.className = 'buscador__vacio';
+                vacio.textContent = 'Sin resultados. Si es nuevo, créalo en la cotización.';
+                lista.appendChild(vacio);
+            } else if (visibles.length > 60) {
+                var mas = document.createElement('li');
+                mas.className = 'buscador__vacio';
+                mas.textContent = 'Hay ' + (visibles.length - 60) + ' más: escribe para acotar.';
+                lista.appendChild(mas);
+            }
+            activo = -1;
+        };
+        var abrir = function () { lista.hidden = false; entrada.setAttribute('aria-expanded', 'true'); };
+        var cerrar = function () {
+            lista.hidden = true;
+            entrada.setAttribute('aria-expanded', 'false');
+            entrada.removeAttribute('aria-activedescendant');
+        };
+        var elegir = function (o) {
+            var cambio = select.value !== o.valor;
+            select.value = o.valor;
+            entrada.value = o.texto;
+            cerrar();
+            if (cambio) {
+                select.dispatchEvent(new Event('input', { bubbles: true }));
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        };
+
+        entrada.addEventListener('focus', function () { entrada.select(); pintar(''); abrir(); });
+        entrada.addEventListener('input', function () { pintar(entrada.value); abrir(); if (visibles.length) { marcar(0); } });
+        entrada.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (lista.hidden) { pintar(entrada.value === textoElegido() ? '' : entrada.value); abrir(); }
+                var tope = Math.min(visibles.length, 60) - 1;
+                if (tope < 0) { return; }
+                marcar(e.key === 'ArrowDown' ? Math.min(activo + 1, tope) : Math.max(activo - 1, 0));
+            } else if (e.key === 'Enter') {
+                if (!lista.hidden && activo >= 0) { e.preventDefault(); elegir(visibles[activo]); }
+                else if (!lista.hidden) { e.preventDefault(); }
+            } else if (e.key === 'Escape' && !lista.hidden) {
+                e.preventDefault();
+                e.stopPropagation();  // cierra la lista, no el diálogo
+                entrada.value = textoElegido();
+                cerrar();
+            }
+        });
+        entrada.addEventListener('blur', function () {
+            window.setTimeout(function () {
+                if (!entrada.value.trim() && select.value) {
+                    select.value = '';
+                    select.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                entrada.value = textoElegido();
+                cerrar();
+            }, 120);
+        });
+    }
+
     // ----------------------------------------------------------------- ventana «+ Cotización» (HU-LIMS-50)
     // Muestra lo que el sistema leyó del correo; al continuar abre «Nueva cotización» del LIMS (otro host)
     // con esos datos. El POST se hace por fetch: la CSP del correo (form-action 'self') no deja que un
@@ -137,10 +281,12 @@
                             c.addEventListener('click', function () { dialogoCot.close(); });
                         });
                         var form = dialogoCot.querySelector('[data-form-cotizacion]');
+                        dialogoCot.querySelectorAll('select[data-buscador]').forEach(activarBuscador);
                         if (form) {
                             form.addEventListener('submit', function (e) { e.preventDefault(); enviarCotizacion(form); });
                             // Al cambiar un dato leído, deja de contar como «encontrado en el correo».
                             form.addEventListener('input', function (e) {
+                                if (e.target.classList.contains('buscador__entrada')) { return; }  // escribir no es elegir
                                 var campo = e.target.closest('.req__campo');
                                 var marca = campo && campo.querySelector('input[name="encontrado"]');
                                 if (marca) { marca.remove(); campo.classList.remove('req__campo--leido'); }
