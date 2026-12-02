@@ -323,7 +323,7 @@ solo queda para regenerar informes emitidos antes del editor. Excel con openpyxl
 **Cotización y tareas desde el correo (HU-LIMS-50).** «+ Req. Ensayo» se quitó (el ensayo siempre sale de una cotización);
 en su lugar «+ Cotización» (barra y panel Lab / Tareas, solo con `cotizaciones.crear` y rol «gestiona») abre una ventana con lo que
 `correo/cotizacion.py` leyó del correo: cliente (contacto guardado → correo del cliente → cotización anterior → RUC → participante →
-dominio no gratuito → razón social en el texto), contacto, teléfono, proyecto, referencia SOL y ensayos del catálogo con cantidad
+dominio no gratuito → razón social en el texto; la lista de clientes tiene buscador: `select[data-buscador]` en `inspector.js`), contacto, teléfono, proyecto, referencia SOL y ensayos del catálogo con cantidad
 (`REGLAS_ENSAYO` por código del tarifario). Verde = leído, ámbar = falta o dudoso. «Continuar» (fetch: la CSP del correo no deja un POST
 que termine en otro host) firma los datos (`token_cotizacion`, 2 h, atado al usuario) y abre `servicios:crear_cotizacion?desde_correo=`
 en el LIMS: la pantalla de siempre sin guardar nada (el número de oferta se asigna al guardar); al guardar queda un `VinculoHilo`.

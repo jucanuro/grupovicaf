@@ -121,6 +121,7 @@ class VentanaCotizacionTests(Base):
         self.assertContains(r, 'req__campo--leido')
         self.assertContains(r, 'req__campo--revisar')  # p. ej. el teléfono no viene en el correo
         self.assertContains(r, 'Proctor Modificado')
+        self.assertContains(r, 'data-buscador')  # la lista de clientes trae buscador
         self.assertNotContains(r, '<html')
 
     def test_continuar_devuelve_un_enlace_firmado_al_lims_sin_crear_la_cotizacion(self):

@@ -15,7 +15,7 @@ se abre «Nueva cotización» del LIMS con estos datos; aquí no se guarda nada.
     <div class="req__rejilla req__rejilla--principal">
         <div class="req__campo req__campo--ancho{% if propuesta.cliente %} req__campo--leido{% else %} req__campo--revisar{% endif %}">
             <label for="ct-cliente">Cliente</label>
-            <select id="ct-cliente" name="cliente">
+            <select id="ct-cliente" name="cliente" data-buscador data-buscador-placeholder="Buscar por razón social o RUC…">
                 <option value="">— elegir (o crearlo en la cotización) —</option>
                 {% if propuesta.candidatos %}<optgroup label="Posibles, según el correo">
                     {% for c in propuesta.candidatos %}<option value="{{ c.pk }}">{{ c.razon_social }}</option>{% endfor %}
