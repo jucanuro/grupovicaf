@@ -209,7 +209,7 @@ class InformeCompresionTests(CompresionBase):
         self.assertIn('Fin del Informe', lector.pages[-1].extract_text())
         # El PDF puede partir la frase en dos líneas («ISO/\nIEC»).
         self.assertIn('NTP ISO/IEC 17025', ' '.join(texto.replace('/\n', '/').split()))
-        self.assertIn('19,42', texto)  # T final de la sesión
+        self.assertIn('19,34', texto)  # T final de la sesión, corregida: 19,42 × 1,02037 − 0,47531 (REQ-LIMS-R09)
 
         r = self.client.get(reverse('proyectos:pdf_informe_compresion', args=[informe.pk]))
         self.assertEqual(r['Content-Type'], 'application/pdf')

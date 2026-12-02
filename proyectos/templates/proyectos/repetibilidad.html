@@ -1,0 +1,53 @@
+{% extends "base_vicafpro.html" %}
+{% load static %}
+{% block title %}Repetibilidad | VICAF LIMS{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}">
+<style>
+  .rep-pagina { height: calc(100dvh - 6.5rem); min-height: 420px; overflow: hidden; }
+  .rep-campo > span { display: block; font-size: .72rem; font-weight: 600; color: #475569; }
+  .rep-lista { overflow-y: auto; min-height: 0; }
+</style>{% endblock %}
+
+{% block content %}
+<div class="rep-pagina mx-auto w-full max-w-6xl px-4 py-3 grid grid-cols-1 lg:grid-cols-5 gap-4">
+    <section class="flex flex-col gap-3 min-h-0 lg:col-span-3">
+        <a href="{% url 'proyectos:lista_equipos' %}" class="text-sm text-slate-600 hover:text-slate-900"><i data-lucide="arrow-left"></i> Equipos</a>
+        <div>
+            <h1 class="text-lg font-bold text-slate-900 leading-tight">Repetibilidad de la resistencia</h1>
+            <p class="text-xs text-slate-500">σ de los informes de control; u_rep = σ / √3. Cada técnico usa su estudio vigente y, si no tiene, el del laboratorio.</p>
+        </div>
+        {% if messages %}{% for message in messages %}
+        <div class="rounded-xl px-3 py-2 text-xs bg-green-50 text-green-700 border border-green-200" role="status">{{ message }}</div>
+        {% endfor %}{% endif %}
+        <div class="rep-lista rounded-2xl bg-white border border-slate-200 p-3 flex-1">
+            {% for e in estudios %}
+            <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0 text-xs" data-estudio="{{ e.pk }}">
+                <div class="min-w-0">
+                    <p class="font-semibold text-slate-800">{% if e.tecnico %}{{ e.tecnico.nombre_completo }}{% else %}Laboratorio{% endif %} · σ {{ e.sigma_kgcm2 }} kg/cm²</p>
+                    <p class="text-slate-500">desde {{ e.vigente_desde|date:"d/m/Y" }}{% if e.vigente_hasta %} hasta {{ e.vigente_hasta|date:"d/m/Y" }}{% endif %}{% if e.referencia %} · {{ e.referencia }}{% endif %}</p>
+                </div>
+                <span class="flex-shrink-0 rounded-full px-2 py-0.5 font-bold {% if e.vigente %}bg-green-100 text-green-700{% else %}bg-slate-100 text-slate-500{% endif %}">{% if e.vigente %}Vigente{% else %}No vigente{% endif %}</span>
+            </div>
+            {% empty %}
+            <p class="text-sm text-slate-500">Todavía no hay estudios. Sin uno vigente, la incertidumbre no se calcula.</p>
+            {% endfor %}
+        </div>
+    </section>
+    <aside class="min-h-0 lg:col-span-2">
+        {% if puede_editar and form %}
+        <form method="post" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col gap-2.5">
+            {% csrf_token %}
+            <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Nuevo estudio</p>
+            {{ form.non_field_errors }}
+            {% for campo in form %}
+            <label class="rep-campo"><span>{{ campo.label }}</span>{{ campo }}{% for err in campo.errors %}<span class="text-red-600">{{ err }}</span>{% endfor %}</label>
+            {% endfor %}
+            <button type="submit" class="v-btn v-btn--primario v-btn--sm self-end"><i data-lucide="save"></i> Guardar</button>
+        </form>
+        {% else %}
+        <p class="text-sm text-slate-500">Solo quien puede editar equipos registra estudios.</p>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

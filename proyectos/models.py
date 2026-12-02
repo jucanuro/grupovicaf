@@ -191,6 +191,12 @@ class MuestraDetalle(models.Model):
     )
     fecha_fabricacion = models.DateField(null=True, blank=True, verbose_name="Fecha de fabricación / extracción")
     edad_ensayo_dias = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Edad de ensayo solicitada (días)")
+    # HU-LIMS-50: hora de inicio del moldeo; obligatoria si la edad es menor a 3 días.
+    hora_moldeo = models.TimeField(null=True, blank=True, verbose_name="Hora de inicio del moldeo")
+    # HU-LIMS-56 CA-56.3: dato informativo del tamaño de la probeta.
+    ESTANDARES_PROBETA = [('6x12', '6 × 12 pulg'), ('4x8', '4 × 8 pulg')]
+    estandar_probeta = models.CharField(max_length=4, choices=ESTANDARES_PROBETA, blank=True, default='',
+                                        verbose_name="Estándar de la probeta")
     material = models.CharField(max_length=60, blank=True, default='', verbose_name="Material")
     tipo_probeta = models.CharField(max_length=60, blank=True, default='', verbose_name="Tipo de muestra (informe)")
 
@@ -261,6 +267,19 @@ class SolicitudEnsayo(models.Model):
         verbose_name="ESTADO OPERATIVO"
     )
     
+    # DP-LIMS-23 A (propuesto): se marca aquí; el informe declara la incertidumbre solo si el cliente la pidió.
+    pide_incertidumbre = models.BooleanField(default=False, verbose_name="El cliente pide incertidumbre")
+    # HU-LIMS-57: notas condicionales de la carátula, unidad de f'c y reemplazo de informe.
+    vicaf_muestreo = models.BooleanField(default=False, verbose_name="VICAF participó en el muestreo")
+    CURADOS = [('', 'Automático'), ('laboratorio', 'En el laboratorio'), ('cliente', 'A cargo del cliente')]
+    curado = models.CharField(max_length=12, choices=CURADOS, blank=True, default='', verbose_name="Curado")
+    nota_contramuestra = models.BooleanField(default=True, verbose_name="Nota de contramuestra")
+    nota_extraccion = models.BooleanField(default=False, verbose_name="Nota de extracción de núcleos (C42)")
+    codigo_extraccion = models.CharField(max_length=60, blank=True, default='', verbose_name="Código del informe de extracción")
+    UNIDADES_FC = [('kgcm2', 'kg/cm²'), ('mpa', 'MPa')]
+    unidad_fc = models.CharField(max_length=6, choices=UNIDADES_FC, default='kgcm2', verbose_name="Unidad del f'c del cliente")
+    reemplaza_codigo = models.CharField(max_length=60, blank=True, default='', verbose_name="Código del informe que reemplaza")
+    reemplaza_motivo = models.CharField(max_length=200, blank=True, default='', verbose_name="Motivo del reemplazo")
     fecha_solicitud = models.DateField(default=timezone.now, verbose_name="FECHA DE SOLICITUD")
     
     fecha_entrega_programada = models.DateField(verbose_name="FECHA DE ENTREGA DE REGISTROS (PROGRAMADA)")
@@ -633,6 +652,87 @@ class Equipo(models.Model):
         )
 
 
+class CertificadoCalibracion(models.Model):
+    """Certificado de un equipo con su vigencia (HU-LIMS-52, REQ-LIMS-R11 a R16).
+
+    `datos` (JSON) depende del tipo del equipo:
+      TMG: {"temperatura": [{"lectura", "correccion"} x3], "humedad": [...]}
+      PRC: {"tabla": [{"carga_kn", "u_pct"}], "resolucion_kn"}
+      VER: {"x", "a", "y", "b", "c", "d", "k", "resolucion_mm"}
+    Los certificados anteriores se conservan: cada ensayo usa el vigente en su fecha.
+    """
+    equipo = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='certificados')
+    numero = models.CharField(max_length=80, verbose_name="N.º de certificado")
+    fecha_emision = models.DateField(verbose_name="Fecha de emisión")
+    vigente_desde = models.DateField(verbose_name="Vigente desde")
+    vigente_hasta = models.DateField(null=True, blank=True, verbose_name="Vigente hasta")
+    datos = models.JSONField(default=dict, blank=True)
+    registrado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Certificado de calibración"
+        verbose_name_plural = "Certificados de calibración"
+        ordering = ['-vigente_desde', '-pk']
+
+    def __str__(self):
+        return f"{self.equipo.codigo} · {self.numero} ({self.vigente_desde:%d/%m/%Y})"
+
+    @classmethod
+    def vigente_a(cls, equipo, fecha):
+        """El certificado que rige en `fecha` (REQ-LIMS-R14)."""
+        return cls.objects.filter(
+            equipo=equipo, vigente_desde__lte=fecha,
+        ).filter(
+            models.Q(vigente_hasta__isnull=True) | models.Q(vigente_hasta__gte=fecha),
+        ).first()
+
+
+class EstudioRepetibilidad(models.Model):
+    """Repetibilidad de la resistencia (HU-LIMS-53, DP-LIMS-22 C).
+
+    Un estudio por técnico y, si el técnico no tiene uno vigente, el del laboratorio
+    (`tecnico` vacío). σ sale de los informes de control; u_rep = σ/√3 (libro 5160:
+    σ = 4,8643 kg/cm² → u_rep = 2,8084 kg/cm²).
+    """
+    tecnico = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+        verbose_name="Técnico (vacío = estudio del laboratorio)",
+    )
+    sigma_kgcm2 = models.DecimalField(max_digits=8, decimal_places=4, verbose_name="σ (kg/cm²)")
+    referencia = models.CharField(max_length=120, blank=True, default='', verbose_name="Informes de control")
+    vigente_desde = models.DateField()
+    vigente_hasta = models.DateField(null=True, blank=True)
+    registrado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Estudio de repetibilidad"
+        verbose_name_plural = "Estudios de repetibilidad"
+        ordering = ['-vigente_desde', '-pk']
+
+    @property
+    def u_rep_kgcm2(self):
+        return float(self.sigma_kgcm2) / (3 ** 0.5)
+
+    @classmethod
+    def vigente_para(cls, tecnico, fecha):
+        """(estudio, es_del_laboratorio) vigente en `fecha`: el del técnico o, si no, el del laboratorio."""
+        base = cls.objects.filter(vigente_desde__lte=fecha).filter(
+            models.Q(vigente_hasta__isnull=True) | models.Q(vigente_hasta__gte=fecha),
+        )
+        if tecnico is not None:
+            propio = base.filter(tecnico=tecnico).first()
+            if propio is not None:
+                return propio, False
+        general = base.filter(tecnico__isnull=True).first()
+        return (general, True) if general is not None else (None, None)
+
+
 class SesionEnsayo(models.Model):
     """Una tanda de ensayos del técnico: condiciones ambientales inicial y
     final y los equipos usados, comunes a todas sus probetas (como en el
@@ -674,6 +774,16 @@ class SesionEnsayo(models.Model):
     humedad_inicial = models.DecimalField(max_digits=5, decimal_places=2, verbose_name="Humedad relativa inicial (%)")
     temperatura_final = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="Temperatura final (°C)")
     humedad_final = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="Humedad relativa final (%)")
+    # HU-LIMS-51: lectura cruda arriba y corregida (Y = A·X + B) con el certificado
+    # vigente a la fecha de la sesión (REQ-LIMS-R08).
+    certificado_ambiente = models.ForeignKey(
+        'CertificadoCalibracion', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+        verbose_name="Certificado del termohigrómetro",
+    )
+    temperatura_inicial_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    humedad_inicial_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    temperatura_final_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    humedad_final_corregida = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     prensa = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
     balanza = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
     vernier = models.ForeignKey(Equipo, on_delete=models.PROTECT, related_name='+')
@@ -703,6 +813,46 @@ class SesionEnsayo(models.Model):
     @property
     def abierta(self):
         return self.cerrada_en is None
+
+    # Valores que sale en el informe (FOR-039, REQ-LIMS-R09): corregidos si existen;
+    # las sesiones anteriores al certificado muestran la lectura cruda.
+    @property
+    def t_inicial_informe(self):
+        return self.temperatura_inicial_corregida if self.temperatura_inicial_corregida is not None else self.temperatura_inicial
+
+    @property
+    def hr_inicial_informe(self):
+        return self.humedad_inicial_corregida if self.humedad_inicial_corregida is not None else self.humedad_inicial
+
+    @property
+    def t_final_informe(self):
+        return self.temperatura_final_corregida if self.temperatura_final_corregida is not None else self.temperatura_final
+
+    @property
+    def hr_final_informe(self):
+        return self.humedad_final_corregida if self.humedad_final_corregida is not None else self.humedad_final
+
+    def corregir_ambiente(self):
+        """Guarda T y HR corregidas con el certificado vigente a la fecha de la sesión.
+
+        Lanza SinCertificado si el termohigrómetro no tiene puntos vigentes (REQ-LIMS-R10).
+        """
+        from .certificados import SinCertificado, ajustes_ambiente, corregir_ambiente
+
+        cert = CertificadoCalibracion.vigente_a(self.termohigrometro, self.fecha)
+        if cert is None:
+            raise SinCertificado(
+                f"{self.termohigrometro.codigo} no tiene certificado vigente el {self.fecha:%d/%m/%Y}."
+            )
+        ajuste_t, ajuste_hr = ajustes_ambiente(cert.datos)
+        self.certificado_ambiente = cert
+        self.temperatura_inicial_corregida, self.humedad_inicial_corregida = corregir_ambiente(
+            ajuste_t, ajuste_hr, self.temperatura_inicial, self.humedad_inicial,
+        )
+        if self.temperatura_final is not None and self.humedad_final is not None:
+            self.temperatura_final_corregida, self.humedad_final_corregida = corregir_ambiente(
+                ajuste_t, ajuste_hr, self.temperatura_final, self.humedad_final,
+            )
 
     def equipos_usados(self):
         """[(etiqueta, código)] en el orden del formato; omite lo que la sesión no tiene."""
@@ -859,6 +1009,10 @@ class ResultadoEnsayo(models.Model):
     l2 = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="L2 (mm)")
     l3 = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="L3 (mm)")
     carga_kn = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, verbose_name="Carga máxima (kN)")
+    # HU-LIMS-56 CA-56.2: si la prensa dio la carga en otra unidad, se guarda el valor original.
+    carga_unidad = models.CharField(max_length=3, default='kN', verbose_name="Unidad en que se leyó la carga")
+    carga_original = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                         verbose_name="Carga leída en la prensa")
     tipo_fractura = models.PositiveSmallIntegerField(
         null=True, blank=True, choices=[(n, f'Tipo {n}') for n in range(1, 7)], verbose_name="Tipo de fractura",
     )
@@ -870,7 +1024,18 @@ class ResultadoEnsayo(models.Model):
     video_grabado = models.BooleanField(default=False, verbose_name="Se grabó video del ensayo")
 
     # Resultados calculados (proyectos.calculos_compresion), guardados al terminar.
+    # HU-LIMS-50: hora del ensayo (con la fecha de ensayo define la edad) y edad en
+    # horas cuando es menor a 3 días (REQ-LIMS-R03 a R05).
+    hora_ensayo = models.TimeField(null=True, blank=True, verbose_name="Hora de ensayo")
     edad_dias = models.PositiveSmallIntegerField(null=True, blank=True)
+    edad_horas = models.PositiveSmallIntegerField(null=True, blank=True)
+    # HU-LIMS-54: U expandida (k = 2, kg/cm²), siempre guardada; solo se imprime si el cliente la pide.
+    incertidumbre_u = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    incertidumbre_datos = models.JSONField(default=dict, blank=True)
+    incertidumbre_aviso = models.CharField(max_length=200, blank=True, default='')
+    # P-03: U escrita a mano por quien aprueba, siempre con motivo; el cálculo no la pisa.
+    incertidumbre_manual = models.BooleanField(default=False)
+    incertidumbre_motivo = models.CharField(max_length=200, blank=True, default='')
     diametro_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     longitud_prom = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
     area = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -984,13 +1149,85 @@ class ResultadoEnsayo(models.Model):
             masa_g=self.masa_g, fc_kgcm2=muestra.fc_diseno,
         )
 
+    def guardar_incertidumbre(self):
+        """Calcula y deja en el objeto la U de la probeta (no guarda en la base).
+
+        Si falta un certificado vigente, el estudio de repetibilidad o la carga cae fuera de la
+        tabla de la prensa, no se inventa un valor: queda `incertidumbre_u` vacío y el motivo en
+        `incertidumbre_aviso` (E-03, DP-LIMS-29 A). Nunca impide terminar el ensayo.
+        """
+        from decimal import Decimal as _D
+        from .certificados import SinCertificado, prensa_de, vernier_de
+        from .incertidumbre import FueraDeRangoCalibracion, calcular_incertidumbre
+
+        if self.incertidumbre_manual:
+            return
+        self.incertidumbre_u = None
+        self.incertidumbre_datos = {}
+        self.incertidumbre_aviso = ''
+        sesion = self.sesion
+        if sesion is None or None in (self.d1, self.d2, self.carga_kn, self.area):
+            self.incertidumbre_aviso = "Faltan la sesión o las medidas para calcular la incertidumbre."
+            return
+        cert_prensa = CertificadoCalibracion.vigente_a(sesion.prensa, sesion.fecha)
+        cert_vernier = CertificadoCalibracion.vigente_a(sesion.vernier, sesion.fecha)
+        estudio, del_laboratorio = EstudioRepetibilidad.vigente_para(self.tecnico, sesion.fecha)
+        faltan = []
+        if cert_prensa is None:
+            faltan.append(f"certificado de la prensa {sesion.prensa.codigo}")
+        if cert_vernier is None:
+            faltan.append(f"certificado del vernier {sesion.vernier.codigo}")
+        if estudio is None:
+            faltan.append("estudio de repetibilidad")
+        if faltan:
+            self.incertidumbre_aviso = "Falta: " + ", ".join(faltan) + "."
+            return
+        try:
+            res = calcular_incertidumbre(
+                d1_mm=self.d1, d2_mm=self.d2, carga_kn=self.carga_kn, area_mm2=self.area,
+                u_rep_kgcm2=estudio.u_rep_kgcm2,
+                prensa=prensa_de(cert_prensa.datos), vernier=vernier_de(cert_vernier.datos),
+            )
+        except FueraDeRangoCalibracion:
+            self.incertidumbre_aviso = f"La carga {self.carga_kn} kN está fuera de la tabla del certificado de la prensa."
+            return
+        except SinCertificado as exc:
+            self.incertidumbre_aviso = str(exc)
+            return
+        self.incertidumbre_u = _D(str(res.U)).quantize(_D('0.01'))
+        from dataclasses import asdict
+        self.incertidumbre_datos = {
+            **asdict(res),
+            'carga_kn': str(self.carga_kn), 'd1_mm': str(self.d1), 'd2_mm': str(self.d2),
+            'prensa_certificado': cert_prensa.numero, 'vernier_certificado': cert_vernier.numero,
+            'repetibilidad': {
+                'estudio': estudio.pk, 'sigma_kgcm2': str(estudio.sigma_kgcm2),
+                'del_laboratorio': bool(del_laboratorio),
+            },
+        }
+
+    @property
+    def aviso_tolerancia_edad(self):
+        """CA-58.1: aviso si la edad real queda fuera de la tolerancia (vacío si cumple o no se puede medir)."""
+        from .edad import aviso_tolerancia
+        m = self.detalle.muestra
+        return aviso_tolerancia(m.edad_ensayo_dias, m.fecha_fabricacion, m.hora_moldeo,
+                                self.fecha_ensayo, self.hora_ensayo)
+
+    @property
+    def anexo_incertidumbre(self):
+        """Presupuesto de incertidumbre de la probeta para el anexo FOR-152 (None si es manual o no hay)."""
+        from .anexo_incertidumbre import anexo
+        return None if self.incertidumbre_manual else anexo(self.incertidumbre_datos)
+
     def guardar_resultados(self):
         r = self.calcular()
         muestra = self.detalle.muestra
-        self.edad_dias = (
-            (self.fecha_ensayo - muestra.fecha_fabricacion).days
-            if self.fecha_ensayo and muestra.fecha_fabricacion else None
-        )
+        # Lanza HorasRequeridas si la edad es menor a 3 días y falta una hora (REQ-LIMS-R02).
+        from .edad import calcular_edad
+        edad = calcular_edad(muestra.fecha_fabricacion, muestra.hora_moldeo, self.fecha_ensayo, self.hora_ensayo)
+        self.edad_dias = edad.dias if edad else None
+        self.edad_horas = edad.horas if edad else None
         self.diametro_prom = r.diametro_prom
         self.longitud_prom = r.longitud_prom
         self.area = r.area

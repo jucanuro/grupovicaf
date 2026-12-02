@@ -18,9 +18,11 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from .informe_compresion import (
-    ANEXOS, FORMATO_CARATULA, FORMATO_PROBETA, FRACTURAS, NOTAS, NOTAS_ITEMS, _negocio, _uri, lineas_resultados,
+    ANEXOS, FORMATO_CARATULA, FORMATO_PROBETA, FRACTURAS, _negocio, _uri, lineas_resultados, notas_informe,
 )
 from .models import Equipo, FotoEnsayo, Proyecto, ResultadoEnsayo, SesionEnsayo
+from .textos_informe import notas_items
+from .unidades import fc_en_unidad, porcentaje_en_unidad
 
 # --- Bloques de datos ---------------------------------------------------------
 
@@ -265,6 +267,18 @@ def validar_contenido(doc):
 
 # --- Datos de los bloques -----------------------------------------------------
 
+def _fc_linea(muestra, ensayo, unidad):
+    """f'c y % de f'c en la unidad en que el cliente dio el f'c (CA-57.4)."""
+    valor, texto_unidad = fc_en_unidad(muestra.fc_diseno, unidad)
+    porcentaje = None
+    if ensayo is not None:
+        porcentaje = porcentaje_en_unidad(ensayo.resistencia_kgcm2, ensayo.resistencia_mpa, muestra.fc_diseno, unidad)
+    return {
+        'fc_valor': valor, 'fc_unidad': texto_unidad,
+        'porcentaje_informe': porcentaje if porcentaje is not None else (ensayo.porcentaje if ensayo else None),
+    }
+
+
 def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=None):
     """Lo que dibujan los bloques, leído siempre de la base."""
     cotizacion = solicitud.cotizacion
@@ -294,11 +308,13 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
             'muestra': d.muestra,
             'ensayo': e,
             'es_compresion': bool(e and e.plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION),
+            'pide_incertidumbre': solicitud.pide_incertidumbre,
             'fotos': fotos,
             'sesion': sesion,
             'equipos': sesion.equipos_usados() if sesion else [],
             'fractura': dict(FRACTURAS).get(e.tipo_fractura) if e is not None and e.tipo_fractura else '',
             'ejecutor': (e.tecnico.nombre_completo if e is not None and e.tecnico_id else ''),
+            **_fc_linea(d.muestra, e, solicitud.unidad_fc),
         }
         # Registro fotográfico del formato: lectura del equipo, antes y después del ensayo.
         fotos_por_tipo = {}
@@ -316,9 +332,10 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
                 except Exception:  # DatosInsuficientes u otros datos incompletos
                     calc = None
             edad = e.edad_dias
-            if edad is None and e.fecha_ensayo and d.muestra.fecha_fabricacion:
+            if edad is None and e.edad_horas is None and e.fecha_ensayo and d.muestra.fecha_fabricacion:
                 edad = (e.fecha_ensayo - d.muestra.fecha_fabricacion).days
             por_linea[str(d.pk)]['edad'] = edad
+            por_linea[str(d.pk)]['edad_horas'] = e.edad_horas  # HU-LIMS-50: menos de 3 días se informa en horas
             por_linea[str(d.pk)]['v'] = {
                 'masa': _num(e.masa_g, 0, True), 'd1': _num(e.d1), 'd2': _num(e.d2),
                 'l1': _num(e.l1), 'l2': _num(e.l2), 'l3': _num(e.l3),
@@ -326,12 +343,16 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
                 'area': _num(getattr(calc, 'area', None), 2, True), 'ld': _num(getattr(calc, 'relacion_ld', None)),
                 'factor': _num(getattr(calc, 'factor', None)), 'carga': _num(e.carga_kn),
                 'mpa': _num(getattr(calc, 'resistencia_mpa', None), 1), 'kgcm2': _num(getattr(calc, 'resistencia_kgcm2', None), 1),
-                'porcentaje': _num(getattr(calc, 'porcentaje', None), 0), 'densidad': _num(getattr(calc, 'densidad', None), 0, True),
+                'porcentaje': _num(porcentaje_en_unidad(
+                    getattr(calc, 'resistencia_kgcm2', None), getattr(calc, 'resistencia_mpa', None),
+                    d.muestra.fc_diseno, solicitud.unidad_fc), 0),
+                'densidad': _num(getattr(calc, 'densidad', None), 0, True),
             }
         if sesion is not None:
             por_linea[str(d.pk)]['amb'] = {
-                't_ini': _num(sesion.temperatura_inicial), 't_fin': _num(sesion.temperatura_final),
-                'hr_ini': _num(sesion.humedad_inicial), 'hr_fin': _num(sesion.humedad_final),
+                # HU-LIMS-51: T y HR corregidas con el certificado del termohigrómetro.
+                't_ini': _num(sesion.t_inicial_informe), 't_fin': _num(sesion.t_final_informe),
+                'hr_ini': _num(sesion.hr_inicial_informe), 'hr_fin': _num(sesion.hr_final_informe),
             }
             # Equipamiento del formato FOR-039, en su orden: Prensa, Balanza, Vernier, Termohigrómetro, Cuña, Escuadra.
             nombres = dict(Equipo.TIPOS)
@@ -381,6 +402,7 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
     ahora = timezone.localdate()
     calle = re.sub(r'(?<!N°) (\d+)$', r' N° \1', negocio.direccion_calle) if negocio else ''
     emision = timezone.localtime(informe.fecha_emision).date() if informe else None
+    notas_formateadas = notas_informe(direccion, solicitud.pide_incertidumbre)
     return {
         'formato_caratula': FORMATO_CARATULA,
         'formato_probeta': FORMATO_PROBETA,
@@ -426,12 +448,22 @@ def datos_informe(solicitud, modo=MODO_WEB, informe=None, firmante=None, lineas=
         'metodos': [{'nombre': n, 'norma': norma, 'cantidad': c} for (n, norma), c in metodos.items()],
         'hay_compresion': any(v['es_compresion'] for v in por_linea.values()),
         # Sección 6 del formato: dos columnas de notas; la 7 (anexos) lleva solo la última línea.
-        'notas_izq': [n.format(direccion=direccion) for n in NOTAS[:6]],
-        'notas_der': list(ANEXOS[:4]) + [n.format(direccion=direccion) for n in NOTAS[6:]],
+        'notas_izq': notas_formateadas[:6],
+        'notas_der': list(ANEXOS[:4]) + notas_formateadas[6:],
         'anexos_final': list(ANEXOS[4:]),
         'img': {},
-        'notas_items': NOTAS_ITEMS,
-        'notas': [n.format(direccion=direccion) for n in NOTAS],
+        'notas_items': notas_items(
+            vicaf_muestreo=solicitud.vicaf_muestreo, curado=solicitud.curado,
+            contramuestra=solicitud.nota_contramuestra, extraccion=solicitud.nota_extraccion,
+            codigo_extraccion=solicitud.codigo_extraccion,
+            fecha_recepcion=(timezone.localtime(recepcion.fecha_recepcion).date()
+                             if recepcion.fecha_recepcion else None),
+            fecha_ensayo=max(fechas) if fechas else None,
+        ),
+        'reemplazo': {'codigo': solicitud.reemplaza_codigo or '-', 'motivo': solicitud.reemplaza_motivo or '-'},
+        'unidad_fc': solicitud.unidad_fc,
+        'notas': notas_formateadas,
+        'pide_incertidumbre': solicitud.pide_incertidumbre,
         'anexos': ANEXOS,
         'qr': '',
         'modo': modo,
