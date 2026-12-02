@@ -303,6 +303,7 @@ class MarcarCotizacionTests(TestCase):
         self.assertNotIn(reverse('servicios:marcar_cotizacion_rechazada', args=[aceptada.pk]), html)
 
 
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
 class EnviarCotizacionCorreoTests(TestCase):
     """«Enviar» abre el correo con el cliente como destinatario y la cotización adjunta."""
 
