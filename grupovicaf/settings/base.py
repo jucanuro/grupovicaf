@@ -46,6 +46,11 @@ INSTALLED_APPS = [
     'django.contrib.sitemaps',
     'django.contrib.postgres',
 
+    # API REST para la app móvil (Flutter): solo se enruta en el rol lab.
+    'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
+    'drf_spectacular',
+
     # Tus apps
     'core',
     'clientes',
@@ -55,6 +60,7 @@ INSTALLED_APPS = [
     'actividades',
     'analisis',
     'correo',
+    'api',
     'siteconfig',
     'web_inicio',
     'web_nosotros',
@@ -267,3 +273,55 @@ CORREO_SES_TOPIC_ARN = os.environ.get('CORREO_SES_TOPIC_ARN', '')
 # Tamaño máximo de un correo entrante completo (.eml).
 CORREO_MAX_ENTRANTE_BYTES = 40 * 1024 * 1024
 
+
+
+# --- API REST para la app móvil (app api, VCF-APP) ---
+# Solo JWT en cabecera (Authorization: Bearer <access>): la API no usa la
+# cookie de sesión, así que no necesita CSRF. Sin interfaz navegable.
+from datetime import timedelta  # noqa: E402
+
+
+def _entero_env(nombre, defecto):
+    valor = os.environ.get(nombre, '')
+    return int(valor) if valor.strip() else defecto
+
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # Límite de intentos de login (api/throttles.py). Usa el cache (Redis).
+    'DEFAULT_THROTTLE_RATES': {
+        'login_ip': os.environ.get('API_LOGIN_LIMITE_IP') or '10/min',
+        'login_usuario': os.environ.get('API_LOGIN_LIMITE_USUARIO') or '5/min',
+        'refresh': os.environ.get('API_REFRESH_LIMITE') or '30/min',
+    },
+    # Detrás de nginx la IP real viene en X-Forwarded-For (prod: 1 proxy).
+    'NUM_PROXIES': _entero_env('API_NUM_PROXIES', 0) or None,
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=_entero_env('API_ACCESS_MINUTOS', 15)),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=_entero_env('API_REFRESH_DIAS', 7)),
+    # Cada refresh entrega uno nuevo y el anterior queda en la lista negra:
+    # un refresh robado deja de servir en cuanto el dueño lo usa.
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
+    # Clave propia opcional; si falta, la SECRET_KEY de siempre (regla 6).
+    'SIGNING_KEY': os.environ.get('API_JWT_SIGNING_KEY') or SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API VICAF (app móvil)',
+    'DESCRIPTION': 'API REST del LIMS para la app Flutter. v1: autenticación.',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': r'/api/v1',
+    'COMPONENT_SPLIT_REQUEST': True,
+}

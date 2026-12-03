@@ -1,0 +1,251 @@
+openapi: 3.0.3
+info:
+  title: API VICAF (app móvil)
+  version: 1.0.0
+  description: 'API REST del LIMS para la app Flutter. v1: autenticación.'
+paths:
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login
+      description: 'Recibe el nombre de usuario (o el correo de la ficha) y la contraseña
+        del LIMS. Devuelve el par de tokens y los datos del usuario. Límite de intentos
+        por IP y por usuario: al pasarlo responde 429 con la cabecera Retry-After.'
+      summary: Iniciar sesión
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginRespuesta'
+          description: ''
+        '400':
+          description: Faltan campos.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Usuario o contraseña incorrectos, o cuenta inactiva.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Demasiados intentos.
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout
+      description: 'Anula el refresh enviado (lista negra). No hace falta un access
+        vigente: basta con el refresh. El access que ya tenía la app vence solo a
+        los pocos minutos.'
+      summary: Cerrar sesión en este celular
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+        required: true
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Falta el refresh o no es válido.
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me
+      summary: Usuario actual, rol y permisos
+      tags:
+      - Autenticación
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'Sin token o token vencido: renovar con /auth/refresh/.'
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh
+      description: Entrega un access nuevo y un refresh nuevo; el refresh usado queda
+        anulado.
+      summary: Renovar el token de acceso
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshRespuesta'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: 'Refresh inválido, vencido o ya usado: volver al login.'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    LoginRequest:
+      type: object
+      description: Usuario (o correo de la ficha) y contraseña. Mensaje de error genérico.
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    LoginRespuesta:
+      type: object
+      properties:
+        access:
+          type: string
+          description: 'JWT de acceso. Va en «Authorization: Bearer <access>».'
+        refresh:
+          type: string
+          description: JWT para renovar. Guardarlo en almacenamiento seguro del celular.
+        access_expira_en:
+          type: integer
+          description: Segundos de vida del access.
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+      required:
+      - access
+      - access_expira_en
+      - refresh
+      - usuario
+    LogoutRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    RefreshRespuesta:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+          description: 'Nuevo refresh: el anterior deja de servir (rotación).'
+        access_expira_en:
+          type: integer
+      required:
+      - access
+      - access_expira_en
+      - refresh
+    Rol:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Usuario:
+      type: object
+      description: Contrato de ``GET /api/v1/auth/me/`` (y de ``usuario`` en el login).
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        nombre_completo:
+          type: string
+        titulo_profesional:
+          type: string
+        foto:
+          type: string
+          format: uri
+          nullable: true
+          description: URL absoluta de la foto de perfil o null.
+        es_superusuario:
+          type: boolean
+        debe_cambiar_clave:
+          type: boolean
+          description: 'True si entró con una contraseña temporal: la app debe pedir
+            cambiarla en el LIMS web.'
+        trabajador_id:
+          type: integer
+          nullable: true
+        rol:
+          allOf:
+          - $ref: '#/components/schemas/Rol'
+          nullable: true
+        permisos:
+          type: array
+          items:
+            type: string
+          description: Códigos «módulo.acción» del rol, p. ej. "ensayos.registrar".
+      required:
+      - debe_cambiar_clave
+      - email
+      - es_superusuario
+      - foto
+      - id
+      - nombre_completo
+      - permisos
+      - rol
+      - titulo_profesional
+      - trabajador_id
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

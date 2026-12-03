@@ -41,6 +41,11 @@ for _host in (CORREO_HOST, LAB_HOST):
 
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
+from .base import _entero_env  # noqa: E402  (import * no trae nombres con _)
+
+# nginx delante de gunicorn: la IP del cliente para el límite de intentos.
+REST_FRAMEWORK['NUM_PROXIES'] = _entero_env('API_NUM_PROXIES', 1) or None
+
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Seguros por defecto: si el .env no los define, producción queda en HTTPS.
