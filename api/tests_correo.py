@@ -98,12 +98,18 @@ class LecturaTests(BaseAPICorreo):
         for i in range(30):
             crear_mensaje(self.informes, 'entrada', de=f'c{i}@cliente.example', asunto=f'Pedido {i}', texto='Hola')
         api = self.como(self.gestor)
-        r = api.get(self.url('correo_hilos', 'informes', self.entrada.pk)).json()
-        self.assertEqual((r['pagina'], r['paginas'], r['total'], r['hay_mas']), (1, 2, 31, True))
-        self.assertEqual(len(r['resultados']), 25)
+        url = self.url('correo_hilos', 'informes', self.entrada.pk)
+        r = api.get(url).json()
+        self.assertEqual((r['pagina'], r['paginas'], r['por_pagina'], r['total']), (1, 2, 20, 31))
+        self.assertEqual((r['desde'], r['hasta'], r['hay_mas']), (1, 20, True))
+        self.assertEqual(len(r['resultados']), 20)
         self.assertEqual(r['resultados'][0]['asunto'], 'Pedido 29')  # más reciente primero
-        r2 = api.get(self.url('correo_hilos', 'informes', self.entrada.pk), {'p': 2}).json()
-        self.assertEqual((len(r2['resultados']), r2['hay_mas']), (6, False))
+        r2 = api.get(url, {'p': 2}).json()
+        self.assertEqual((len(r2['resultados']), r2['desde'], r2['hasta'], r2['hay_mas']), (11, 21, 31, False))
+        self.assertFalse({f['id'] for f in r['resultados']} & {f['id'] for f in r2['resultados']})
+        self.assertEqual(len(api.get(url, {'por_pagina': 50}).json()['resultados']), 31)
+        self.assertEqual(api.get(url, {'por_pagina': 500}).json()['por_pagina'], 50)
+        self.assertEqual(api.get(url, {'por_pagina': 'x'}).json()['por_pagina'], 20)
         fila = r2['resultados'][-1]
         self.assertEqual(fila['id'], self.m.hilo_id)
         self.assertEqual(fila['de'], {'nombre': 'Ana Cliente', 'correo': 'ana@cliente.example'})

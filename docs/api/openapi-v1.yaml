@@ -233,7 +233,10 @@ paths:
     get:
       operationId: correo_hilos
       description: Una fila por conversación con su último mensaje en la carpeta,
-        de la más reciente a la más antigua, de 25 en 25. La misma lista que la web.
+        de la más reciente a la más antigua, de 20 en 20 (hasta 50 con `por_pagina`).
+        La misma lista que la web. La app pide la página siguiente con «Cargar más»
+        y descarta las filas con un `id` que ya tiene (si entra correo nuevo, la lista
+        se corre una fila).
       summary: Conversaciones de una carpeta (HU-APP-02)
       parameters:
       - in: path
@@ -246,6 +249,11 @@ paths:
         schema:
           type: integer
         description: Página (desde 1). Si se pasa de la última, devuelve la última.
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+        description: Filas por página, de 1 a 50 (por defecto 20).
       - in: path
         name: slug
         schema:
@@ -960,18 +968,33 @@ components:
           type: integer
         paginas:
           type: integer
+        por_pagina:
+          type: integer
         total:
           type: integer
+          description: Conversaciones en la carpeta.
+        desde:
+          type: integer
+          description: Posición de la primera fila de esta página (desde 1; 0 si está
+            vacía).
+        hasta:
+          type: integer
+          description: 'Posición de la última fila: «Mostrando 1–20 de 143» = desde/hasta
+            (acumulado)/total.'
         hay_mas:
           type: boolean
+          description: Mostrar «Cargar más».
         resultados:
           type: array
           items:
             $ref: '#/components/schemas/FilaHilo'
       required:
+      - desde
+      - hasta
       - hay_mas
       - pagina
       - paginas
+      - por_pagina
       - resultados
       - total
     Persona:

@@ -33,7 +33,8 @@ from correo.sanitizar import texto_a_html, tiene_imagenes_remotas
 from .serializers import ErrorSerializer
 
 TAG = 'Correo'
-POR_PAGINA = 25
+POR_PAGINA = 20       # [Decisión Gerente 2026-12-03]: 20 por página, «Cargar más», hasta 50
+MAX_POR_PAGINA = 50
 ERRORES = {
     401: OpenApiResponse(ErrorSerializer, description='Sin token o token vencido.'),
     403: OpenApiResponse(ErrorSerializer, description='Clave temporal o rol insuficiente en la cuenta.'),
@@ -105,8 +106,11 @@ class FilaHiloSerializer(serializers.Serializer):
 class PaginaHilosSerializer(serializers.Serializer):
     pagina = serializers.IntegerField()
     paginas = serializers.IntegerField()
-    total = serializers.IntegerField()
-    hay_mas = serializers.BooleanField()
+    por_pagina = serializers.IntegerField()
+    total = serializers.IntegerField(help_text='Conversaciones en la carpeta.')
+    desde = serializers.IntegerField(help_text='Posición de la primera fila de esta página (desde 1; 0 si está vacía).')
+    hasta = serializers.IntegerField(help_text='Posición de la última fila: «Mostrando 1–20 de 143» = desde/hasta (acumulado)/total.')
+    hay_mas = serializers.BooleanField(help_text='Mostrar «Cargar más».')
     resultados = FilaHiloSerializer(many=True)
 
 
@@ -273,8 +277,13 @@ class HilosView(APIView):
     @extend_schema(
         tags=[TAG], operation_id='correo_hilos', summary='Conversaciones de una carpeta (HU-APP-02)',
         description=f'Una fila por conversación con su último mensaje en la carpeta, de la más reciente a la más '
-                    f'antigua, de {POR_PAGINA} en {POR_PAGINA}. La misma lista que la web.',
-        parameters=[OpenApiParameter('p', int, description='Página (desde 1). Si se pasa de la última, devuelve la última.')],
+                    f'antigua, de {POR_PAGINA} en {POR_PAGINA} (hasta {MAX_POR_PAGINA} con `por_pagina`). La misma lista '
+                    f'que la web. La app pide la página siguiente con «Cargar más» y descarta las filas con un `id` '
+                    f'que ya tiene (si entra correo nuevo, la lista se corre una fila).',
+        parameters=[
+            OpenApiParameter('p', int, description='Página (desde 1). Si se pasa de la última, devuelve la última.'),
+            OpenApiParameter('por_pagina', int, description=f'Filas por página, de 1 a {MAX_POR_PAGINA} (por defecto {POR_PAGINA}).'),
+        ],
         responses={200: PaginaHilosSerializer, **ERRORES},
     )
     def get(self, request, slug, carpeta_id):
@@ -282,7 +291,11 @@ class HilosView(APIView):
         carpeta = cuenta.carpetas.filter(pk=carpeta_id).first()
         if carpeta is None:
             raise Http404('Carpeta no disponible.')
-        filas, pagina = filas_de_hilos(request, {'carpeta': carpeta}, '', por_pagina=POR_PAGINA)
+        try:
+            por_pagina = min(max(int(request.query_params.get('por_pagina', POR_PAGINA)), 1), MAX_POR_PAGINA)
+        except ValueError:
+            por_pagina = POR_PAGINA
+        filas, pagina = filas_de_hilos(request, {'carpeta': carpeta}, '', por_pagina=por_pagina)
         resultados = []
         for f in filas:
             m, a = f['mensaje'], f['asignacion']
@@ -297,7 +310,8 @@ class HilosView(APIView):
                                'estado': a.estado} if a else None,
             })
         return Response({
-            'pagina': pagina.number, 'paginas': pagina.paginator.num_pages, 'total': pagina.paginator.count,
+            'pagina': pagina.number, 'paginas': pagina.paginator.num_pages, 'por_pagina': por_pagina,
+            'total': pagina.paginator.count, 'desde': pagina.start_index(), 'hasta': pagina.end_index(),
             'hay_mas': pagina.has_next(), 'resultados': resultados,
         })
 

@@ -53,7 +53,7 @@ el Message-ID ni el texto de error del servidor de envío.
 | Método | Ruta | Rol mínimo | Qué hace |
 |---|---|---|---|
 | GET | `correo/cuentas/` | lectura | Mis cuentas (personales primero) con rol, no leídos y carpetas con contador. `[]` si no tiene ninguna o le falta `correo.ver`. |
-| GET | `correo/cuentas/<slug>/carpetas/<id>/hilos/?p=1` | lectura | Conversaciones de la carpeta, 25 por página, la más reciente primero: `{pagina, paginas, total, hay_mas, resultados}`. |
+| GET | `correo/cuentas/<slug>/carpetas/<id>/hilos/?p=1&por_pagina=20` | lectura | Conversaciones de la carpeta, la más reciente primero, 20 por página (hasta 50): `{pagina, paginas, por_pagina, total, desde, hasta, hay_mas, resultados}`. |
 | GET | `correo/hilos/<id>/?carpeta=<id>` | lectura | Mensajes del hilo (antiguo → reciente, sin borradores) con `cuerpo_html` limpio. **Lo marca leído** y deja «abrió» en la bitácora, como la web. `carpeta` solo hace falta para ver lo que está en Papelera o No deseado. |
 | POST | `correo/hilos/<id>/leido/` | gestiona | `{leido: true\|false}` (marcar no leído). |
 | GET | `correo/adjuntos/<id>/enlace/` | lectura | `{url, expira_en: 300, nombre, tipo_mime, tamano}`. Enlace firmado al host del correo; no necesita token; en prod redirige a R2. Pedirlo justo antes de descargar. |
@@ -74,6 +74,14 @@ el Message-ID ni el texto de error del servidor de envío.
 - Límite: 20 respuestas por minuto por usuario (`API_CORREO_RESPONDER_LIMITE`); al pasarlo, 429 con `Retry-After`.
 - Si el correo rebota, el mensaje queda `estado_envio: "fallido"` (se ve al abrir el hilo otra vez). Reintentar
   sigue siendo desde la web.
+
+### Bandeja en la app [Decisión Gerente 2026-12-03]
+
+- 20 conversaciones por página y botón **«Cargar más»** al final (sin scroll infinito). Encima del botón:
+  «Mostrando 1–`hasta` de `total`». `hay_mas: false` = ocultar el botón.
+- Al cargar la página siguiente, descartar las filas cuyo `id` ya está en la lista (si llegó correo nuevo, la lista se
+  corre). Tirar hacia abajo para actualizar vuelve a pedir la página 1.
+- Diseño de la fila: ver `docs/api/diseno-bandeja-app.html`.
 
 ### Mostrar un correo en la app
 
