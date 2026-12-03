@@ -189,7 +189,8 @@ regenerarlo al cambiar la API. Guía en `docs/api/README.md`.
 Correo en la app (`api/correo.py`, HU-APP-01 a 08; bandeja de 20 en 20, «Cargar más»): `correo/cuentas/`, `.../carpetas/<id>/hilos/`, `correo/hilos/<id>/` (lo
 marca leído), `leido/`, `responder/` (202, Celery `correo`; `clave` evita doble envío), `asignar/`, `atendido/` y
 `correo/adjuntos/<id>/enlace/`; v1.1: `correo/borradores/` (crear, PATCH, adjuntos multipart, `enviar/`), `contactos/` y
-`buscar/` (`correo/buscador.py`, el mismo filtro que la pantalla Buscar). Sin lógica propia: reutiliza `correo/cuentas.py`, `presentacion.py`, `respuestas.py`
+`buscar/` (`correo/buscador.py`, el mismo filtro que la pantalla Buscar); avisos push: `dispositivos/` (`DispositivoMovil`) y
+`api.tasks.avisar_correo_nuevo` (FCM HTTP v1, solo remitente y asunto; apagado sin `FCM_CREDENCIALES`). Sin lógica propia: reutiliza `correo/cuentas.py`, `presentacion.py`, `respuestas.py`
 (responder/reenviar y cola de salida, también lo usa la web) y `asignaciones.py`. Un cambio en esas reglas vale para las dos.
 
 ### Capa web (pública) — prefijo `web_` obligatorio

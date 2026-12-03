@@ -309,6 +309,11 @@ REST_FRAMEWORK = {
     'NUM_PROXIES': _entero_env('API_NUM_PROXIES', 0) or None,
 }
 
+# Avisos push de la app (HU-APP-09): ruta al JSON de la cuenta de servicio de Firebase
+# (fuera del repo). Vacío = avisos apagados.
+FCM_CREDENCIALES = os.environ.get('FCM_CREDENCIALES', '')
+FCM_PROYECTO = os.environ.get('FCM_PROYECTO', '')
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=_entero_env('API_ACCESS_MINUTOS', 15)),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=_entero_env('API_REFRESH_DIAS', 7)),

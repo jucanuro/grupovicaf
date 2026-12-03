@@ -951,6 +951,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: No existe o no es de tus cuentas.
+  /api/v1/dispositivos/:
+    post:
+      operationId: dispositivo_registrar
+      description: Llamar al entrar y cada vez que Firebase entregue un token nuevo.
+        Si el token era de otra persona (celular compartido), pasa a quien está ahora.
+        `avisos_activos` es falso mientras el servidor no tenga configurado Firebase.
+      summary: Registrar este celular para avisos de correo
+      tags:
+      - Avisos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispositivoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispositivoRegistrado'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: dispositivo_quitar
+      description: Llamar al cerrar sesión, antes de `auth/logout/`.
+      summary: Dejar de recibir avisos en este celular
+      tags:
+      - Avisos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Listo (también si el token no existía).
 components:
   schemas:
     Adjunto:
@@ -1203,6 +1244,30 @@ components:
       - direccion
       - nombre
       - slug
+    DispositivoRegistrado:
+      type: object
+      properties:
+        registrado:
+          type: boolean
+        avisos_activos:
+          type: boolean
+      required:
+      - avisos_activos
+      - registrado
+    DispositivoRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          description: Token de Firebase Cloud Messaging de este celular.
+          maxLength: 512
+        plataforma:
+          allOf:
+          - $ref: '#/components/schemas/PlataformaEnum'
+          default: android
+      required:
+      - token
     EnlaceAdjunto:
       type: object
       properties:
@@ -1575,6 +1640,14 @@ components:
       required:
       - correo
       - nombre
+    PlataformaEnum:
+      enum:
+      - android
+      - ios
+      type: string
+      description: |-
+        * `android` - android
+        * `ios` - ios
     RefreshRespuesta:
       type: object
       properties:

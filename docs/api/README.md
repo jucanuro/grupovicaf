@@ -81,6 +81,23 @@ aparte: editar el texto nunca la borra.
 La app guarda el borrador en el servidor cada pocos segundos mientras se escribe (PATCH) y al salir; así nada se
 pierde si se corta la señal (sin cache offline en v1).
 
+
+### Avisos push de correo nuevo (v1.1, HU-APP-09)
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `dispositivos/` | `{token, plataforma: android\|ios}` → `{registrado, avisos_activos}`. Al entrar y cada vez que Firebase entregue un token nuevo. |
+| DELETE | `dispositivos/` | `{token}` → 204. Al cerrar sesión, antes de `auth/logout/`. |
+
+Cuando llega un correo a la Bandeja de entrada de una cuenta, la tarea `api.tasks.avisar_correo_nuevo` (cola `correo`)
+avisa a cada celular de quien ve esa cuenta: título = remitente, texto = asunto, `data = {tipo: "correo", hilo_id, cuenta}`
+para abrir `correo/hilos/<hilo_id>/` al tocarlo. **Nunca el cuerpo ni adjuntos.** Un aviso por conversación (el nuevo
+reemplaza al anterior). Nada de No deseado, enviados ni borradores. Canal Android: `correo`.
+
+Apagado hasta configurar Firebase: crear el proyecto de Firebase de VICAF, una cuenta de servicio con permiso de
+Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible por `www-data`) y poner su ruta en
+`FCM_CREDENCIALES` del `.env`; reiniciar `vicafworker` y `vicaflab`. Los tokens que Firebase da por muertos se apagan solos.
+
 ### Responder
 
 - Sale de la misma cuenta del hilo, con la firma predeterminada de la cuenta (o la personal «para respuestas»), el
@@ -143,11 +160,16 @@ pierde si se corta la señal (sin cache offline en v1).
 | `API_REFRESH_LIMITE` | `30/min` | Renovaciones y cierres por IP |
 | `API_CAMBIAR_CLAVE_LIMITE` | `5/min` | Cambios de contraseña por usuario |
 | `API_CORREO_RESPONDER_LIMITE` | `20/min` | Respuestas de correo por usuario |
+| `FCM_CREDENCIALES` | vacío (apagado) | Ruta al JSON de la cuenta de servicio de Firebase para los avisos push |
+| `FCM_PROYECTO` | el del JSON | Proyecto de Firebase |
 | `API_NUM_PROXIES` | 0 (dev), 1 (prod) | Proxies delante de gunicorn, para leer la IP real de `X-Forwarded-For` |
 
 Los límites usan el cache (Redis DB 0). Limpiar el cache reinicia los contadores.
 
 ## Despliegue
+
+Correo v1.1: `migrate` (crea `api_dispositivomovil`).
+
 
 1. `pip install -r requirements.txt` (nuevas: djangorestframework, djangorestframework-simplejwt, drf-spectacular).
 2. `SITE_ROLE=lab ... python manage.py migrate` (crea las tablas de la lista negra de tokens `token_blacklist_*`).

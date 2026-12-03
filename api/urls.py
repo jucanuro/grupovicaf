@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import correo, views
+from . import correo, dispositivos, views
 
 app_name = 'api'
 
@@ -26,5 +26,6 @@ urlpatterns = [
     path('correo/borradores/<int:pk>/enviar/', correo.EnviarBorradorView.as_view(), name='correo_borrador_enviar'),
     path('correo/contactos/', correo.ContactosView.as_view(), name='correo_contactos'),
     path('correo/buscar/', correo.BuscarView.as_view(), name='correo_buscar'),
+    path('dispositivos/', dispositivos.DispositivosView.as_view(), name='dispositivos'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]
