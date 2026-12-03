@@ -1527,7 +1527,7 @@ components:
           type: string
           description: HTML ya sanitizado (nh3), sin scripts y sin imágenes remotas.
             Las imágenes del cuerpo (cid:) apuntan a un enlace firmado de 300 s. Pintar
-            en un WebView sin JavaScript.
+            sin JavaScript (la app usa widgets nativos).
         cuerpo_texto:
           type: string
         imagenes_remotas_bloqueadas:
@@ -1675,7 +1675,8 @@ components:
             del hilo.'
         texto:
           type: string
-          description: Cuerpo en texto plano (lo normal en la app).
+          description: Cuerpo en texto plano (lo normal en la app). Al reenviar puede
+            ir vacío.
         html:
           type: string
           description: Cuerpo en HTML; se sanitiza en el servidor.

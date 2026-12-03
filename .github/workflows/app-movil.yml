@@ -1,0 +1,46 @@
+name: App móvil
+
+# App Flutter (app_movil/): análisis, pruebas y un APK de prueba descargable desde la
+# pestaña Actions (sección «Artifacts»). Solo corre si cambia la app.
+on:
+  pull_request:
+    branches: [dev, main]
+    paths: ['app_movil/**', '.github/workflows/app-movil.yml']
+  push:
+    branches: [dev, main]
+    paths: ['app_movil/**', '.github/workflows/app-movil.yml']
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'API_URL con la que se compila el APK'
+        default: 'https://laboratorio.grupovicaf.com/api/v1'
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app_movil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: APK de prueba (firmado con la clave de depuración)
+        run: >-
+          flutter build apk --release
+          --dart-define=API_URL=${{ github.event.inputs.api_url || 'https://laboratorio.grupovicaf.com/api/v1' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vicaf-apk
+          path: app_movil/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

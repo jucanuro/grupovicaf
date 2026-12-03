@@ -252,6 +252,11 @@ class ResponderTests(BaseAPICorreo):
         self.assertTrue(reenviado.asunto.startswith('RV: '))
         self.assertEqual(list(reenviado.adjuntos.values_list('nombre', flat=True)), ['planos.pdf'])
 
+    def test_reenviar_sin_comentario(self):
+        r = self.responder(self.gestor, self.m.hilo_id, modo='reenviar', texto='', para=['obra@cliente.example'])
+        self.assertEqual(r.status_code, 202)
+        self.assertIn('Mensaje reenviado', Mensaje.objects.get(pk=r.json()['id']).cuerpo_html)
+
     def test_html_de_la_app_se_sanitiza(self):
         r = self.responder(self.gestor, self.m.hilo_id, texto='', html='<p>Listo</p><script>alert(1)</script>')
         enviado = Mensaje.objects.get(pk=r.json()['id'])
