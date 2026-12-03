@@ -1,4 +1,4 @@
-# API de la app móvil (VCF-APP) — v1: autenticación
+# API de la app móvil (VCF-APP) — v1: autenticación y correo
 
 App `api`. Solo existe en el sitio del laboratorio (`SITE_ROLE=lab`, host
 `laboratorio.grupovicaf.com`); la web pública y el host del correo responden 404.
@@ -38,11 +38,58 @@ Los permisos son los mismos códigos que usa el LIMS web
 ficha de trabajador, ninguno. Lista blanca: nunca salen firma electrónica,
 teléfono, RUC, montos ni vouchers.
 
+## Correo (v1: leer y responder)
+
+Decisiones del Gerente (2026-12-03, DP-APP-01 a 06): leer y responder en v1 (HU-APP-01 a 05 y 07); redactar nuevo,
+búsqueda y avisos push en v1.1; Android primero; sin cache offline; imágenes remotas bloqueadas; la app de correo se
+publica después del corte de MX. Doc: `proc/VCF-APP_HU_CU_correo_v2.md`.
+
+No hay lógica de correo propia en `api/correo.py`: reutiliza la del correo web. El acceso pasa por `correo/cuentas.py`
+(404 si la cuenta no es del usuario, 403 si su rol no alcanza), la lista y la lectura por `correo/presentacion.py`, el
+HTML por `correo/sanitizar.py`, las respuestas por `correo/respuestas.py` (lo mismo que usa la web al responder) y el
+envío por la tarea Celery `enviar_mensaje` (cola `correo`). La app nunca recibe credenciales SMTP, el `.eml` crudo,
+el Message-ID ni el texto de error del servidor de envío.
+
+| Método | Ruta | Rol mínimo | Qué hace |
+|---|---|---|---|
+| GET | `correo/cuentas/` | lectura | Mis cuentas (personales primero) con rol, no leídos y carpetas con contador. `[]` si no tiene ninguna o le falta `correo.ver`. |
+| GET | `correo/cuentas/<slug>/carpetas/<id>/hilos/?p=1` | lectura | Conversaciones de la carpeta, 25 por página, la más reciente primero: `{pagina, paginas, total, hay_mas, resultados}`. |
+| GET | `correo/hilos/<id>/?carpeta=<id>` | lectura | Mensajes del hilo (antiguo → reciente, sin borradores) con `cuerpo_html` limpio. **Lo marca leído** y deja «abrió» en la bitácora, como la web. `carpeta` solo hace falta para ver lo que está en Papelera o No deseado. |
+| POST | `correo/hilos/<id>/leido/` | gestiona | `{leido: true\|false}` (marcar no leído). |
+| GET | `correo/adjuntos/<id>/enlace/` | lectura | `{url, expira_en: 300, nombre, tipo_mime, tamano}`. Enlace firmado al host del correo; no necesita token; en prod redirige a R2. Pedirlo justo antes de descargar. |
+| POST | `correo/hilos/<id>/responder/` | gestiona | `{modo: responder\|responder_todos\|reenviar, texto \| html, mensaje_id?, para?, cc?, clave?}` → **202** `{id, hilo_id, estado_envio: "en_cola", asunto, para, cc}`. |
+| POST | `correo/hilos/<id>/asignar/` | gestiona | `{usuario_id}` (`null` = quitar) → `{asignacion}`. Solo a alguien de `asignables` del hilo. |
+| POST | `correo/hilos/<id>/atendido/` | gestiona | `{atendido: true\|false}` → `{asignacion}`. Idempotente. |
+
+### Responder
+
+- Sale de la misma cuenta del hilo, con la firma predeterminada de la cuenta (o la personal «para respuestas»), el
+  asunto `RE:`/`RV:` y la cita del original, igual que la web. Queda en la Bandeja de salida y Celery lo envía.
+- Sin `para`/`cc` se usan los destinatarios de la web (responder: el remitente; a todos: además los demás, sin las
+  cuentas de VICAF). Si la app los manda, reemplazan a los sugeridos. Reenviar exige `para` y conserva los adjuntos.
+- `texto` es lo normal (se escapa y se pasa a párrafos). `html` se sanitiza igual que en la web.
+- Sin `mensaje_id` se responde al último mensaje del hilo (fuera de Papelera y No deseado).
+- `clave`: un UUID que genera la app por cada respuesta. Si se corta la señal y la app reintenta con la misma clave,
+  devuelve el mismo mensaje y no envía dos veces (1 hora).
+- Límite: 20 respuestas por minuto por usuario (`API_CORREO_RESPONDER_LIMITE`); al pasarlo, 429 con `Retry-After`.
+- Si el correo rebota, el mensaje queda `estado_envio: "fallido"` (se ve al abrir el hilo otra vez). Reintentar
+  sigue siendo desde la web.
+
+### Mostrar un correo en la app
+
+- `cuerpo_html` ya viene sin scripts, sin `on*` y sin `javascript:`; las imágenes remotas vienen como
+  `data-src-bloqueada` (no cargan). Pintarlo en un WebView **con JavaScript apagado** y sin cargar recursos de red,
+  salvo las imágenes del propio correo (`cid:`), que traen un enlace firmado del host del correo de 300 s.
+- Si `sin_verificar` es `true`, mostrar el aviso de posible suplantación como en la web.
+- Sin cache offline en v1: solo lo último abierto, en memoria.
+
 ## Errores
 
 | Código | Cuándo | Qué hace la app |
 |---|---|---|
-| 400 | Faltan campos | Mostrar validación |
+| 400 | Faltan campos o no son válidos (por campo: `{"para": [...]}`) | Mostrar validación |
+| 403 | Clave temporal, o rol insuficiente en esa cuenta de correo | Ocultar la acción (usar `puede_gestionar`) |
+| 404 | No existe o no es de tus cuentas (no se distingue a propósito) | Volver a la lista |
 | 401 | Login: «Usuario o contraseña incorrectos.» (mismo texto si el usuario no existe o está inactivo). Otras rutas: token vencido o inválido | En `me`/otras: probar `refresh` una vez; si también da 401, volver al login |
 | 429 | Demasiados intentos. Trae `Retry-After` (segundos) | Mostrar «Espera N segundos» |
 
@@ -67,6 +114,7 @@ teléfono, RUC, montos ni vouchers.
 | `API_LOGIN_LIMITE_USUARIO` | `5/min` | Intentos de login por usuario o correo |
 | `API_REFRESH_LIMITE` | `30/min` | Renovaciones y cierres por IP |
 | `API_CAMBIAR_CLAVE_LIMITE` | `5/min` | Cambios de contraseña por usuario |
+| `API_CORREO_RESPONDER_LIMITE` | `20/min` | Respuestas de correo por usuario |
 | `API_NUM_PROXIES` | 0 (dev), 1 (prod) | Proxies delante de gunicorn, para leer la IP real de `X-Forwarded-For` |
 
 Los límites usan el cache (Redis DB 0). Limpiar el cache reinicia los contadores.

@@ -186,6 +186,10 @@ en los permisos por defecto: un endpoint nuevo lo hereda). Sin sesión ni CSRF: 
 `Authorization: Bearer`. Límite de intentos por IP y por usuario (`api/throttles.py`, cache Redis;
 `API_NUM_PROXIES=1` en prod para leer la IP de nginx). Contrato en `docs/api/openapi-v1.yaml` (drf-spectacular):
 regenerarlo al cambiar la API. Guía en `docs/api/README.md`.
+Correo en la app (`api/correo.py`, HU-APP-01 a 05 y 07): `correo/cuentas/`, `.../carpetas/<id>/hilos/`, `correo/hilos/<id>/` (lo
+marca leído), `leido/`, `responder/` (202, Celery `correo`; `clave` evita doble envío), `asignar/`, `atendido/` y
+`correo/adjuntos/<id>/enlace/`. Sin lógica propia: reutiliza `correo/cuentas.py`, `presentacion.py`, `respuestas.py`
+(responder/reenviar y cola de salida, también lo usa la web) y `asignaciones.py`. Un cambio en esas reglas vale para las dos.
 
 ### Capa web (pública) — prefijo `web_` obligatorio
 

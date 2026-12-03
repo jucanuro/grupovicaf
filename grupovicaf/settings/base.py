@@ -303,6 +303,7 @@ REST_FRAMEWORK = {
         'login_usuario': os.environ.get('API_LOGIN_LIMITE_USUARIO') or '5/min',
         'refresh': os.environ.get('API_REFRESH_LIMITE') or '30/min',
         'cambiar_clave': os.environ.get('API_CAMBIAR_CLAVE_LIMITE') or '5/min',
+        'correo_responder': os.environ.get('API_CORREO_RESPONDER_LIMITE') or '20/min',
     },
     # Detrás de nginx la IP real viene en X-Forwarded-For (prod: 1 proxy).
     'NUM_PROXIES': _entero_env('API_NUM_PROXIES', 0) or None,
@@ -323,7 +324,7 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'API VICAF (app móvil)',
-    'DESCRIPTION': 'API REST del LIMS para la app Flutter. v1: autenticación.',
+    'DESCRIPTION': 'API REST del LIMS para la app Flutter. v1: autenticación y correo (leer y responder).',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'SCHEMA_PATH_PREFIX': r'/api/v1',
