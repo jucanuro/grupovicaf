@@ -243,3 +243,79 @@ class EsquemaYRolesTests(BaseAPITest):
     @override_settings(ROOT_URLCONF='grupovicaf.urls_correo')
     def test_el_host_del_correo_no_expone_la_api(self):
         self.assertEqual(self.cliente.post('/api/v1/auth/login/', {}, format='json').status_code, 404)
+
+
+class CambiarClaveTests(BaseAPITest):
+    NUEVA = 'otra-clave-larga-9'
+
+    def autenticar(self):
+        datos = self.login().json()
+        self.cliente.credentials(HTTP_AUTHORIZATION=f'Bearer {datos["access"]}')
+        return datos
+
+    def cambiar(self, actual=CLAVE, nueva=None):
+        return self.cliente.post(reverse('api:cambiar_clave'),
+                                 {'clave_actual': actual, 'clave_nueva': nueva or self.NUEVA}, format='json')
+
+    def test_cambia_la_clave_y_devuelve_tokens_nuevos(self):
+        anterior = self.autenticar()
+        r = self.cambiar()
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['access'] and r.json()['refresh'])
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NUEVA))
+        # El refresh de antes (y de otros celulares) quedó anulado.
+        r2 = self.cliente.post(reverse('api:refresh'), {'refresh': anterior['refresh']}, format='json')
+        self.assertEqual(r2.status_code, 401)
+        r3 = self.cliente.post(reverse('api:refresh'), {'refresh': r.json()['refresh']}, format='json')
+        self.assertEqual(r3.status_code, 200)
+
+    def test_clave_actual_incorrecta(self):
+        self.autenticar()
+        r = self.cambiar(actual='mala')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('clave_actual', r.json())
+
+    def test_reglas_de_la_clave_nueva(self):
+        self.autenticar()
+        for mala in ('123', '1234567890123', CLAVE):
+            r = self.cambiar(nueva=mala)
+            self.assertEqual(r.status_code, 400, mala)
+            self.assertIn('clave_nueva', r.json())
+
+    def test_sin_token_401(self):
+        self.assertEqual(self.cambiar().status_code, 401)
+
+    def test_limite_de_intentos(self):
+        self.autenticar()
+        for _ in range(5):
+            self.cambiar(actual='mala')
+        self.assertEqual(self.cambiar().status_code, 429)
+
+    def test_apaga_la_clave_temporal(self):
+        self.perfil.debe_cambiar_clave = True
+        self.perfil.save()
+        self.autenticar()
+        self.assertEqual(self.cambiar().status_code, 200)
+        self.perfil.refresh_from_db()
+        self.assertFalse(self.perfil.debe_cambiar_clave)
+
+
+@override_settings(ROOT_URLCONF='api.tests_urls')
+class ClaveTemporalBloqueaTests(BaseAPITest):
+    """Todo endpoint nuevo hereda SinClaveTemporal de los permisos por defecto."""
+
+    def test_con_clave_temporal_solo_me_y_cambiar_clave(self):
+        self.perfil.debe_cambiar_clave = True
+        self.perfil.save()
+        access = self.login().json()['access']
+        self.cliente.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        r = self.cliente.get('/api/v1/prueba/')
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()['detail'], 'Debes cambiar tu contraseña temporal antes de continuar.')
+        self.assertEqual(self.cliente.get('/api/v1/auth/me/').status_code, 200)
+
+    def test_sin_clave_temporal_entra(self):
+        access = self.login().json()['access']
+        self.cliente.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        self.assertEqual(self.cliente.get('/api/v1/prueba/').status_code, 200)

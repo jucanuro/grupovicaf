@@ -4,6 +4,48 @@ info:
   version: 1.0.0
   description: 'API REST del LIMS para la app Flutter. v1: autenticación.'
 paths:
+  /api/v1/auth/cambiar-clave/:
+    post:
+      operationId: auth_cambiar_clave
+      description: Cambia la contraseña del usuario (también la temporal). Cierra
+        las sesiones de la app en todos los celulares y devuelve un par de tokens
+        nuevo para este. Mismas reglas que el LIMS web.
+      summary: Cambiar mi contraseña
+      tags:
+      - Autenticación
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambiarClaveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginRespuesta'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroresCampo'
+          description: Clave actual incorrecta o clave nueva no válida.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Demasiados intentos.
   /api/v1/auth/login/:
     post:
       operationId: auth_login
@@ -114,6 +156,20 @@ paths:
           description: 'Refresh inválido, vencido o ya usado: volver al login.'
 components:
   schemas:
+    CambiarClaveRequest:
+      type: object
+      properties:
+        clave_actual:
+          type: string
+          minLength: 1
+        clave_nueva:
+          type: string
+          minLength: 1
+          description: 'Mismas reglas que el LIMS web: 10+ caracteres, no común, no
+            solo números, distinta de la actual.'
+      required:
+      - clave_actual
+      - clave_nueva
     Error:
       type: object
       properties:
@@ -121,6 +177,17 @@ components:
           type: string
       required:
       - detail
+    ErroresCampo:
+      type: object
+      properties:
+        clave_actual:
+          type: array
+          items:
+            type: string
+        clave_nueva:
+          type: array
+          items:
+            type: string
     LoginRequest:
       type: object
       description: Usuario (o correo de la ficha) y contraseña. Mensaje de error genérico.

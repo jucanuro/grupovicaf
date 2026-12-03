@@ -51,3 +51,15 @@ class LogoutSerializer(serializers.Serializer):
 
 class ErrorSerializer(serializers.Serializer):
     detail = serializers.CharField()
+
+
+class CambiarClaveSerializer(serializers.Serializer):
+    clave_actual = serializers.CharField(trim_whitespace=False)
+    clave_nueva = serializers.CharField(
+        trim_whitespace=False,
+        help_text='Mismas reglas que el LIMS web: 10+ caracteres, no común, no solo números, distinta de la actual.')
+
+
+class ErroresCampoSerializer(serializers.Serializer):
+    clave_actual = serializers.ListField(child=serializers.CharField(), required=False)
+    clave_nueva = serializers.ListField(child=serializers.CharField(), required=False)

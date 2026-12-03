@@ -180,7 +180,9 @@ Frontend en `static/js/calendario.js` + `static/css/calendario.css`.
 **API de la app móvil (VCF-APP, app `api`).** REST con DRF bajo `/api/v1/` solo en `urls_lab.py` (la web y el
 host del correo dan 404). v1 = autenticación JWT (simplejwt): `auth/login/` (usuario o correo, mismo backend que
 el login web), `auth/refresh/` (rota y anula el anterior; rechaza cuentas inactivas), `auth/logout/` (lista negra)
-y `auth/me/` (ficha, rol y permisos `módulo.acción` de `api/perfil.py`, lista blanca). Sin sesión ni CSRF: solo
+y `auth/me/` (ficha, rol y permisos `módulo.acción` de `api/perfil.py`, lista blanca), `auth/cambiar-clave/` (anula los refresh
+de todos los celulares). Con clave temporal, todo endpoint salvo `me` y `cambiar-clave` da 403 (`api/permissions.SinClaveTemporal`,
+en los permisos por defecto: un endpoint nuevo lo hereda). Sin sesión ni CSRF: solo
 `Authorization: Bearer`. Límite de intentos por IP y por usuario (`api/throttles.py`, cache Redis;
 `API_NUM_PROXIES=1` en prod para leer la IP de nginx). Contrato en `docs/api/openapi-v1.yaml` (drf-spectacular):
 regenerarlo al cambiar la API. Guía en `docs/api/README.md`.

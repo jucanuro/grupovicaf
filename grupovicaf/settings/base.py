@@ -290,7 +290,10 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
-    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+        'api.permissions.SinClaveTemporal',
+    ],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
@@ -299,6 +302,7 @@ REST_FRAMEWORK = {
         'login_ip': os.environ.get('API_LOGIN_LIMITE_IP') or '10/min',
         'login_usuario': os.environ.get('API_LOGIN_LIMITE_USUARIO') or '5/min',
         'refresh': os.environ.get('API_REFRESH_LIMITE') or '30/min',
+        'cambiar_clave': os.environ.get('API_CAMBIAR_CLAVE_LIMITE') or '5/min',
     },
     # Detrás de nginx la IP real viene en X-Forwarded-For (prod: 1 proxy).
     'NUM_PROXIES': _entero_env('API_NUM_PROXIES', 0) or None,
