@@ -5,8 +5,10 @@ Usa las mismas cuentas y personas que las pruebas del correo web
 lector solo lee Informes, ajeno solo ve Laboratorio y sin_modulo no tiene
 el permiso correo.ver.
 """
+from unittest import mock
 from urllib.parse import urlparse
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -298,3 +300,110 @@ class ResponderTests(BaseAPICorreo):
         self.assertNotIn(borrador.pk, [m['id'] for m in self.como(self.gestor).get(
             self.url('correo_hilo', self.m.hilo_id)).json()['mensajes']])
 
+
+
+class RedactarTests(BaseAPICorreo):
+    """v1.1: correo nuevo con adjuntos (HU-APP-06)."""
+
+    def crear(self, usuario=None, **datos):
+        datos.setdefault('cuenta', 'informes')
+        return self.como(usuario or self.gestor).post(self.url('correo_borradores'), datos, format='json')
+
+    def test_crear_guardar_adjuntar_y_enviar(self):
+        Firma.objects.create(nombre='F', html='<p>Gina · VICAF</p>', usuario=self.gestor, para_nuevos=True)
+        r = self.crear(para=['obra@cliente.example'], asunto='Programación de recojo', texto='Hola,\n\nPasamos el jueves.')
+        self.assertEqual(r.status_code, 201, r.content)
+        b = r.json()
+        self.assertEqual((b['cuenta'], b['de'], b['asunto']), ('informes', 'informes@grupovicaf.com', 'Programación de recojo'))
+        self.assertIn('Pasamos el jueves.', b['cuerpo_texto'])
+        self.assertNotIn('Gina', b['cuerpo_texto'])
+        self.assertIn('Gina · VICAF', b['firma_html'])
+        api = self.como(self.gestor)
+
+        r = api.patch(self.url('correo_borrador', b['id']), {'texto': 'Pasamos el viernes.', 'cc': ['jefe@cliente.example']},
+                      format='json').json()
+        self.assertEqual((r['cuerpo_texto'], r['cc'][0]['correo']), ('Pasamos el viernes.', 'jefe@cliente.example'))
+        self.assertIn('Gina · VICAF', r['firma_html'])  # editar el texto no borra la firma
+
+        archivo = SimpleUploadedFile('foto.jpg', b'\xff\xd8\xff jpeg', content_type='image/jpeg')
+        r = api.post(self.url('correo_borrador_adjuntos', b['id']), {'archivo': archivo}, format='multipart')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['adjuntos'][0]['nombre'], 'foto.jpg')
+
+        with self.captureOnCommitCallbacks(execute=True):
+            r = api.post(self.url('correo_borrador_enviar', b['id']))
+        self.assertEqual(r.status_code, 202)
+        enviado = Mensaje.objects.get(pk=b['id'])
+        self.assertEqual((enviado.estado_envio, enviado.carpeta.tipo), (Mensaje.ENVIADO, 'enviados'))
+        self.assertIn('viernes', enviado.cuerpo_html)
+        self.assertIn('Gina · VICAF', enviado.cuerpo_html)
+        self.assertTrue(enviado.tiene_adjuntos)
+        self.assertTrue(EventoMensaje.objects.filter(hilo=enviado.hilo, tipo=EventoMensaje.ENVIO).exists())
+        # Ya no es borrador
+        self.assertEqual(api.get(self.url('correo_borrador', b['id'])).status_code, 404)
+
+    def test_permisos(self):
+        self.assertEqual(self.crear(self.lector).status_code, 403)
+        self.assertEqual(self.crear(self.ajeno).status_code, 404)
+        self.assertEqual(self.crear(cuenta='').status_code, 400)
+        b = self.crear().json()
+        for usuario, codigo in ((self.lector, 403), (self.ajeno, 404)):
+            api = self.como(usuario)
+            self.assertEqual(api.get(self.url('correo_borrador', b['id'])).status_code, codigo)
+            self.assertEqual(api.post(self.url('correo_borrador_enviar', b['id'])).status_code, codigo)
+            self.assertEqual(api.delete(self.url('correo_borrador', b['id'])).status_code, codigo)
+        # Un mensaje recibido no se edita como borrador.
+        self.assertEqual(self.como(self.gestor).patch(self.url('correo_borrador', self.m.pk), {'asunto': 'x'},
+                                                      format='json').status_code, 404)
+
+    def test_enviar_sin_destinatario_y_limite_de_adjuntos(self):
+        b = self.crear(asunto='Sin nadie').json()
+        api = self.como(self.gestor)
+        self.assertEqual(api.post(self.url('correo_borrador_enviar', b['id'])).status_code, 400)
+        with mock.patch('api.correo.MAX_BYTES', 10):
+            archivo = SimpleUploadedFile('grande.pdf', b'x' * 20, content_type='application/pdf')
+            r = api.post(self.url('correo_borrador_adjuntos', b['id']), {'archivo': archivo}, format='multipart')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(api.post(self.url('correo_borrador_adjuntos', b['id']), {}, format='multipart').status_code, 400)
+
+    def test_quitar_adjunto_y_descartar(self):
+        b = self.crear().json()
+        api = self.como(self.gestor)
+        archivo = SimpleUploadedFile('a.pdf', b'%PDF', content_type='application/pdf')
+        adj = api.post(self.url('correo_borrador_adjuntos', b['id']), {'archivo': archivo}, format='multipart').json()['adjuntos'][0]
+        r = api.delete(self.url('correo_borrador_adjunto', b['id'], adj['id']))
+        self.assertEqual(r.json()['adjuntos'], [])
+        self.assertEqual(api.delete(self.url('correo_borrador_adjunto', b['id'], adj['id'])).status_code, 404)
+        self.assertEqual(api.delete(self.url('correo_borrador', b['id'])).status_code, 204)
+        self.assertFalse(Mensaje.objects.filter(pk=b['id']).exists())
+
+    def test_html_se_sanitiza(self):
+        b = self.crear(html='<p>Hola</p><script>alert(1)</script>').json()
+        self.assertNotIn('<script', Mensaje.objects.get(pk=b['id']).cuerpo_html)
+
+
+class BuscarYContactosTests(BaseAPICorreo):
+    def test_busca_solo_en_mis_cuentas(self):
+        r = self.como(self.gestor).get(self.url('correo_buscar'), {'q': 'probetas'}).json()
+        self.assertEqual([x['mensaje_id'] for x in r['resultados']], [self.m.pk])
+        self.assertEqual(r['resultados'][0]['cuenta'], 'informes')
+        r = self.como(self.gestor).get(self.url('correo_buscar'), {'q': 'Proctor'}).json()
+        self.assertEqual(r['resultados'], [])  # está en Laboratorio, que no es suya
+        r = self.como(self.ajeno).get(self.url('correo_buscar'), {'q': 'Proctor'}).json()
+        self.assertEqual(r['total'], 1)
+
+    def test_sin_filtros_no_lista_todo(self):
+        r = self.como(self.gestor).get(self.url('correo_buscar')).json()
+        self.assertEqual((r['total'], r['resultados']), (0, []))
+
+    def test_filtro_adjunto(self):
+        crear_mensaje(self.informes, 'entrada', de='z@cliente.example', asunto='Sin nada', texto='hola')
+        r = self.como(self.gestor).get(self.url('correo_buscar'), {'adjunto': '1'}).json()
+        self.assertEqual([x['mensaje_id'] for x in r['resultados']], [self.m.pk])
+
+    def test_contactos_recientes(self):
+        r = self.como(self.gestor).get(self.url('correo_contactos'), {'q': 'ana'})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('ana@cliente.example', [c['correo'] for c in r.json()])
+        self.assertNotIn('obra@otra.example', [c['correo'] for c in self.como(self.gestor).get(
+            self.url('correo_contactos')).json()])

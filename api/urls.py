@@ -18,5 +18,13 @@ urlpatterns = [
     path('correo/hilos/<int:pk>/asignar/', correo.AsignarView.as_view(), name='correo_asignar'),
     path('correo/hilos/<int:pk>/atendido/', correo.AtendidoView.as_view(), name='correo_atendido'),
     path('correo/adjuntos/<int:pk>/enlace/', correo.EnlaceAdjuntoView.as_view(), name='correo_adjunto_enlace'),
+    path('correo/borradores/', correo.BorradoresView.as_view(), name='correo_borradores'),
+    path('correo/borradores/<int:pk>/', correo.BorradorView.as_view(), name='correo_borrador'),
+    path('correo/borradores/<int:pk>/adjuntos/', correo.AdjuntosBorradorView.as_view(), name='correo_borrador_adjuntos'),
+    path('correo/borradores/<int:pk>/adjuntos/<int:adjunto_id>/', correo.AdjuntoBorradorView.as_view(),
+         name='correo_borrador_adjunto'),
+    path('correo/borradores/<int:pk>/enviar/', correo.EnviarBorradorView.as_view(), name='correo_borrador_enviar'),
+    path('correo/contactos/', correo.ContactosView.as_view(), name='correo_contactos'),
+    path('correo/buscar/', correo.BuscarView.as_view(), name='correo_buscar'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]

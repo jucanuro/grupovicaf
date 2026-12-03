@@ -197,6 +197,421 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/:
+    post:
+      operationId: correo_borrador_crear
+      description: Requiere rol «gestiona» en la cuenta. Queda en Borradores (también
+        se ve en la web) con la firma predeterminada aparte. Luego se agregan adjuntos
+        y se envía.
+      summary: 'Correo nuevo: crear el borrador (HU-APP-06)'
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BorradorEntradaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          description: Errores por campo.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/:
+    get:
+      operationId: correo_borrador
+      summary: Ver un borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+    patch:
+      operationId: correo_borrador_guardar
+      description: Solo cambia los campos enviados. La cuenta no se cambia aquí. La
+        firma se conserva.
+      summary: Guardar cambios del borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBorradorEntradaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+    delete:
+      operationId: correo_borrador_descartar
+      summary: Descartar el borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Descartado.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/adjuntos/:
+    post:
+      operationId: correo_borrador_adjuntar
+      description: multipart/form-data con el campo `archivo`. Hasta 25 MB en total
+        por correo.
+      summary: Adjuntar un archivo o una foto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubirAdjuntoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin archivo o supera 25 MB.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/adjuntos/{adjunto_id}/:
+    delete:
+      operationId: correo_borrador_quitar_adjunto
+      summary: Quitar un adjunto del borrador
+      parameters:
+      - in: path
+        name: adjunto_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/enviar/:
+    post:
+      operationId: correo_borrador_enviar
+      description: Pasa a la Bandeja de salida y la cola de Celery lo envía, igual
+        que en la web.
+      summary: Enviar el borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorradorEnCola'
+          description: ''
+        '400':
+          description: Sin destinatarios o adjuntos de más de 25 MB.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/buscar/:
+    get:
+      operationId: correo_buscar
+      description: La misma búsqueda que la web, solo en mis cuentas; sin borradores;
+        Papelera y No deseado solo con `carpeta`. Sin ningún filtro devuelve la lista
+        vacía. Hasta 100 resultados, de 20 en 20.
+      summary: Buscar correos (HU-APP-08)
+      parameters:
+      - in: query
+        name: adjunto
+        schema:
+          type: string
+        description: 1 = solo con adjuntos.
+      - in: query
+        name: carpeta
+        schema:
+          type: string
+        description: 'Tipo de carpeta: entrada, enviados, papelera…'
+      - in: query
+        name: cuenta
+        schema:
+          type: string
+        description: Slug de la cuenta.
+      - in: query
+        name: de
+        schema:
+          type: string
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: AAAA-MM-DD
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: AAAA-MM-DD
+      - in: query
+        name: p
+        schema:
+          type: integer
+        description: Página (desde 1).
+      - in: query
+        name: para
+        schema:
+          type: string
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Palabras (asunto, texto, remitente, nombre de adjunto).
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadosBusqueda'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/contactos/:
+    get:
+      operationId: correo_contactos
+      description: 'Los mismos que la web: contactos recientes de mis cuentas, cuentas
+        y equipo VICAF y, con clientes.ver, el contacto de los clientes del LIMS.
+        Sin `q`: los recientes.'
+      summary: Sugerir destinatarios
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Texto escrito (nombre, correo o empresa).
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contacto'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
   /api/v1/correo/cuentas/:
     get:
       operationId: correo_cuentas
@@ -580,6 +995,109 @@ components:
         atendido:
           type: boolean
           default: true
+    Borrador:
+      type: object
+      properties:
+        id:
+          type: integer
+        cuenta:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        de:
+          type: string
+          format: email
+        para:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cco:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        asunto:
+          type: string
+        cuerpo_texto:
+          type: string
+          description: Lo escrito, sin la firma.
+        firma_html:
+          type: string
+          description: Firma que se agrega al enviar (solo para mostrarla).
+        adjuntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+        total_adjuntos:
+          type: integer
+          description: Bytes.
+        max_adjuntos:
+          type: integer
+          description: Límite en bytes (25 MB).
+        actualizado:
+          type: string
+          format: date-time
+      required:
+      - actualizado
+      - adjuntos
+      - asunto
+      - cc
+      - cco
+      - cuenta
+      - cuerpo_texto
+      - de
+      - firma_html
+      - id
+      - max_adjuntos
+      - para
+      - total_adjuntos
+    BorradorEnCola:
+      type: object
+      properties:
+        id:
+          type: integer
+        hilo_id:
+          type: integer
+        estado_envio:
+          type: string
+      required:
+      - estado_envio
+      - hilo_id
+      - id
+    BorradorEntradaRequest:
+      type: object
+      properties:
+        cuenta:
+          type: string
+          minLength: 1
+          description: Cuenta desde la que sale (slug). Solo al crear.
+          pattern: ^[-a-zA-Z0-9_]+$
+        para:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cc:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cco:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        asunto:
+          type: string
+          maxLength: 500
+        texto:
+          type: string
+          description: Cuerpo en texto plano.
+        html:
+          type: string
+          description: Cuerpo en HTML; se sanitiza.
     CambiarClaveRequest:
       type: object
       properties:
@@ -620,6 +1138,23 @@ components:
       - nombre
       - tipo
       - total
+    Contacto:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+        nombre:
+          type: string
+        detalle:
+          type: string
+        tipo:
+          type: string
+      required:
+      - correo
+      - detalle
+      - nombre
+      - tipo
     Cuenta:
       type: object
       properties:
@@ -997,6 +1532,38 @@ components:
       - por_pagina
       - resultados
       - total
+    PatchedBorradorEntradaRequest:
+      type: object
+      properties:
+        cuenta:
+          type: string
+          minLength: 1
+          description: Cuenta desde la que sale (slug). Solo al crear.
+          pattern: ^[-a-zA-Z0-9_]+$
+        para:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cc:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cco:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        asunto:
+          type: string
+          maxLength: 500
+        texto:
+          type: string
+          description: Cuerpo en texto plano.
+        html:
+          type: string
+          description: Cuerpo en HTML; se sanitiza.
     Persona:
       type: object
       properties:
@@ -1084,6 +1651,60 @@ components:
       - hilo_id
       - id
       - para
+    ResultadoBusqueda:
+      type: object
+      properties:
+        mensaje_id:
+          type: integer
+        hilo_id:
+          type: integer
+        cuenta:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        carpeta:
+          type: string
+        de:
+          $ref: '#/components/schemas/Persona'
+        asunto:
+          type: string
+        extracto:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        leido:
+          type: boolean
+        adjuntos:
+          type: boolean
+      required:
+      - adjuntos
+      - asunto
+      - carpeta
+      - cuenta
+      - de
+      - extracto
+      - fecha
+      - hilo_id
+      - leido
+      - mensaje_id
+    ResultadosBusqueda:
+      type: object
+      properties:
+        total:
+          type: integer
+        pagina:
+          type: integer
+        hay_mas:
+          type: boolean
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultadoBusqueda'
+      required:
+      - hay_mas
+      - pagina
+      - resultados
+      - total
     Rol:
       type: object
       properties:
@@ -1104,6 +1725,14 @@ components:
         * `lectura` - lectura
         * `gestiona` - gestiona
         * `administra` - administra
+    SubirAdjuntoRequest:
+      type: object
+      properties:
+        archivo:
+          type: string
+          format: binary
+      required:
+      - archivo
     TokenRefreshRequest:
       type: object
       properties:

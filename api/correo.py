@@ -1,4 +1,4 @@
-"""Correo en la app móvil (VCF-APP, HU-APP-01 a 05 y 07). Decisiones del Gerente del 2026-12-03.
+"""Correo en la app móvil (VCF-APP, HU-APP-01 a 08; push en v1.1 aparte). Decisiones del Gerente del 2026-12-03.
 
 No hay lógica propia de correo aquí: todo acceso pasa por `correo.cuentas`
 (404 si la cuenta no es del usuario, 403 si su rol no alcanza), la lista y la
@@ -13,22 +13,30 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.http import Http404
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from correo.asignaciones import asignar_hilo, marcar_atendido
+from correo.buscador import MAXIMO as MAXIMO_BUSQUEDA, buscar_mensajes
+from correo.busqueda import indexar
 from correo.cuentas import GESTIONA, exigir_cuenta, exigir_hilo, exigir_mensaje
 from correo.enlaces import url_adjunto, url_correo
-from correo.mensajeria import crear_mensaje, nuevo_message_id
+from correo.directorio import sugerir
+from correo.firma_bloque import envolver, separar
+from correo.mensajeria import (
+    actualizar_tiene_adjuntos, agregar_adjunto, crear_mensaje, nuevo_message_id, preparar_cuerpo,
+)
 from correo.models import Adjunto, Asignacion, Mensaje
 from correo.presentacion import abrir_hilo, cuerpo_para_mostrar, filas_de_hilos, nombre_usuario, panel_cuentas
 from correo.respuestas import (
     MODOS, REENVIAR, cita_html, copiar_adjuntos, datos_respuesta, encolar_envio, firma_por_defecto,
 )
-from correo.sanitizar import texto_a_html, tiene_imagenes_remotas
+from correo.sanitizar import html_a_texto, texto_a_html, tiene_imagenes_remotas
 
 from .serializers import ErrorSerializer
 
@@ -480,3 +488,256 @@ class AtendidoView(APIView):
         entrada.is_valid(raise_exception=True)
         marcar_atendido(hilo, request.user, entrada.validated_data['atendido'])
         return Response({'asignacion': _asignacion(hilo)})
+
+
+# ================================================================ v1.1
+# Redactar un correo nuevo con adjuntos, buscar y contactos (HU-APP-06 y 08).
+# Mismas reglas que la web: el borrador vive en el servidor (carpeta Borradores
+# de la cuenta) y lo puede editar quien gestiona esa cuenta.
+
+MAX_BYTES = settings.CORREO_MAX_ADJUNTOS_BYTES
+
+
+class BorradorEntradaSerializer(serializers.Serializer):
+    cuenta = serializers.SlugField(required=False, help_text='Cuenta desde la que sale (slug). Solo al crear.')
+    para = serializers.ListField(child=serializers.CharField(), required=False)
+    cc = serializers.ListField(child=serializers.CharField(), required=False)
+    cco = serializers.ListField(child=serializers.CharField(), required=False)
+    asunto = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    texto = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en texto plano.')
+    html = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en HTML; se sanitiza.')
+
+    def validate(self, datos):
+        for campo in ('para', 'cc', 'cco'):
+            if campo in datos:
+                lista = []
+                for valor in datos[campo]:
+                    valor = (valor or '').strip()
+                    try:
+                        validate_email(valor)
+                    except ValidationError:
+                        raise serializers.ValidationError({campo: [f'«{valor}» no es un correo válido.']})
+                    lista.append({'nombre': '', 'correo': valor.lower()})
+                datos[campo] = lista
+        return datos
+
+
+class BorradorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    cuenta = serializers.SlugField()
+    de = serializers.EmailField()
+    para = PersonaSerializer(many=True)
+    cc = PersonaSerializer(many=True)
+    cco = PersonaSerializer(many=True)
+    asunto = serializers.CharField(allow_blank=True)
+    cuerpo_texto = serializers.CharField(allow_blank=True, help_text='Lo escrito, sin la firma.')
+    firma_html = serializers.CharField(allow_blank=True, help_text='Firma que se agrega al enviar (solo para mostrarla).')
+    adjuntos = AdjuntoSerializer(many=True)
+    total_adjuntos = serializers.IntegerField(help_text='Bytes.')
+    max_adjuntos = serializers.IntegerField(help_text='Límite en bytes (25 MB).')
+    actualizado = serializers.DateTimeField()
+
+
+def _firma_bloque(user, cuenta):
+    """La firma va siempre como bloque aparte, así editar el texto nunca la toca (igual que la web)."""
+    firma = firma_por_defecto(user, cuenta, respuesta=False)
+    return firma if (not firma or separar(firma)[1]) else envolver(firma)
+
+
+def _borrador(b):
+    texto, firma = separar(b.cuerpo_html)
+    adjuntos = [a for a in b.adjuntos.all() if not a.incrustado]
+    return {
+        'id': b.pk, 'cuenta': b.cuenta.slug, 'de': b.de,
+        'para': _personas(b.para), 'cc': _personas(b.cc), 'cco': _personas(b.cco), 'asunto': b.asunto,
+        'cuerpo_texto': html_a_texto(texto), 'firma_html': firma,
+        'adjuntos': [{'id': a.pk, 'nombre': a.nombre, 'tipo_mime': a.tipo_mime, 'tamano': a.tamano} for a in adjuntos],
+        'total_adjuntos': sum(a.tamano for a in b.adjuntos.all()), 'max_adjuntos': MAX_BYTES,
+        'actualizado': b.actualizado_en,
+    }
+
+
+def _exigir_borrador(user, pk):
+    b = exigir_mensaje(user, pk, GESTIONA)
+    if b.estado_envio != Mensaje.BORRADOR:
+        raise Http404('Ese mensaje ya no es un borrador.')
+    return b
+
+
+def _aplicar(b, d):
+    for campo in ('para', 'cc', 'cco'):
+        if campo in d:
+            setattr(b, campo, d[campo])
+    if 'asunto' in d:
+        b.asunto = d['asunto']
+    if 'texto' in d or 'html' in d:
+        cuerpo = d['html'] if d.get('html') else texto_a_html(d.get('texto', ''))
+        firma = separar(b.cuerpo_html)[1]
+        b.cuerpo_html, b.cuerpo_texto, b.vista_previa = preparar_cuerpo(html=cuerpo)
+        b.cuerpo_html += envolver(firma)
+    b.fecha = timezone.now()
+    b.save()
+    indexar(b)
+
+
+class BorradoresView(APIView):
+    @extend_schema(
+        tags=[TAG], operation_id='correo_borrador_crear', summary='Correo nuevo: crear el borrador (HU-APP-06)',
+        description='Requiere rol «gestiona» en la cuenta. Queda en Borradores (también se ve en la web) con la firma '
+                    'predeterminada aparte. Luego se agregan adjuntos y se envía.',
+        request=BorradorEntradaSerializer,
+        responses={201: BorradorSerializer, 400: OpenApiResponse(description='Errores por campo.'), **ERRORES},
+    )
+    def post(self, request):
+        entrada = BorradorEntradaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        if not d.get('cuenta'):
+            return Response({'cuenta': ['Elige la cuenta desde la que sale.']}, status=status.HTTP_400_BAD_REQUEST)
+        cuenta = exigir_cuenta(request.user, d['cuenta'], GESTIONA)
+        with transaction.atomic():
+            b = crear_mensaje(
+                cuenta, 'borradores', de=cuenta.direccion, de_nombre=cuenta.nombre, leido=True,
+                html=_firma_bloque(request.user, cuenta), estado=Mensaje.BORRADOR, creado_por=request.user,
+                message_id=nuevo_message_id(cuenta),
+            )
+            _aplicar(b, d)
+        return Response(_borrador(b), status=status.HTTP_201_CREATED)
+
+
+class BorradorView(APIView):
+    @extend_schema(tags=[TAG], operation_id='correo_borrador', summary='Ver un borrador',
+                   responses={200: BorradorSerializer, **ERRORES})
+    def get(self, request, pk):
+        return Response(_borrador(_exigir_borrador(request.user, pk)))
+
+    @extend_schema(
+        tags=[TAG], operation_id='correo_borrador_guardar', summary='Guardar cambios del borrador',
+        description='Solo cambia los campos enviados. La cuenta no se cambia aquí. La firma se conserva.',
+        request=BorradorEntradaSerializer, responses={200: BorradorSerializer, 400: OpenApiResponse(), **ERRORES},
+    )
+    def patch(self, request, pk):
+        b = _exigir_borrador(request.user, pk)
+        entrada = BorradorEntradaSerializer(data=request.data, partial=True)
+        entrada.is_valid(raise_exception=True)
+        _aplicar(b, entrada.validated_data)
+        return Response(_borrador(b))
+
+    @extend_schema(tags=[TAG], operation_id='correo_borrador_descartar', summary='Descartar el borrador',
+                   responses={204: OpenApiResponse(description='Descartado.'), **ERRORES})
+    def delete(self, request, pk):
+        _exigir_borrador(request.user, pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdjuntosBorradorView(APIView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        tags=[TAG], operation_id='correo_borrador_adjuntar', summary='Adjuntar un archivo o una foto',
+        description='multipart/form-data con el campo `archivo`. Hasta 25 MB en total por correo.',
+        request={'multipart/form-data': inline_serializer('SubirAdjunto', {'archivo': serializers.FileField()})},
+        responses={201: BorradorSerializer, 400: OpenApiResponse(ErrorSerializer, description='Sin archivo o supera 25 MB.'),
+                   **ERRORES},
+    )
+    def post(self, request, pk):
+        b = _exigir_borrador(request.user, pk)
+        archivo = request.FILES.get('archivo')
+        if archivo is None:
+            return Response({'detail': 'No llegó ningún archivo.'}, status=status.HTTP_400_BAD_REQUEST)
+        total = sum(a.tamano for a in b.adjuntos.all())
+        if total + archivo.size > MAX_BYTES:
+            return Response({'detail': 'Supera el límite de 25 MB por correo.'}, status=status.HTTP_400_BAD_REQUEST)
+        agregar_adjunto(b, archivo.name, archivo.content_type, archivo.read())
+        return Response(_borrador(b), status=status.HTTP_201_CREATED)
+
+
+class AdjuntoBorradorView(APIView):
+    @extend_schema(tags=[TAG], operation_id='correo_borrador_quitar_adjunto', summary='Quitar un adjunto del borrador',
+                   responses={200: BorradorSerializer, **ERRORES})
+    def delete(self, request, pk, adjunto_id):
+        b = _exigir_borrador(request.user, pk)
+        if not b.adjuntos.filter(pk=adjunto_id).delete()[0]:
+            raise Http404('Adjunto no disponible.')
+        actualizar_tiene_adjuntos(b)
+        return Response(_borrador(b))
+
+
+class EnviarBorradorView(APIView):
+    throttle_classes = [ResponderThrottle]
+
+    @extend_schema(
+        tags=[TAG], operation_id='correo_borrador_enviar', summary='Enviar el borrador',
+        description='Pasa a la Bandeja de salida y la cola de Celery lo envía, igual que en la web.',
+        request=None,
+        responses={202: inline_serializer('BorradorEnCola', {
+            'id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(), 'estado_envio': serializers.CharField()}),
+            400: OpenApiResponse(description='Sin destinatarios o adjuntos de más de 25 MB.'), **ERRORES},
+    )
+    def post(self, request, pk):
+        b = _exigir_borrador(request.user, pk)
+        if not (b.para or b.cc or b.cco):
+            return Response({'para': ['Agrega al menos un destinatario.']}, status=status.HTTP_400_BAD_REQUEST)
+        if sum(a.tamano for a in b.adjuntos.all()) > MAX_BYTES:
+            return Response({'adjuntos': ['Los adjuntos superan los 25 MB.']}, status=status.HTTP_400_BAD_REQUEST)
+        encolar_envio(b, request.user)
+        return Response({'id': b.pk, 'hilo_id': b.hilo_id, 'estado_envio': Mensaje.EN_COLA},
+                        status=status.HTTP_202_ACCEPTED)
+
+
+class ContactosView(APIView):
+    @extend_schema(
+        tags=[TAG], operation_id='correo_contactos', summary='Sugerir destinatarios',
+        description='Los mismos que la web: contactos recientes de mis cuentas, cuentas y equipo VICAF y, con '
+                    'clientes.ver, el contacto de los clientes del LIMS. Sin `q`: los recientes.',
+        parameters=[OpenApiParameter('q', str, description='Texto escrito (nombre, correo o empresa).')],
+        responses={200: inline_serializer('Contacto', {
+            'correo': serializers.EmailField(), 'nombre': serializers.CharField(),
+            'detalle': serializers.CharField(), 'tipo': serializers.CharField()}, many=True), 401: ERRORES[401]},
+    )
+    def get(self, request):
+        return Response(sugerir(request.user, request.query_params.get('q', '')[:100]))
+
+
+class BuscarView(APIView):
+    @extend_schema(
+        tags=[TAG], operation_id='correo_buscar', summary='Buscar correos (HU-APP-08)',
+        description=f'La misma búsqueda que la web, solo en mis cuentas; sin borradores; Papelera y No deseado solo '
+                    f'con `carpeta`. Sin ningún filtro devuelve la lista vacía. Hasta {MAXIMO_BUSQUEDA} resultados, '
+                    f'de {POR_PAGINA} en {POR_PAGINA}.',
+        parameters=[
+            OpenApiParameter('q', str, description='Palabras (asunto, texto, remitente, nombre de adjunto).'),
+            OpenApiParameter('cuenta', str, description='Slug de la cuenta.'),
+            OpenApiParameter('carpeta', str, description='Tipo de carpeta: entrada, enviados, papelera…'),
+            OpenApiParameter('de', str), OpenApiParameter('para', str),
+            OpenApiParameter('desde', str, description='AAAA-MM-DD'), OpenApiParameter('hasta', str, description='AAAA-MM-DD'),
+            OpenApiParameter('adjunto', str, description='1 = solo con adjuntos.'),
+            OpenApiParameter('p', int, description='Página (desde 1).'),
+        ],
+        responses={200: inline_serializer('ResultadosBusqueda', {
+            'total': serializers.IntegerField(), 'pagina': serializers.IntegerField(),
+            'hay_mas': serializers.BooleanField(),
+            'resultados': inline_serializer('ResultadoBusqueda', {
+                'mensaje_id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(),
+                'cuenta': serializers.SlugField(), 'carpeta': serializers.CharField(),
+                'de': PersonaSerializer(), 'asunto': serializers.CharField(), 'extracto': serializers.CharField(),
+                'fecha': serializers.DateTimeField(), 'leido': serializers.BooleanField(),
+                'adjuntos': serializers.BooleanField()}, many=True),
+        }), **ERRORES},
+    )
+    def get(self, request):
+        consulta, _ = buscar_mensajes(request.user, request.query_params)
+        todos = list(consulta[:MAXIMO_BUSQUEDA])
+        try:
+            pagina = max(int(request.query_params.get('p', 1)), 1)
+        except ValueError:
+            pagina = 1
+        parte = todos[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]
+        return Response({
+            'total': len(todos), 'pagina': pagina, 'hay_mas': pagina * POR_PAGINA < len(todos),
+            'resultados': [{
+                'mensaje_id': m.pk, 'hilo_id': m.hilo_id, 'cuenta': m.cuenta.slug, 'carpeta': m.carpeta.tipo,
+                'de': {'nombre': m.de_nombre, 'correo': m.de}, 'asunto': m.asunto, 'extracto': m.vista_previa,
+                'fecha': m.fecha, 'leido': m.leido, 'adjuntos': m.tiene_adjuntos,
+            } for m in parte],
+        })

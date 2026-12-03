@@ -38,7 +38,7 @@ Los permisos son los mismos códigos que usa el LIMS web
 ficha de trabajador, ninguno. Lista blanca: nunca salen firma electrónica,
 teléfono, RUC, montos ni vouchers.
 
-## Correo (v1: leer y responder)
+## Correo (v1: leer y responder · v1.1: redactar y buscar)
 
 Decisiones del Gerente (2026-12-03, DP-APP-01 a 06): leer y responder en v1 (HU-APP-01 a 05 y 07); redactar nuevo,
 búsqueda y avisos push en v1.1; Android primero; sin cache offline; imágenes remotas bloqueadas; la app de correo se
@@ -60,6 +60,26 @@ el Message-ID ni el texto de error del servidor de envío.
 | POST | `correo/hilos/<id>/responder/` | gestiona | `{modo: responder\|responder_todos\|reenviar, texto \| html, mensaje_id?, para?, cc?, clave?}` → **202** `{id, hilo_id, estado_envio: "en_cola", asunto, para, cc}`. |
 | POST | `correo/hilos/<id>/asignar/` | gestiona | `{usuario_id}` (`null` = quitar) → `{asignacion}`. Solo a alguien de `asignables` del hilo. |
 | POST | `correo/hilos/<id>/atendido/` | gestiona | `{atendido: true\|false}` → `{asignacion}`. Idempotente. |
+
+
+### Redactar, buscar y contactos (v1.1, HU-APP-06 y 08)
+
+Mismas reglas que la web. El borrador vive en el servidor (carpeta Borradores de la cuenta: también se ve en la web) y lo
+edita quien gestiona la cuenta. La firma predeterminada de la cuenta (o la personal «para nuevos») va como bloque
+aparte: editar el texto nunca la borra.
+
+| Método | Ruta | Rol mínimo | Qué hace |
+|---|---|---|---|
+| POST | `correo/borradores/` | gestiona | `{cuenta, para?, cc?, cco?, asunto?, texto \| html}` → **201** borrador. |
+| GET · PATCH · DELETE | `correo/borradores/<id>/` | gestiona | Ver, guardar solo los campos enviados (la cuenta no cambia), descartar (204). |
+| POST | `correo/borradores/<id>/adjuntos/` | gestiona | `multipart/form-data` con `archivo` (foto de la cámara o archivo). Hasta 25 MB en total. → 201 borrador. |
+| DELETE | `correo/borradores/<id>/adjuntos/<adjunto_id>/` | gestiona | Quita el adjunto → borrador. |
+| POST | `correo/borradores/<id>/enviar/` | gestiona | **202** `{id, hilo_id, estado_envio: "en_cola"}`. 400 sin destinatarios o con más de 25 MB. |
+| GET | `correo/contactos/?q=` | — | Sugerencias para Para/CC: recientes, cuentas y equipo VICAF, clientes del LIMS (con `clientes.ver`). |
+| GET | `correo/buscar/?q=&cuenta=&carpeta=&de=&para=&desde=&hasta=&adjunto=1&p=` | lectura | La búsqueda de la web, solo en mis cuentas, hasta 100 resultados de 20 en 20. Sin filtros, vacía. Abrir un resultado = `correo/hilos/<hilo_id>/`. |
+
+La app guarda el borrador en el servidor cada pocos segundos mientras se escribe (PATCH) y al salir; así nada se
+pierde si se corta la señal (sin cache offline en v1).
 
 ### Responder
 
