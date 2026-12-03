@@ -64,6 +64,7 @@ ThemeData tema(Brightness brillo) {
     error: c.error,
   );
   return ThemeData(
+    fontFamily: 'Roboto',
     colorScheme: esquema,
     scaffoldBackgroundColor: c.fondo,
     extensions: [c],
@@ -73,7 +74,7 @@ ThemeData tema(Brightness brillo) {
       foregroundColor: c.texto,
       elevation: 0,
       scrolledUnderElevation: 1,
-      titleTextStyle: TextStyle(color: c.texto, fontSize: 18, fontWeight: FontWeight.w600),
+      titleTextStyle: TextStyle(fontFamily: 'Roboto', color: c.texto, fontSize: 18, fontWeight: FontWeight.w600),
     ),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),

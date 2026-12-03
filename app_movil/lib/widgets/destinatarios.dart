@@ -119,7 +119,12 @@ class _CampoDestinatariosState extends State<CampoDestinatarios> {
                   autocorrect: false,
                   onChanged: _escribiendo,
                   onSubmitted: (_) => _confirmar(),
-                  decoration: const InputDecoration(border: InputBorder.none, hintText: 'correo@…'),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    hintText: 'correo@…',
+                  ),
                 ),
               ),
             ),
