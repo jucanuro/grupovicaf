@@ -123,8 +123,10 @@ Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible p
 ### Mostrar un correo en la app
 
 - `cuerpo_html` ya viene sin scripts, sin `on*` y sin `javascript:`; las imágenes remotas vienen como
-  `data-src-bloqueada` (no cargan). Pintarlo en un WebView **con JavaScript apagado** y sin cargar recursos de red,
-  salvo las imágenes del propio correo (`cid:`), que traen un enlace firmado del host del correo de 300 s.
+  `data-src-bloqueada` (no cargan). Pintarlo **sin JavaScript** y sin cargar recursos de red, salvo las imágenes
+  del propio correo (`cid:`), que traen un enlace firmado del host del correo de 300 s. La app Flutter
+  (`app_movil/`) lo pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView.
+- Reenviar acepta `texto` vacío (sin comentario); responder no.
 - Si `sin_verificar` es `true`, mostrar el aviso de posible suplantación como en la web.
 - Sin cache offline en v1: solo lo último abierto, en memoria.
 

@@ -145,7 +145,7 @@ class MensajeSerializer(serializers.Serializer):
     cuerpo_html = serializers.CharField(
         allow_blank=True,
         help_text='HTML ya sanitizado (nh3), sin scripts y sin imágenes remotas. Las imágenes del cuerpo (cid:) '
-                  'apuntan a un enlace firmado de 300 s. Pintar en un WebView sin JavaScript.')
+                  'apuntan a un enlace firmado de 300 s. Pintar sin JavaScript (la app usa widgets nativos).')
     cuerpo_texto = serializers.CharField(allow_blank=True)
     imagenes_remotas_bloqueadas = serializers.BooleanField()
     adjuntos = AdjuntoSerializer(many=True)
@@ -169,7 +169,7 @@ class ResponderSerializer(serializers.Serializer):
     modo = serializers.ChoiceField(choices=list(MODOS), default='responder')
     mensaje_id = serializers.IntegerField(
         required=False, help_text='Mensaje del hilo al que se responde. Sin él: el último mensaje del hilo.')
-    texto = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en texto plano (lo normal en la app).')
+    texto = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en texto plano (lo normal en la app). Al reenviar puede ir vacío.')
     html = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en HTML; se sanitiza en el servidor.')
     para = serializers.ListField(
         child=serializers.CharField(), required=False,
@@ -192,7 +192,8 @@ class ResponderSerializer(serializers.Serializer):
                         raise serializers.ValidationError({campo: [f'«{valor}» no es un correo válido.']})
                     lista.append({'nombre': '', 'correo': valor.lower()})
                 datos[campo] = lista
-        if not (datos.get('texto') or '').strip() and not (datos.get('html') or '').strip():
+        sin_texto = not (datos.get('texto') or '').strip() and not (datos.get('html') or '').strip()
+        if sin_texto and datos.get('modo') != REENVIAR:  # reenviar sin comentario vale, como en la web
             raise serializers.ValidationError({'texto': ['Escribe la respuesta.']})
         return datos
 
