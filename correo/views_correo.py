@@ -16,7 +16,6 @@ from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirec
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
@@ -32,10 +31,12 @@ from .cuentas import (
 )
 from .enlaces import adjunto_de_token, consumir_enlace, destino_seguro, url_adjunto, url_lab
 from .mensajeria import carpeta as carpeta_de, mover, registrar_evento
+from .asignaciones import asignar_hilo, marcar_atendido
+from .buscador import MAXIMO as MAXIMO_BUSQUEDA, buscar_mensajes
 from .avisos import resumen_avisos
 from .models import Adjunto, Asignacion, Carpeta, Contacto, EventoMensaje, Hilo, Mensaje
 from .permisos import motivo_sin_correo, puede_entrar_correo
-from .presentacion import abrir_hilo, filas_de_hilos, panel_cuentas
+from .presentacion import abrir_hilo, cuerpo_para_mostrar, filas_de_hilos, panel_cuentas
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
 from .tipos_archivo import tipo_vista_previa
 
@@ -209,12 +210,7 @@ def mensaje_cuerpo(request, pk):
     return respuesta
 
 
-def _cuerpo_para_mostrar(mensaje, imagenes):
-    por_cid = {a.content_id.strip('<>'): a for a in mensaje.adjuntos.exclude(content_id='')}
-    html = reemplazar_cid(mensaje.cuerpo_html, lambda cid: url_adjunto(por_cid[cid]) if cid in por_cid else None)
-    if not imagenes:
-        html, _ = bloquear_imagenes_remotas(html)
-    return html
+_cuerpo_para_mostrar = cuerpo_para_mostrar
 
 
 @correo_requerido
@@ -362,23 +358,12 @@ def acciones(request):
 def asignar(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     volver = destino_seguro(request.POST.get('volver', '/'))
-    usuario_id = request.POST.get('usuario')
-    if not usuario_id:
-        Asignacion.objects.filter(hilo=hilo).delete()
-        registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a='(nadie)')
-        messages.success(request, 'Se quitó la asignación.')
+    try:
+        asignado = asignar_hilo(hilo, request.user, request.POST.get('usuario'))
+    except ValueError as exc:
+        messages.error(request, str(exc))
         return redirect(volver)
-    asignado = get_user_model().objects.filter(
-        pk=usuario_id, accesos_correo__cuenta=hilo.cuenta, accesos_correo__rol__in=['gestiona', 'administra'],
-    ).first()
-    if asignado is None:
-        messages.error(request, 'Esa persona no gestiona esta cuenta.')
-        return redirect(volver)
-    Asignacion.objects.update_or_create(
-        hilo=hilo, defaults={'asignado_a': asignado, 'asignado_por': request.user, 'estado': Asignacion.PENDIENTE},
-    )
-    registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a=asignado.username)
-    messages.success(request, 'Conversación asignada.')
+    messages.success(request, 'Conversación asignada.' if asignado else 'Se quitó la asignación.')
     return redirect(volver)
 
 
@@ -387,13 +372,7 @@ def asignar(request, pk):
 def atendido(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     volver = destino_seguro(request.POST.get('volver', '/'))
-    asignacion, _ = Asignacion.objects.get_or_create(
-        hilo=hilo, defaults={'asignado_a': request.user, 'asignado_por': request.user},
-    )
-    asignacion.estado = Asignacion.PENDIENTE if asignacion.estado == Asignacion.ATENDIDO else Asignacion.ATENDIDO
-    asignacion.save(update_fields=['estado', 'actualizado_en'])
-    if asignacion.estado == Asignacion.ATENDIDO:
-        registrar_evento(hilo, EventoMensaje.ATENDIO, request.user)
+    asignacion = marcar_atendido(hilo, request.user)
     messages.success(request, 'Marcada como atendida.' if asignacion.estado == 'atendido' else 'Marcada como pendiente.')
     return redirect(volver)
 
@@ -434,31 +413,8 @@ def carpeta_eliminar(request, cuenta, carpeta_id):
 @correo_requerido
 def buscar(request):
     g = request.GET
-    resultados = mensajes_visibles(request.user).exclude(estado_envio=Mensaje.BORRADOR) \
-        .select_related('cuenta', 'carpeta', 'hilo')
-    if g.get('cuenta'):
-        resultados = resultados.filter(cuenta__slug=g['cuenta'])
-    if g.get('carpeta'):
-        resultados = resultados.filter(carpeta__tipo=g['carpeta'])
-    else:
-        resultados = resultados.exclude(carpeta__tipo__in=['papelera', 'spam'])
-    if g.get('de'):
-        resultados = resultados.filter(Q(de__icontains=g['de']) | Q(de_nombre__icontains=g['de']))
-    if g.get('para'):
-        resultados = busqueda.filtrar_direccion(resultados, 'para', g['para'])
-    if parse_date(g.get('desde') or ''):
-        resultados = resultados.filter(fecha__date__gte=parse_date(g['desde']))
-    if parse_date(g.get('hasta') or ''):
-        resultados = resultados.filter(fecha__date__lte=parse_date(g['hasta']))
-    if g.get('adjunto') == '1':
-        resultados = resultados.filter(tiene_adjuntos=True)
-    if (g.get('participante') or '').isdigit():
-        resultados = resultados.filter(
-            Q(hilo__eventos__usuario_id=int(g['participante'])) | Q(creado_por_id=int(g['participante']))
-        ).distinct()
-    hay_filtros = any(g.get(k) for k in ('q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante'))
-    resultados = busqueda.buscar(resultados, g.get('q')) if g.get('q') else resultados.order_by('-fecha')
-    resultados = list(resultados[:100]) if hay_filtros else []
+    resultados, hay_filtros = buscar_mensajes(request.user, g)
+    resultados = list(resultados[:MAXIMO_BUSQUEDA]) if hay_filtros else []
     for m in resultados:
         m.url = reverse('carpeta', args=[m.cuenta.slug, m.carpeta_id]) + f'?h={m.hilo_id}'
     cuentas_usuario = list(cuentas_de(request.user))

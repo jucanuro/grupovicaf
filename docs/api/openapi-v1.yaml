@@ -2,7 +2,8 @@ openapi: 3.0.3
 info:
   title: API VICAF (app móvil)
   version: 1.0.0
-  description: 'API REST del LIMS para la app Flutter. v1: autenticación.'
+  description: 'API REST del LIMS para la app Flutter. v1: autenticación y correo
+    (leer y responder).'
 paths:
   /api/v1/auth/cambiar-clave/:
     post:
@@ -154,8 +155,990 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: 'Refresh inválido, vencido o ya usado: volver al login.'
+  /api/v1/correo/adjuntos/{id}/enlace/:
+    get:
+      operationId: correo_adjunto_enlace
+      description: Enlace firmado que vence a los 300 s (en producción redirige a
+        una URL prefirmada de R2). Se pide justo antes de descargar; no necesita el
+        token para abrirse.
+      summary: Enlace de descarga de un adjunto (HU-APP-04)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlaceAdjunto'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/:
+    post:
+      operationId: correo_borrador_crear
+      description: Requiere rol «gestiona» en la cuenta. Queda en Borradores (también
+        se ve en la web) con la firma predeterminada aparte. Luego se agregan adjuntos
+        y se envía.
+      summary: 'Correo nuevo: crear el borrador (HU-APP-06)'
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BorradorEntradaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          description: Errores por campo.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/:
+    get:
+      operationId: correo_borrador
+      summary: Ver un borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+    patch:
+      operationId: correo_borrador_guardar
+      description: Solo cambia los campos enviados. La cuenta no se cambia aquí. La
+        firma se conserva.
+      summary: Guardar cambios del borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBorradorEntradaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+    delete:
+      operationId: correo_borrador_descartar
+      summary: Descartar el borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Descartado.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/adjuntos/:
+    post:
+      operationId: correo_borrador_adjuntar
+      description: multipart/form-data con el campo `archivo`. Hasta 25 MB en total
+        por correo.
+      summary: Adjuntar un archivo o una foto
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubirAdjuntoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin archivo o supera 25 MB.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/adjuntos/{adjunto_id}/:
+    delete:
+      operationId: correo_borrador_quitar_adjunto
+      summary: Quitar un adjunto del borrador
+      parameters:
+      - in: path
+        name: adjunto_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/borradores/{id}/enviar/:
+    post:
+      operationId: correo_borrador_enviar
+      description: Pasa a la Bandeja de salida y la cola de Celery lo envía, igual
+        que en la web.
+      summary: Enviar el borrador
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BorradorEnCola'
+          description: ''
+        '400':
+          description: Sin destinatarios o adjuntos de más de 25 MB.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/buscar/:
+    get:
+      operationId: correo_buscar
+      description: La misma búsqueda que la web, solo en mis cuentas; sin borradores;
+        Papelera y No deseado solo con `carpeta`. Sin ningún filtro devuelve la lista
+        vacía. Hasta 100 resultados, de 20 en 20.
+      summary: Buscar correos (HU-APP-08)
+      parameters:
+      - in: query
+        name: adjunto
+        schema:
+          type: string
+        description: 1 = solo con adjuntos.
+      - in: query
+        name: carpeta
+        schema:
+          type: string
+        description: 'Tipo de carpeta: entrada, enviados, papelera…'
+      - in: query
+        name: cuenta
+        schema:
+          type: string
+        description: Slug de la cuenta.
+      - in: query
+        name: de
+        schema:
+          type: string
+      - in: query
+        name: desde
+        schema:
+          type: string
+        description: AAAA-MM-DD
+      - in: query
+        name: hasta
+        schema:
+          type: string
+        description: AAAA-MM-DD
+      - in: query
+        name: p
+        schema:
+          type: integer
+        description: Página (desde 1).
+      - in: query
+        name: para
+        schema:
+          type: string
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Palabras (asunto, texto, remitente, nombre de adjunto).
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadosBusqueda'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/contactos/:
+    get:
+      operationId: correo_contactos
+      description: 'Los mismos que la web: contactos recientes de mis cuentas, cuentas
+        y equipo VICAF y, con clientes.ver, el contacto de los clientes del LIMS.
+        Sin `q`: los recientes.'
+      summary: Sugerir destinatarios
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Texto escrito (nombre, correo o empresa).
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contacto'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+  /api/v1/correo/cuentas/:
+    get:
+      operationId: correo_cuentas
+      description: Solo las cuentas activas a las que el usuario tiene acceso, buzones
+        personales primero. Lista vacía si no tiene ninguna (o no tiene el permiso
+        correo.ver).
+      summary: Mis cuentas de correo y sus carpetas (HU-APP-01)
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cuenta'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+  /api/v1/correo/cuentas/{slug}/carpetas/{carpeta_id}/hilos/:
+    get:
+      operationId: correo_hilos
+      description: Una fila por conversación con su último mensaje en la carpeta,
+        de la más reciente a la más antigua, de 20 en 20 (hasta 50 con `por_pagina`).
+        La misma lista que la web. La app pide la página siguiente con «Cargar más»
+        y descarta las filas con un `id` que ya tiene (si entra correo nuevo, la lista
+        se corre una fila).
+      summary: Conversaciones de una carpeta (HU-APP-02)
+      parameters:
+      - in: path
+        name: carpeta_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: p
+        schema:
+          type: integer
+        description: Página (desde 1). Si se pasa de la última, devuelve la última.
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+        description: Filas por página, de 1 a 50 (por defecto 20).
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaHilos'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/hilos/{id}/:
+    get:
+      operationId: correo_hilo
+      description: Devuelve los mensajes con el HTML limpio y sin imágenes remotas,
+        y los marca como leídos (como al abrirlo en la web; queda «abrió» en la bitácora).
+        Los mensajes en Papelera o No deseado solo salen si se pasa esa carpeta.
+      summary: Leer una conversación (HU-APP-03)
+      parameters:
+      - in: query
+        name: carpeta
+        schema:
+          type: integer
+        description: Carpeta desde la que se abre (para ver Papelera o No deseado).
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hilo'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/hilos/{id}/asignar/:
+    post:
+      operationId: correo_hilo_asignar
+      description: Requiere rol «gestiona» o más. Solo a quien gestiona esa cuenta
+        (ver `asignables` del hilo). Queda en la bitácora.
+      summary: Asignar la conversación (HU-APP-07)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignarRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoAsignacion'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/hilos/{id}/atendido/:
+    post:
+      operationId: correo_hilo_atendido
+      description: Requiere rol «gestiona» o más. Sin asignación previa, queda asignada
+        a quien la marca (como la web).
+      summary: Marcar la conversación atendida o pendiente (HU-APP-07)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AtendidoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoAsignacion'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/hilos/{id}/leido/:
+    post:
+      operationId: correo_hilo_leido
+      description: Requiere rol «gestiona» o más en la cuenta (igual que la web).
+      summary: Marcar una conversación como leída o no leída
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeidoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeidoRespuesta'
+          description: ''
+        '400':
+          description: No response body
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/correo/hilos/{id}/responder/:
+    post:
+      operationId: correo_hilo_responder
+      description: Requiere rol «gestiona» o más. Sale de la misma cuenta del hilo
+        con su firma predeterminada y la cita del original, igual que la web; queda
+        en la Bandeja de salida y la cola de Celery lo envía. Si rebota, el mensaje
+        pasa a estado «fallido» (se ve al volver a abrir el hilo). Reenviar conserva
+        los adjuntos del original. Sin `para` se usan los destinatarios de la web.
+      summary: Responder, responder a todos o reenviar (HU-APP-05)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResponderRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaEnCola'
+          description: ''
+        '400':
+          description: 'Errores por campo: {"para": [...], "texto": [...]}.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Demasiados envíos seguidos.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
+  /api/v1/dispositivos/:
+    post:
+      operationId: dispositivo_registrar
+      description: Llamar al entrar y cada vez que Firebase entregue un token nuevo.
+        Si el token era de otra persona (celular compartido), pasa a quien está ahora.
+        `avisos_activos` es falso mientras el servidor no tenga configurado Firebase.
+      summary: Registrar este celular para avisos de correo
+      tags:
+      - Avisos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispositivoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispositivoRegistrado'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    delete:
+      operationId: dispositivo_quitar
+      description: Llamar al cerrar sesión, antes de `auth/logout/`.
+      summary: Dejar de recibir avisos en este celular
+      tags:
+      - Avisos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Listo (también si el token no existía).
 components:
   schemas:
+    Adjunto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        tipo_mime:
+          type: string
+        tamano:
+          type: integer
+          description: Bytes.
+      required:
+      - id
+      - nombre
+      - tamano
+      - tipo_mime
+    Asignacion:
+      type: object
+      properties:
+        asignado_a:
+          $ref: '#/components/schemas/UsuarioCorto'
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+      required:
+      - asignado_a
+      - estado
+    AsignarRequest:
+      type: object
+      properties:
+        usuario_id:
+          type: integer
+          nullable: true
+          description: null = quitar la asignación.
+      required:
+      - usuario_id
+    AtendidoRequest:
+      type: object
+      properties:
+        atendido:
+          type: boolean
+          default: true
+    Borrador:
+      type: object
+      properties:
+        id:
+          type: integer
+        cuenta:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        de:
+          type: string
+          format: email
+        para:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cco:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        asunto:
+          type: string
+        cuerpo_texto:
+          type: string
+          description: Lo escrito, sin la firma.
+        firma_html:
+          type: string
+          description: Firma que se agrega al enviar (solo para mostrarla).
+        adjuntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+        total_adjuntos:
+          type: integer
+          description: Bytes.
+        max_adjuntos:
+          type: integer
+          description: Límite en bytes (25 MB).
+        actualizado:
+          type: string
+          format: date-time
+      required:
+      - actualizado
+      - adjuntos
+      - asunto
+      - cc
+      - cco
+      - cuenta
+      - cuerpo_texto
+      - de
+      - firma_html
+      - id
+      - max_adjuntos
+      - para
+      - total_adjuntos
+    BorradorEnCola:
+      type: object
+      properties:
+        id:
+          type: integer
+        hilo_id:
+          type: integer
+        estado_envio:
+          type: string
+      required:
+      - estado_envio
+      - hilo_id
+      - id
+    BorradorEntradaRequest:
+      type: object
+      properties:
+        cuenta:
+          type: string
+          minLength: 1
+          description: Cuenta desde la que sale (slug). Solo al crear.
+          pattern: ^[-a-zA-Z0-9_]+$
+        para:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cc:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cco:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        asunto:
+          type: string
+          maxLength: 500
+        texto:
+          type: string
+          description: Cuerpo en texto plano.
+        html:
+          type: string
+          description: Cuerpo en HTML; se sanitiza.
     CambiarClaveRequest:
       type: object
       properties:
@@ -170,6 +1153,142 @@ components:
       required:
       - clave_actual
       - clave_nueva
+    Carpeta:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+          description: entrada, salida, enviados, borradores, archivados, spam, papelera
+            o personal.
+        nombre:
+          type: string
+        no_leidos:
+          type: integer
+        total:
+          type: integer
+        contador:
+          type: integer
+          description: 'Número a mostrar: total en salida y borradores; no leídos
+            en las demás.'
+      required:
+      - contador
+      - id
+      - no_leidos
+      - nombre
+      - tipo
+      - total
+    Contacto:
+      type: object
+      properties:
+        correo:
+          type: string
+          format: email
+        nombre:
+          type: string
+        detalle:
+          type: string
+        tipo:
+          type: string
+      required:
+      - correo
+      - detalle
+      - nombre
+      - tipo
+    Cuenta:
+      type: object
+      properties:
+        slug:
+          type: string
+        direccion:
+          type: string
+          format: email
+        nombre:
+          type: string
+        personal:
+          type: boolean
+          description: Buzón de una sola persona (se muestra arriba).
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        puede_gestionar:
+          type: boolean
+          description: Puede responder, marcar, asignar y marcar atendido.
+        no_leidos:
+          type: integer
+          description: No leídos en la bandeja de entrada.
+        carpetas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Carpeta'
+      required:
+      - carpetas
+      - direccion
+      - no_leidos
+      - nombre
+      - personal
+      - puede_gestionar
+      - rol
+      - slug
+    CuentaCorta:
+      type: object
+      properties:
+        slug:
+          type: string
+        direccion:
+          type: string
+          format: email
+        nombre:
+          type: string
+      required:
+      - direccion
+      - nombre
+      - slug
+    DispositivoRegistrado:
+      type: object
+      properties:
+        registrado:
+          type: boolean
+        avisos_activos:
+          type: boolean
+      required:
+      - avisos_activos
+      - registrado
+    DispositivoRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          description: Token de Firebase Cloud Messaging de este celular.
+          maxLength: 512
+        plataforma:
+          allOf:
+          - $ref: '#/components/schemas/PlataformaEnum'
+          default: android
+      required:
+      - token
+    EnlaceAdjunto:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expira_en:
+          type: integer
+          description: Segundos.
+        nombre:
+          type: string
+        tipo_mime:
+          type: string
+        tamano:
+          type: integer
+      required:
+      - expira_en
+      - nombre
+      - tamano
+      - tipo_mime
+      - url
     Error:
       type: object
       properties:
@@ -188,6 +1307,141 @@ components:
           type: array
           items:
             type: string
+    EstadoAsignacion:
+      type: object
+      properties:
+        asignacion:
+          allOf:
+          - $ref: '#/components/schemas/Asignacion'
+          nullable: true
+          description: null = sin asignar.
+      required:
+      - asignacion
+    EstadoEnum:
+      enum:
+      - pendiente
+      - atendido
+      type: string
+      description: |-
+        * `pendiente` - pendiente
+        * `atendido` - atendido
+    EstadoEnvioEnum:
+      enum:
+      - recibido
+      - en_cola
+      - enviado
+      - fallido
+      type: string
+      description: |-
+        * `recibido` - recibido
+        * `en_cola` - en_cola
+        * `enviado` - enviado
+        * `fallido` - fallido
+    FilaHilo:
+      type: object
+      properties:
+        id:
+          type: integer
+        asunto:
+          type: string
+        de:
+          allOf:
+          - $ref: '#/components/schemas/Persona'
+          description: 'Remitente del último mensaje (en Enviados: la propia cuenta).'
+        para:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        extracto:
+          type: string
+          description: Texto plano, sin HTML.
+        fecha:
+          type: string
+          format: date-time
+        mensajes:
+          type: integer
+          description: Mensajes del hilo en esta carpeta.
+        no_leido:
+          type: boolean
+        adjuntos:
+          type: boolean
+        tipos_adjunto:
+          type: array
+          items:
+            type: string
+          description: 'Hasta 3 etiquetas: PDF, Excel…'
+        enviado:
+          type: boolean
+          description: El último mensaje salió de VICAF.
+        estado_envio:
+          type: string
+        asignacion:
+          allOf:
+          - $ref: '#/components/schemas/Asignacion'
+          nullable: true
+      required:
+      - adjuntos
+      - asignacion
+      - asunto
+      - de
+      - enviado
+      - estado_envio
+      - extracto
+      - fecha
+      - id
+      - mensajes
+      - no_leido
+      - para
+      - tipos_adjunto
+    Hilo:
+      type: object
+      properties:
+        id:
+          type: integer
+        asunto:
+          type: string
+        cuenta:
+          $ref: '#/components/schemas/CuentaCorta'
+        puede_gestionar:
+          type: boolean
+        asignacion:
+          allOf:
+          - $ref: '#/components/schemas/Asignacion'
+          nullable: true
+        asignables:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsuarioCorto'
+          description: A quién se puede asignar (gestionan la cuenta).
+        mensajes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mensaje'
+          description: Del más antiguo al más reciente; sin borradores.
+      required:
+      - asignables
+      - asignacion
+      - asunto
+      - cuenta
+      - id
+      - mensajes
+      - puede_gestionar
+    LeidoRequest:
+      type: object
+      properties:
+        leido:
+          type: boolean
+          default: true
+    LeidoRespuesta:
+      type: object
+      properties:
+        leido:
+          type: boolean
+        mensajes:
+          type: integer
+      required:
+      - leido
+      - mensajes
     LoginRequest:
       type: object
       description: Usuario (o correo de la ficha) y contraseña. Mensaje de error genérico.
@@ -230,6 +1484,170 @@ components:
           minLength: 1
       required:
       - refresh
+    Mensaje:
+      type: object
+      properties:
+        id:
+          type: integer
+        de:
+          $ref: '#/components/schemas/Persona'
+        para:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        asunto:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        nuevo:
+          type: boolean
+          description: No estaba leído antes de abrir el hilo (abrirlo lo marca leído).
+        enviado:
+          type: boolean
+        estado_envio:
+          allOf:
+          - $ref: '#/components/schemas/EstadoEnvioEnum'
+          description: |-
+            «fallido» = Falló el envío (rebote).
+
+            * `recibido` - recibido
+            * `en_cola` - en_cola
+            * `enviado` - enviado
+            * `fallido` - fallido
+        sin_verificar:
+          type: boolean
+          description: 'Remitente externo sin firma DKIM: mostrar el aviso de posible
+            suplantación, igual que la web.'
+        cuerpo_html:
+          type: string
+          description: HTML ya sanitizado (nh3), sin scripts y sin imágenes remotas.
+            Las imágenes del cuerpo (cid:) apuntan a un enlace firmado de 300 s. Pintar
+            en un WebView sin JavaScript.
+        cuerpo_texto:
+          type: string
+        imagenes_remotas_bloqueadas:
+          type: boolean
+        adjuntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Adjunto'
+      required:
+      - adjuntos
+      - asunto
+      - cc
+      - cuerpo_html
+      - cuerpo_texto
+      - de
+      - enviado
+      - estado_envio
+      - fecha
+      - id
+      - imagenes_remotas_bloqueadas
+      - nuevo
+      - para
+      - sin_verificar
+    ModoEnum:
+      enum:
+      - responder
+      - responder_todos
+      - reenviar
+      type: string
+      description: |-
+        * `responder` - responder
+        * `responder_todos` - responder_todos
+        * `reenviar` - reenviar
+    PaginaHilos:
+      type: object
+      properties:
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        por_pagina:
+          type: integer
+        total:
+          type: integer
+          description: Conversaciones en la carpeta.
+        desde:
+          type: integer
+          description: Posición de la primera fila de esta página (desde 1; 0 si está
+            vacía).
+        hasta:
+          type: integer
+          description: 'Posición de la última fila: «Mostrando 1–20 de 143» = desde/hasta
+            (acumulado)/total.'
+        hay_mas:
+          type: boolean
+          description: Mostrar «Cargar más».
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaHilo'
+      required:
+      - desde
+      - hasta
+      - hay_mas
+      - pagina
+      - paginas
+      - por_pagina
+      - resultados
+      - total
+    PatchedBorradorEntradaRequest:
+      type: object
+      properties:
+        cuenta:
+          type: string
+          minLength: 1
+          description: Cuenta desde la que sale (slug). Solo al crear.
+          pattern: ^[-a-zA-Z0-9_]+$
+        para:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cc:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        cco:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        asunto:
+          type: string
+          maxLength: 500
+        texto:
+          type: string
+          description: Cuerpo en texto plano.
+        html:
+          type: string
+          description: Cuerpo en HTML; se sanitiza.
+    Persona:
+      type: object
+      properties:
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+      required:
+      - correo
+      - nombre
+    PlataformaEnum:
+      enum:
+      - android
+      - ios
+      type: string
+      description: |-
+        * `android` - android
+        * `ios` - ios
     RefreshRespuesta:
       type: object
       properties:
@@ -244,6 +1662,122 @@ components:
       - access
       - access_expira_en
       - refresh
+    ResponderRequest:
+      type: object
+      properties:
+        modo:
+          allOf:
+          - $ref: '#/components/schemas/ModoEnum'
+          default: responder
+        mensaje_id:
+          type: integer
+          description: 'Mensaje del hilo al que se responde. Sin él: el último mensaje
+            del hilo.'
+        texto:
+          type: string
+          description: Cuerpo en texto plano (lo normal en la app).
+        html:
+          type: string
+          description: Cuerpo en HTML; se sanitiza en el servidor.
+        para:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Reemplaza los destinatarios sugeridos. Obligatorio al reenviar.
+        cc:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Reemplaza la copia sugerida.
+        clave:
+          type: string
+          minLength: 1
+          description: 'Identificador único que genera la app (p. ej. UUID). Si la
+            app reintenta con la misma clave, no se envía dos veces: devuelve el mismo
+            mensaje.'
+          maxLength: 64
+    RespuestaEnCola:
+      type: object
+      properties:
+        id:
+          type: integer
+        hilo_id:
+          type: integer
+        estado_envio:
+          type: string
+        asunto:
+          type: string
+        para:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+      required:
+      - asunto
+      - cc
+      - estado_envio
+      - hilo_id
+      - id
+      - para
+    ResultadoBusqueda:
+      type: object
+      properties:
+        mensaje_id:
+          type: integer
+        hilo_id:
+          type: integer
+        cuenta:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        carpeta:
+          type: string
+        de:
+          $ref: '#/components/schemas/Persona'
+        asunto:
+          type: string
+        extracto:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        leido:
+          type: boolean
+        adjuntos:
+          type: boolean
+      required:
+      - adjuntos
+      - asunto
+      - carpeta
+      - cuenta
+      - de
+      - extracto
+      - fecha
+      - hilo_id
+      - leido
+      - mensaje_id
+    ResultadosBusqueda:
+      type: object
+      properties:
+        total:
+          type: integer
+        pagina:
+          type: integer
+        hay_mas:
+          type: boolean
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultadoBusqueda'
+      required:
+      - hay_mas
+      - pagina
+      - resultados
+      - total
     Rol:
       type: object
       properties:
@@ -254,6 +1788,24 @@ components:
       required:
       - id
       - nombre
+    RolEnum:
+      enum:
+      - lectura
+      - gestiona
+      - administra
+      type: string
+      description: |-
+        * `lectura` - lectura
+        * `gestiona` - gestiona
+        * `administra` - administra
+    SubirAdjuntoRequest:
+      type: object
+      properties:
+        archivo:
+          type: string
+          format: binary
+      required:
+      - archivo
     TokenRefreshRequest:
       type: object
       properties:
@@ -311,6 +1863,16 @@ components:
       - titulo_profesional
       - trabajador_id
       - username
+    UsuarioCorto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
   securitySchemes:
     jwtAuth:
       type: http
