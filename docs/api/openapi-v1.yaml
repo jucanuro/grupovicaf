@@ -2312,7 +2312,7 @@ components:
         estado_nombre:
           type: string
         prioridad:
-          $ref: '#/components/schemas/PrioridadB1fEnum'
+          $ref: '#/components/schemas/PrioridadCorreoEnum'
         vence_en:
           type: string
           format: date-time
@@ -3745,7 +3745,7 @@ components:
       - cuenta
       type: string
       description: '* `cuenta` - cuenta'
-    PrioridadB1fEnum:
+    PrioridadCorreoEnum:
       enum:
       - alta
       - normal
@@ -4020,7 +4020,7 @@ components:
         estado:
           $ref: '#/components/schemas/SeguimientoEstadoEnum'
         prioridad:
-          $ref: '#/components/schemas/PrioridadB1fEnum'
+          $ref: '#/components/schemas/PrioridadCorreoEnum'
         vence_en:
           type: string
           format: date-time
@@ -4098,7 +4098,7 @@ components:
           nullable: true
         prioridad:
           allOf:
-          - $ref: '#/components/schemas/PrioridadB1fEnum'
+          - $ref: '#/components/schemas/PrioridadCorreoEnum'
           default: normal
         aviso_horas:
           type: integer

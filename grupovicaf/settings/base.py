@@ -342,5 +342,6 @@ SPECTACULAR_SETTINGS = {
         'ModoRespuestaEnum': ['responder', 'responder_todos', 'reenviar'],
         'TipoVinculoEnum': ['cotizacion', 'proyecto', 'solicitud', 'informe'],
         'PrioridadActividadEnum': ['BAJA', 'MEDIA', 'ALTA', 'URGENTE'],
+        'PrioridadCorreoEnum': ['alta', 'normal', 'baja'],
     },
 }
