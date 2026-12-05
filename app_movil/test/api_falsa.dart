@@ -84,6 +84,10 @@ class ApiFalsa {
         });
       case ('GET', 'correo/vencimientos/'):
         return _json(vencimientos());
+      case ('GET', 'correo/etiquetas/'):
+        return _json([
+          {'id': 1, 'nombre': 'Rotura de probetas', 'color': '#0E7490'}
+        ]);
       case ('GET', 'correo/firmas/'):
         return _json([]);
     }

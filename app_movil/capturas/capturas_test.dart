@@ -180,6 +180,7 @@ final cliente = MockClient((r) async {
        'responsable': 'Raquel Cueva'},
     ]);
   }
+  if (ruta == 'correo/etiquetas/') return j([etiquetaRotura, etiquetaOS, {'id': 3, 'nombre': 'Queja', 'color': '#B91C1C'}]);
   if (ruta == 'correo/firmas/') {
     return j([{'id': 1, 'nombre': 'Firma Informes', 'cuenta': 'informes', 'para_nuevos': true, 'para_respuestas': true,
                'texto': 'Raquel Cueva\nÁrea de Informes · Grupo VICAF\nCajamarca'}]);
@@ -232,6 +233,12 @@ void main() {
       await t.scrollUntilVisible(find.text('Cargar más'), 300,
           scrollable: find.descendant(of: find.byKey(const Key('lista-correos')), matching: find.byType(Scrollable)).first);
       await foto(t, '3_bandeja_pie_$sufijo');
+    });
+    testWidgets('filtros $sufijo', (t) async {
+      await abrir(t, b);
+      await t.tap(find.text('Filtros'));
+      await settle(t);
+      await foto(t, '2b_filtros_$sufijo');
     });
     testWidgets('menu $sufijo', (t) async {
       await abrir(t, b);
