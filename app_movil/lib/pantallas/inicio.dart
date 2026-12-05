@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../servicios.dart';
+import 'agenda.dart';
 import 'bandeja.dart';
 import 'bandeja_estado.dart';
 import 'mas.dart';
@@ -17,6 +18,8 @@ class PantallaInicio extends StatefulWidget {
 class _PantallaInicioState extends State<PantallaInicio> {
   BandejaEstado? _bandeja;
   int _pestana = 0;
+  final _andamio = GlobalKey<ScaffoldState>();
+  bool _agendaAbierta = false; // se pide al abrirla por primera vez y luego se conserva
 
   @override
   void didChangeDependencies() {
@@ -34,12 +37,15 @@ class _PantallaInicioState extends State<PantallaInicio> {
   Widget build(BuildContext context) {
     final b = _bandeja!;
     return Scaffold(
+      key: _andamio,
+      drawer: CajonCorreo(estado: b),
       body: IndexedStack(
         index: _pestana,
         children: [
-          PantallaBandeja(estado: b),
+          PantallaBandeja(estado: b, alMenu: () => _andamio.currentState?.openDrawer()),
+          _agendaAbierta ? const PantallaAgenda() : const SizedBox(),
           // Pendientes se vuelve a pedir cada vez que se abre: así no muestra plazos viejos.
-          _pestana == 1 ? PantallaPendientes(alCambiar: b.refrescar) : const SizedBox(),
+          _pestana == 2 ? PantallaPendientes(alCambiar: b.refrescar) : const SizedBox(),
           const PantallaMas(),
         ],
       ),
@@ -49,7 +55,10 @@ class _PantallaInicioState extends State<PantallaInicio> {
             ? const SizedBox.shrink()
             : NavigationBar(
                 selectedIndex: _pestana,
-                onDestinationSelected: (i) => setState(() => _pestana = i),
+                onDestinationSelected: (i) => setState(() {
+                  _pestana = i;
+                  if (i == 1) _agendaAbierta = true;
+                }),
                 destinations: [
                   NavigationDestination(
                     icon: Badge(
@@ -63,6 +72,11 @@ class _PantallaInicioState extends State<PantallaInicio> {
                       child: const Icon(Icons.mail_rounded),
                     ),
                     label: 'Correo',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.calendar_month_outlined),
+                    selectedIcon: Icon(Icons.calendar_month_rounded),
+                    label: 'Agenda',
                   ),
                   const NavigationDestination(
                     icon: Icon(Icons.task_alt_outlined),

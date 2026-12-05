@@ -31,3 +31,31 @@ List<String> correos(String texto) =>
 
 final _correo = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 bool correoValido(String c) => _correo.hasMatch(c);
+
+const _mesesLargos = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'setiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+const _diasLargos = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const diasCortos = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+/// «diciembre 2026»
+String mesAnio(DateTime f) => '${_mesesLargos[f.month - 1]} ${f.year}';
+
+/// «viernes 5 de diciembre»
+String diaLargo(DateTime f) => '${_diasLargos[f.weekday - 1]} ${f.day} de ${_mesesLargos[f.month - 1]}';
+
+/// «09:30»
+String hora(DateTime f) => '${_dos(f.hour)}:${_dos(f.minute)}';
+
+bool mismoDia(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;

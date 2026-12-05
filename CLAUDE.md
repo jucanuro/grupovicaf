@@ -364,6 +364,9 @@ selección múltiple, hilo con Seguimiento y Actividad, redactar/responder siemp
 «+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`) y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
 correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
 falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
+Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calendarios|personas|actividades/`) sobre
+`actividades/visibilidad.py` y los permisos `calendario.*` de la web; pestaña «Agenda» (mes + día, crear, editar, completar,
+eliminar, invitar). Diseño estilo Gmail con la letra Figtree empaquetada (`app_movil/assets/fuentes`, OFL).
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)

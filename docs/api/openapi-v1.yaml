@@ -7,6 +7,175 @@ info:
     seguimiento, etiquetas, notas, tareas, vínculos con el LIMS, plantillas, firmas
     y «+ Cotización»).'
 paths:
+  /api/v1/agenda/actividades/:
+    get:
+      operationId: agenda_actividades
+      description: 'Con `desde` y `hasta` (ISO, máx. 62 días). Sin ellos: desde hoy
+        00:00 por 31 días. Ordenadas por inicio.'
+      summary: Actividades de un rango de fechas
+      parameters:
+      - in: query
+        name: calendario
+        schema:
+          type: integer
+        description: Solo ese calendario.
+      - in: query
+        name: desde
+        schema:
+          type: string
+      - in: query
+        name: hasta
+        schema:
+          type: string
+      tags:
+      - Agenda
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Actividad'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+    post:
+      operationId: agenda_crear
+      summary: Crear una actividad
+      tags:
+      - Agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntradaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actividad'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/agenda/actividades/{id}/:
+    get:
+      operationId: agenda_actividad
+      summary: Detalle de una actividad
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Agenda
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actividad'
+          description: ''
+    patch:
+      operationId: agenda_editar
+      summary: Editar una actividad (solo lo enviado)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Agenda
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEntradaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actividad'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+    delete:
+      operationId: agenda_eliminar
+      summary: Eliminar una actividad
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Agenda
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/agenda/calendarios/:
+    get:
+      operationId: agenda_calendarios
+      description: De equipo y personales. `puede_crear` dice si puede poner eventos
+        en él.
+      summary: Calendarios que el usuario ve
+      tags:
+      - Agenda
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Calendario'
+          description: ''
+  /api/v1/agenda/personas/:
+    get:
+      operationId: agenda_personas
+      summary: Personas que se pueden invitar
+      tags:
+      - Agenda
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Participante'
+          description: ''
   /api/v1/auth/cambiar-clave/:
     post:
       operationId: auth_cambiar_clave
@@ -2037,6 +2206,75 @@ components:
           description: Carpeta destino de «mover» (misma cuenta).
       required:
       - accion
+    Actividad:
+      type: object
+      properties:
+        id:
+          type: integer
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        clase:
+          type: string
+        clase_visible:
+          type: string
+        estado:
+          type: string
+        estado_visible:
+          type: string
+        prioridad:
+          type: string
+        prioridad_visible:
+          type: string
+        calendario:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        todo_el_dia:
+          type: boolean
+        ubicacion:
+          type: string
+        enlace:
+          type: string
+        automatica:
+          type: boolean
+        participantes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Participante'
+        recordatorios:
+          type: array
+          items:
+            type: integer
+        puede_editar:
+          type: boolean
+      required:
+      - automatica
+      - calendario
+      - clase
+      - clase_visible
+      - descripcion
+      - enlace
+      - estado
+      - estado_visible
+      - fin
+      - id
+      - inicio
+      - participantes
+      - prioridad
+      - prioridad_visible
+      - puede_editar
+      - recordatorios
+      - titulo
+      - todo_el_dia
+      - ubicacion
     AdjuntarCotizacionRequest:
       type: object
       properties:
@@ -2074,7 +2312,7 @@ components:
         estado_nombre:
           type: string
         prioridad:
-          $ref: '#/components/schemas/PrioridadEnum'
+          $ref: '#/components/schemas/PrioridadCorreoEnum'
         vence_en:
           type: string
           format: date-time
@@ -2265,6 +2503,25 @@ components:
           nullable: true
           description: 'Al guardar: pone esa firma (de GET correo/firmas/) en lugar
             de la actual; null = sin firma.'
+    Calendario:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        color:
+          type: string
+        tipo:
+          type: string
+        puede_crear:
+          type: boolean
+      required:
+      - color
+      - id
+      - nombre
+      - puede_crear
+      - tipo
     CambiarClaveRequest:
       type: object
       properties:
@@ -2340,6 +2597,36 @@ components:
           maxLength: 80
       required:
       - nombre
+    ClaseEnum:
+      enum:
+      - REUNION
+      - LLAMADA
+      - VISITA
+      - RECEPCION
+      - ENTREGA
+      - INFORME
+      - SEGUIMIENTO
+      - MANTENIMIENTO
+      - CAPACITACION
+      - AUDITORIA
+      - INTERNO
+      - BLOQUEO
+      - OTRO
+      type: string
+      description: |-
+        * `REUNION` - Reunión
+        * `LLAMADA` - Llamada
+        * `VISITA` - Visita
+        * `RECEPCION` - Recepción de Muestras
+        * `ENTREGA` - Entrega
+        * `INFORME` - Informe
+        * `SEGUIMIENTO` - Seguimiento
+        * `MANTENIMIENTO` - Mantenimiento
+        * `CAPACITACION` - Capacitación
+        * `AUDITORIA` - Auditoría
+        * `INTERNO` - Actividad Interna
+        * `BLOQUEO` - Bloqueo de Agenda
+        * `OTRO` - Otro
     ClienteBuscado:
       type: object
       properties:
@@ -2578,6 +2865,90 @@ components:
       - tipo_mime
       - url
       - url_ver
+    EntradaEstadoEnum:
+      enum:
+      - PROGRAMADA
+      - EN_CURSO
+      - COMPLETADA
+      - CANCELADA
+      - REPROGRAMADA
+      - VENCIDA
+      type: string
+      description: |-
+        * `PROGRAMADA` - Programada
+        * `EN_CURSO` - En Curso
+        * `COMPLETADA` - Completada
+        * `CANCELADA` - Cancelada
+        * `REPROGRAMADA` - Reprogramada
+        * `VENCIDA` - Vencida
+    EntradaPrioridadEnum:
+      enum:
+      - BAJA
+      - MEDIA
+      - ALTA
+      - URGENTE
+      type: string
+      description: |-
+        * `BAJA` - Baja
+        * `MEDIA` - Media
+        * `ALTA` - Alta
+        * `URGENTE` - Urgente
+    EntradaRequest:
+      type: object
+      properties:
+        titulo:
+          type: string
+          minLength: 2
+          maxLength: 200
+        descripcion:
+          type: string
+          maxLength: 1000
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        todo_el_dia:
+          type: boolean
+          default: false
+        calendario_id:
+          type: integer
+          nullable: true
+        clase:
+          allOf:
+          - $ref: '#/components/schemas/ClaseEnum'
+          default: OTRO
+        prioridad:
+          allOf:
+          - $ref: '#/components/schemas/EntradaPrioridadEnum'
+          default: MEDIA
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EntradaEstadoEnum'
+          default: PROGRAMADA
+        ubicacion:
+          type: string
+          maxLength: 255
+        enlace:
+          type: string
+          format: uri
+        participantes:
+          type: array
+          items:
+            type: integer
+          description: Ids de trabajador. Con participantes, solo ellos y tú la ven.
+        recordatorios:
+          type: array
+          items:
+            type: integer
+            maximum: 43200
+            minimum: 0
+          description: Minutos antes del inicio.
+      required:
+      - fin
+      - inicio
+      - titulo
     Error:
       type: object
       properties:
@@ -3195,6 +3566,22 @@ components:
       - por_pagina
       - resultados
       - total
+    Participante:
+      type: object
+      properties:
+        trabajador_id:
+          type: integer
+        nombre:
+          type: string
+        rol:
+          type: string
+        confirmado:
+          type: boolean
+      required:
+      - confirmado
+      - nombre
+      - rol
+      - trabajador_id
     PatchedBorradorEntradaRequest:
       type: object
       properties:
@@ -3250,6 +3637,58 @@ components:
           nullable: true
           description: 'Al guardar: pone esa firma (de GET correo/firmas/) en lugar
             de la actual; null = sin firma.'
+    PatchedEntradaRequest:
+      type: object
+      properties:
+        titulo:
+          type: string
+          minLength: 2
+          maxLength: 200
+        descripcion:
+          type: string
+          maxLength: 1000
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        todo_el_dia:
+          type: boolean
+          default: false
+        calendario_id:
+          type: integer
+          nullable: true
+        clase:
+          allOf:
+          - $ref: '#/components/schemas/ClaseEnum'
+          default: OTRO
+        prioridad:
+          allOf:
+          - $ref: '#/components/schemas/EntradaPrioridadEnum'
+          default: MEDIA
+        estado:
+          allOf:
+          - $ref: '#/components/schemas/EntradaEstadoEnum'
+          default: PROGRAMADA
+        ubicacion:
+          type: string
+          maxLength: 255
+        enlace:
+          type: string
+          format: uri
+        participantes:
+          type: array
+          items:
+            type: integer
+          description: Ids de trabajador. Con participantes, solo ellos y tú la ven.
+        recordatorios:
+          type: array
+          items:
+            type: integer
+            maximum: 43200
+            minimum: 0
+          description: Minutos antes del inicio.
     Persona:
       type: object
       properties:
@@ -3306,7 +3745,7 @@ components:
       - cuenta
       type: string
       description: '* `cuenta` - cuenta'
-    PrioridadEnum:
+    PrioridadCorreoEnum:
       enum:
       - alta
       - normal
@@ -3581,7 +4020,7 @@ components:
         estado:
           $ref: '#/components/schemas/SeguimientoEstadoEnum'
         prioridad:
-          $ref: '#/components/schemas/PrioridadEnum'
+          $ref: '#/components/schemas/PrioridadCorreoEnum'
         vence_en:
           type: string
           format: date-time
@@ -3659,7 +4098,7 @@ components:
           nullable: true
         prioridad:
           allOf:
-          - $ref: '#/components/schemas/PrioridadEnum'
+          - $ref: '#/components/schemas/PrioridadCorreoEnum'
           default: normal
         aviso_horas:
           type: integer

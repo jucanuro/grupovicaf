@@ -872,6 +872,7 @@ class Usuario {
     required this.email,
     required this.debeCambiarClave,
     required this.permisos,
+    this.trabajadorId,
   });
   final int id;
   final String username;
@@ -879,6 +880,9 @@ class Usuario {
   final String email;
   final bool debeCambiarClave;
   final List<String> permisos;
+
+  /// Su ficha de trabajador (para no invitarse a sí mismo en la agenda).
+  final int? trabajadorId;
 
   bool puede(String permiso) => permisos.contains(permiso);
 
@@ -889,5 +893,6 @@ class Usuario {
     email: (j['email'] as String?) ?? '',
     debeCambiarClave: (j['debe_cambiar_clave'] as bool?) ?? false,
     permisos: (j['permisos'] as List? ?? const []).cast<String>(),
+    trabajadorId: j['trabajador_id'] as int?,
   );
 }

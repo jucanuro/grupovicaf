@@ -27,15 +27,15 @@ class Colores extends ThemeExtension<Colores> {
   LinearGradient get degradado => LinearGradient(colors: [acento, acento2], begin: Alignment.topLeft, end: Alignment.bottomRight);
 
   static const claro = Colores(
-    texto: Color(0xFF0B1324),
-    suave: Color(0xFF5B6B85),
-    borde: Color(0xFFE3E8F1),
-    fondo: Color(0xFFF4F6FB),
+    texto: Color(0xFF111827),
+    suave: Color(0xFF5F6B7F),
+    borde: Color(0xFFE2E7F0),
+    fondo: Color(0xFFF7F9FD),
     superficie: Color(0xFFFFFFFF),
-    superficie2: Color(0xFFEEF2F8),
-    acento: Color(0xFF2563EB),
-    acento2: Color(0xFF4F46E5),
-    acentoSuave: Color(0xFFE3ECFF),
+    superficie2: Color(0xFFEAF0FA),
+    acento: Color(0xFF1D4ED8),
+    acento2: Color(0xFF4338CA),
+    acentoSuave: Color(0xFFD7E4FF),
     ok: Color(0xFF15803D),
     alerta: Color(0xFFB45309),
     error: Color(0xFFDC2626),
@@ -43,15 +43,15 @@ class Colores extends ThemeExtension<Colores> {
   );
 
   static const oscuro = Colores(
-    texto: Color(0xFFE8ECF4),
-    suave: Color(0xFF94A3BD),
-    borde: Color(0xFF223050),
-    fondo: Color(0xFF090E1A),
-    superficie: Color(0xFF111A2D),
-    superficie2: Color(0xFF18233B),
-    acento: Color(0xFF60A5FA),
-    acento2: Color(0xFF818CF8),
-    acentoSuave: Color(0xFF1C2D52),
+    texto: Color(0xFFE6EAF2),
+    suave: Color(0xFF98A4BA),
+    borde: Color(0xFF243250),
+    fondo: Color(0xFF0C111C),
+    superficie: Color(0xFF131B2C),
+    superficie2: Color(0xFF1A2438),
+    acento: Color(0xFF8AB4FF),
+    acento2: Color(0xFFA5B4FC),
+    acentoSuave: Color(0xFF22386A),
     ok: Color(0xFF4ADE80),
     alerta: Color(0xFFFBBF24),
     error: Color(0xFFF87171),
@@ -90,7 +90,7 @@ ThemeData tema(Brightness brillo) {
   final c = brillo == Brightness.dark ? Colores.oscuro : Colores.claro;
   final esquema =
       ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2563EB),
+        seedColor: const Color(0xFF1D4ED8),
         brightness: brillo,
         primary: c.acento,
         secondary: c.acento2,
@@ -110,9 +110,9 @@ ThemeData tema(Brightness brillo) {
         onSecondaryContainer: c.acento,
       );
   final redondo = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-  const letra = TextStyle(fontFamily: 'Roboto');
+  const letra = TextStyle(fontFamily: 'Figtree');
   return ThemeData(
-    fontFamily: 'Roboto',
+    fontFamily: 'Figtree',
     colorScheme: esquema,
     scaffoldBackgroundColor: c.fondo,
     extensions: [c],
@@ -120,7 +120,7 @@ ThemeData tema(Brightness brillo) {
     dividerTheme: DividerThemeData(color: c.borde, space: 1, thickness: 1),
     splashFactory: InkSparkle.splashFactory,
     textTheme: TextTheme(
-      headlineSmall: letra.copyWith(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -.4, color: c.texto),
+      headlineSmall: letra.copyWith(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.3, color: c.texto),
       titleLarge: letra.copyWith(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.2, color: c.texto),
       titleMedium: letra.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: c.texto),
       bodyLarge: letra.copyWith(fontSize: 15.5, height: 1.45, color: c.texto),
@@ -163,9 +163,12 @@ ThemeData tema(Brightness brillo) {
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: redondo)),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.texto)),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: c.acento,
-      foregroundColor: Colors.white,
-      elevation: 3,
+      backgroundColor: c.acentoSuave,
+      foregroundColor: brillo == Brightness.dark ? const Color(0xFFDCE6FF) : c.acento,
+      elevation: 2,
+      highlightElevation: 4,
+      extendedTextStyle: letra.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: .1),
+      extendedPadding: const EdgeInsets.symmetric(horizontal: 22),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     chipTheme: ChipThemeData(
@@ -179,11 +182,12 @@ ThemeData tema(Brightness brillo) {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.superficie,
+      backgroundColor: c.superficie2,
       surfaceTintColor: Colors.transparent,
       indicatorColor: c.acentoSuave,
+      indicatorShape: const StadiumBorder(),
       elevation: 0,
-      height: 68,
+      height: 72,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => letra.copyWith(
           fontSize: 12.5,
@@ -198,10 +202,10 @@ ThemeData tema(Brightness brillo) {
     drawerTheme: DrawerThemeData(
       backgroundColor: c.superficie,
       surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(24))),
     ),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: const StadiumBorder(),
       selectedColor: c.acento,
       selectedTileColor: c.acentoSuave,
       iconColor: c.suave,

@@ -12,7 +12,7 @@ Map<String, dynamic> usuario({bool temporal = false}) => {
   'debe_cambiar_clave': temporal,
   'trabajador_id': 3,
   'rol': null,
-  'permisos': ['correo.ver'],
+  'permisos': ['correo.ver', 'calendario.ver', 'calendario.crear', 'calendario.editar'],
 };
 
 Map<String, dynamic> login({bool temporal = false}) => {

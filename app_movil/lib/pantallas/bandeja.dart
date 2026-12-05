@@ -24,7 +24,10 @@ const iconosCarpeta = {
 
 /// Bandeja: buscador tipo píldora, filtros rápidos, lista con deslizar y selección múltiple.
 class PantallaBandeja extends StatefulWidget {
-  const PantallaBandeja({super.key, this.estado});
+  const PantallaBandeja({super.key, this.estado, this.alMenu});
+
+  /// Si el inicio tiene su propio menú lateral (que cubre también la barra inferior), lo abre.
+  final VoidCallback? alMenu;
 
   /// Si la crea el inicio (para el contador de no leídos de la barra); si no, la crea aquí.
   final BandejaEstado? estado;
@@ -158,12 +161,7 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
     );
   }
 
-  static const _nombresFiltro = {
-    'mios': 'Míos',
-    'sin_asignar': 'Sin asignar',
-    'vencidos': 'Vencidos',
-    'alta': 'Prioridad alta',
-  };
+  static const _nombresFiltro = {'mios': 'Míos', 'sin_asignar': 'Sin asignar', 'vencidos': 'Vencidos', 'alta': 'Prioridad alta'};
 
   int _activos(BandejaEstado e) => (e.filtro != 'todos' ? 1 : 0) + (e.etiqueta != null ? 1 : 0);
 
@@ -194,57 +192,78 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
         builder: (ctx, set) {
           final c = ctx.col;
           Widget titulo(String t) => Padding(
-                padding: const EdgeInsets.only(top: 18, bottom: 8),
-                child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: c.suave, fontSize: 13, letterSpacing: .3)),
-              );
+            padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text(
+              t,
+              style: TextStyle(fontWeight: FontWeight.w700, color: c.suave, fontSize: 13, letterSpacing: .3),
+            ),
+          );
           return SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Filtros', style: Theme.of(ctx).textTheme.titleLarge),
-                  titulo('MOSTRAR'),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final (clave, texto, icono) in opciones)
-                      ChoiceChip(
-                        avatar: Icon(icono, size: 18, color: filtro == clave ? c.acento : c.suave),
-                        showCheckmark: false,
-                        label: Text(texto),
-                        selected: filtro == clave,
-                        onSelected: (_) => set(() => filtro = clave),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Filtros', style: Theme.of(ctx).textTheme.titleLarge),
+                    titulo('MOSTRAR'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (clave, texto, icono) in opciones)
+                          ChoiceChip(
+                            avatar: Icon(icono, size: 18, color: filtro == clave ? c.acento : c.suave),
+                            showCheckmark: false,
+                            label: Text(texto),
+                            selected: filtro == clave,
+                            onSelected: (_) => set(() => filtro = clave),
+                          ),
+                      ],
+                    ),
+                    if (_etiquetas.isNotEmpty) ...[
+                      titulo('ETIQUETA'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final t in _etiquetas)
+                            ChoiceChip(
+                              avatar: CircleAvatar(backgroundColor: Color(t.argb), radius: 6),
+                              showCheckmark: false,
+                              label: Text(t.nombre),
+                              selected: etiqueta == t.id,
+                              onSelected: (s) => set(() => etiqueta = s ? t.id : null),
+                            ),
+                        ],
                       ),
-                  ]),
-                  if (_etiquetas.isNotEmpty) ...[
-                    titulo('ETIQUETA'),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final t in _etiquetas)
-                        ChoiceChip(
-                          avatar: CircleAvatar(backgroundColor: Color(t.argb), radius: 6),
-                          showCheckmark: false,
-                          label: Text(t.nombre),
-                          selected: etiqueta == t.id,
-                          onSelected: (s) => set(() => etiqueta = s ? t.id : null),
+                    ],
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: filtro == 'todos' && etiqueta == null
+                              ? null
+                              : () => set(() {
+                                  filtro = 'todos';
+                                  etiqueta = null;
+                                }),
+                          child: const Text('Limpiar'),
                         ),
-                    ]),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: BotonDegradado(
+                            texto: 'Ver resultados',
+                            icono: Icons.check_rounded,
+                            alPulsar: () => Navigator.pop(ctx, true),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
-                  const SizedBox(height: 22),
-                  Row(children: [
-                    TextButton(
-                      onPressed: filtro == 'todos' && etiqueta == null
-                          ? null
-                          : () => set(() {
-                                filtro = 'todos';
-                                etiqueta = null;
-                              }),
-                      child: const Text('Limpiar'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: BotonDegradado(texto: 'Ver resultados', icono: Icons.check_rounded, alPulsar: () => Navigator.pop(ctx, true)),
-                    ),
-                  ]),
-                ]),
+                ),
               ),
             ),
           );
@@ -268,10 +287,15 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
           },
           child: Scaffold(
             key: _andamio,
-            drawer: _Cajon(estado: e),
+            drawer: widget.alMenu == null ? CajonCorreo(estado: e) : null,
             appBar: e.seleccionando ? _barraSeleccion(e) : null,
             floatingActionButton: _gestiona && !e.seleccionando
-                ? BotonDegradado(texto: 'Redactar', icono: Icons.edit_rounded, alPulsar: _redactar)
+                ? FloatingActionButton.extended(
+                    heroTag: null,
+                    onPressed: _redactar,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Redactar'),
+                  )
                 : null,
             body: SafeArea(
               bottom: false,
@@ -312,36 +336,35 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
     final c = context.col;
     final cuenta = e.cuenta;
     final usuario = context.sesion.usuario;
+    final sinLeer = e.carpeta?.noLeidos ?? 0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Buscador tipo píldora con el menú y la cuenta
+          // Buscador plano tipo píldora, con el menú y la cuenta (como el de Gmail)
           Material(
-            color: c.superficie,
-            elevation: 0,
-            shape: StadiumBorder(side: BorderSide(color: c.borde)),
+            color: c.superficie2,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
-              customBorder: const StadiumBorder(),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaBuscar(cuentas: e.cuentas))),
               child: SizedBox(
-                height: 52,
+                height: 56,
                 child: Row(
                   children: [
+                    const SizedBox(width: 4),
                     IconButton(
                       tooltip: 'Menú',
                       icon: const Icon(Icons.menu_rounded),
-                      onPressed: () => _andamio.currentState?.openDrawer(),
+                      onPressed: widget.alMenu ?? () => _andamio.currentState?.openDrawer(),
                     ),
                     Expanded(
-                      child: Text('Buscar en el correo', style: TextStyle(color: c.suave, fontSize: 15)),
+                      child: Text('Buscar en el correo', style: TextStyle(color: c.suave, fontSize: 16.5)),
                     ),
-                    Icon(Icons.search_rounded, color: c.suave),
-                    const SizedBox(width: 8),
                     Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Avatar(Persona(nombre: usuario?.nombreCompleto ?? '', correo: usuario?.email ?? 'yo'), tamano: 36),
+                      padding: const EdgeInsets.only(right: 9),
+                      child: Avatar(Persona(nombre: usuario?.nombreCompleto ?? '', correo: usuario?.email ?? 'yo'), tamano: 38),
                     ),
                   ],
                 ),
@@ -350,78 +373,77 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
           ),
           const SizedBox(height: 14),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.only(left: 8),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.carpeta?.nombre ?? 'Correo', style: Theme.of(context).textTheme.headlineSmall),
-                      if (cuenta != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  cuenta.direccion,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 13, color: c.suave),
-                                ),
-                              ),
-                              if (!cuenta.puedeGestionar) ...[const SizedBox(width: 6), Chip2('Solo lectura', color: c.suave)],
-                            ],
-                          ),
-                        ),
-                    ],
+                Flexible(
+                  child: Text(
+                    e.carpeta?.nombre ?? 'Correo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3, color: c.texto),
                   ),
                 ),
-                if ((e.carpeta?.noLeidos ?? 0) > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(gradient: c.degradado, borderRadius: BorderRadius.circular(999)),
-                    child: Text(
-                      '${e.carpeta!.noLeidos} sin leer',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
+                const Spacer(),
+                Badge(
+                  isLabelVisible: _activos(e) > 0,
+                  label: Text('${_activos(e)}'),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Filtros',
+                    onPressed: _filtros,
+                    icon: const Icon(Icons.tune_rounded, size: 21),
+                    style: IconButton.styleFrom(backgroundColor: c.superficie2, foregroundColor: c.texto),
                   ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(children: [
-            Badge(
-              isLabelVisible: _activos(e) > 0,
-              label: Text('${_activos(e)}'),
-              child: FilledButton.tonalIcon(
-                onPressed: _filtros,
-                icon: const Icon(Icons.tune_rounded, size: 19),
-                label: const Text('Filtros'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 16)),
+          if (cuenta != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 0),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      cuenta.direccion,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: c.suave),
+                    ),
+                  ),
+                  if (!cuenta.puedeGestionar) ...[const SizedBox(width: 6), Chip2('Solo lectura', color: c.suave)],
+                  if (sinLeer > 0) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '·  $sinLeer sin leer',
+                      style: TextStyle(color: c.acento, fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
+          if (_activos(e) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: SizedBox(
                 height: 36,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  if (e.filtro != 'todos')
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: InputChip(label: Text(_nombresFiltro[e.filtro] ?? e.filtro), onDeleted: () => e.filtrar('todos')),
-                    ),
-                  if (e.etiqueta != null)
-                    InputChip(
-                      avatar: const Icon(Icons.sell_rounded, size: 16),
-                      label: Text(_etiquetas.where((t) => t.id == e.etiqueta).firstOrNull?.nombre ?? 'Etiqueta'),
-                      onDeleted: () => e.filtrar(e.filtro, quitarEtiqueta: true),
-                    ),
-                ]),
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    if (e.filtro != 'todos')
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InputChip(label: Text(_nombresFiltro[e.filtro] ?? e.filtro), onDeleted: () => e.filtrar('todos')),
+                      ),
+                    if (e.etiqueta != null)
+                      InputChip(
+                        avatar: const Icon(Icons.sell_rounded, size: 16),
+                        label: Text(_etiquetas.where((t) => t.id == e.etiqueta).firstOrNull?.nombre ?? 'Etiqueta'),
+                        onDeleted: () => e.filtrar(e.filtro, quitarEtiqueta: true),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ]),
           const SizedBox(height: 4),
         ],
       ),
@@ -519,8 +541,8 @@ class _Pie extends StatelessWidget {
 }
 
 /// Cuentas (personales primero) y sus carpetas con contador; carpetas personales nuevas.
-class _Cajon extends StatelessWidget {
-  const _Cajon({required this.estado});
+class CajonCorreo extends StatelessWidget {
+  const CajonCorreo({super.key, required this.estado});
   final BandejaEstado estado;
 
   Future<void> _nuevaCarpeta(BuildContext context, Cuenta cuenta) async {
@@ -555,53 +577,63 @@ class _Cajon extends StatelessWidget {
     }
   }
 
+  static const _contorno = {
+    'entrada': Icons.inbox_outlined,
+    'salida': Icons.outbox_outlined,
+    'enviados': Icons.send_outlined,
+    'borradores': Icons.edit_note_outlined,
+    'archivados': Icons.archive_outlined,
+    'spam': Icons.report_gmailerrorred_outlined,
+    'papelera': Icons.delete_outline_rounded,
+    'personal': Icons.folder_outlined,
+  };
+
   @override
   Widget build(BuildContext context) {
     final c = context.col;
     final usuario = context.sesion.usuario;
+    final nombre = usuario?.nombreCompleto.isNotEmpty == true ? usuario!.nombreCompleto : (usuario?.username ?? '');
     return Drawer(
+      width: 320,
       child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(gradient: c.degradado, borderRadius: BorderRadius.circular(22)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.mail_rounded, color: Colors.white),
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(gradient: c.degradado, borderRadius: BorderRadius.circular(11)),
+                    child: const Icon(Icons.mail_rounded, color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Correo VICAF',
-                          style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          usuario?.nombreCompleto.isNotEmpty == true ? usuario!.nombreCompleto : (usuario?.username ?? ''),
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 13),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    'VICAF',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -.5, color: c.acento),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Correo',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: c.suave),
                   ),
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text(
+                nombre,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.5, color: c.suave),
+              ),
+            ),
+            const Divider(height: 20),
             for (final cuenta in estado.cuentas) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 20, 6, 6),
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
                 child: Row(
                   children: [
                     Expanded(
@@ -610,64 +642,69 @@ class _Cajon extends StatelessWidget {
                         children: [
                           Text(
                             cuenta.nombre,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.texto),
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.texto),
                           ),
                           Text(
-                            cuenta.direccion,
+                            '${cuenta.direccion}${cuenta.puedeGestionar ? '' : ' · solo lectura'}',
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: c.suave),
+                            style: TextStyle(fontSize: 12.5, color: c.suave),
                           ),
                         ],
                       ),
                     ),
-                    Chip2(switch (cuenta.rol) {
-                      'administra' => 'Administra',
-                      'gestiona' => 'Gestiona',
-                      _ => 'Solo lectura',
-                    }, color: cuenta.puedeGestionar ? c.acento : c.suave),
                   ],
                 ),
               ),
               for (final k in cuenta.carpetas)
-                ListTile(
-                  dense: true,
-                  visualDensity: const VisualDensity(vertical: -1),
-                  leading: Icon(iconosCarpeta[k.tipo] ?? Icons.folder_rounded),
-                  title: Text(k.nombre, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
-                  trailing: k.contador > 0
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: k.noLeidos > 0 ? c.acento : c.superficie2,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '${k.contador}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: k.noLeidos > 0 ? Colors.white : c.suave,
-                            ),
-                          ),
-                        )
-                      : null,
-                  selected: estado.cuenta?.slug == cuenta.slug && estado.carpeta?.id == k.id,
-                  onTap: () {
-                    Navigator.pop(context);
-                    estado.abrir(cuenta, k);
+                Builder(
+                  builder: (context) {
+                    final elegida = estado.cuenta?.slug == cuenta.slug && estado.carpeta?.id == k.id;
+                    return ListTile(
+                      visualDensity: const VisualDensity(vertical: -.5),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      leading: Icon(
+                        elegida ? (iconosCarpeta[k.tipo] ?? Icons.folder_rounded) : (_contorno[k.tipo] ?? Icons.folder_outlined),
+                      ),
+                      title: Text(
+                        k.nombre,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: elegida || k.noLeidos > 0 ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                      trailing: k.contador > 0
+                          ? Text(
+                              k.contador > 99 ? '99+' : '${k.contador}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: k.noLeidos > 0 ? FontWeight.w700 : FontWeight.w500,
+                                color: elegida ? c.acento : c.suave,
+                              ),
+                            )
+                          : null,
+                      selected: elegida,
+                      onTap: () {
+                        Navigator.pop(context);
+                        estado.abrir(cuenta, k);
+                      },
+                      onLongPress: k.tipo == 'personal' && cuenta.puedeGestionar
+                          ? () => _eliminarCarpeta(context, cuenta, k)
+                          : null,
+                    );
                   },
-                  onLongPress: k.tipo == 'personal' && cuenta.puedeGestionar ? () => _eliminarCarpeta(context, cuenta, k) : null,
                 ),
               if (cuenta.puedeGestionar)
                 ListTile(
-                  dense: true,
-                  leading: Icon(Icons.create_new_folder_rounded, color: c.acento),
+                  visualDensity: const VisualDensity(vertical: -.5),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  leading: Icon(Icons.add_rounded, color: c.acento),
                   title: Text(
                     'Nueva carpeta',
-                    style: TextStyle(color: c.acento, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: c.acento, fontWeight: FontWeight.w600, fontSize: 15),
                   ),
                   onTap: () => _nuevaCarpeta(context, cuenta),
                 ),
+              const Divider(height: 20),
             ],
           ],
         ),
