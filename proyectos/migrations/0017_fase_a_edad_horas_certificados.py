@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("trabajadores", "0012_permiso_editar_datos_informe"),
-        ("proyectos", "0010_trazabilidad_resultados"),
+        ("proyectos", "0016_canal_de_envio_del_informe"),
     ]
 
     operations = [

@@ -33,9 +33,13 @@ lista: actúan sobre las conversaciones marcadas o, si no hay ninguna, sobre la 
     <a class="comando" href="{% url 'redactar' %}?reenviar={{ m.pk }}">{% include 'correo/_iconos.html' with nombre='reenviar' %}<span>Reenviar</span></a>
     {% endif %}
     <span class="comandos__fin">
+        {% if lectura.puede_gestionar %}
+        {% if lectura.puede_cotizar %}<button class="comando comando--accion" type="button" data-abrir-cotizacion data-url="{% url 'cotizacion_desde_correo' lectura.hilo.pk %}">{% include 'correo/_iconos.html' with nombre='documento' %}<span>+ Cotización</span></button>{% endif %}
+        <button class="comando comando--accion" type="button" data-abrir-tarea>{% include 'correo/_iconos.html' with nombre='check' %}<span>+ Tarea</span></button>
+        <span class="comandos__separador" aria-hidden="true"></span>
+        {% endif %}
         <a class="comando comando--icono" href="{% url 'imprimir' m.pk %}" target="_blank" rel="noopener" aria-label="Imprimir" title="Imprimir">{% include 'correo/_iconos.html' with nombre='imprimir' %}</a>
         <a class="comando comando--icono" href="{% url 'mensaje' m.pk %}" aria-label="Abrir en pantalla completa" title="Pantalla completa">{% include 'correo/_iconos.html' with nombre='expandir' %}</a>
-        <button class="comando comando--icono" type="button" data-alternar-detalles aria-controls="detalles-hilo" aria-expanded="true" aria-label="Detalles de la conversación" title="Detalles: participantes, quién lo atiende y actividad">{% include 'correo/_iconos.html' with nombre='panel' %}</button>
     </span>
     {% endwith %}
     {% endif %}

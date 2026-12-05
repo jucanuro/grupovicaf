@@ -12,6 +12,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from .almacen import obtener_almacen
 
@@ -28,6 +29,10 @@ class CuentaCorreo(models.Model):
     firma_predeterminada = models.ForeignKey(
         'Firma', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
         verbose_name='firma predeterminada',
+    )
+    plazo_respuesta_horas = models.PositiveIntegerField(
+        'plazo para responder (horas)', default=48,
+        help_text='Un correo asignado o de prioridad alta sin respuesta pasado este plazo aparece como vencido.',
     )
     creada_en = models.DateTimeField(auto_now_add=True)
 
@@ -125,9 +130,12 @@ class Hilo(models.Model):
     asunto = models.CharField(max_length=500, blank=True)
     ultimo_mensaje_en = models.DateTimeField(db_index=True)
     participantes = models.ManyToManyField(Contacto, blank=True, related_name='hilos')
+    etiquetas = models.ManyToManyField('Etiqueta', blank=True, related_name='hilos')
+    fijado = models.BooleanField(default=False, db_index=True)
+    fijado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ['-ultimo_mensaje_en']
+        ordering = ['-fijado', '-fijado_en', '-ultimo_mensaje_en']
 
     def __str__(self):
         return self.asunto or '(sin asunto)'
@@ -219,6 +227,7 @@ class Adjunto(models.Model):
     sha256 = models.CharField(max_length=64, blank=True)
     content_id = models.CharField(max_length=255, blank=True)
     incrustado = models.BooleanField(default=False, help_text='Imagen dentro del cuerpo (cid:).')
+    texto = models.TextField(blank=True, help_text='Texto extraído del archivo para buscar dentro de él.')
 
     class Meta:
         ordering = ['id']
@@ -278,6 +287,8 @@ class Firma(models.Model):
 class EventoMensaje(models.Model):
     ABRIO, RESPONDIO, REENVIO, ASIGNO, MOVIO = 'abrio', 'respondio', 'reenvio', 'asigno', 'movio'
     ARCHIVO, ELIMINO, ENVIO, ATENDIO, MARCO = 'archivo', 'elimino', 'envio', 'atendio', 'marco'
+    ESTADO, PRIORIDAD, ETIQUETA, NOTA = 'estado', 'prioridad', 'etiqueta', 'nota'
+    VINCULO, TAREA, PLAZO, REQUERIM = 'vinculo', 'tarea', 'plazo', 'requerim'
     TIPOS = [
         (ABRIO, 'abrió'),
         (RESPONDIO, 'respondió'),
@@ -289,6 +300,14 @@ class EventoMensaje(models.Model):
         (ENVIO, 'envió'),
         (ATENDIO, 'marcó como atendido'),
         (MARCO, 'marcó'),
+        (ESTADO, 'cambió el estado'),
+        (PRIORIDAD, 'cambió la prioridad'),
+        (ETIQUETA, 'cambió las etiquetas'),
+        (NOTA, 'dejó una nota'),
+        (VINCULO, 'vinculó un registro'),
+        (TAREA, 'creó una tarea'),
+        (PLAZO, 'cambió el vencimiento'),
+        (REQUERIM, 'registró un requerimiento'),
     ]
 
     hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='eventos')
@@ -306,20 +325,165 @@ class EventoMensaje(models.Model):
 
 
 class Asignacion(models.Model):
-    PENDIENTE, ATENDIDO = 'pendiente', 'atendido'
-    ESTADOS = [(PENDIENTE, 'Pendiente'), (ATENDIDO, 'Atendido')]
+    """Seguimiento de una conversación: quién la atiende, en qué estado está y para cuándo.
+
+    `asignado_a` puede quedar vacío: un correo puede tener estado, prioridad y vencimiento
+    sin que nadie lo haya tomado todavía."""
+    PENDIENTE, EN_PROCESO, ESPERANDO, RESUELTO, CERRADO, ATENDIDO = (
+        'pendiente', 'en_proceso', 'esperando', 'resuelto', 'cerrado', 'atendido')
+    ESTADOS = [
+        (PENDIENTE, 'Pendiente'),
+        (EN_PROCESO, 'En proceso'),
+        (ESPERANDO, 'Esperando al cliente'),
+        (RESUELTO, 'Resuelto'),
+        (CERRADO, 'Cerrado'),
+        (ATENDIDO, 'Atendido'),  # estado anterior, se conserva en los correos ya marcados
+    ]
+    ESTADOS_ABIERTOS = (PENDIENTE, EN_PROCESO, ESPERANDO)
+    ALTA, NORMAL, BAJA = 'alta', 'normal', 'baja'
+    PRIORIDADES = [(ALTA, 'Alta'), (NORMAL, 'Normal'), (BAJA, 'Baja')]
 
     hilo = models.OneToOneField(Hilo, on_delete=models.CASCADE, related_name='asignacion')
-    asignado_a = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    asignado_a = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name='+',
+    )
     asignado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
     )
     estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE)
+    prioridad = models.CharField(max_length=6, choices=PRIORIDADES, default=NORMAL, db_index=True)
+    vence_en = models.DateTimeField('responder antes de', null=True, blank=True, db_index=True)
+    recordatorio_en = models.DateTimeField('recordar el', null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'asignación'
         verbose_name_plural = 'asignaciones'
+
+    @property
+    def abierta(self):
+        return self.estado in self.ESTADOS_ABIERTOS
+
+
+class Etiqueta(models.Model):
+    """Clasificación de un correo por tipo de servicio o de trámite (rotura de probetas, queja…)."""
+    nombre = models.CharField(max_length=40, unique=True)
+    color = models.CharField(max_length=7, default='#475569', help_text='Color hexadecimal, p. ej. #B91C1C.')
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['orden', 'nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+
+class NotaInterna(models.Model):
+    """Comentario del equipo dentro de la conversación. Nunca se envía al remitente."""
+    hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='notas')
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    texto = models.TextField(max_length=2000)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creada_en']
+
+
+class TareaCorreo(models.Model):
+    """Pendiente que nace de un correo, con responsable, fecha límite y aviso."""
+    hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='tareas')
+    titulo = models.CharField(max_length=200)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    vence_en = models.DateTimeField(null=True, blank=True, db_index=True)
+    aviso_horas = models.PositiveIntegerField('avisar con (horas de anticipación)', default=24)
+    prioridad = models.CharField(max_length=6, choices=Asignacion.PRIORIDADES, default=Asignacion.NORMAL)
+    hecha = models.BooleanField(default=False, db_index=True)
+    hecha_en = models.DateTimeField(null=True, blank=True)
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['hecha', 'vence_en', 'pk']
+
+
+class VinculoHilo(models.Model):
+    """Enlace entre una conversación y un registro del LIMS (solo guarda el tipo y el código)."""
+    COTIZACION, PROYECTO, SOLICITUD, INFORME = 'cotizacion', 'proyecto', 'solicitud', 'informe'
+    TIPOS = [
+        (COTIZACION, 'Cotización'),
+        (PROYECTO, 'Proyecto'),
+        (SOLICITUD, 'Orden de servicio (solicitud de ensayo)'),
+        (INFORME, 'Informe'),
+    ]
+    hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='vinculos')
+    tipo = models.CharField(max_length=12, choices=TIPOS)
+    objeto_id = models.PositiveIntegerField()
+    codigo = models.CharField(max_length=60)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado_en']
+        constraints = [models.UniqueConstraint(fields=['hilo', 'tipo', 'objeto_id'], name='correo_vinculo_unico')]
+
+
+class RequerimientoEnsayo(models.Model):
+    """Pedido de ensayo registrado a partir de un correo (y de su Excel adjunto)."""
+    POR_CONFIRMAR, CONFIRMADO, EN_ENSAYO, ENTREGADO, ANULADO = 'por_confirmar', 'confirmado', 'en_ensayo', 'entregado', 'anulado'
+    ESTADOS = [
+        (POR_CONFIRMAR, 'Por confirmar'),
+        (CONFIRMADO, 'Confirmado'),
+        (EN_ENSAYO, 'En ensayo'),
+        (ENTREGADO, 'Entregado'),
+        (ANULADO, 'Anulado'),
+    ]
+    hilo = models.ForeignKey(Hilo, null=True, blank=True, on_delete=models.SET_NULL, related_name='requerimientos')
+    cliente = models.ForeignKey(
+        'clientes.Cliente', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    proyecto = models.CharField('proyecto u obra', max_length=200, blank=True)
+    tipo_ensayo = models.CharField(max_length=200, blank=True)
+    resistencia = models.CharField('resistencia solicitada', max_length=80, blank=True)
+    cantidad_probetas = models.PositiveIntegerField(null=True, blank=True)
+    codigo_solicitud = models.CharField('código de la solicitud (SOL-…)', max_length=40, blank=True)
+    elemento = models.CharField('elemento', max_length=200, blank=True)
+    codigos = models.CharField('códigos de las probetas', max_length=300, blank=True)
+    fecha_vaciado = models.DateField(null=True, blank=True)
+    fecha_recepcion = models.DateField(null=True, blank=True)
+    fecha_ensayo = models.DateField('fecha estimada de ensayo', null=True, blank=True)
+    fecha_entrega = models.DateField('fecha estimada de entrega', null=True, blank=True)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    estado = models.CharField(max_length=14, choices=ESTADOS, default=POR_CONFIRMAR, db_index=True)
+    observaciones = models.TextField(blank=True)
+    adjuntos_origen = models.JSONField(default=list, blank=True, help_text='Nombres de los archivos del correo.')
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-creado_en']
+        verbose_name = 'requerimiento de ensayo'
+
+    @property
+    def codigo(self):
+        """REQ-2026-0012: año de creación y número correlativo."""
+        return f'REQ-{(self.creado_en or timezone.now()).year}-{self.pk or 0:04d}'
+
+
+class PlantillaRespuesta(models.Model):
+    """Texto editable para responder: confirmar recepción, pedir datos, informar plazo…"""
+    nombre = models.CharField(max_length=80, unique=True)
+    asunto = models.CharField(max_length=200, blank=True, help_text='Se usa solo si el correo es nuevo.')
+    cuerpo = models.TextField(help_text='Texto con variables: {cliente}, {contacto}, {proyecto}, {cantidad}, {fecha_entrega}…')
+    orden = models.PositiveSmallIntegerField(default=0)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['orden', 'nombre']
+
+    def __str__(self):
+        return self.nombre
 
 
 class EventoCuenta(models.Model):

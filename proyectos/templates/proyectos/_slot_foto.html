@@ -13,17 +13,12 @@
         <div class="foto-cargando">Subiendo…</div>
     </div>
     <p class="text-[11px] text-red-600 mt-1 hidden" data-error></p>
+    {% if modo_revision %}<button type="button" class="rg-marcar" data-marcar-foto="{{ s.tipo }}">Marcar como mal</button>{% endif %}
     {% if not solo_lectura %}
-    <div class="mt-1.5 grid grid-cols-2 gap-1.5">
-        <label class="v-btn v-btn--primario v-btn--sm v-btn--foto">
-            <i data-lucide="camera"></i> Cámara
-            <input type="file" accept="image/*" capture="environment" class="sr-only" data-entrada>
-        </label>
-        <label class="v-btn v-btn--secundario v-btn--sm v-btn--foto">
-            <i data-lucide="images"></i> Galería
-            <input type="file" accept="image/*" class="sr-only" data-entrada>
-        </label>
-    </div>
     <button type="button" class="hidden mt-1.5 v-btn v-btn--peligro v-btn--sm v-btn--block" data-reintentar>Reintentar envío</button>
+    <div class="mt-1 flex gap-3">
+        <button type="button" class="text-[11px] font-bold text-blue-700 underline {% if not s.foto %}hidden{% endif %}" data-repetir>Repetir esta foto</button>
+        <button type="button" class="text-[11px] font-bold text-slate-500 underline hidden" data-ajustar>Ajustar encuadre</button>
+    </div>
     {% endif %}
 </div>

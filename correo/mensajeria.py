@@ -22,6 +22,7 @@ from clientes.models import Cliente
 from .busqueda import indexar
 from .models import Adjunto, Carpeta, Contacto, EventoMensaje, Hilo, Mensaje
 from .sanitizar import html_a_texto, sanitizar_html, texto_a_html, vista_previa
+from .vista_documento import texto_de
 
 NOMBRES_CARPETAS = dict(Carpeta.TIPOS)
 ORDEN_CARPETAS = {t: i for i, t in enumerate(Carpeta.DEL_SISTEMA)}
@@ -151,6 +152,7 @@ def agregar_adjunto(mensaje, nombre, mime, contenido, *, content_id='', incrusta
         mensaje=mensaje, nombre=nombre[:255], tipo_mime=mime or 'application/octet-stream',
         tamano=len(contenido), sha256=hashlib.sha256(contenido).hexdigest(),
         content_id=content_id, incrustado=incrustado,
+        texto='' if incrustado else texto_de(contenido, nombre, mime),
     )
     adjunto.archivo.save(nombre, ContentFile(contenido), save=False)
     adjunto.save()

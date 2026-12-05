@@ -17,21 +17,26 @@ RESPONDER, RESPONDER_TODOS, REENVIAR = 'responder', 'responder_todos', 'reenviar
 MODOS = (RESPONDER, RESPONDER_TODOS, REENVIAR)
 
 
-def datos_respuesta(original, modo):
+def datos_respuesta(original, modo, cuenta=None):
     """Destinatarios, asunto y cabeceras de una respuesta o reenvío de `original`.
 
     Devuelve {'para', 'cc', 'asunto', 'in_reply_to', 'references', 'adjuntos'}.
-    Nunca pone como destinatario una cuenta propia de VICAF.
+    «Propia» es solo la cuenta desde la que se responde (por defecto, la del
+    original): los demás @grupovicaf.com (compañeros, otras cuentas) son
+    destinatarios normales y salen en la respuesta.
     """
-    propias = set(CuentaCorreo.objects.values_list('direccion', flat=True))
+    cuenta = cuenta or original.cuenta
+    propias = {cuenta.direccion.lower()}
     para, cc, adjuntos, in_reply_to = [], [], [], ''
     references = f'{original.references} {original.message_id}'.strip()
     if modo in (RESPONDER, RESPONDER_TODOS):
-        para = [{'nombre': original.de_nombre, 'correo': original.de}] if original.de not in propias else list(original.para)
+        # Un mensaje enviado por esta cuenta se responde a sus destinatarios; los demás, a quien lo escribió.
+        enviado_por_la_cuenta = original.de.lower() in propias
+        para = list(original.para) if enviado_por_la_cuenta else [{'nombre': original.de_nombre, 'correo': original.de}]
         if modo == RESPONDER_TODOS:
-            ya = {p['correo'] for p in para}
-            para += [p for p in original.para if p['correo'] not in propias and p['correo'] not in ya]
-            cc = [p for p in original.cc if p['correo'] not in propias]
+            ya = {p['correo'].lower() for p in para}
+            para += [p for p in original.para if p['correo'].lower() not in propias and p['correo'].lower() not in ya]
+            cc = [p for p in original.cc if p['correo'].lower() not in propias and p['correo'].lower() not in ya]
         asunto = f'RE: {normalizar_asunto(original.asunto)}'
         in_reply_to = original.message_id
     elif modo == REENVIAR:

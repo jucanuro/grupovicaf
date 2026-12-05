@@ -3,7 +3,7 @@
 {% block title %}Resultados {{ solicitud.codigo_solicitud }} | VICAF LIMS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/ensayos.css' %}">
+<link rel="stylesheet" href="{% static 'css/ensayos.css' %}?v=20261126a">
 {% endblock %}
 
 {% block content %}
@@ -62,6 +62,7 @@
             {% endfor %}
         </ol>
 
+        <div class="rs-principal">
         {% if messages %}
             {% for message in messages %}
             <div class="v-aviso {% if message.tags == 'error' %}v-aviso--error{% else %}v-aviso--ok{% endif %}" role="status">{{ message }}</div>
@@ -163,12 +164,19 @@
                 <a href="{% url 'proyectos:medidas_solicitud' solicitud.pk %}" class="v-btn v-btn--secundario v-btn--sm mt-2" data-medir-todas><i data-lucide="ruler"></i> Medir y pesar todas primero</a>
                 {% endif %}
             </div>
+            <div class="rs-resumen-grupos" data-resumen-grupos>
+                <span><b>{{ detalles|length }}</b> ensayo{{ detalles|length|pluralize }}</span>
+                {% if resumen_grupos.proceso %}<span class="rs-g rs-g--ambar">{{ resumen_grupos.proceso }} en proceso</span>{% endif %}
+                {% if resumen_grupos.registrar %}<span class="rs-g rs-g--verde">{{ resumen_grupos.registrar }} por registrar</span>{% endif %}
+                {% if resumen_grupos.terminado %}<span class="rs-g rs-g--gris">{{ resumen_grupos.terminado }} terminado{{ resumen_grupos.terminado|pluralize }}</span>{% endif %}
+            </div>
             {% for d in detalles %}
+            {% ifchanged d.grupo %}<p class="rs-grupo rs-grupo--{{ d.grupo }}">{{ d.grupo_texto }}</p>{% endifchanged %}
             <div class="rs-linea" data-linea="{{ d.pk }}">
                 <div class="rs-linea__info">
                     <p class="rs-codigo">{{ d.muestra.codigo_laboratorio }}</p>
                     <p class="rs-sub">{{ d.descripcion_ensayo }}{% if d.norma %} · {{ d.norma }}{% endif %}</p>
-                    <p class="rs-sub">Técnico: {{ d.tecnico_asignado.nombre_completo|default:"sin asignar" }} · Fotos {{ d.n_fotos }} de {{ d.total_fotos }}</p>
+                    <p class="rs-sub">Técnico: {{ d.tecnico_asignado.nombre_completo|default:"sin asignar" }} · {% if d.plantilla == 'compresion' %}Fotos {{ d.n_fotos }} de {{ d.total_fotos }}{% else %}{{ d.n_fotos }} foto{{ d.n_fotos|pluralize }}{% endif %}</p>
                 </div>
                 <div class="rs-acciones">
                     <span class="rs-chip rs-chip--{{ d.estado_color }}" data-estado-linea>{{ d.estado_texto }}</span>
@@ -176,9 +184,9 @@
                         {% if d.ensayo and d.ensayo.terminado %}
                         <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="eye"></i> Ver</a>
                         {% elif d.ensayo %}
-                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm" data-registrar><i data-lucide="pencil"></i> Continuar</a>
+                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm rs-btn-grande" data-registrar><i data-lucide="pencil"></i> Continuar</a>
                         {% else %}
-                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm" data-registrar><i data-lucide="clipboard-pen"></i> Registrar</a>
+                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm rs-btn-grande" data-registrar><i data-lucide="clipboard-pen"></i> Registrar</a>
                         {% endif %}
                     {% endif %}
                 </div>
@@ -188,6 +196,7 @@
             <p class="px-4 py-3 text-xs text-slate-500 border-t border-slate-100">Hay {{ ocultas }} ensayo{{ ocultas|pluralize }} más de esta solicitud asignado{{ ocultas|pluralize }} a otros técnicos.</p>
             {% endif %}
         </section>
+        </div>
     </div>
 </div>
 {% endblock %}

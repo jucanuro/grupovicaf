@@ -6,6 +6,7 @@ observación o aprueba. Al aprobar se crea el InformeFinal de la solicitud
 (DP-LIMS-14 A: uno por solicitud) y Celery arma el PDF. DP-LIMS-17 queda
 pendiente: el QR sigue llevando a la página pública con solo datos.
 """
+import json
 from datetime import date
 
 from django.contrib import messages
@@ -64,14 +65,25 @@ def revision_compresion_lista(request):
         s.por_emitir = s.aprobadas == s.total and not s.emitido
         s.plazo = plazo_probeta(c['ultima_fecha'])
         s.estado_plazo = estado_plazo(s.plazo, entregado=s.emitido)
-    filtro = request.GET.get('vista', 'por_revisar')
-    if filtro == 'por_revisar':
-        solicitudes = [s for s in solicitudes if s.aprobadas < s.total]
-    elif filtro == 'por_emitir':
-        solicitudes = [s for s in solicitudes if s.por_emitir]
+    # Solo hay dos etapas aquí: lo que falta revisar y lo ya aprobado que falta firmar (emitir).
+    # Lo emitido pasa a «Informes».
+    por_revisar = [s for s in solicitudes if s.aprobadas < s.total]
+    sin_firmar = [s for s in solicitudes if s.por_emitir]
+    pedido = request.GET.get('vista', '')
+    if pedido in ('sin_firmar', 'por_emitir'):
+        filtro = 'sin_firmar'
+    elif pedido == 'por_revisar':
+        filtro = 'por_revisar'
+    else:
+        filtro = 'por_revisar'
+    solicitudes = sin_firmar if filtro == 'sin_firmar' else por_revisar
+    for s in solicitudes:
+        s.avance = round(s.terminadas * 100 / s.total) if s.total else 0
     return render(request, 'proyectos/compresion_revision_lista.html', {
         'solicitudes': solicitudes,
         'vista': filtro,
+        'n_por_revisar': len(por_revisar),
+        'n_sin_firmar': len(sin_firmar),
         'puede_exportar': trabajador_tiene_permiso(request.user, PERMISO_EXPORTAR),
     })
 
@@ -128,6 +140,34 @@ def revision_compresion(request, solicitud_id):
     })
 
 
+def _leer_marcas(texto):
+    """Marcas {clave: comentario} que mandó la pantalla de revisión; lo inválido se descarta."""
+    try:
+        datos = json.loads(texto or '{}')
+    except ValueError:
+        return {}
+    if not isinstance(datos, dict):
+        return {}
+    return {str(k)[:80]: str(v or '')[:300] for k, v in list(datos.items())[:80]}
+
+
+@login_required
+@permiso_requerido(PERMISO_APROBAR)
+def marcar_revision(request, detalle_id):
+    """Guarda las marcas del revisor (campos o fotos incorrectos) sin devolver aún el ensayo."""
+    from django.http import JsonResponse
+    from .models import DetalleSolicitudEnsayo
+    if request.method != 'POST':
+        return JsonResponse({'ok': False}, status=405)
+    detalle = get_object_or_404(DetalleSolicitudEnsayo.objects.select_related('resultado'), pk=detalle_id)
+    ensayo = getattr(detalle, 'resultado', None)
+    if ensayo is None or ensayo.estado != ResultadoEnsayo.ESTADO_TERMINADO:
+        return JsonResponse({'ok': False, 'error': 'Solo se marca un ensayo terminado y aún no aprobado.'}, status=409)
+    ensayo.marcas_revision = _leer_marcas(request.POST.get('marcas'))
+    ensayo.save(update_fields=['marcas_revision', 'actualizado_en'])
+    return JsonResponse({'ok': True, 'n': len(ensayo.marcas_revision)})
+
+
 def _u_manual(request, solicitud, lineas, informe):
     """P-03: quien aprueba fija la U de una probeta a mano, siempre con motivo (queda en la trazabilidad).
 
@@ -180,6 +220,7 @@ def _u_manual(request, solicitud, lineas, informe):
 def _devolver(request, solicitud, lineas):
     detalle_id = request.POST.get('detalle_id')
     observacion = (request.POST.get('observacion') or '').strip()
+    marcas = _leer_marcas(request.POST.get('marcas'))
     url = redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
     detalle = next((d for d in lineas if str(d.pk) == detalle_id), None)
     ensayo = getattr(detalle, 'resultado', None) if detalle else None
@@ -190,13 +231,16 @@ def _devolver(request, solicitud, lineas):
     if perfil is not None and ensayo.tecnico_id == perfil.pk:
         messages.error(request, "No puedes revisar un ensayo que ejecutaste tú.")
         return url
+    if not observacion and marcas:
+        observacion = f"Corregir {len(marcas)} dato{'s' if len(marcas) != 1 else ''} marcado{'s' if len(marcas) != 1 else ''} en rojo."
     if not observacion:
-        messages.error(request, "Escribe la observación para el técnico.")
+        messages.error(request, "Marca lo que está mal o escribe la observación para el técnico.")
         return url
     ensayo.estado = ResultadoEnsayo.ESTADO_BORRADOR
     ensayo.terminado_en = None
     ensayo.observacion_revision = observacion[:2000]
-    ensayo.save(update_fields=['estado', 'terminado_en', 'observacion_revision', 'actualizado_en'])
+    ensayo.marcas_revision = marcas
+    ensayo.save(update_fields=['estado', 'terminado_en', 'observacion_revision', 'marcas_revision', 'actualizado_en'])
     solicitud.sincronizar_estado()
     messages.success(request, f"{detalle.muestra.codigo_laboratorio} devuelta al técnico.")
     return url
@@ -242,17 +286,65 @@ def _correo_cliente(solicitud):
 
 
 def _enviar(request, solicitud, informe):
-    url = redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
+    """Desde la revisión, «Enviar al cliente» abre la pantalla de envío (correo inteligente o WhatsApp)."""
     if informe is None or informe.pdf_estado != InformeFinal.PDF_LISTO:
-        messages.error(request, "El informe aún no tiene PDF listo.")
-        return url
-    destinatario = _correo_cliente(solicitud)
-    if not destinatario:
-        messages.error(request, "El cliente no tiene correo de contacto registrado; no se envió.")
-        return url
-    enviar_informe_cliente.delay(informe.pk, destinatario)
-    messages.success(request, f"El informe se está enviando a {destinatario}.")
-    return url
+        messages.error(request, "El informe aún no está listo para enviar.")
+        return redirect('proyectos:revision_compresion', solicitud_id=solicitud.pk)
+    return redirect('proyectos:enviar_informe', informe_id=informe.pk)
+
+
+@login_required
+@permiso_requerido('informes.ver')
+def enviar_informe(request, informe_id):
+    """Pantalla de envío al cliente: correo inteligente (respuesta al pedido, con copia) o WhatsApp."""
+    from . import envio_informe as envio
+    from correo.permisos import puede_entrar_correo
+    informe = get_object_or_404(InformeFinal.objects.select_related('solicitud__cotizacion__cliente'), pk=informe_id)
+    if informe.pdf_estado != InformeFinal.PDF_LISTO and not informe.archivo_pdf:
+        messages.error(request, "El informe aún no tiene PDF.")
+        return redirect('proyectos:revision_compresion', solicitud_id=informe.solicitud_id)
+    plan = envio.planear_correo(request.user, informe) if puede_entrar_correo(request.user) else None
+    telefono = envio.telefono_whatsapp(informe)
+    return render(request, 'proyectos/enviar_informe.html', {
+        'informe': informe,
+        'plan': plan,
+        'sin_correo': plan is None,
+        'telefono': telefono,
+        'texto_whatsapp': envio.texto_whatsapp(informe),
+        'enlace_validacion': envio.enlace_validacion(informe),
+        'contacto': envio.nombre_contacto(informe),
+    })
+
+
+@login_required
+@permiso_requerido('informes.ver')
+@require_POST
+def enviar_informe_correo(request, informe_id):
+    """Crea el borrador (respuesta al pedido del cliente o correo nuevo) y abre el módulo de correo."""
+    from . import envio_informe as envio
+    from correo.enlaces import crear_enlace, url_correo
+    from django.urls import reverse
+    informe = get_object_or_404(InformeFinal.objects.select_related('solicitud__cotizacion__cliente'), pk=informe_id)
+    try:
+        borrador = envio.crear_borrador_correo(request.user, informe)
+    except PermissionError as exc:
+        messages.error(request, str(exc))
+        return redirect('proyectos:enviar_informe', informe_id=informe.pk)
+    destino = reverse('borrador', urlconf='grupovicaf.urls_correo', args=[borrador.pk]) + '?completo=1'
+    entrar = reverse('entrar', urlconf='grupovicaf.urls_correo')
+    return redirect(url_correo(request, entrar, t=crear_enlace(request.user, destino)))
+
+
+@login_required
+@permiso_requerido('informes.ver')
+@require_POST
+def enviar_informe_whatsapp(request, informe_id):
+    """Deja registrado que el informe se mandó por WhatsApp (el chat lo abre el navegador)."""
+    from django.http import JsonResponse
+    from . import envio_informe as envio
+    informe = get_object_or_404(InformeFinal, pk=informe_id)
+    envio.marcar_enviado(informe, 'whatsapp')
+    return JsonResponse({'ok': True})
 
 
 @login_required

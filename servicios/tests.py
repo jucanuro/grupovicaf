@@ -1,4 +1,6 @@
+from unittest.mock import patch
 from decimal import Decimal
+from servicios.models import Voucher
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
@@ -292,9 +294,123 @@ class MarcarCotizacionTests(TestCase):
 
         html = self.client.get(reverse('servicios:lista_cotizaciones')).content.decode()
 
-        self.assertIn(reverse('servicios:marcar_cotizacion_enviada', args=[pendiente.pk]), html)
+        # «Enviar» abre el correo con el cliente (Pendiente; una Enviada solo si se editó); Aceptada no lo ofrece.
+        self.assertIn(reverse('servicios:enviar_cotizacion', args=[pendiente.pk]), html)
         self.assertIn(reverse('servicios:marcar_cotizacion_rechazada', args=[pendiente.pk]), html)
-        self.assertNotIn(reverse('servicios:marcar_cotizacion_enviada', args=[enviada.pk]), html)
+        self.assertNotIn(reverse('servicios:enviar_cotizacion', args=[enviada.pk]), html)  # ya enviada: no se reenvía sin cambios
         self.assertIn(reverse('servicios:marcar_cotizacion_rechazada', args=[enviada.pk]), html)
-        self.assertNotIn(reverse('servicios:marcar_cotizacion_enviada', args=[aceptada.pk]), html)
+        self.assertNotIn(reverse('servicios:enviar_cotizacion', args=[aceptada.pk]), html)
         self.assertNotIn(reverse('servicios:marcar_cotizacion_rechazada', args=[aceptada.pk]), html)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
+class EnviarCotizacionCorreoTests(TestCase):
+    """«Enviar» abre el correo con el cliente como destinatario y la cotización adjunta."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from correo.models import AccesoCuenta, CuentaCorreo
+        cls.cliente = Cliente.objects.create(ruc='20123456781', razon_social='Cliente Correo SAC')
+        rol = rol_con_permisos('Comercial correo', 'cotizaciones.ver', 'correo.ver')
+        cls.user, _ = crear_trabajador('comercial.correo', rol)
+        cls.cuenta = CuentaCorreo.objects.create(direccion='ventas@vicaf.pe', nombre='Ventas VICAF', slug='ventas-cot')
+        AccesoCuenta.objects.create(usuario=cls.user, cuenta=cls.cuenta, rol=AccesoCuenta.GESTIONA)
+
+    def _cotizacion(self, estado='Pendiente', correo='ana@example.com'):
+        return Cotizacion.objects.create(
+            cliente=self.cliente, numero_oferta='T-900', estado=estado, asunto_servicio='Ensayos de concreto',
+            persona_contacto='Ana Pérez', correo_contacto=correo, telefono_contacto='999999999',
+        )
+
+    def test_crea_borrador_para_el_cliente_y_lleva_al_correo(self):
+        from correo.models import Mensaje
+        cot = self._cotizacion()
+        self.client.force_login(self.user)
+        with patch('correo.tasks.adjuntar_cotizacion') as adjuntar, self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post(reverse('servicios:enviar_cotizacion_correo', args=[cot.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('/entrar/', r['Location'])
+        borrador = Mensaje.objects.get(estado_envio=Mensaje.BORRADOR)
+        cot.refresh_from_db()
+        self.assertEqual(cot.mensaje_envio, borrador.pk)
+        self.assertEqual(cot.estado, 'Pendiente')  # abrir el borrador no cuenta como enviada
+        self.assertEqual(borrador.para, [{'nombre': 'Ana Pérez', 'correo': 'ana@example.com'}])
+        self.assertEqual(borrador.cuenta, self.cuenta)
+        self.assertIn('T-900', borrador.asunto)
+        adjuntar.delay.assert_called_once_with(borrador.pk, cot.pk, self.user.pk)
+
+    def test_sin_correo_del_cliente_no_crea_borrador(self):
+        from correo.models import Mensaje
+        cot = self._cotizacion(correo='')
+        type(cot.cliente).objects.filter(pk=cot.cliente_id).update(correo_contacto='')
+        self.client.force_login(self.user)
+        self.client.post(reverse('servicios:enviar_cotizacion_correo', args=[cot.pk]), follow=True)
+        self.assertFalse(Mensaje.objects.filter(estado_envio=Mensaje.BORRADOR).exists())
+        cot.refresh_from_db()
+        self.assertEqual(cot.estado, 'Pendiente')
+
+    def test_enviar_vuelve_a_aparecer_solo_si_se_edito_una_enviada(self):
+        cot = self._cotizacion(estado='Enviada')
+        self.client.force_login(self.user)
+        url = reverse('servicios:lista_cotizaciones')
+        html = self.client.get(url).content.decode()
+        self.assertNotIn(reverse('servicios:enviar_cotizacion', args=[cot.pk]), html)
+        Cotizacion.objects.filter(pk=cot.pk).update(requiere_reenvio=True)
+        html = self.client.get(url).content.decode()
+        self.assertIn(reverse('servicios:enviar_cotizacion', args=[cot.pk]), html)
+        # Al salir el correo (enviar_mensaje), la cotización queda enviada y el botón desaparece.
+        from correo.models import Mensaje
+        from correo.tasks import enviar_mensaje
+        with patch('correo.tasks.adjuntar_cotizacion'):
+            self.client.post(reverse('servicios:enviar_cotizacion_correo', args=[cot.pk]))
+        cot.refresh_from_db()
+        Mensaje.objects.filter(pk=cot.mensaje_envio).update(estado_envio=Mensaje.EN_COLA)
+        with override_settings(CORREO_ENVIO='simulado'):
+            enviar_mensaje.apply(args=[cot.mensaje_envio])
+        cot.refresh_from_db()
+        self.assertFalse(cot.requiere_reenvio)
+        self.assertEqual((cot.estado, cot.canal_envio), ('Enviada', 'correo'))
+
+    def test_la_verificacion_publica_solo_confirma_numero_y_fecha(self):
+        cot = self._cotizacion(estado='Pendiente')
+        Cotizacion.objects.filter(pk=cot.pk).update(monto_total=Decimal('999.99'))
+        self.client.logout()
+        r = self.client.get(reverse('servicios:verificar_cotizacion', args=['T-900']))
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn('T-900', html)
+        self.assertIn('noindex', html)
+        for dato_privado in ('999', 'Cliente Correo SAC', 'ana@example.com', '20123456781'):
+            self.assertNotIn(dato_privado, html)
+        self.assertEqual(self.client.get(reverse('servicios:verificar_cotizacion', args=['NO-EXISTE'])).status_code, 404)
+
+    def test_aprobacion_interna_no_pide_voucher_ni_oferta_firmada(self):
+        from proyectos.models import Proyecto
+        cot = self._cotizacion(estado='Pendiente')
+        self.user.is_superuser = True
+        self.user.save(update_fields=['is_superuser'])
+        self.client.force_login(self.user)
+        r = self.client.post(reverse('servicios:aprobar_cotizacion', args=[cot.pk]), {'usuario_interno': '1'})
+        self.assertEqual(r.status_code, 302)
+        cot.refresh_from_db()
+        self.assertEqual(cot.estado, 'Aceptada')
+        self.assertTrue(Proyecto.objects.filter(cotizacion=cot, codigo_voucher='INTERNO').exists())
+        self.assertFalse(Voucher.objects.filter(cotizacion=cot).exists())
+
+    def test_cliente_sin_voucher_no_aprueba_y_no_ve_el_check_interno(self):
+        cot = self._cotizacion(estado='Pendiente')
+        self.client.force_login(self.user)  # sin superusuario ni permiso interno
+        html = self.client.get(reverse('servicios:aprobar_cotizacion', args=[cot.pk])).content.decode()
+        self.assertNotIn('id="id_usuario_interno"', html)
+        r = self.client.post(reverse('servicios:aprobar_cotizacion', args=[cot.pk]), {'usuario_interno': '1'})
+        self.assertEqual(r.status_code, 200)  # faltan voucher y documento: se vuelve a pedir
+        cot.refresh_from_db()
+        self.assertEqual(cot.estado, 'Pendiente')
+
+    def test_una_aceptada_no_se_envia(self):
+        cot = self._cotizacion(estado='Aceptada')
+        self.client.force_login(self.user)
+        r = self.client.post(reverse('servicios:enviar_cotizacion_correo', args=[cot.pk]))
+        self.assertEqual(r.status_code, 302)
+        cot.refresh_from_db()
+        self.assertEqual(cot.estado, 'Aceptada')

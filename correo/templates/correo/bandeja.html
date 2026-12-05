@@ -2,7 +2,7 @@
 {% block title %}{{ titulo }}{% if cuenta_actual %} · {{ cuenta_actual.direccion }}{% endif %} · Correo VICAF{% endblock %}
 {% block clase_app %}{% if lectura %}app--leyendo{% endif %}{% endblock %}
 {% block contenido %}
-<div class="paneles">
+<div class="paneles{% if lectura %} paneles--con-inspector{% endif %}" data-paneles>
     {% include 'correo/_comandos.html' %}
     {% include 'correo/_lista.html' %}
 
@@ -18,5 +18,8 @@
             </div>
         {% endif %}
     </section>
+    {% if lectura %}{% include 'correo/_inspector.html' %}{% endif %}
 </div>
+{% if lectura and lectura.puede_gestionar %}<dialog class="dialogo dialogo--requerimiento" data-dialogo-cotizacion aria-label="Crear cotización desde este correo"></dialog>
+{% include 'correo/_tarea_modal.html' %}{% endif %}
 {% endblock %}

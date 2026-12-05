@@ -170,9 +170,12 @@ class ListaYAccesoTests(CompresionBase):
         self.assertContains(r, 'name="tipo_fractura"')
         r = self.client.get(self.url_registro(self.proctor))
         self.assertContains(r, 'data-datos-generales')
-        self.assertNotContains(r, 'name="tipo_fractura"')
-        # Una foto de compresión no vale para la plantilla general.
-        self.assertEqual(self.subir(self.proctor, 'carga', jpeg(180, 70)).status_code, 404)
+        # El formulario FOR-009 es completo también aquí (se llena lo que corresponda).
+        self.assertContains(r, 'name="tipo_fractura"')
+        self.assertContains(r, 'name="masa_g"')
+        self.assertNotContains(self.client.get(self.url_registro(self.mia)), 'data-datos-generales')
+        # Todo ensayo lleva las mismas 6 fotos, también el general.
+        self.assertEqual(self.subir(self.proctor, 'carga', jpeg(180, 70)).status_code, 200)
 
     def test_las_rutas_viejas_de_compresion_redirigen(self):
         self.client.force_login(self.user_tec)
@@ -264,14 +267,45 @@ class TerminarTests(CompresionBase):
         datos.update(medidas)
         return self.client.post(self.url_registro(self.mia), datos)
 
-    def test_no_termina_sin_las_cinco_fotos(self):
+    def test_no_termina_sin_las_seis_fotos(self):
         self.client.force_login(self.user_tec)
         self.subir(self.mia, 'carga', jpeg(1800, 700))
         r = self.terminar()
         self.assertRedirects(r, self.url_registro(self.mia), fetch_redirect_response=False)
         ensayo = ResultadoEnsayo.objects.get(detalle=self.mia)
         self.assertEqual(ensayo.estado, ResultadoEnsayo.ESTADO_BORRADOR)
-        self.assertEqual(len(ensayo.tipos_faltantes()), 4)
+        self.assertEqual(len(ensayo.tipos_faltantes()), 5)
+
+    def test_las_seis_fotos_son_dos_antes_dos_durante_la_carga_y_dos_despues(self):
+        self.assertEqual(
+            FotoEnsayo.ORDEN_TOMA,
+            ['antes', 'antes_pizarra', 'durante', 'carga', 'despues', 'despues_pizarra'],
+        )
+        self.client.force_login(self.user_tec)
+        html = self.client.get(self.url_registro(self.mia)).content.decode()
+        for titulo in ('1 · Antes', '2 · Durante', '3 · Después'):
+            self.assertIn(titulo, html)
+        self.assertEqual(FotoEnsayo.PROPORCIONES['durante'], (4, 7))
+
+    def test_f_c_en_mpa_se_guarda_en_kg_cm2(self):
+        from proyectos.forms_compresion import DatosClienteProbetaForm
+        form = DatosClienteProbetaForm(
+            {'codigo_cliente': 'A-1', 'elemento_estructural': 'Zapata', 'fc_diseno': '21', 'fc_unidad': 'mpa',
+             'fecha_fabricacion': '2026-10-14', 'edad_ensayo_dias': '7'},
+            instance=self.mia.muestra, prefix=None,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(str(form.cleaned_data['fc_diseno']), '214.14')
+
+    def test_f_c_en_kg_cm2_no_se_convierte(self):
+        from proyectos.forms_compresion import DatosClienteProbetaForm
+        form = DatosClienteProbetaForm(
+            {'codigo_cliente': 'A-1', 'elemento_estructural': 'Zapata', 'fc_diseno': '210', 'fc_unidad': 'kgcm2',
+             'fecha_fabricacion': '2026-10-14', 'edad_ensayo_dias': '7'},
+            instance=self.mia.muestra, prefix=None,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['fc_diseno'], Decimal('210'))
 
     def test_no_termina_sin_fecha_de_ensayo(self):
         self.client.force_login(self.user_tec)
@@ -307,11 +341,11 @@ class TerminarTests(CompresionBase):
         self.client.post(self.url_registro(self.mia), {'accion': 'reabrir'})
         self.assertFalse(ResultadoEnsayo.objects.get(detalle=self.mia).terminado)
 
-    def test_pantalla_de_registro_muestra_los_cinco_recuadros(self):
+    def test_pantalla_de_registro_muestra_los_seis_recuadros(self):
         self.client.force_login(self.user_tec)
         r = self.client.get(self.url_registro(self.mia))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'data-slot=', count=5)
+        self.assertContains(r, 'data-proporcion="', count=6)
         self.assertContains(r, 'aspect-ratio: 18 / 7')
         self.assertNotContains(r, 'Constructora Secreta')
 
@@ -434,54 +468,6 @@ class SesionTests(CompresionBase):
         self.client.force_login(self.user_tec)
         self.abrir_sesion(humedad_inicial='150')
         self.assertIsNone(SesionEnsayo.abierta_de(self.tecnico))
-
-
-class DatosProbetaTests(CompresionBase):
-
-    def setUp(self):
-        super().setUp()
-        rol = rol_con_permisos('Recepción', 'muestras.ver', 'muestras.editar')
-        self.user_rec, _ = crear_trabajador('recepcion', rol)
-        self.url = reverse('proyectos:datos_probetas', args=[self.recepcion.pk])
-
-    def test_solo_con_muestras_editar(self):
-        self.client.force_login(self.user_tec)
-        self.assertEqual(self.client.get(self.url).status_code, 403)
-
-    def test_guarda_datos_for004_y_ubicacion(self):
-        self.client.force_login(self.user_rec)
-        r = self.client.get(self.url)
-        self.assertEqual(r.status_code, 200)
-        m = self.mia.muestra
-        datos = {'ubicacion_proyecto': 'Jr. Ejemplo 123, Cajamarca'}
-        for muestra in MuestraDetalle.objects.filter(recepcion=self.recepcion):
-            p = f'm{muestra.pk}-'
-            datos.update({
-                p + 'codigo_cliente': 'P-01', p + 'elemento_estructural': 'Zapata Z-1',
-                p + 'fc_diseno': '280', p + 'fecha_fabricacion': (date.today() - timedelta(days=7)).isoformat(),
-                p + 'edad_ensayo_dias': '7', p + 'material': 'Concreto', p + 'tipo_probeta': 'Cilíndrica',
-            })
-        r = self.client.post(self.url, datos)
-        self.assertRedirects(r, self.url, fetch_redirect_response=False)
-        m.refresh_from_db()
-        self.assertEqual(m.codigo_cliente, 'P-01')
-        self.assertEqual(m.fc_diseno, Decimal('280'))
-        self.assertEqual(m.fecha_ensayo_solicitada, date.today())
-        self.recepcion.refresh_from_db()
-        self.assertEqual(self.recepcion.ubicacion_informe, 'Jr. Ejemplo 123, Cajamarca')
-
-    def test_rechaza_fabricacion_futura(self):
-        self.client.force_login(self.user_rec)
-        m = self.mia.muestra
-        r = self.client.post(self.url, {f'm{m.pk}-fecha_fabricacion': (date.today() + timedelta(days=1)).isoformat()})
-        self.assertEqual(r.status_code, 200)
-        m.refresh_from_db()
-        self.assertNotEqual(m.fecha_fabricacion, date.today() + timedelta(days=1))
-
-    def test_avisa_si_un_item_de_compresion_agrupa_varias_probetas(self):
-        MuestraDetalle.objects.filter(pk=self.mia.muestra_id).update(cantidad=3)
-        self.client.force_login(self.user_rec)
-        self.assertContains(self.client.get(self.url), 'cantidad mayor que 1')
 
 
 class EquiposTests(CompresionBase):

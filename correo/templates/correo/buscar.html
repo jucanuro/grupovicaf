@@ -7,7 +7,7 @@
     <form class="filtros tarjeta" method="get" role="search">
         <div class="campo campo--ancho">
             <label for="b-q">Palabras</label>
-            <input id="b-q" type="search" name="q" value="{{ g.q|default:'' }}" placeholder="Asunto, texto, nombre de un adjunto…">
+            <input id="b-q" type="search" name="q" value="{{ g.q|default:'' }}" placeholder="Asunto, texto, o lo que dice dentro de un adjunto…">
         </div>
         <div class="campo">
             <label for="b-cuenta">Cuenta</label>
@@ -44,6 +44,47 @@
             <select id="b-participante" name="participante">
                 <option value="">Cualquiera</option>
                 {% for pk, nombre in companeros %}<option value="{{ pk }}"{% if g.participante == pk|stringformat:'s' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="b-asunto">Asunto</label>
+            <input id="b-asunto" name="asunto" value="{{ g.asunto|default:'' }}" placeholder="parte del asunto">
+        </div>
+        <div class="campo">
+            <label for="b-cliente">Cliente</label>
+            <input id="b-cliente" name="cliente" value="{{ g.cliente|default:'' }}" placeholder="razón social">
+        </div>
+        <div class="campo">
+            <label for="b-proyecto">Proyecto</label>
+            <input id="b-proyecto" name="proyecto" value="{{ g.proyecto|default:'' }}" placeholder="obra o código">
+        </div>
+        <div class="campo">
+            <label for="b-responsable">Responsable</label>
+            <select id="b-responsable" name="responsable">
+                <option value="">Cualquiera</option>
+                <option value="ninguno"{% if g.responsable == 'ninguno' %} selected{% endif %}>Sin responsable</option>
+                {% for pk, nombre in companeros %}<option value="{{ pk }}"{% if g.responsable == pk|stringformat:'s' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="b-estado">Estado</label>
+            <select id="b-estado" name="estado">
+                <option value="">Cualquiera</option>
+                {% for valor, nombre in estados %}<option value="{{ valor }}"{% if g.estado == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="b-etiqueta">Etiqueta</label>
+            <select id="b-etiqueta" name="etiqueta">
+                <option value="">Cualquiera</option>
+                {% for e in etiquetas %}<option value="{{ e.pk }}"{% if g.etiqueta == e.pk|stringformat:'s' %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="b-tipo">Tipo de archivo</label>
+            <select id="b-tipo" name="tipo_archivo">
+                <option value="">Cualquiera</option>
+                {% for valor, nombre in tipos_archivo %}<option value="{{ valor }}"{% if g.tipo_archivo == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
             </select>
         </div>
         <label class="casilla-texto"><input type="checkbox" name="adjunto" value="1"{% if g.adjunto == '1' %} checked{% endif %}> Con adjuntos</label>

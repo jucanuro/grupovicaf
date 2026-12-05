@@ -448,13 +448,13 @@ class IncertidumbrePorProbetaTests(tc.CompresionBase):
         datos = datos_informe(solicitud)
         html = render_to_string('proyectos/informe_bloques/resultados.html',
                                 {'linea': datos['lineas'][str(e.detalle.pk)], 'datos': datos})
-        self.assertIn('Anexo FOR-152', html)
+        self.assertIn('ANEXO FOR-152', html)
         solicitud.pide_incertidumbre = False
         solicitud.save(update_fields=['pide_incertidumbre'])
         datos = datos_informe(solicitud)
         html = render_to_string('proyectos/informe_bloques/resultados.html',
                                 {'linea': datos['lineas'][str(e.detalle.pk)], 'datos': datos})
-        self.assertNotIn('Anexo FOR-152', html)
+        self.assertNotIn('ANEXO FOR-152', html)
 
 
 class RepetibilidadTests(TestCase):

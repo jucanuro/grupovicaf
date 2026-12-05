@@ -18,52 +18,421 @@
     #recorte-modal.abierto { display: flex; }
     #recorte-area { flex: 1; min-height: 0; }
     #recorte-area img { display: block; max-width: 100%; }
+    /* Cámara en la página (static/js/camara_foto.js) */
+    .camara-modal { position: fixed; inset: 0; z-index: 10000; background: #020617; display: none; flex-direction: column; }
+    .camara-modal.abierto { display: flex; }
+    .camara-barra { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 1rem; color: #fff; }
+    .camara-titulo { font-size: 14px; font-weight: 700; }
+    .camara-contador { font-size: 12px; font-weight: 700; background: #16a34a; color: #fff; padding: .2rem .6rem; border-radius: 999px; }
+    .camara-vista { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    .camara-vista video { max-width: 100%; max-height: 100%; background: #000; }
+    .camara-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+    .camara-flash.activo { animation: camara-flash .35s ease-out; }
+    @keyframes camara-flash { from { opacity: .8; } to { opacity: 0; } }
+    .camara-aviso { position: absolute; color: #e2e8f0; font-size: 14px; font-weight: 600; }
+    .camara-acciones { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: 1rem; }
+    .camara-acciones > :first-child { justify-self: start; } .camara-acciones > :last-child { justify-self: end; }
+    .camara-disparo { width: 68px; height: 68px; border-radius: 999px; border: 4px solid #fff; background: transparent; padding: 4px; }
+    .camara-disparo span { display: block; width: 100%; height: 100%; border-radius: 999px; background: #fff; transition: transform .1s; }
+    .camara-disparo:active span { transform: scale(.85); }
+    /* Formulario en modal y resumen junto a las fotos (HU-LIMS-39) */
+    .rg-principal { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 1024px) { .rg-principal { grid-template-columns: minmax(0, 1fr) 27rem; align-items: start; } }
+    @media (max-width: 1023px) { .rg-fotos { order: -1; } }
+    .rg-resumen { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; }
+    .rg-resumen__cab { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.1rem; border-bottom: 1px solid #f1f5f9; flex-wrap: wrap; }
+    .rg-resumen__cab h2 { font-weight: 800; font-size: 1.05rem; color: #0f172a; }
+    .rg-resumen__cab p { font-size: .8rem; color: #64748b; }
+    .rg-boton-form { padding: .8rem 1.3rem; font-size: 1rem; }
+    .rg-resumen__cuerpo { padding: 1rem 1.1rem 1.2rem; display: grid; gap: 1.1rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+    .rg-resumen__vacio { grid-column: 1 / -1; font-size: .9rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: .8rem; padding: .9rem 1rem; }
+    .rg-grupo h3 { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: .35rem; }
+    .rg-grupo dl > div { display: flex; justify-content: space-between; gap: .8rem; padding: .28rem 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
+    .rg-grupo dt { color: #475569; }
+    .rg-grupo dd { font-weight: 700; color: #0f172a; text-align: right; overflow-wrap: anywhere; }
+    .rg-grupo dd.rg-vacio { color: #cbd5e1; font-weight: 600; }
+    .rg-modal { position: fixed; inset: 0; z-index: 1200; background: #f1f5f9; display: flex; flex-direction: column; }
+    .rg-modal[hidden] { display: none; }
+    .rg-modal__barra { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1.25rem; background: #0f172a; color: #fff; flex-shrink: 0; }
+    .rg-modal__barra h2 { font-weight: 800; font-size: 1rem; }
+    .rg-modal__barra p { font-size: .75rem; color: #cbd5e1; }
+    .rg-modal__cuerpo { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: .7rem .9rem 1rem; display: flex; flex-direction: column; gap: .6rem; }
+    /* Pantalla completa en columnas (HU-LIMS-38) */
+    .rg-completo { background: #f1f5f9; }
+    .rg-cuerpo { max-width: none; margin: 0; padding: 1rem 1.25rem 2rem; display: flex; flex-direction: column; gap: .9rem; }
+    .rg-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: .9rem; align-items: start; }
+    .rg-form > .rg-ancho, .rg-form > .v-barra { grid-column: 1 / -1; }
+    .rg-completo .v-barra { bottom: 0; margin: .5rem 0 0; }
+    .rg-sesion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.2rem; align-items: start; }
+    .rg-requisitos { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .7rem .9rem; }
+    .rg-requisitos__titulo { font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin-bottom: .4rem; }
+    .rg-requisitos__lista { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+    .rg-req { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 700; padding: .3rem .7rem; border-radius: 999px;
+              background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .rg-req[data-ok] { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .rg-completo .reg-cuerpo { gap: .9rem; }
+    @media (min-width: 1280px) {
+        .rg-completo .reg-cuerpo { grid-template-columns: minmax(0, 1fr) 26rem; }
+    }
+    @media (max-width: 1023px) { .rg-cuerpo { padding: .75rem .75rem 1.5rem; } }
+    /* Pantalla única de registro (HU-LIMS-36): en PC formulario y fotos lado a lado; en celular y tablet, una a la vez. */
+    .reg-switch { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; position: sticky; top: .5rem; z-index: 30; }
+    .reg-switch button { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .8rem .5rem; border-radius: .9rem;
+                         font-weight: 800; font-size: .85rem; white-space: nowrap; background: #fff; border: 2px solid #e2e8f0; color: #334155; box-shadow: 0 4px 10px -6px rgba(15,23,42,.4); }
+    .reg-switch button[aria-selected="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .reg-switch .reg-cuenta { font-size: .75rem; background: rgba(15,23,42,.12); border-radius: 999px; padding: .05rem .5rem; }
+    .reg-switch button[aria-selected="true"] .reg-cuenta { background: rgba(255,255,255,.25); }
+    @media (min-width: 1024px) {
+        .reg-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 27rem; gap: 1rem; align-items: start; }
+        #panel-fotos { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+        .reg-switch, .solo-movil { display: none !important; }
+    }
+    @media (max-width: 1023px) {
+        .reg-panel { display: none; }
+        .reg-panel[data-activo] { display: block; }
+    }
+    @media (max-width: 1023px) {
+        .reg-solo-lectura.reg-switch { display: none; }
+        .reg-solo-lectura .reg-panel { display: block; margin-bottom: 1rem; }
+    }
+    /* Asistente de fotos: una sola cámara o adjuntador que sabe cuál foto sigue (HU-LIMS-37). */
+    .asistente { border: 2px solid #bfdbfe; background: #eff6ff; border-radius: 1rem; padding: .9rem; }
+    .asistente[data-listo] { border-color: #bbf7d0; background: #f0fdf4; }
+    .asistente__titulo { font-size: 1.05rem; font-weight: 800; color: #0f172a; line-height: 1.25; }
+    .asistente__sub { font-size: .8rem; color: #475569; margin-top: .15rem; }
+    .asistente__botones { display: grid; gap: .5rem; margin-top: .7rem; }
+    .asistente .v-btn--grande { padding: 1rem 1.2rem; font-size: 1.05rem; justify-content: center; }
+    .grupo-fotos { border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; }
+    .grupo-fotos > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .75rem .9rem; font-weight: 800; font-size: .9rem; color: #0f172a; }
+    .grupo-fotos > summary::-webkit-details-marker { display: none; }
+    .grupo-fotos > summary .chev { margin-left: auto; transition: transform .15s; color: #64748b; }
+    .grupo-fotos[open] > summary .chev { transform: rotate(180deg); }
+    .grupo-fotos .miniaturas { display: flex; gap: .3rem; }
+    .grupo-fotos .miniaturas span { width: 1.6rem; height: 1.6rem; border-radius: .4rem; background: #e2e8f0; border: 2px solid #cbd5e1; display: block; background-size: cover; background-position: center; }
+    .grupo-fotos .miniaturas span[data-ok] { border-color: #16a34a; }
+    .grupo-fotos__cuerpo { padding: 0 .9rem .9rem; }
+    @keyframes reg-pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(37,99,235,.55); } 50% { box-shadow: 0 0 0 10px rgba(37,99,235,0); } }
+    .reg-pulso { animation: reg-pulso 1.6s infinite; }
+    /* Galería del ensayo general */
+    .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; }
+    .galeria__item { position: relative; aspect-ratio: 4 / 3; border-radius: .8rem; overflow: hidden; background: #f1f5f9; border: 2px solid #16a34a; }
+    .galeria__item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .galeria__item[data-estado="subiendo"] { border-color: #cbd5e1; }
+    .galeria__item[data-estado="error"] { border-color: #dc2626; }
+    .galeria__item .foto-cargando { display: none; }
+    .galeria__item[data-estado="subiendo"] .foto-cargando { display: flex; }
+    .galeria__borrar { position: absolute; top: .3rem; right: .3rem; width: 1.9rem; height: 1.9rem; border-radius: 999px;
+                       background: rgba(15,23,42,.75); color: #fff; display: flex; align-items: center; justify-content: center; }
+    .galeria__borrar:hover { background: #dc2626; }
+    .galeria__num { position: absolute; left: .35rem; bottom: .3rem; font-size: 11px; font-weight: 800; color: #fff;
+                    background: rgba(15,23,42,.65); padding: .05rem .4rem; border-radius: .4rem; }
+    .galeria-zona { border: 2px dashed #cbd5e1; border-radius: 1rem; padding: 1.1rem; text-align: center; background: #f8fafc; transition: border-color .15s, background .15s; }
+    .galeria-zona.arrastrando { border-color: #2563eb; background: #eff6ff; }
+    /* Modal por encima de todo, compacto y sin scroll (HU-LIMS-40) */
+    .rg-completo { z-index: 9000; }
+    .rg-modal { z-index: 9500; }
+    .rg-modal__barra { padding: .5rem 1rem; }
+    .rg-modal__barra h2 { font-size: .9rem; }
+    .rg-modal__barra p { font-size: .68rem; }
+    .rg-modal__barra .v-btn { min-height: 2.1rem; padding: 0 1rem; font-size: .82rem; }
+    .rg-modal .v-tarjeta, .rg-modal .v-tarjeta { border-radius: .85rem; }
+    .rg-modal .v-tarjeta__cab { padding: .55rem .75rem .1rem; gap: .5rem; }
+    .rg-modal .v-tarjeta__cuerpo { padding: .4rem .75rem .7rem; }
+    .rg-modal .v-tarjeta__cab h2 { font-size: .8rem; }
+    .rg-modal .v-tarjeta__cab p { font-size: .62rem; line-height: 1.25; }
+    .rg-modal .v-paso, .rg-mini .v-paso { width: 1.25rem; height: 1.25rem; font-size: .62rem; }
+    .rg-modal .v-etiqueta, .rg-mini .v-etiqueta { font-size: .64rem; margin-bottom: .12rem; font-weight: 700; letter-spacing: .01em; }
+    .rg-modal .v-campo input, .rg-modal .v-campo select, .rg-modal .v-campo textarea,
+    .rg-mini .v-campo input, .rg-mini .v-campo select, .rg-mini .v-campo textarea { min-height: 0; padding: .28rem .5rem; font-size: .78rem; border-radius: .5rem; }
+    .rg-modal .v-campo input[type=radio], .rg-modal .v-campo input[type=checkbox], .rg-modal .v-opcion input,
+    .rg-mini .v-campo input[type=radio], .rg-mini .v-opcion input { width: .9rem; height: .9rem; }
+    .rg-modal .v-opcion, .rg-mini .v-opcion { font-size: .72rem; gap: .25rem; }
+    .rg-modal .gap-3 { gap: .45rem !important; }
+    .rg-modal .space-y-3 > * + * { margin-top: .45rem !important; }
+    .rg-modal .text-sm, .rg-modal fieldset .py-1\.5 { font-size: .74rem !important; }
+    .rg-modal .v-campo[data-unidad]::after, .rg-mini .v-campo[data-unidad]::after { font-size: .68rem; }
+    .rg-fijos { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: .5rem; }
+    .rg-fijos > div { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: .6rem; padding: .3rem .5rem; }
+    .rg-fijos span { display: block; font-size: .58rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+    .rg-fijos b { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .76rem; color: #0f172a; overflow-wrap: anywhere; }
+    .rg-sesion-barra { column-span: all; display: flex; align-items: center; gap: .6rem; background: #fff; border: 1px solid #e2e8f0; border-radius: .85rem; padding: .45rem .7rem; }
+    .rg-sesion-barra__icono { width: 1.7rem; height: 1.7rem; border-radius: .6rem; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .rg-sesion-barra__titulo { font-weight: 800; font-size: .8rem; color: #0f172a; }
+    .rg-sesion-barra__titulo small { font-weight: 600; color: #64748b; }
+    .rg-sesion-barra__texto { font-size: .68rem; color: #64748b; }
+    .rg-sesion-barra__texto b { color: #15803d; }
+    .rg-video__subida { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .35rem; }
+    .rg-video__subida .v-btn { min-height: 1.9rem; font-size: .72rem; padding: 0 .7rem; }
+    .rg-video__estado { font-size: .72rem; color: #475569; }
+    .rg-video__barra { display: block; width: 100%; height: .3rem; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .rg-video__barra > span { display: block; height: 100%; width: 0; background: #2563eb; transition: width .2s; }
+    .rg-mini { position: fixed; inset: 0; z-index: 9700; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .rg-mini[hidden] { display: none; }
+    .rg-mini__caja { background: #fff; border-radius: 1rem; box-shadow: 0 30px 60px -20px rgba(15, 23, 42, .6); width: min(30rem, 100%); max-height: calc(100vh - 2rem); overflow: auto; padding: .85rem 1rem; }
+    .rg-mini__caja--ancha { width: min(64rem, 100%); }
+    .rg-mini--alto { z-index: 9800; }
+    .rg-mini__cab { display: flex; justify-content: space-between; gap: .8rem; margin-bottom: .6rem; }
+    .rg-mini__cab h3 { font-weight: 800; font-size: .92rem; color: #0f172a; }
+    .rg-mini__cab p { font-size: .72rem; color: #64748b; margin-top: .1rem; }
+    .rg-mini__x { width: 1.8rem; height: 1.8rem; border-radius: .6rem; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; color: #64748b; flex-shrink: 0; }
+    .rg-mini__pie { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .7rem; flex-wrap: wrap; }
+    .rg-mini__pie p { font-size: .68rem; color: #64748b; }
+    .rg-mini__pie > div { display: flex; gap: .4rem; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 639px) { .rg-mini__pie > div { width: 100%; } .rg-mini__pie > div .v-btn { flex: 1; padding: 0 .5rem; } .rg-mini { padding: .5rem; align-items: flex-end; } .rg-mini__caja { border-radius: 1rem 1rem .6rem .6rem; } }
+    .rg-mini__error { font-size: .76rem; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: .6rem; padding: .4rem .6rem; margin-top: .6rem; }
+    .rg-sesion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .9rem; align-items: start; }
+    .rg-sesion-grid h4 { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #64748b; margin-bottom: .35rem; }
+    .rg-sesion-grid label { display: block; margin-bottom: .4rem; }
+    .rg-equipo { display: flex; gap: .3rem; align-items: stretch; }
+    .rg-equipo .v-campo { flex: 1; min-width: 0; }
+    .rg-mas { width: 1.8rem; border-radius: .5rem; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 1.05rem; line-height: 1; flex-shrink: 0; }
+    .rg-mas:hover { background: #dbeafe; }
+    .rg-comp__equipo { font-size: .6rem; font-weight: 800; text-transform: uppercase; color: #64748b; margin: .35rem 0 .1rem; }
+    .rg-comp__fila { display: flex; justify-content: space-between; gap: .6rem; font-size: .7rem; padding: .15rem 0; border-bottom: 1px solid #f1f5f9; }
+    .rg-acciones { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .7rem .8rem; margin-top: .8rem; display: grid; gap: .4rem; }
+    .rg-acciones__estado { font-size: .68rem; font-weight: 700; color: #64748b; }
+    .rg-acciones__faltan { font-size: .72rem; color: #475569; }
+    .rg-acciones__nota { font-size: .74rem; color: #64748b; }
+    .rg-acciones__botones { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    /* Resumen moderno (HU-LIMS-40) */
+    .rg-resumen { border: 0; background: transparent; }
+    .rg-resumen__cab { border: 0; padding: 0 0 .6rem; }
+    .rg-resumen__cab h2 { font-size: .95rem; }
+    .rg-hero { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; padding: .8rem 1rem; border-radius: 1rem; color: #fff;
+               background: radial-gradient(120% 140% at 0% 0%, #2563eb 0%, #1e3a8a 45%, #0f172a 100%); }
+    .rg-hero__dato small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #bfdbfe; }
+    .rg-hero__dato b { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; line-height: 1.1; }
+    .rg-hero__dato span { font-size: .72rem; color: #bfdbfe; margin-left: .25rem; }
+    .rg-hero__progreso { margin-left: auto; min-width: 9rem; }
+    .rg-hero__progreso small { font-size: .68rem; color: #bfdbfe; }
+    .rg-hero__progreso i { display: block; height: .35rem; border-radius: 99px; background: rgba(255,255,255,.2); margin-top: .25rem; overflow: hidden; }
+    .rg-hero__progreso i > em { display: block; height: 100%; background: #34d399; border-radius: 99px; transition: width .3s; }
+    .rg-resumen__cuerpo { display: block; padding: .6rem 0 0; }
+    .rg-grupo { margin-bottom: .75rem; }
+    .rg-grupo h3 { display: flex; align-items: center; gap: .4rem; font-size: .66rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #475569; margin-bottom: .3rem; }
+    .rg-grupo h3::before { content: ''; width: .5rem; height: .5rem; border-radius: 99px; background: var(--c, #3b82f6); }
+    .rg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.3rem, 1fr)); gap: .4rem; }
+    .rg-tile { background: #fff; border: 1px solid #e2e8f0; border-left: 3px solid var(--c, #3b82f6); border-radius: .65rem; padding: .35rem .55rem; }
+    .rg-tile span { display: block; font-size: .58rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+    .rg-tile b { display: block; font-size: .85rem; color: #0f172a; overflow-wrap: anywhere; font-weight: 700; }
+    .rg-tile[data-vacio] { background: #f8fafc; border-style: dashed; border-left-style: dashed; border-left-color: #cbd5e1; }
+    .rg-tile[data-vacio] b { color: #cbd5e1; font-weight: 600; }
+    .rg-resumen__vacio { font-size: .85rem; color: #64748b; background: #fff; border: 1px dashed #cbd5e1; border-radius: .8rem; padding: .8rem 1rem; margin-bottom: .7rem; }
+    .rg-requisitos { padding: .5rem .75rem; }
+    .rg-req { font-size: .72rem; padding: .2rem .55rem; }
+    .rg-completo .rs-barra { padding-top: .5rem; padding-bottom: .5rem; }
+
+    /* Formulario por secciones, sin scroll en PC (HU-LIMS-41) */
+    .rg-marco { flex: 1; min-height: 0; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: .8rem; }
+    .rg-rail { display: flex; flex-direction: column; gap: .4rem; align-self: start; background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .5rem; }
+    .rg-rail__b { display: grid; grid-template-columns: 1.6rem 1fr; align-items: center; gap: .1rem .5rem; text-align: left; padding: .55rem .5rem; border-radius: .7rem; border: 1px solid transparent; color: #475569; font-weight: 700; font-size: .8rem; cursor: pointer; background: transparent; }
+    .rg-rail__b:hover { background: #f1f5f9; }
+    .rg-rail__b.activa { background: linear-gradient(135deg, #2563eb, #1e40af); color: #fff; box-shadow: 0 8px 18px -10px rgba(37, 99, 235, .8); }
+    .rg-rail__n { width: 1.5rem; height: 1.5rem; border-radius: 99px; background: #e2e8f0; color: #334155; font-size: .72rem; font-weight: 800; display: flex; align-items: center; justify-content: center; grid-row: span 2; }
+    .rg-rail__b.activa .rg-rail__n { background: rgba(255, 255, 255, .22); color: #fff; }
+    .rg-rail__b em { font-style: normal; font-size: .66rem; font-weight: 600; opacity: .75; }
+    .rg-rail__nota { font-size: .66rem; color: #94a3b8; padding: .3rem .4rem 0; border-top: 1px solid #f1f5f9; margin-top: .2rem; }
+    .rg-secs { min-height: 0; min-width: 0; display: flex; }
+    .rg-sec { display: none; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; gap: .8rem; align-items: start; align-content: start; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); }
+    .rg-sec.activa { display: grid; }
+    .rg-sec[data-sec="medidas"] { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
+    .rg-sec > * { min-width: 0; }
+    .rg-sec > [data-cambios] { grid-column: 1 / -1; }
+    .rg-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+    .rg-col { min-width: 0; }
+    .rg-g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .rg-fijos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .rg-modal [data-preliminar] { padding: .6rem .7rem; border-radius: .9rem; }
+    .rg-modal [data-preliminar] .text-4xl { font-size: 1.7rem; line-height: 1.1; }
+    .rg-modal [data-preliminar] .py-3 { padding-top: .35rem; padding-bottom: .35rem; }
+    .rg-modal input, .rg-modal select, .rg-modal textarea { max-width: 100%; min-width: 0; }
+    @media (max-width: 1099px) {
+        .rg-sec[data-sec="medidas"] { grid-template-columns: minmax(0, 1fr); }
+        .rg-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .rg-fijos { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 899px) {
+        .rg-modal__cuerpo { display: block; overflow-y: auto; overflow-x: hidden; padding: .6rem .6rem 1.5rem; }
+        .rg-marco { display: block; }
+        .rg-rail { display: none; }
+        .rg-secs { display: block; }
+        .rg-sec, .rg-sec.activa { display: grid; grid-template-columns: minmax(0, 1fr) !important; overflow: visible; margin-bottom: .7rem; }
+        .rg-dos { grid-template-columns: minmax(0, 1fr); }
+        .rg-sesion-barra { margin-bottom: .6rem; }
+        .rg-modal .grid-cols-2:not(.rg-keep) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 479px) { .rg-g4 { grid-template-columns: minmax(0, 1fr); } .rg-modal .v-campo[data-unidad]::after { right: .4rem; } }
+    /* Con las secciones sobra espacio: controles un poco más grandes (PC y tablet ancha) */
+    @media (min-width: 900px) {
+        .rg-modal .v-campo input, .rg-modal .v-campo select, .rg-modal .v-campo textarea { padding: .42rem .65rem; font-size: .88rem; min-height: 2.3rem; }
+        .rg-modal .v-etiqueta { font-size: .72rem; margin-bottom: .2rem; }
+        .rg-modal .v-tarjeta__cab h2 { font-size: .95rem; } .rg-modal .v-tarjeta__cab p { font-size: .72rem; }
+        .rg-modal .v-tarjeta__cab { padding: .75rem .9rem .2rem; } .rg-modal .v-tarjeta__cuerpo { padding: .6rem .9rem .9rem; }
+        .rg-modal .v-opcion { font-size: .82rem; }
+        .rg-modal .text-sm, .rg-modal fieldset .py-1\.5 { font-size: .84rem !important; }
+        .rg-modal .v-paso { width: 1.5rem; height: 1.5rem; font-size: .75rem; }
+    }
+    .rg-ancho2 { grid-column: 1 / -1; }
+    /* Revisión: lo marcado en rojo (HU-LIMS-45) */
+    .hf-marcable { cursor: pointer; } .hf-marcable:hover { background: #fef2f2; outline: 1px dashed #fca5a5; }
+    .hf-mal, tr.hf-mal th, tr.hf-mal td { background: #fef2f2 !important; color: #b91c1c !important; }
+    tr.hf-mal th { border-left: 3px solid #dc2626; font-weight: 800; }
+    .hf-nota td { padding: 0 .7rem .35rem !important; background: #fef2f2; border-bottom: 1px solid #fecaca !important; font-family: inherit !important; }
+    .hf__nota { display: block; font-size: .72rem; color: #b91c1c; font-weight: 700; font-family: inherit; }
+    .hf__nota-in { width: 100%; font-size: .74rem; border: 1px solid #fca5a5; border-radius: .5rem; padding: .22rem .5rem; background: #fff; color: #7f1d1d; }
+    .rg-mal { outline: 2px solid #ef4444 !important; outline-offset: 2px; border-radius: .6rem; background: #fef2f2 !important; }
+    .rg-mal .v-etiqueta, .rg-mal legend { color: #b91c1c !important; }
+    .rg-mal input, .rg-mal select, .rg-mal textarea { border-color: #ef4444 !important; }
+    .rg-mal__nota { font-size: .72rem; color: #b91c1c; font-weight: 700; margin: .2rem 0 .4rem; }
+    .rg-marcar { margin-top: .3rem; font-size: .68rem; font-weight: 800; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: .5rem; padding: .15rem .55rem; cursor: pointer; }
+    .rg-marcar--on { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .rg-revision { display: grid; gap: .5rem; }
+    .rg-revision textarea { width: 100%; font-size: .8rem; }
+    .rg-revbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: .8rem; align-items: center; background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 1rem; padding: .7rem .9rem; }
+    .rg-revbar__txt b { display: flex; align-items: center; gap: .4rem; color: #6d28d9; font-size: .9rem; } .rg-revbar__txt span { font-size: .74rem; color: #6b7280; display: block; margin-top: .15rem; }
+    .rg-revision--barra { grid-template-columns: minmax(0, 1fr) auto; align-items: end; } .rg-revision--barra .rg-acciones__botones { display: flex; gap: .4rem; } .rg-revision--barra .rg-acciones__nota { grid-column: 1 / -1; }
+    @media (max-width: 899px) { .rg-revbar, .rg-revision--barra { grid-template-columns: minmax(0, 1fr); } }
+    .rg-rail__b--mal { border-color: #fecaca; background: #fef2f2; } .rg-rail__mal { font-style: normal; grid-column: 2; font-size: .64rem; font-weight: 800; color: #b91c1c; }
+    /* Sesión: modal grande */
+    .rg-mini__caja--ancha { width: min(96vw, 90rem); height: min(92vh, 62rem); max-height: none; display: flex; flex-direction: column; padding: 1.1rem 1.4rem; overflow: hidden; }
+    .rg-mini__caja--ancha .rg-mini__cab h3 { font-size: 1.15rem; }
+    .rg-mini__caja--ancha .rg-mini__cab p { font-size: .85rem; }
+    .rg-mini__caja--ancha .rg-sesion-grid { flex: 1; min-height: 0; overflow-y: auto; grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1.2fr); gap: 1.6rem; align-content: start; padding-right: .2rem; }
+    .rg-mini__caja--ancha .rg-sesion-grid h4 { font-size: .74rem; margin-bottom: .6rem; }
+    .rg-mini__caja--ancha .v-etiqueta { font-size: .76rem; margin-bottom: .2rem; }
+    .rg-modal .rg-mini__caja--ancha .v-campo input, .rg-modal .rg-mini__caja--ancha .v-campo select { min-height: 2.6rem; font-size: .95rem; padding: .4rem .7rem; }
+    .rg-modal .rg-mini__caja--ancha .v-opcion { font-size: .85rem; }
+    .rg-modal .rg-mini__caja--ancha .v-opcion input { width: 1.1rem; height: 1.1rem; }
+    .rg-mini__caja--ancha .rg-eq-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+    .rg-mini__caja--ancha .rg-equipo { gap: .5rem; }
+    .rg-mini__caja--ancha .rg-mas { width: 2.6rem; min-height: 2.6rem; font-size: 1.5rem; border-radius: .7rem; border-width: 2px; }
+    .rg-mini__caja--ancha .rg-comp__equipo { font-size: .72rem; margin-top: .6rem; }
+    .rg-mini__caja--ancha .rg-comp__fila { font-size: .85rem; padding: .35rem 0; align-items: center; }
+    .rg-mini__caja--ancha .rg-mini__pie { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid #f1f5f9; }
+    .rg-mini__caja--ancha .rg-mini__pie p { font-size: .8rem; }
+    .rg-mini__caja--ancha .rg-mini__pie .v-btn { min-height: 2.6rem; font-size: .95rem; padding: 0 1.4rem; }
+    @media (max-width: 1099px) { .rg-mini__caja--ancha .rg-sesion-grid { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; } }
+    @media (max-width: 639px) { .rg-mini__caja--ancha { width: 100vw; height: 100dvh; border-radius: 0; padding: .8rem; } .rg-mini:has(.rg-mini__caja--ancha) { padding: 0; } }
+    /* Sesión sin scroll: columnas y letras más compactas */
+    .rg-mini__caja--ancha .rg-sesion-grid { grid-template-columns: minmax(0, .95fr) minmax(0, 1.5fr) minmax(0, 1.3fr); gap: 1.2rem; overflow-y: auto; }
+    .rg-mini__caja--ancha .rg-cond { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+    .rg-mini__caja--ancha .rg-cond label { margin-bottom: 0; }
+    .rg-mini__caja--ancha .rg-eq-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .7rem; }
+    .rg-mini__caja--ancha .rg-eq-lista > div { min-width: 0; }
+    .rg-modal .rg-mini__caja--ancha .v-campo input, .rg-modal .rg-mini__caja--ancha .v-campo select { min-height: 2.1rem; font-size: .78rem; padding: .25rem .5rem; }
+    .rg-mini__caja--ancha .v-etiqueta { font-size: .68rem; margin-bottom: .1rem; }
+    .rg-mini__caja--ancha .rg-equipo { gap: .3rem; }
+    .rg-mini__caja--ancha .rg-mas { width: 2.1rem; min-height: 2.1rem; font-size: 1.25rem; border-radius: .55rem; }
+    .rg-mini__caja--ancha .rg-sesion-grid h4 { font-size: .68rem; margin-bottom: .4rem; }
+    .rg-mini__caja--ancha .rg-comp__equipo { font-size: .64rem; margin: .35rem 0 .05rem; }
+    .rg-mini__caja--ancha .rg-comp__fila { font-size: .74rem; padding: .18rem 0; gap: .5rem; }
+    .rg-mini__caja--ancha .rg-comp__fila > span:first-child { flex: 1; min-width: 0; line-height: 1.2; }
+    .rg-modal .rg-mini__caja--ancha .v-opcion { font-size: .74rem; }
+    .rg-modal .rg-mini__caja--ancha .v-opcion input { width: .95rem; height: .95rem; }
+    .rg-mini__caja--ancha .rg-mini__cab { margin-bottom: .4rem; }
+    .rg-mini__caja--ancha .rg-mini__cab h3 { font-size: 1.05rem; } .rg-mini__caja--ancha .rg-mini__cab p { font-size: .76rem; }
+    .rg-mini__caja--ancha .rg-mini__pie { margin-top: .5rem; padding-top: .5rem; }
+    .rg-mini__caja--ancha .rg-mini__pie .v-btn { min-height: 2.3rem; font-size: .88rem; }
+    @media (max-width: 1099px) { .rg-mini__caja--ancha .rg-sesion-grid { grid-template-columns: minmax(0, 1fr); } .rg-mini__caja--ancha .rg-cond { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 479px) { .rg-mini__caja--ancha .rg-eq-lista { grid-template-columns: minmax(0, 1fr); } .rg-mini__caja--ancha .rg-cond { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rg-mini__caja--ancha .rg-cond label:first-child { grid-column: 1 / -1; } }
+    /* Hoja de resumen tipo FOR-009 */
+    .hf { background: #fff; border: 1px solid #cbd5e1; border-radius: .9rem; overflow: hidden; font-size: .78rem; color: #0f172a; }
+    .hf__cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: .8rem 1rem; border-bottom: 2px solid #0f172a; flex-wrap: wrap; }
+    .hf__marca { font-size: .62rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #2563eb; }
+    .hf__titulo { font-size: 1rem; font-weight: 800; letter-spacing: .01em; line-height: 1.2; }
+    .hf__sub { font-size: .72rem; color: #475569; margin-top: .1rem; }
+    .hf__reg { text-align: right; font-size: .68rem; color: #475569; }
+    .hf__reg b { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .92rem; color: #0f172a; }
+    .hf__prog { height: .22rem; background: #e2e8f0; } .hf__prog > i { display: block; height: 100%; background: #16a34a; transition: width .3s; }
+    .hf__fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); border-bottom: 1px solid #cbd5e1; }
+    .hf__celda { padding: .35rem .7rem; border-right: 1px solid #e2e8f0; min-width: 0; }
+    .hf__celda:last-child { border-right: 0; }
+    .hf__celda span, .hf__t span { display: block; font-size: .56rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #64748b; }
+    .hf__celda b { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; overflow-wrap: anywhere; }
+    .hf__celda b[data-vacio], .hf__t td[data-vacio] { color: #cbd5e1; font-weight: 500; }
+    .hf__cuerpo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+    @media (max-width: 1279px) { .hf__cuerpo { grid-template-columns: minmax(0, 1fr); } }
+    .hf__izq { border-right: 1px solid #cbd5e1; min-width: 0; }
+    @media (max-width: 1279px) { .hf__izq { border-right: 0; border-bottom: 1px solid #cbd5e1; } }
+    .hf__h { background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: .3rem .7rem; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #334155; }
+    .hf__t { width: 100%; border-collapse: collapse; }
+    .hf__t th { text-align: left; font-weight: 600; color: #475569; padding: .22rem .7rem; border-bottom: 1px solid #f1f5f9; width: 52%; font-size: .74rem; }
+    .hf__t td { font-weight: 700; padding: .22rem .7rem; border-bottom: 1px solid #f1f5f9; font-family: ui-monospace, Menlo, monospace; font-size: .76rem; overflow-wrap: anywhere; }
+    .hf__der > section { border-bottom: 1px solid #e2e8f0; } .hf__der > section:last-child { border-bottom: 0; }
+    .hf__lista { padding: .3rem .7rem .5rem; display: grid; gap: .12rem; }
+    .hf__li { display: flex; gap: .45rem; align-items: baseline; font-size: .75rem; color: #334155; }
+    .hf__li i { font-style: normal; width: 1rem; text-align: center; color: #94a3b8; flex-shrink: 0; }
+    .hf__li[data-ok] i { color: #16a34a; font-weight: 800; } .hf__li[data-ok] { color: #0f172a; font-weight: 600; }
+    .hf__li b { margin-left: auto; font-family: ui-monospace, Menlo, monospace; font-weight: 700; padding-left: .5rem; text-align: right; }
+    .hf__res { display: flex; gap: 1.2rem; padding: .5rem .7rem .6rem; align-items: baseline; flex-wrap: wrap; }
+    .hf__res b { font-family: ui-monospace, Menlo, monospace; font-size: 1.5rem; } .hf__res small { color: #64748b; font-size: .7rem; }
+    .hf__firmas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; padding: 1rem .7rem .5rem; text-align: center; font-size: .62rem; color: #64748b; }
+    .hf__firmas div { border-top: 1px solid #94a3b8; padding-top: .2rem; min-height: 1.6rem; } .hf__firmas b { display: block; color: #0f172a; font-size: .66rem; }
+    .rg-resumen__vacio { margin-bottom: .6rem; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 pt-5 pb-4 space-y-4"
-     data-registro-compresion
+{{ hoja_estatica|json_script:"hoja-estatica" }}
+{{ marcas_revision|json_script:"marcas-revision" }}
+<div class="rs-completo rg-completo" data-registro-compresion role="dialog" aria-modal="true" aria-labelledby="rg-titulo"
+     data-es-compresion="{% if es_compresion %}1{% else %}0{% endif %}"
+     data-sesion="{% if sesion or sesion_ensayo %}1{% else %}0{% endif %}"
+     data-solo-lectura="{% if solo_lectura %}1{% else %}0{% endif %}"
+     data-modo-revision="{% if modo_revision %}1{% else %}0{% endif %}"
+     data-url-marcas="{{ revision_url_marcas }}"
+     data-codigo-cliente="{{ codigo_cliente_oficial }}"
+     data-codigo-lab="{{ detalle.muestra.codigo_laboratorio }}"
      data-subir-url="{% url 'proyectos:subir_foto_compresion' detalle.pk 'TIPO' %}"
+     data-sesion-url="{{ url_sesion_ajax }}"
      data-lado-maximo="{{ lado_maximo }}">
 
-    <a href="{{ url_salida }}" class="v-volver">
-        <i data-lucide="arrow-left"></i> {% if desde_solicitud %}Solicitud {{ detalle.solicitud.codigo_solicitud }}{% else %}Mis ensayos{% endif %}
-    </a>
-
-    <div class="v-tarjeta p-4">
-        <div class="flex items-start justify-between gap-3">
-            <div class="flex items-start gap-3 min-w-0">
-            <div class="v-cabecera__icono v-solo-pc"><i data-lucide="{% if es_compresion %}cylinder{% else %}clipboard-list{% endif %}"></i></div>
-            <div class="min-w-0">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold">{% if es_compresion %}Probeta{% else %}Muestra{% endif %}</p>
-                <h1 class="font-mono text-xl font-bold text-slate-900 break-all">{{ detalle.muestra.codigo_laboratorio }}</h1>
-                <p class="text-xs text-slate-500 mt-1">{{ detalle.descripcion_ensayo }} · {{ detalle.norma }}</p>
-                <p class="text-xs text-slate-500">Solicitud {{ detalle.solicitud.codigo_solicitud }} · entrega {{ detalle.fecha_entrega_programada|date:"d/m/Y" }}</p>
-            </div>
-            </div>
-            {% if solo_lectura %}
-                <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-green-100 text-green-700 flex-shrink-0">{{ ensayo.get_estado_display }}</span>
-            {% else %}
-                <span class="text-[11px] font-bold px-2 py-1 rounded-full bg-amber-100 text-amber-700 flex-shrink-0">En registro</span>
-            {% endif %}
+    <header class="rs-barra">
+        <div class="min-w-0">
+            <h1 id="rg-titulo" class="font-mono">{{ detalle.muestra.codigo_laboratorio }}
+                {% if modo_revision %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 align-middle ml-1 font-sans">En revisión</span>
+                {% elif solo_lectura %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700 align-middle ml-1 font-sans">{{ ensayo.get_estado_display }}</span>
+                {% else %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 align-middle ml-1 font-sans">En registro</span>{% endif %}
+            </h1>
+            <p>{{ detalle.descripcion_ensayo }} · {{ detalle.norma }} · Solicitud {{ detalle.solicitud.codigo_solicitud }} · entrega {{ detalle.fecha_entrega_programada|date:"d/m/Y" }}</p>
         </div>
-        {% if solo_lectura and ensayo.tecnico %}
-        <p class="text-xs text-slate-600 mt-2">Ejecutado por {{ ensayo.tecnico.nombre_completo }} · {{ ensayo.terminado_en|date:"d/m/Y H:i" }}{% if ensayo.registrado_por %} · pasado al sistema por {{ ensayo.registrado_por.nombre_completo }}{% endif %}</p>
-        {% endif %}
-    </div>
+        <a href="{{ url_salida }}" class="rs-cerrar" aria-label="Cerrar y volver: {{ salida_texto }}" title="{{ salida_texto }}" data-cerrar>
+            <i data-lucide="x" class="w-5 h-5"></i>
+        </a>
+    </header>
 
-    {% if a_nombre_de and not solo_lectura %}
-    <div class="rounded-xl px-4 py-3 text-sm bg-blue-50 text-blue-900 border border-blue-200" role="note" data-a-nombre-de>
-        <p class="font-bold">Registras a nombre de {{ a_nombre_de.nombre_completo }}</p>
-        <p class="mt-0.5">Copia los datos de su formato en papel. El ensayo queda como ejecutado por {{ a_nombre_de.nombre_completo }} y registrado por ti. Las fotos las puede subir el técnico desde su celular o tú aquí.</p>
-    </div>
+    <div class="rg-cuerpo">
+    {% if solo_lectura and ensayo.tecnico %}
+    <p class="text-xs text-slate-600">Ejecutado por {{ ensayo.tecnico.nombre_completo }} · {{ ensayo.terminado_en|date:"d/m/Y H:i" }}{% if ensayo.registrado_por %} · pasado al sistema por {{ ensayo.registrado_por.nombre_completo }}{% endif %}</p>
+    {% endif %}
+
+    {% if modo_revision and puede_devolver %}
+    <section class="rg-revbar" data-barra-revision>
+        <div class="rg-revbar__txt"><b><i data-lucide="search-check" class="w-4 h-4"></i> Revisión del ensayo</b>
+            <span>Toca en la hoja cualquier dato, o «Marcar como mal» en una foto: se pinta en rojo y el técnico lo verá así al recibirlo devuelto.</span></div>
+                                                        <form method="post" action="{{ revision_url_devolver }}" class="rg-revision rg-revision--barra" data-form-devolver>
+                                {% csrf_token %}
+                                <input type="hidden" name="accion" value="devolver">
+                                <input type="hidden" name="detalle_id" value="{{ detalle.pk }}">
+                                <input type="hidden" name="marcas" value="{}" data-marcas-json>
+                                <label class="v-campo block">
+                                    <span class="v-etiqueta">Comentario general para el técnico (opcional si marcaste algo)</span>
+                                    <textarea name="observacion" rows="2" maxlength="2000" placeholder="Ej.: Revisa las medidas, no coinciden con las fotos."></textarea>
+                                </label>
+                                <div class="rg-acciones__botones">
+                                    <a href="{{ url_salida }}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="check"></i> Todo correcto</a>
+                                    <button type="submit" class="v-btn v-btn--peligro v-btn--sm" data-devolver-ensayo><i data-lucide="undo-2"></i> Devolver (<span data-marcas-n>0</span>)</button>
+                                </div>
+                                <p class="rg-acciones__nota">«Todo correcto» vuelve a la revisión: allí apruebas los resultados de toda la solicitud.</p>
+                            </form>
+    </section>
     {% endif %}
 
     {% if ensayo.observacion_revision and not solo_lectura %}
     <div class="rounded-xl px-4 py-3 text-sm bg-amber-50 text-amber-900 border border-amber-200" role="alert" data-observacion-revision>
-        <p class="font-bold">El revisor devolvió este ensayo</p>
+        <p class="font-bold">El revisor devolvió este ensayo{% if marcas_revision %} · {{ marcas_revision|length }} dato{{ marcas_revision|length|pluralize }} marcado{{ marcas_revision|length|pluralize }} en rojo{% endif %}</p>
         <p class="mt-0.5 whitespace-pre-line">{{ ensayo.observacion_revision }}</p>
+        {% if marcas_revision %}<p class="mt-1 text-xs text-amber-800">Corrige lo marcado en rojo (en la hoja, el formulario y las fotos) y vuelve a terminar el ensayo.</p>{% endif %}
     </div>
     {% endif %}
 
@@ -73,105 +442,199 @@
         {% endfor %}
     {% endif %}
 
-    {% if es_compresion %}
-    <section class="v-tarjeta p-4" data-datos-probeta>
-        <h2 class="font-bold text-slate-800 text-sm">Sesión de ensayo</h2>
-        <div class="mt-1 text-xs" data-sesion-registro>
-            {% if sesion_ensayo %}
-                <p class="text-slate-600">Sesión del {{ sesion_ensayo.fecha|date:"d/m/Y" }} · {{ sesion_ensayo.temperatura_inicial|floatformat:1 }} °C / {{ sesion_ensayo.humedad_inicial|floatformat:0 }} % HR al inicio.</p>
-            {% elif sesion %}
-                <p class="text-green-700 font-semibold">Sesión abierta del {{ sesion.fecha|date:"d/m/Y" }}: al terminar, esta probeta toma sus condiciones y equipos.</p>
-            {% elif not solo_lectura %}
-                <p class="text-amber-700 font-semibold">{% if a_nombre_de %}{{ a_nombre_de.nombre_completo }} no tiene sesión abierta. Puedes guardar datos, pero para terminar <a class="underline" href="{{ url_abrir_sesion }}">abre su sesión con los datos del formato</a>.{% else %}No tienes sesión abierta. Puedes guardar datos, pero para terminar <a class="underline" href="{{ url_abrir_sesion }}">abre una sesión</a>.{% endif %}</p>
-            {% endif %}
-        </div>
+    {% if a_nombre_de and not solo_lectura %}
+    <div class="rounded-xl px-4 py-3 text-sm bg-blue-50 text-blue-900 border border-blue-200" role="note" data-a-nombre-de>
+        <p class="font-bold">Registras a nombre de {{ a_nombre_de.nombre_completo }}</p>
+        <p class="mt-0.5 hidden sm:block">Copia los datos de su formato en papel. El ensayo queda como ejecutado por {{ a_nombre_de.nombre_completo }} y registrado por ti.</p>
+    </div>
+    {% endif %}
+
+    {% if not solo_lectura %}
+    <section class="rg-requisitos" data-requisitos aria-label="Qué necesitas para terminar">
+        <p class="rg-requisitos__titulo">Para terminar este ensayo necesitas</p>
+        <ul class="rg-requisitos__lista" data-requisitos-lista></ul>
+        <button type="button" class="v-btn v-btn--primario v-btn--block solo-movil mt-3" data-abrir-formulario>
+            <i data-lucide="clipboard-pen"></i> <span data-texto-abrir-formulario>Llenar formulario</span>
+        </button>
     </section>
     {% endif %}
 
-    <form method="post" id="form-registro" class="space-y-4" enctype="multipart/form-data" novalidate>
-        {% csrf_token %}
-        {% if not es_compresion %}
-        <div class="v-tarjeta" data-datos-generales>
-            <div class="v-tarjeta__cab">
-                <span class="v-paso">1</span>
-                <div><h2>Resultados del ensayo</h2><p>Escribe el resumen que irá al informe y adjunta la hoja de cálculo con los datos.</p></div>
-            </div>
-            <div class="v-tarjeta__cuerpo space-y-3">
-            <label class="v-campo block">
-                <span class="v-etiqueta">Fecha de ensayo</span>
-                <input type="date" name="fecha_ensayo" id="fecha_ensayo"
-                       value="{% if ensayo.fecha_ensayo %}{{ ensayo.fecha_ensayo|date:'Y-m-d' }}{% endif %}"
-                       {% if fecha_minima %}min="{{ fecha_minima|date:'Y-m-d' }}"{% endif %}
-                       max="{{ hoy|date:'Y-m-d' }}"
-                       {% if solo_lectura %}disabled{% endif %}
-                       class="w-full">
-            </label>
-            <label class="v-campo block">
-                <span class="v-etiqueta">Resumen de resultados</span>
-                <textarea name="resumen" id="resumen" rows="5" maxlength="5000" {% if solo_lectura %}disabled{% endif %}
-                          placeholder="Valores obtenidos, unidades y cualquier dato que deba ir en el informe."
-                          class="w-full">{{ ensayo.resumen|default:'' }}</textarea>
-            </label>
-            <div>
-                <span class="v-etiqueta">Hoja de cálculo</span>
-                {% if ensayo.hoja_calculo %}
-                <a href="{% url 'proyectos:hoja_resultado' detalle.pk %}" class="v-btn v-btn--secundario v-btn--sm mb-2" data-hoja-actual>
-                    <i data-lucide="file-spreadsheet"></i> Descargar la hoja guardada
-                </a>
-                {% endif %}
+
+    <div class="rg-principal">
+        <section class="rg-resumen" id="panel-resumen" aria-label="Datos del ensayo">
+            <div class="rg-resumen__cab">
+                <div>
+                    <h2>Datos del ensayo</h2>
+                    <p data-resumen-estado>{% if solo_lectura %}Registrados al terminar.{% else %}Se agregan aquí cuando pulses «Listo» en el formulario.{% endif %}</p>
+                </div>
                 {% if not solo_lectura %}
-                <label class="v-campo block">
-                    <input type="file" name="hoja_calculo" id="hoja_calculo" accept=".xlsx,.xls,.ods,.csv,.pdf"
-                           data-hay-hoja="{% if ensayo.hoja_calculo %}1{% endif %}" class="w-full text-sm">
-                </label>
-                <p class="text-[11px] text-slate-500 mt-1">Excel, ODS, CSV o PDF, hasta 15 MB.{% if ensayo.hoja_calculo %} Si eliges otra, reemplaza a la guardada.{% endif %}</p>
+                <button type="button" class="v-btn v-btn--primario rg-boton-form" data-abrir-formulario>
+                    <i data-lucide="clipboard-pen"></i> <span data-texto-abrir-formulario>Llenar formulario</span>
+                </button>
                 {% endif %}
             </div>
-            <label class="v-campo block">
-                <span class="v-etiqueta">Observaciones</span>
-                <textarea name="observaciones" rows="2" {% if solo_lectura %}disabled{% endif %}
-                          class="w-full">{{ ensayo.observaciones|default:'' }}</textarea>
-            </label>
+            <div class="rg-resumen__cuerpo" data-resumen-cuerpo></div>
+        </section>
+        <aside class="rg-fotos" id="panel-fotos" aria-label="Fotos del ensayo">
+            <section class="v-tarjeta" data-fotos-ensayo>
+                <div class="v-tarjeta__cab">
+                    <span class="v-paso"><i data-lucide="camera" class="w-4 h-4"></i></span>
+                    <div><h2>Fotos del ensayo · <span data-fotos-contador>{{ fotos_contadas|default:0 }}</span> de 6</h2><p>Un solo botón: el sistema te dice cuál foto sigue (antes, durante y después).</p></div>
+                </div>
+                <div class="v-tarjeta__cuerpo space-y-3">
+                    {% if not solo_lectura %}
+                    <div class="asistente" data-asistente>
+                        <p class="asistente__titulo" data-asist-titulo>Toma la foto: Antes del ensayo</p>
+                        <p class="asistente__sub" data-asist-sub>Foto 1 de 6</p>
+                        <div class="asistente__botones">
+                            <label class="v-btn v-btn--primario v-btn--grande" data-asist-principal>
+                                <i data-lucide="camera"></i> <span data-asist-texto>Tomar foto</span>
+                                <input type="file" accept="image/*" capture="environment" class="sr-only" data-asist-camara>
+                            </label>
+                            <label class="v-btn v-btn--secundario" data-asist-secundario>
+                                <i data-lucide="images"></i> <span data-asist-texto2>Elegir de la galería</span>
+                                <input type="file" accept="image/*" multiple class="sr-only" data-asist-archivos>
+                            </label>
+                            </div>
+                    </div>
+                    {% endif %}
+                    <details class="grupo-fotos" data-grupo-fotos="antes">
+                        <summary><span>1 · Antes</span> <span class="text-xs font-semibold text-slate-500" data-grupo-cuenta></span>
+                            <span class="miniaturas" data-miniaturas><span></span><span></span></span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 chev"></i></summary>
+                        <div class="grupo-fotos__cuerpo grid grid-cols-2 gap-3">
+                            {% include "proyectos/_slot_foto.html" with s=foto.antes ancho=False %}
+                            {% include "proyectos/_slot_foto.html" with s=foto.antes_pizarra ancho=False %}
+                        </div>
+                    </details>
+                    <details class="grupo-fotos" data-grupo-fotos="durante">
+                        <summary><span>2 · Durante</span> <span class="text-xs font-semibold text-slate-500" data-grupo-cuenta></span>
+                            <span class="miniaturas" data-miniaturas><span></span><span></span></span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 chev"></i></summary>
+                        <div class="grupo-fotos__cuerpo grid grid-cols-2 gap-3">
+                            {% include "proyectos/_slot_foto.html" with s=foto.durante ancho=False %}
+                            {% include "proyectos/_slot_foto.html" with s=foto.carga ancho=True %}
+                        </div>
+                    </details>
+                    <details class="grupo-fotos" data-grupo-fotos="despues">
+                        <summary><span>3 · Después</span> <span class="text-xs font-semibold text-slate-500" data-grupo-cuenta></span>
+                            <span class="miniaturas" data-miniaturas><span></span><span></span></span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 chev"></i></summary>
+                        <div class="grupo-fotos__cuerpo grid grid-cols-2 gap-3">
+                            {% include "proyectos/_slot_foto.html" with s=foto.despues ancho=False %}
+                            {% include "proyectos/_slot_foto.html" with s=foto.despues_pizarra ancho=False %}
+                        </div>
+                    </details>
+                    {% if galeria %}
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800 mb-2">Fotos anteriores del ensayo</h3>
+                        <div class="galeria">
+                            {% for f in galeria %}
+                            <figure class="galeria__item" data-estado="ok"><img src="{% url 'proyectos:foto_compresion' f.pk %}" alt="Foto {{ forloop.counter }}" width="{{ f.ancho }}" height="{{ f.alto }}" loading="lazy"><span class="galeria__num">{{ forloop.counter }}</span></figure>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+                    <div class="rg-acciones" data-acciones>
+                        {% if modo_revision %}
+                            <p class="rg-acciones__nota">Toca en la hoja, o en «Marcar como mal» de cada foto, lo que esté incorrecto: se pinta en rojo y el técnico lo verá así al recibirlo.</p>
+                            {% if puede_devolver %}
+                            <p class="rg-acciones__nota">El comentario y los botones para devolver están arriba, junto a los datos.</p>
+                            {% else %}
+                            <p class="rg-acciones__nota">No puedes devolver este ensayo: lo ejecutaste tú o ya no está pendiente de revisión.</p>
+                            <a href="{{ url_salida }}" class="v-btn v-btn--secundario v-btn--sm">Volver a la revisión</a>
+                            {% endif %}
+                        {% elif solo_lectura %}
+                            {% if ve_todos and not ensayo.aprobado %}
+                            <p class="rg-acciones__nota">Reabrir devuelve el ensayo al técnico para corregirlo.</p>
+                            <button type="submit" form="form-registro" name="accion" value="reabrir" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="rotate-ccw"></i> Reabrir para corrección</button>
+                            {% else %}
+                            <p class="rg-acciones__nota">Ensayo terminado. Si hay que corregirlo, pide al supervisor que lo reabra.</p>
+                            {% endif %}
+                        {% else %}
+                            <p class="rg-acciones__estado" data-autoguardado role="status" aria-live="polite">Lo que escribas se guarda solo.</p>
+                            <p class="rg-acciones__faltan" data-faltan></p>
+                            <div class="rg-acciones__botones">
+                                <button type="submit" form="form-registro" name="accion" value="guardar" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="save"></i> Guardar</button>
+                                <button type="submit" form="form-registro" name="accion" value="terminar" data-terminar class="v-btn v-btn--exito v-btn--sm"><i data-lucide="circle-check"></i> Terminar</button>
+                            </div>
+                        {% endif %}
+                    </div>
+        </aside>
+    </div>
+
+    <form method="post" id="form-registro" class="rg-formulario" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="rg-modal" data-modal-formulario role="dialog" aria-modal="true" aria-labelledby="rg-modal-titulo" hidden>
+            <div class="rg-modal__barra">
+                <div class="min-w-0">
+                    <h2 id="rg-modal-titulo">Formulario del ensayo · {{ detalle.muestra.codigo_laboratorio }}</h2>
+                    <p>Formato FOR-009. Llena lo que corresponda; lo que escribes se guarda solo.</p>
+                </div>
+                <button type="button" class="v-btn v-btn--exito" data-cerrar-formulario><i data-lucide="check"></i> Listo</button>
             </div>
-        </div>
-        {% else %}
+            <div class="rg-modal__cuerpo">
+        {% include "proyectos/_sesion_en_registro.html" %}
+        <div class="rg-marco">
+            <nav class="rg-rail" aria-label="Secciones del formulario">
+                <button type="button" class="rg-rail__b activa" data-ir-sec="cliente"><span class="rg-rail__n">1</span><span class="rg-rail__t">Cliente y muestra</span><em data-rail-cuenta="cliente"></em></button>
+                <button type="button" class="rg-rail__b" data-ir-sec="medidas"><span class="rg-rail__n">2</span><span class="rg-rail__t">Medidas y carga</span><em data-rail-cuenta="medidas"></em></button>
+                <button type="button" class="rg-rail__b" data-ir-sec="rotura"><span class="rg-rail__n">3</span><span class="rg-rail__t">{% if es_compresion %}Rotura y cierre{% else %}Resultados y cierre{% endif %}</span><em data-rail-cuenta="rotura"></em></button>
+                <p class="rg-rail__nota">Se guarda solo al salir de cada campo.</p>
+            </nav>
+            <div class="rg-secs">
+        <section class="rg-sec activa" data-sec="cliente">
         <div class="v-tarjeta" data-datos-cliente>
             <div class="v-tarjeta__cab">
                 <span class="v-paso">1</span>
-                <div><h2>Datos del cliente</h2><p>Cópialos de la solicitud o del formato: código del cliente, f&#39;c de diseño, fecha de moldeo y edad.</p></div>
+                <div><h2>Datos del cliente</h2><p>El código del cliente viene de la cotización. Copia del formato la identificación de la muestra, f&#39;c, fecha de moldeo y edad.</p></div>
             </div>
             <div class="v-tarjeta__cuerpo">
+            <div class="rg-fijos">
+                <div data-codigo-cliente-oficial><span>Código de cliente</span><b>{{ codigo_cliente_oficial }}</b></div>
+                <div data-id-laboratorio><span>ID de laboratorio</span><b>{{ detalle.muestra.codigo_laboratorio }}</b></div>
+            </div>
             {% if solo_lectura %}
             <dl class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                <dt class="text-slate-500">ID del cliente</dt><dd class="font-semibold text-slate-800 break-all">{{ muestra.codigo_cliente|default:"—" }}</dd>
+                <dt class="text-slate-500">ID de la muestra (cliente)</dt><dd class="font-semibold text-slate-800 break-all">{{ muestra.codigo_cliente|default:"—" }}</dd>
                 <dt class="text-slate-500">Elemento</dt><dd class="font-semibold text-slate-800">{{ muestra.elemento_estructural|default:"—" }}</dd>
                 <dt class="text-slate-500">f'c de diseño</dt><dd class="font-semibold text-slate-800">{% if muestra.fc_diseno %}{{ muestra.fc_diseno|floatformat:0 }} kg/cm²{% else %}—{% endif %}</dd>
                 <dt class="text-slate-500">Moldeo</dt><dd class="font-semibold text-slate-800">{{ muestra.fecha_fabricacion|date:"d/m/Y"|default:"—" }}</dd>
+                <dt class="text-slate-500">Ubicación</dt><dd class="font-semibold text-slate-800">{{ muestra.recepcion.ubicacion_proyecto|default:"—" }}</dd>
                 <dt class="text-slate-500">Edad</dt><dd class="font-semibold text-slate-800">{% if muestra.edad_ensayo_dias is not None %}{{ muestra.edad_ensayo_dias }} días{% else %}—{% endif %}</dd>
             </dl>
             {% else %}
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-3 rg-g4">
                 {% for campo in form_cliente %}
                 <label class="v-campo block {% if campo.name == 'elemento_estructural' %}col-span-2{% endif %}">
                     <span class="v-etiqueta">{{ campo.label }}</span>
                     {{ campo }}
                 </label>
                 {% endfor %}
+                <label class="v-campo block col-span-2 rg-ancho2">
+                    <span class="v-etiqueta">Ubicación del proyecto <span class="font-normal text-slate-400">(opcional; si queda vacía, el informe usa la procedencia)</span></span>
+                    <input type="text" name="ubicacion_proyecto" maxlength="255" value="{{ muestra.recepcion.ubicacion_proyecto|default:'' }}" class="w-full">
+                </label>
             </div>
             {% endif %}
             </div>
         </div>
 
+        </section>
+        <section class="rg-sec" data-sec="medidas">
         <div class="v-tarjeta" data-medidas data-fc="{{ muestra.fc_diseno|default_if_none:''|stringformat:'s' }}">
             <div class="v-tarjeta__cab">
                 <span class="v-paso">2</span>
                 <div><h2>Medidas y masa</h2><p>Con el vernier y la balanza de la sesión, antes de llevarla a la prensa. Usa coma o punto decimal.</p></div>
             </div>
-            <div class="v-tarjeta__cuerpo space-y-3">
+            <div class="v-tarjeta__cuerpo rg-dos">
+            <div class="rg-col space-y-3">
             <label class="v-campo block">
                 <span class="v-etiqueta">Fecha de ensayo</span>
                 <input type="date" name="fecha_ensayo" id="fecha_ensayo"
-                       value="{% if ensayo.fecha_ensayo %}{{ ensayo.fecha_ensayo|date:'Y-m-d' }}{% elif sesion %}{{ sesion.fecha|date:'Y-m-d' }}{% endif %}"
+                       value="{% if ensayo.fecha_ensayo %}{{ ensayo.fecha_ensayo|date:'Y-m-d' }}{% elif sesion %}{{ sesion.fecha|date:'Y-m-d' }}{% elif not es_compresion and not solo_lectura %}{{ hoy|date:'Y-m-d' }}{% endif %}"
                        {% if fecha_minima %}min="{{ fecha_minima|date:'Y-m-d' }}"{% endif %}
                        max="{{ hoy|date:'Y-m-d' }}"
                        {% if solo_lectura %}disabled{% endif %}
@@ -194,6 +657,8 @@
                 </label>
                 {% endif %}{% endfor %}
             </div>
+            </div>
+            <div class="rg-col space-y-3">
             <fieldset class="v-campo block" data-verificaciones>
                 <legend class="v-etiqueta">Verificaciones</legend>
                 {% with vd=ensayo.verificacion_diametro %}
@@ -224,25 +689,13 @@
                        class="w-full mt-1">
             </fieldset>
             </div>
-        </div>
-
-        <div class="v-tarjeta" data-paso-antes>
-            <div class="v-tarjeta__cab">
-                <span class="v-paso">3</span>
-                <div><h2>En la prensa, antes de ensayar</h2><p>Toma las 2 fotos con la probeta ya colocada en la prensa.</p></div>
-            </div>
-            <div class="v-tarjeta__cuerpo">
-            <div class="grid grid-cols-2 gap-3">
-                {% include "proyectos/_slot_foto.html" with s=foto.antes ancho=False %}
-                {% include "proyectos/_slot_foto.html" with s=foto.antes_pizarra ancho=False %}
-            </div>
             </div>
         </div>
 
         <div class="v-tarjeta" data-paso-carga>
             <div class="v-tarjeta__cab">
-                <span class="v-paso">4</span>
-                <div><h2>Carga de rotura</h2><p>Escribe la carga máxima y fotografía el display <b>antes</b> de retirar la probeta.</p></div>
+                <span class="v-paso">3</span>
+                <div><h2>Carga de rotura</h2><p>Escribe la carga máxima. Las fotos durante la carga (probeta y display) van en el panel de fotos.</p></div>
             </div>
             <div class="v-tarjeta__cuerpo space-y-3">
             {% for m in medidas %}{% if m.campo == 'carga_kn' %}
@@ -292,7 +745,7 @@
                 unidad.addEventListener('change', convertir);
             })();
             </script>
-        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm" data-resultados data-preliminar>
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm {% if not es_compresion %}hidden{% endif %}" data-resultados data-preliminar>
             <div class="flex items-center justify-between gap-2">
                 <h2 class="font-bold">Resultado preliminar</h2>
                 <span class="text-[11px] text-slate-300" data-origen>{% if solo_lectura %}Guardados al terminar{% else %}Se recalculan mientras escribes{% endif %}</span>
@@ -315,14 +768,15 @@
             </dl>
             {% if solo_lectura and ensayo.edad_dias is not None %}<p class="text-xs text-slate-300 mt-2">Edad al ensayo: {{ ensayo.edad_dias }} días.</p>{% endif %}
         </div>
-            {% include "proyectos/_slot_foto.html" with s=foto.carga ancho=True %}
             </div>
         </div>
 
+        </section>
+        <section class="rg-sec" data-sec="rotura">
         <div class="v-tarjeta" data-paso-rotura>
             <div class="v-tarjeta__cab">
-                <span class="v-paso">5</span>
-                <div><h2>Probeta rota</h2><p>Tipo de falla y las 2 fotos de la probeta fallada.</p></div>
+                <span class="v-paso">4</span>
+                <div><h2>Probeta rota</h2><p>Tipo de falla, defectos y video. Las 2 fotos de después van en el panel de fotos.</p></div>
             </div>
             <div class="v-tarjeta__cuerpo space-y-3">
                 <label class="v-campo block">
@@ -333,14 +787,22 @@
                         {% for n in fracturas %}<option value="{{ n }}" {% if ensayo.tipo_fractura == n %}selected{% endif %}>Tipo {{ n }}</option>{% endfor %}
                     </select>
                 </label>
-            <div class="grid grid-cols-2 gap-3">
-                {% include "proyectos/_slot_foto.html" with s=foto.despues ancho=False %}
-                {% include "proyectos/_slot_foto.html" with s=foto.despues_pizarra ancho=False %}
+            <div class="rg-video" data-video>
+                <label class="inline-flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="video_grabado" value="1" data-video-marca {% if ensayo.video_grabado or video_url %}checked{% endif %} {% if solo_lectura %}disabled{% endif %}>
+                    Se grabó video del ensayo
+                </label>
+                <div class="rg-video__subida {% if not ensayo.video_grabado and not video_url %}hidden{% endif %}" data-video-bloque>
+                    {% if not solo_lectura %}
+                    <label class="v-btn v-btn--secundario v-btn--sm" data-video-boton>
+                        <i data-lucide="video"></i> <span data-video-texto>{% if video_url %}Cambiar video{% else %}Subir video{% endif %}</span>
+                        <input type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" class="sr-only" data-video-archivo data-video-url-subida="{% url 'proyectos:subir_video_ensayo' detalle.pk %}">
+                    </label>
+                    {% endif %}
+                    <span class="rg-video__estado" data-video-estado>{% if video_url %}<a href="{{ video_url }}" class="underline text-blue-700">✓ {{ video_nombre }}</a>{% elif ensayo.video_grabado %}Aún sin archivo{% endif %}</span>
+                    <span class="rg-video__barra hidden" data-video-barra><span></span></span>
+                </div>
             </div>
-            <label class="inline-flex items-center gap-2 text-sm">
-                <input type="checkbox" name="video_grabado" value="1" {% if ensayo.video_grabado %}checked{% endif %} {% if solo_lectura %}disabled{% endif %}>
-                Se grabó video del ensayo
-            </label>
             <label class="v-campo block">
                 <span class="v-etiqueta">Observaciones</span>
                 <textarea name="observaciones" rows="2" {% if solo_lectura %}disabled{% endif %}
@@ -348,22 +810,35 @@
             </label>
             </div>
         </div>
-        {% endif %}
 
         {% if not es_compresion %}
-        <div class="v-tarjeta">
+        <div class="v-tarjeta" data-datos-generales>
             <div class="v-tarjeta__cab">
-                <span class="v-paso">2</span>
-                <div><h2>Registro fotográfico</h2><p>Las {{ slots|length }} fotos son obligatorias. El marco se centra solo sobre la muestra o el display; la proporción es fija.</p></div>
+                <span class="v-paso">5</span>
+                <div><h2>Resultados del servicio</h2><p>{% if campos_formulario %}Los datos propios de este ensayo.{% else %}Las notas que irán al informe. Llena lo que corresponda; lo que no aplique déjalo vacío.{% endif %}</p></div>
             </div>
-            <div class="v-tarjeta__cuerpo">
-
-            <div class="grid grid-cols-2 gap-3">
-                {% for s in slots %}{% include "proyectos/_slot_foto.html" with s=s ancho=False %}{% endfor %}
-            </div>
+            <div class="v-tarjeta__cuerpo space-y-3">
+            {% if instrucciones_formulario %}<p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 whitespace-pre-line">{{ instrucciones_formulario }}</p>{% endif %}
+            {% if campos_formulario %}
+                {% regroup campos_formulario by grupo as grupos_campos %}
+                {% for g in grupos_campos %}
+                <div data-grupo-campos>
+                    {% if g.grouper %}<h3 class="text-sm font-bold text-slate-700 mb-2 mt-1">{{ g.grouper }}</h3>{% endif %}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {% for c in g.list %}{% include "proyectos/_campo_formulario.html" %}{% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+            <label class="v-campo block">
+                <span class="v-etiqueta">Resumen o notas de resultados</span>
+                <textarea name="resumen" id="resumen" rows="4" maxlength="5000" {% if solo_lectura %}disabled{% endif %}
+                          placeholder="Valores obtenidos, unidades y cualquier dato que deba ir en el informe."
+                          class="w-full">{{ ensayo.resumen|default:'' }}</textarea>
+            </label>
+            {% endif %}
             </div>
         </div>
-
         {% endif %}
 
         {% if cambios %}
@@ -376,26 +851,29 @@
             </ul>
         </details>
         {% endif %}
-
-        <div class="v-barra">
-            {% if solo_lectura %}
-                {% if ve_todos and not ensayo.aprobado %}
-                <p class="v-barra__nota">Reabrir devuelve el ensayo al técnico para corregirlo.</p>
-                <div class="v-barra__fila">
-                    <button type="submit" name="accion" value="reabrir" class="v-btn v-btn--secundario"><i data-lucide="rotate-ccw"></i> Reabrir para corrección</button>
-                </div>
-                {% else %}
-                <p class="v-barra__nota">Ensayo terminado. Si hay que corregirlo, pide al supervisor que lo reabra.</p>
-                {% endif %}
-            {% else %}
-                <p class="v-barra__nota" data-faltan></p>
-                <div class="v-barra__fila">
-                    <button type="submit" name="accion" value="guardar" class="v-btn v-btn--secundario"><i data-lucide="save"></i> Guardar</button>
-                    <button type="submit" name="accion" value="terminar" data-terminar class="v-btn v-btn--exito"><i data-lucide="circle-check"></i> Terminar</button>
-                </div>
-            {% endif %}
+        </section>
+            </div>
+        </div>
+            </div>
         </div>
     </form>
+    <form id="form-sesion" method="post" action="{{ url_sesion_ajax }}" hidden>{% csrf_token %}</form>
+    {% if not solo_lectura %}
+    <div class="rg-mini" data-minimodal="antes" role="dialog" aria-modal="true" aria-labelledby="rg-mini-antes-t" hidden>
+        <div class="rg-mini__caja">
+            <div class="rg-mini__cab"><div><h3 id="rg-mini-antes-t">Antes del primer resultado</h3>
+                <p>Toma las <b>2 fotos de antes</b> del ensayo, con la probeta lista. Después sigues con el formulario y las fotos de durante y después.</p></div></div>
+            <div class="rg-mini__pie">
+                <span></span>
+                <div>
+                    <button type="button" class="v-btn v-btn--secundario v-btn--sm" data-formulario-igual>Llenar formulario igual</button>
+                    <button type="button" class="v-btn v-btn--primario v-btn--sm" data-tomar-antes><i data-lucide="camera"></i> Tomar fotos de antes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    </div>
 </div>
 
 {% if not solo_lectura %}
@@ -418,12 +896,21 @@
 {% block extra_scripts %}
 {% if not solo_lectura %}
 <script src="{% static 'vendor/cropperjs-1.6.2/cropper.min.js' %}"></script>
-{% if es_compresion %}<script src="{% static 'js/compresion_calculos.js' %}"></script>{% endif %}
+<script src="{% static 'js/compresion_calculos.js' %}"></script>
 <script src="{% static 'js/centrado_foto.js' %}"></script>
+<script src="{% static 'js/camara_foto.js' %}"></script>
+<script src="{% static 'js/hoja_resumen.js' %}"></script>
+<script src="{% static 'js/autoguardado.js' %}"></script>
 <script>
 (function () {
     const raiz = document.querySelector('[data-registro-compresion]');
     const urlSubir = raiz.dataset.subirUrl;
+    const esCompresion = raiz.dataset.esCompresion === '1';
+    const urlSesion = raiz.dataset.sesionUrl;
+    let sesionAbierta = raiz.dataset.sesion === '1';
+    document.body.classList.add('rs-abierto');
+    // Por encima de todo el sistema (como el detalle de la cotización): la pantalla cuelga directamente del <body>.
+    document.body.appendChild(raiz);
     const ladoMaximo = parseInt(raiz.dataset.ladoMaximo, 10) || 1600;
     const csrf = document.querySelector('#form-registro [name=csrfmiddlewaretoken]').value;
     const modal = document.getElementById('recorte-modal');
@@ -434,7 +921,6 @@
     const textoFaltan = document.querySelector('[data-faltan]');
     const fractura = document.getElementById('tipo_fractura');
     const resumen = document.getElementById('resumen');
-    const hoja = document.getElementById('hoja_calculo');
     const etiquetas = {};
     document.querySelectorAll('[data-slot]').forEach(function (s) {
         etiquetas[s.dataset.slot] = s.querySelector('p').textContent.replace(/^\d+\.\s*/, '').trim();
@@ -444,27 +930,73 @@
     let slotActual = null;
     let urlObjeto = null;
 
+    function pintarRequisitos(fotosFaltan) {
+        const lista = document.querySelector('[data-requisitos-lista]');
+        if (!lista) return;
+        const reqs = [{ t: 'Fecha de ensayo', ok: !!fecha.value }];
+        if (esCompresion) {
+            const medidas = Array.from(document.querySelectorAll('[data-medida]'));
+            const llenas = medidas.filter(function (i) { return i.value.trim(); }).length;
+            const verifOk = ['verif_perpendicularidad', 'verif_planitud'].every(function (n) {
+                return !document.querySelectorAll('[name="' + n + '"]').length || document.querySelector('[name="' + n + '"]:checked');
+            });
+            reqs.push({ t: 'Sesión: condiciones y equipos', ok: sesionAbierta });
+            reqs.push({ t: 'Medidas y carga (' + llenas + '/' + medidas.length + ')', ok: llenas === medidas.length });
+            reqs.push({ t: 'Fractura y verificaciones', ok: !!(fractura && fractura.value) && !!verifOk });
+        }
+        const obligatorios = Array.from(document.querySelectorAll('[data-dato][data-requerido]'));
+        if (obligatorios.length) {
+            const hechos = obligatorios.filter(function (i) { return i.value.trim(); }).length;
+            reqs.push({ t: 'Datos del servicio (' + hechos + '/' + obligatorios.length + ')', ok: hechos === obligatorios.length });
+        }
+        reqs.push({ t: 'Fotos (' + (6 - fotosFaltan) + '/6)', ok: fotosFaltan === 0 });
+        lista.textContent = '';
+        reqs.forEach(function (r) {
+            const li = document.createElement('li');
+            li.className = 'rg-req';
+            if (r.ok) li.setAttribute('data-ok', '');
+            li.textContent = (r.ok ? '✓ ' : '○ ') + r.t;
+            lista.appendChild(li);
+        });
+    }
+
     function actualizarTerminar() {
         const faltan = [];
         if (!fecha.value) faltan.push('fecha de ensayo');
-        document.querySelectorAll('[data-medida]').forEach(function (i) {
-            if (!i.value.trim()) faltan.push(i.closest('label').querySelector('span').textContent.trim());
-        });
-        if (fractura && !fractura.value) faltan.push('tipo de fractura');
-        ['verif_perpendicularidad', 'verif_planitud'].forEach(function (n) {
-            const radios = document.querySelectorAll('[name="' + n + '"]');
-            if (radios.length && !document.querySelector('[name="' + n + '"]:checked')) {
-                faltan.push(n === 'verif_planitud' ? 'verificación de planitud' : 'verificación de perpendicularidad');
-            }
-        });
+        // Medidas, fractura y verificaciones solo son obligatorias en compresión (FOR-009 completo:
+        // en los demás ensayos se llena lo que corresponda y el resto queda vacío).
+        if (esCompresion && !sesionAbierta) faltan.push('la sesión (condiciones y equipos)');
+        if (esCompresion) {
+            document.querySelectorAll('[data-medida]').forEach(function (i) {
+                if (!i.value.trim()) faltan.push(i.closest('label').querySelector('span').textContent.trim());
+            });
+            if (fractura && !fractura.value) faltan.push('tipo de fractura');
+            ['verif_perpendicularidad', 'verif_planitud'].forEach(function (n) {
+                const radios = document.querySelectorAll('[name="' + n + '"]');
+                if (radios.length && !document.querySelector('[name="' + n + '"]:checked')) {
+                    faltan.push(n === 'verif_planitud' ? 'verificación de planitud' : 'verificación de perpendicularidad');
+                }
+            });
+        }
         const otros = document.querySelector('[name="tipos_defecto"][value="e"]');
         const textoOtros = document.querySelector('[name="defectos"]');
         if (otros && otros.checked && textoOtros && !textoOtros.value.trim()) faltan.push('detalle del defecto «Otros»');
-        if (resumen && !resumen.value.trim()) faltan.push('resumen de resultados');
-        if (hoja && !hoja.dataset.hayHoja && !(hoja.files && hoja.files.length)) faltan.push('hoja de cálculo');
-        document.querySelectorAll('[data-slot]').forEach(function (s) {
-            if (s.querySelector('[data-marco]').dataset.estado !== 'ok') faltan.push(etiquetas[s.dataset.slot]);
+        document.querySelectorAll('[data-dato][data-requerido]').forEach(function (i) {
+            if (!i.value.trim()) faltan.push(i.dataset.etiqueta);
         });
+        let fotosFaltan = 0;
+        document.querySelectorAll('[data-slot]').forEach(function (s) {
+            if (s.querySelector('[data-marco]').dataset.estado !== 'ok') fotosFaltan += 1;
+        });
+        if (fotosFaltan) faltan.push(fotosFaltan === 6 ? 'las 6 fotos' : fotosFaltan + (fotosFaltan === 1 ? ' foto' : ' fotos'));
+        const galeria = document.querySelector('[data-galeria]');
+        if (galeria) {
+            const listas = galeria.querySelectorAll('.galeria__item[data-estado="ok"]').length;
+            const minimo = parseInt(galeria.dataset.min, 10) || 1;
+            if (listas < minimo) faltan.push(minimo === 1 ? 'al menos una foto' : 'al menos ' + minimo + ' fotos');
+            if (galeria.querySelector('.galeria__item[data-estado="subiendo"]')) faltan.push('esperar a que terminen de subir las fotos');
+        }
+        pintarRequisitos(fotosFaltan);
         btnTerminar.disabled = faltan.length > 0;
         textoFaltan.textContent = faltan.length ? 'Falta: ' + faltan.join(' · ') : 'Todo listo para terminar.';
     }
@@ -474,6 +1006,7 @@
         if (urlObjeto) { URL.revokeObjectURL(urlObjeto); urlObjeto = null; }
         modal.classList.remove('abierto');
         document.body.style.overflow = '';
+        setTimeout(function () { procesarCola(); }, 60);
     }
 
     function abrirRecorte(slot, archivo) {
@@ -512,6 +1045,8 @@
     function mostrarError(slot, mensaje, conReintento) {
         const marco = slot.querySelector('[data-marco]');
         marco.dataset.estado = marco.querySelector('img') && marco.dataset.ok === '1' ? 'ok' : 'error';
+        const grupoDet = slot.closest('details');
+        if (grupoDet) grupoDet.setAttribute('open', '');
         const error = slot.querySelector('[data-error]');
         error.textContent = mensaje;
         error.classList.remove('hidden');
@@ -521,7 +1056,7 @@
 
     function subir(slot, blob) {
         const marco = slot.querySelector('[data-marco]');
-        marco.dataset.ok = marco.dataset.estado === 'ok' ? '1' : '';
+        marco.dataset.ok = marco.dataset.estado === 'ok' ? '1' : (marco.dataset.ok || '');
         marco.dataset.estado = 'subiendo';
         slot.querySelector('[data-error]').classList.add('hidden');
         slot.querySelector('[data-reintentar]').classList.add('hidden');
@@ -553,16 +1088,6 @@
         });
     }
 
-    document.querySelectorAll('[data-entrada]').forEach(function (entrada) {
-        entrada.addEventListener('change', function () {
-            const archivo = entrada.files && entrada.files[0];
-            entrada.value = '';
-            if (!archivo) return;
-            if (!archivo.type.startsWith('image/')) { mostrarError(entrada.closest('[data-slot]'), 'Elige una imagen.', false); return; }
-            abrirRecorte(entrada.closest('[data-slot]'), archivo);
-        });
-    });
-
     document.querySelectorAll('[data-reintentar]').forEach(function (b) {
         b.addEventListener('click', function () {
             const slot = b.closest('[data-slot]');
@@ -579,6 +1104,10 @@
             fillColor: '#fff', imageSmoothingQuality: 'high',
         });
         const slot = slotActual;
+        // El recuadro queda «subiendo» YA: si no, la cola (varias fotos a la vez) elegiría el mismo recuadro otra vez.
+        const marcoUsar = slot.querySelector('[data-marco]');
+        marcoUsar.dataset.ok = marcoUsar.dataset.estado === 'ok' ? '1' : (marcoUsar.dataset.ok || '');
+        marcoUsar.dataset.estado = 'subiendo';
         cerrarModal();
         if (!canvas) { mostrarError(slot, 'No se pudo recortar la foto.', false); return; }
         canvas.toBlob(function (blob) { subir(slot, blob); }, 'image/jpeg', 0.88);
@@ -587,13 +1116,15 @@
     fecha.addEventListener('input', actualizarTerminar);
 
     if (resumen) resumen.addEventListener('input', actualizarTerminar);
-    if (hoja) hoja.addEventListener('change', actualizarTerminar);
 
     const cajaMedidas = document.querySelector('[data-medidas]');
     function recalcular() {
         if (!cajaMedidas) return;
         const campoFc = document.querySelector('[name="muestra-fc_diseno"]');
-        const datos = { fc: campoFc && campoFc.value.trim() ? campoFc.value.trim().replace(',', '.') : cajaMedidas.dataset.fc };
+        const unidadFc = document.querySelector('[name="muestra-fc_unidad"]');
+        let fcTexto = campoFc && campoFc.value.trim() ? campoFc.value.trim().replace(',', '.') : cajaMedidas.dataset.fc;
+        if (fcTexto && unidadFc && unidadFc.value === 'mpa' && !isNaN(Number(fcTexto))) fcTexto = String(Number(fcTexto) * 10.1972);
+        const datos = { fc: fcTexto };
         document.querySelectorAll('[data-medida]').forEach(function (i) { datos[i.dataset.medida] = i.value; });
         const r = window.CompresionCalculos.calcular(datos);
         const fmt = function (v, dec) {
@@ -624,6 +1155,8 @@
     }
     const entradaFc = document.querySelector('[name="muestra-fc_diseno"]');
     if (entradaFc) entradaFc.addEventListener('input', recalcular);
+    const entradaUnidadFc = document.querySelector('[name="muestra-fc_unidad"]');
+    if (entradaUnidadFc) entradaUnidadFc.addEventListener('change', recalcular);
     document.querySelectorAll('[data-medida]').forEach(function (i) {
         i.addEventListener('input', function () { recalcular(); actualizarTerminar(); });
     });
@@ -635,7 +1168,406 @@
     window.addEventListener('beforeunload', function (ev) {
         if (document.querySelector('[data-marco][data-estado="subiendo"]')) { ev.preventDefault(); ev.returnValue = ''; }
     });
+    document.querySelectorAll('[data-dato]').forEach(function (i) {
+        i.addEventListener('input', actualizarTerminar);
+        i.addEventListener('change', actualizarTerminar);
+    });
+
+    // Fotos y formulario (HU-LIMS-36): contadores por grupo y cambio de panel en celular y tablet.
+    const panelFotos = document.getElementById('panel-fotos');
+    function contarFotos() {
+        let total = 0;
+        document.querySelectorAll('[data-grupo-fotos]').forEach(function (g) {
+            const marcos = g.querySelectorAll('[data-marco]');
+            const hechas = g.querySelectorAll('[data-marco][data-estado="ok"]').length;
+            total += hechas;
+            const cuenta = g.querySelector('[data-grupo-cuenta]');
+            if (cuenta) cuenta.textContent = hechas + '/' + marcos.length;
+        });
+        document.querySelectorAll('[data-fotos-contador]').forEach(function (e) { e.textContent = total; });
+        document.querySelectorAll('[data-grupo-fotos]').forEach(function (g) {
+            const minis = g.querySelectorAll('[data-miniaturas] span');
+            g.querySelectorAll('[data-slot]').forEach(function (sl, i) {
+                const img = sl.querySelector('[data-marco] img');
+                const ok = sl.querySelector('[data-marco]').dataset.estado === 'ok';
+                const rep = sl.querySelector('[data-repetir]');
+                if (rep) rep.classList.toggle('hidden', !ok);
+                if (minis[i]) {
+                    if (ok && img) { minis[i].style.backgroundImage = 'url("' + img.src + '")'; minis[i].setAttribute('data-ok', ''); }
+                    else { minis[i].style.backgroundImage = ''; minis[i].removeAttribute('data-ok'); }
+                }
+            });
+        });
+        actualizarAsistente();
+        const completas = total >= 6;
+        document.querySelectorAll('[data-abrir-formulario], [data-ir-formulario]').forEach(function (b) { b.classList.toggle('reg-pulso', completas && !hayDatos()); });
+        return total;
+    }
+    // Mini-modales (HU-LIMS-40): sesión, equipo nuevo y aviso de las fotos de antes.
+    function abrirMini(nombre) {
+        const m = document.querySelector('[data-minimodal="' + nombre + '"]');
+        if (!m) return;
+        m.hidden = false;
+        if (window.lucide) lucide.createIcons();
+        const primero = m.querySelector('input, select, button.v-btn--primario');
+        if (primero) setTimeout(function () { primero.focus(); }, 30);
+    }
+    function cerrarMini(m) { if (m) m.hidden = true; }
+    document.querySelectorAll('[data-abrir-minimodal]').forEach(function (b) {
+        b.addEventListener('click', function () { abrirMini(b.dataset.abrirMinimodal); });
+    });
+    document.querySelectorAll('[data-minimodal]').forEach(function (m) {
+        m.addEventListener('click', function (e) {
+            if (e.target === m || e.target.closest('[data-cerrar-minimodal]')) cerrarMini(m);
+        });
+    });
+    // Equipo nuevo con «+» sin salir de la sesión.
+    let campoEquipoDestino = null;
+    document.querySelectorAll('[data-nuevo-equipo]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            campoEquipoDestino = b.dataset.campo;
+            const mini = document.querySelector('[data-minimodal="equipo"]');
+            mini.querySelector('[data-eq="tipo"]').value = b.dataset.nuevoEquipo;
+            mini.querySelector('[data-equipo-error]').classList.add('hidden');
+            abrirMini('equipo');
+        });
+    });
+    const botonEquipo = document.querySelector('[data-guardar-equipo]');
+    if (botonEquipo) {
+        botonEquipo.addEventListener('click', function () {
+            const mini = document.querySelector('[data-minimodal="equipo"]');
+            const caja = mini.querySelector('[data-equipo-error]');
+            const datos = new FormData();
+            mini.querySelectorAll('[data-eq]').forEach(function (c) { datos.append(c.dataset.eq, c.value); });
+            datos.append('activo', 'on');
+            caja.classList.add('hidden');
+            botonEquipo.disabled = true;
+            fetch('{% url "proyectos:crear_equipo_ajax" %}', {
+                method: 'POST', body: datos, credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf },
+            }).then(function (r) { return r.json().catch(function () { return { ok: false, errores: ['Respuesta inesperada (' + r.status + ').'] }; }); })
+              .then(function (res) {
+                  botonEquipo.disabled = false;
+                  if (!res.ok) { caja.textContent = (res.errores || ['No se pudo registrar el equipo.']).join(' · '); caja.classList.remove('hidden'); return; }
+                  // Se agrega a la lista de su tipo y queda elegido en el campo desde donde se pidió.
+                  document.querySelectorAll('[data-nuevo-equipo="' + res.equipo.tipo + '"]').forEach(function (b) {
+                      const sel = document.querySelector('[name="' + b.dataset.campo + '"]');
+                      if (!sel) return;
+                      const op = document.createElement('option');
+                      op.value = res.equipo.id; op.textContent = res.equipo.etiqueta;
+                      sel.appendChild(op);
+                      if (b.dataset.campo === campoEquipoDestino) sel.value = res.equipo.id;
+                  });
+                  mini.querySelectorAll('[data-eq]').forEach(function (c) { if (c.tagName === 'INPUT') c.value = ''; });
+                  cerrarMini(mini);
+              })
+              .catch(function () { botonEquipo.disabled = false; caja.textContent = 'Sin conexión: intenta de nuevo.'; caja.classList.remove('hidden'); });
+        });
+    }
+
+    // Video del ensayo (FOR-009): la casilla habilita la subida.
+    const videoMarca = document.querySelector('[data-video-marca]');
+    const videoBloque = document.querySelector('[data-video-bloque]');
+    const videoEntrada = document.querySelector('[data-video-archivo]');
+    if (videoMarca && videoBloque) {
+        videoMarca.addEventListener('change', function () { videoBloque.classList.toggle('hidden', !videoMarca.checked); });
+    }
+    if (videoEntrada) {
+        videoEntrada.addEventListener('change', function () {
+            const archivo = videoEntrada.files && videoEntrada.files[0];
+            videoEntrada.value = '';
+            if (!archivo) return;
+            const estado = document.querySelector('[data-video-estado]');
+            const barra = document.querySelector('[data-video-barra]');
+            const texto = document.querySelector('[data-video-texto]');
+            const datos = new FormData();
+            datos.append('video', archivo, archivo.name);
+            const x = new XMLHttpRequest();
+            x.open('POST', videoEntrada.dataset.videoUrlSubida);
+            x.setRequestHeader('X-CSRFToken', csrf);
+            x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            barra.classList.remove('hidden'); barra.firstElementChild.style.width = '0%';
+            estado.textContent = 'Subiendo ' + archivo.name + '…';
+            x.upload.onprogress = function (e) {
+                if (e.lengthComputable) {
+                    const pct = Math.round(e.loaded / e.total * 100);
+                    barra.firstElementChild.style.width = pct + '%';
+                    estado.textContent = 'Subiendo… ' + pct + ' %';
+                }
+            };
+            x.onload = function () {
+                barra.classList.add('hidden');
+                let res = {};
+                try { res = JSON.parse(x.responseText); } catch (e) { res = { ok: false, error: 'Respuesta inesperada (' + x.status + ').' }; }
+                if (res.ok) {
+                    estado.innerHTML = '';
+                    const a = document.createElement('a');
+                    a.href = res.url; a.className = 'underline text-blue-700'; a.textContent = '✓ ' + res.nombre + ' (' + res.mb + ' MB)';
+                    estado.appendChild(a);
+                    texto.textContent = 'Cambiar video';
+                    pintarResumen();
+                } else {
+                    estado.textContent = res.error || 'No se pudo subir el video.';
+                }
+            };
+            x.onerror = function () { barra.classList.add('hidden'); estado.textContent = 'Se cortó la conexión. Intenta de nuevo.'; };
+            x.send(datos);
+        });
+    }
+
+    // Abrir la sesión sin salir del registro (HU-LIMS-38).
+    const botonSesion = document.querySelector('[data-abrir-sesion]');
+    if (botonSesion) {
+        botonSesion.addEventListener('click', function () {
+            const formSesion = document.getElementById('form-sesion');
+            const caja = document.querySelector('[data-sesion-error]');
+            caja.classList.add('hidden');
+            botonSesion.disabled = true;
+            fetch(urlSesion, {
+                method: 'POST', body: new FormData(formSesion), credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': csrf },
+            }).then(function (r) { return r.json().catch(function () { return { ok: false, errores: ['Respuesta inesperada (' + r.status + ').'] }; }); })
+              .then(function (res) {
+                  botonSesion.disabled = false;
+                  if (!res.ok) { caja.textContent = (res.errores || ['No se pudo abrir la sesión.']).join(' · '); caja.classList.remove('hidden'); return; }
+                  sesionAbierta = true;
+                  if (res.datos) window.HojaResumen.hoja.sesion = res.datos;
+                  const tarjeta = document.querySelector('[data-sesion-card]');
+                  tarjeta.querySelector('[data-sesion-resumen]').textContent = res.resumen + ' Sesión abierta: este ensayo la usa al terminar.';
+                  const abrirBtn = tarjeta.querySelector('[data-abrir-minimodal="sesion"]');
+                  if (abrirBtn) abrirBtn.remove();
+                  const mini = document.querySelector('[data-minimodal="sesion"]');
+                  if (mini) mini.remove();
+                  actualizarTerminar();
+                  pintarResumen();
+              })
+              .catch(function () { botonSesion.disabled = false; caja.textContent = 'Sin conexión: intenta de nuevo.'; caja.classList.remove('hidden'); });
+        });
+    }
+
+    // Asistente de fotos (HU-LIMS-37): una sola cámara o adjuntador; el sistema sabe cuál foto sigue.
+    const asist = document.querySelector('[data-asistente]');
+    const tactil = window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
+    const NOMBRES_GRUPO = { antes: 'Antes del ensayo', durante: 'Durante el ensayo', despues: 'Después del ensayo' };
+    const cola = [];
+    function slotsEnOrden() { return Array.from(document.querySelectorAll('[data-slot]')); }
+    function estadoSlot(s) { return s.querySelector('[data-marco]').dataset.estado; }
+    let slotForzado = null;
+    function siguienteSlot() {
+        if (slotForzado) return slotForzado;
+        return slotsEnOrden().find(function (s) { const e = estadoSlot(s); return e !== 'ok' && e !== 'subiendo'; }) || null;
+    }
+    function actualizarAsistente() {
+        if (!asist) return;
+        const sig = siguienteSlot();
+        const hechas = slotsEnOrden().filter(function (s) { return estadoSlot(s) === 'ok'; }).length;
+        const titulo = asist.querySelector('[data-asist-titulo]');
+        const sub = asist.querySelector('[data-asist-sub]');
+        const botones = asist.querySelector('.asistente__botones');
+        if (!sig) {
+            asist.setAttribute('data-listo', '');
+            titulo.textContent = 'Las 6 fotos están listas';
+            sub.textContent = 'Ahora llena el formulario. Puedes cambiar cualquier foto desde su grupo.';
+            botones.classList.add('hidden');
+            return;
+        }
+        asist.removeAttribute('data-listo');
+        botones.classList.remove('hidden');
+        const grupo = sig.closest('[data-grupo-fotos]');
+        const n = Array.from(grupo.querySelectorAll('[data-slot]')).indexOf(sig) + 1;
+        titulo.textContent = (tactil ? 'Toma' : 'Carga') + ' la foto: ' + etiquetas[sig.dataset.slot];
+        sub.textContent = 'Foto ' + (hechas + 1) + ' de 6 · ' + NOMBRES_GRUPO[grupo.dataset.grupoFotos] + ' (' + n + ' de 2)';
+        const principal = asist.querySelector('[data-asist-principal]');
+        const secundario = asist.querySelector('[data-asist-secundario]');
+        if (tactil) {
+            principal.classList.remove('hidden');
+            asist.querySelector('[data-asist-texto2]').textContent = 'Elegir de la galería';
+        } else {
+            // PC: solo se cargan archivos (varios a la vez, en orden).
+            principal.classList.add('hidden');
+            secundario.classList.remove('v-btn--secundario'); secundario.classList.add('v-btn--primario', 'v-btn--grande');
+            asist.querySelector('[data-asist-texto2]').textContent = 'Cargar foto' + (6 - hechas > 1 ? 's' : '');
+        }
+    }
+    function encolar(archivos) {
+        archivos.forEach(function (f) {
+            if (f && f.type && f.type.startsWith('image/')) cola.push(f);
+        });
+        procesarCola();
+    }
+    function procesarCola() {
+        if (!cola.length || modal.classList.contains('abierto')) return;
+        const slot = siguienteSlot();
+        if (!slot) { cola.length = 0; return; }
+        slotForzado = null;
+        procesarArchivo(slot, cola.shift());
+    }
+    // Como un escáner: detecta la probeta o el display, centra el encuadre y sube la foto sin pedir recorte.
+    // Si no detecta nada claro, abre el recorte manual. «Ajustar encuadre» lo reabre con la foto original.
+    function procesarArchivo(slot, archivo) {
+        const [an, al] = slot.dataset.proporcion.split('/').map(Number);
+        const url = URL.createObjectURL(archivo);
+        const img = new Image();
+        img.onload = function () {
+            let sug = null;
+            try { sug = window.CentradoFoto && CentradoFoto.sugerir(img, an / al, img.naturalWidth, img.naturalHeight); } catch (e) { sug = null; }
+            if (!sug) { URL.revokeObjectURL(url); abrirRecorte(slot, archivo); return; }
+            const escala = Math.min(1, ladoMaximo / Math.max(sug.width, sug.height));
+            const lienzo = document.createElement('canvas');
+            lienzo.width = Math.max(1, Math.round(sug.width * escala));
+            lienzo.height = Math.max(1, Math.round(sug.height * escala));
+            const ctx = lienzo.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, sug.x, sug.y, sug.width, sug.height, 0, 0, lienzo.width, lienzo.height);
+            URL.revokeObjectURL(url);
+            lienzo.toBlob(function (blob) {
+                if (!blob) { abrirRecorte(slot, archivo); return; }
+                slot._original = archivo;
+                const aj = slot.querySelector('[data-ajustar]');
+                if (aj) aj.classList.remove('hidden');
+                subir(slot, blob);
+                procesarCola();
+            }, 'image/jpeg', 0.88);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); abrirRecorte(slot, archivo); };
+        img.src = url;
+    }
+    document.querySelectorAll('[data-ajustar]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            const slot = b.closest('[data-slot]');
+            if (slot._original) abrirRecorte(slot, slot._original);
+        });
+    });
+    document.querySelectorAll('[data-repetir]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            slotForzado = b.closest('[data-slot]');
+            const entrada = asist && (tactil ? asist.querySelector('[data-asist-camara]') : asist.querySelector('[data-asist-archivos]'));
+            if (entrada) entrada.click();
+        });
+    });
+    if (asist) {
+        ['[data-asist-camara]', '[data-asist-archivos]'].forEach(function (sel) {
+            const entrada = asist.querySelector(sel);
+            entrada.addEventListener('change', function () {
+                const archivos = Array.from(entrada.files || []);
+                entrada.value = '';
+                encolar(archivos);
+            });
+        });
+        modal.querySelector('[data-cancelar]').addEventListener('click', function () { cola.length = 0; slotForzado = null; });
+        asist.querySelectorAll('label').forEach(function (l) { l.addEventListener('click', function () { slotForzado = null; }); });
+    }
+
+    // Formulario en modal a pantalla completa y resumen junto a las fotos (HU-LIMS-39).
+    const modalForm = document.querySelector('[data-modal-formulario]');
+    const resumenCuerpo = document.querySelector('[data-resumen-cuerpo]');
+    const codigoClienteOficial = raiz.dataset.codigoCliente || '';
+    let guardadoAuto = null;
+    function valorDe(nombre) {
+        const e = document.querySelector('[name="' + nombre + '"]');
+        if (!e) return '';
+        if (e.tagName === 'SELECT') return e.value ? e.selectedOptions[0].text.trim() : '';
+        return e.value.trim();
+    }
+    function fechaLegible(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+        return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || '');
+    }
+    function marcados(nombre) {
+        return Array.from(document.querySelectorAll('[name="' + nombre + '"]:checked')).map(function (c) {
+            return c.closest('label') ? c.closest('label').textContent.trim() : c.value;
+        });
+    }
+    function pintarResumen() { window.HojaResumen.pintar(); }
+    function hayDatos() { return window.HojaResumen.hayDatos(); }
+    // Secciones del formulario (PC): una a la vez, sin scroll
+    function irSeccion(nombre) {
+        document.querySelectorAll('.rg-sec').forEach(function (e) { e.classList.toggle('activa', e.dataset.sec === nombre); });
+        document.querySelectorAll('[data-ir-sec]').forEach(function (b) { b.classList.toggle('activa', b.dataset.irSec === nombre); });
+    }
+    function cuentaRail() {
+        document.querySelectorAll('.rg-sec').forEach(function (sec) {
+            const campos = Array.from(sec.querySelectorAll('input:not([type=radio]):not([type=checkbox]):not([type=hidden]):not([type=file]), select, textarea'));
+            const llenos = campos.filter(function (c) { return c.value && c.value.trim(); }).length;
+            const e = document.querySelector('[data-rail-cuenta="' + sec.dataset.sec + '"]');
+            if (e) e.textContent = llenos + ' de ' + campos.length + ' campos';
+        });
+    }
+    document.querySelectorAll('[data-ir-sec]').forEach(function (b) { b.addEventListener('click', function () { irSeccion(b.dataset.irSec); }); });
+    if (modalForm) { modalForm.addEventListener('input', cuentaRail); modalForm.addEventListener('change', cuentaRail); }
+    cuentaRail();
+    function antesCompletas() {
+        return Array.from(document.querySelectorAll('[data-slot="antes"], [data-slot="antes_pizarra"]'))
+            .every(function (sl) { return sl.querySelector('[data-marco]').dataset.estado === 'ok'; });
+    }
+    function abrirFormulario(forzar) {
+        if (!modalForm) return;
+        // En celular y tablet, antes del primer resultado se piden las 2 fotos de antes (se puede seguir sin ellas).
+        if (forzar !== true && tactil && !antesCompletas() && !sessionStorage.getItem('reg-aviso-antes-' + location.pathname)) {
+            sessionStorage.setItem('reg-aviso-antes-' + location.pathname, '1');
+            abrirMini('antes');
+            return;
+        }
+        modalForm.hidden = false;
+        const cuerpo = modalForm.querySelector('.rg-modal__cuerpo');
+        if (cuerpo) cuerpo.scrollTop = 0;
+        if (window.lucide) lucide.createIcons();
+    }
+    function cerrarFormulario() {
+        if (!modalForm || modalForm.hidden) return;
+        modalForm.hidden = true;
+        if (guardadoAuto) guardadoAuto.guardarYa();
+        pintarResumen();
+        actualizarTerminar();
+    }
+    document.querySelectorAll('[data-abrir-formulario], [data-ir-formulario]').forEach(function (b) { b.addEventListener('click', function () { abrirFormulario(); }); });
+    document.querySelectorAll('[data-formulario-igual]').forEach(function (b) { b.addEventListener('click', function () { cerrarMini(b.closest('[data-minimodal]')); abrirFormulario(true); }); });
+    document.querySelectorAll('[data-tomar-antes]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            cerrarMini(b.closest('[data-minimodal]'));
+            const entrada = asist && asist.querySelector('[data-asist-camara]');
+            if (entrada) entrada.click();
+        });
+    });
+    document.querySelectorAll('[data-cerrar-formulario]').forEach(function (b) { b.addEventListener('click', cerrarFormulario); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || modal.classList.contains('abierto')) return;
+        const mini = Array.from(document.querySelectorAll('[data-minimodal]')).find(function (m) { return !m.hidden; });
+        if (mini) { cerrarMini(mini); return; }
+        if (modalForm && !modalForm.hidden) cerrarFormulario();
+    });
+    if (panelFotos) {
+        new MutationObserver(function () { contarFotos(); actualizarTerminar(); })
+            .observe(panelFotos, { attributes: true, attributeFilter: ['data-estado'], subtree: true });
+    }
+    contarFotos();
+
+    // Guardado automático (HU-LIMS-26): lo escrito se manda al servidor al salir de cada campo.
+    if (window.AutoGuardado) {
+        guardadoAuto = AutoGuardado.iniciar({
+            form: document.getElementById('form-registro'),
+            indicador: document.querySelector('[data-autoguardado]'),
+        });
+    }
     actualizarTerminar();
+    pintarResumen();
+    if (window.lucide) lucide.createIcons();
+})();
+</script>
+{% endif %}
+
+{% if solo_lectura %}
+<script src="{% static 'js/hoja_resumen.js' %}"></script>
+<script>
+(function () {
+    window.HojaResumen.pintar();
+    document.querySelectorAll('[data-grupo-fotos]').forEach(function (g) {
+        const marcos = g.querySelectorAll('[data-marco]');
+        const hechas = g.querySelectorAll('[data-marco][data-estado="ok"]').length;
+        const c = g.querySelector('[data-grupo-cuenta]');
+        if (c) c.textContent = hechas + '/' + marcos.length;
+    });
 })();
 </script>
 {% endif %}

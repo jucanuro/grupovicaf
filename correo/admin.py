@@ -5,7 +5,7 @@ queda la vista de respaldo para el superusuario; los mensajes no se exponen.
 """
 from django.contrib import admin
 
-from .models import AccesoCuenta, CuentaCorreo, EventoCuenta, ReglaBloqueo, ReglaPermitido
+from .models import AccesoCuenta, CuentaCorreo, Etiqueta, EventoCuenta, PlantillaRespuesta, ReglaBloqueo, ReglaPermitido
 
 
 class AccesoInline(admin.TabularInline):
@@ -16,7 +16,7 @@ class AccesoInline(admin.TabularInline):
 
 @admin.register(CuentaCorreo)
 class CuentaCorreoAdmin(admin.ModelAdmin):
-    list_display = ['direccion', 'nombre', 'personal', 'activa', 'creada_en']
+    list_display = ['direccion', 'nombre', 'personal', 'plazo_respuesta_horas', 'activa', 'creada_en']
     list_filter = ['personal', 'activa']
     search_fields = ['direccion', 'nombre']
     prepopulated_fields = {'slug': ['nombre']}
@@ -53,3 +53,17 @@ class ReglaPermitidoAdmin(admin.ModelAdmin):
     list_display = ['valor', 'tipo', 'activa', 'nota', 'creada_en']
     list_filter = ['tipo', 'activa']
     search_fields = ['valor', 'nota']
+
+
+@admin.register(Etiqueta)
+class EtiquetaAdmin(admin.ModelAdmin):
+    list_display = ['nombre', 'color', 'orden']
+    list_editable = ['color', 'orden']
+    search_fields = ['nombre']
+
+
+@admin.register(PlantillaRespuesta)
+class PlantillaRespuestaAdmin(admin.ModelAdmin):
+    list_display = ['nombre', 'activa', 'orden']
+    list_editable = ['activa', 'orden']
+    search_fields = ['nombre']

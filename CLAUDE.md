@@ -93,8 +93,11 @@ y quejas de SES (`procesar_evento_ses`: rebote permanente = «Falló el envío»
 **Resultados de ensayo (fase 1).** Cada línea de la solicitud
 (`DetalleSolicitudEnsayo`) tiene un `ResultadoEnsayo` (antes `EnsayoCompresion`)
 con `plantilla`: «compresion» (ASTM C39 / EC001, lo de abajo) o «general»
-(fecha, resumen, hoja de cálculo privada en `ENSAYOS_FOTOS_DIR` y 2 fotos; no
-pide sesión). Rutas en `/proyectos/resultados/` (las viejas `/compresion/`
+(fecha, resumen, «hoja de resultados» privada en `ENSAYOS_FOTOS_DIR` —Excel, ODS, CSV, PDF o foto del formato en papel, con botón «Foto del formato» en celular— y una galería
+de fotos tipo `general`: mínimo 1, hasta 12, sin recorte, se quitan con
+trazabilidad; no pide sesión). «Tomar foto» abre la cámara en la página en la
+PC (`static/js/camara_foto.js`, getUserMedia; el `capture` del input solo
+sirve en el celular, que sigue usando la cámara nativa). Rutas en `/proyectos/resultados/` (las viejas `/compresion/`
 redirigen con 301). El estado de la `SolicitudEnsayo` lo pone
 `sincronizar_estado()`: en proceso con el primer resultado, finalizado cuando
 todas las líneas terminan; «Finalizar» a mano se bloquea sin todos los
@@ -118,6 +121,155 @@ Plazo de entrega (oferta VCF-LAB-FOR-001, `proyectos/plazos.py`): probetas 24 h
 después del ensayo; sábado/domingo → lunes. Se ve en la pantalla de la
 solicitud y en la lista de revisión (vencido en rojo).
 
+**Programa del día (HU-LIMS-24).** El supervisor entrega una hoja por cliente y
+por día, no por recepción: `/proyectos/programa/` (`proyectos/programa.py`,
+vistas en `views_compresion.py`) junta las probetas de compresión cuya fecha
+prevista (moldeo + edad; si no, `RecepcionMuestra.fecha_ensayo_programado`) es
+ese día, aunque vengan de varias solicitudes; hoy suma las atrasadas. La hoja
+del cliente se imprime, tiene «Medir y pesar todas» (mismo lote que la
+solicitud, `_medidas_en_lote`) y cada «Romper» vuelve a la hoja
+(`?desde=programa`). El técnico ve el código confidencial del cliente, no su
+nombre. Cada probeta sigue en su solicitud e informe. El panel de proyectos
+tiene pestañas por etapa (acción más urgente) y filtro por `fecha_inicio`.
+
+**Guardado automático (HU-LIMS-26).** El registro por probeta, el de ensayos
+generales y «Medir y pesar todas» guardan solos al salir de cada campo
+(`static/js/autoguardado.js` → `accion=autoguardar` en la misma URL;
+`_autoguardar` / `_autoguardar_medidas` en `views_compresion.py`, modo tolerante:
+lo inválido se salta y se avisa). No termina el ensayo; un dato ya guardado que
+cambia queda en la trazabilidad. Sin señal reintenta solo. Mis ensayos marca
+«En curso · Continuar». Las pruebas se corren con
+`DJANGO_SETTINGS_MODULE=grupovicaf.settings.test_local CORREO_ENVIO=simulado`.
+
+**Nueva recepción (HU-LIMS-31).** `/proyectos/recepcion/nueva/` elige el proyecto a
+pantalla completa (`_seleccionar_proyecto_recepcion`: más recientes primero, grupos
+Hoy/Ayer/Esta semana…, `?orden=`, muestras y recepciones por proyecto). En el formulario
+las muestras se registran en un modal a pantalla completa
+(`static/js/recepcion_muestras.js`, reemplaza `gestion_muestras.js`): la tabla de la
+página es la fuente de verdad (`tr[data-nueva]` con campos ocultos `tipo_muestra_id[]`,
+`cantidad[]`, `unidad_medida_id[]`, `masa[]`, `descripcion[]`, `observaciones[]`; las ya
+guardadas son `tr[data-existente]`, solo lectura y no se reenvían). El borrador local
+guarda el HTML de `#tbody-muestras` y `RecepcionMuestras.reconstruir()` redibuja los
+botones al restaurar.
+
+**Solicitud de ensayo en una pantalla (HU-LIMS-32).** `ensayos_form.html` +
+`static/js/solicitud_ensayo.js`: al elegir la cotización se abre un modal a pantalla completa
+(`#se-modal`: ensayos a la izquierda, incidencias al costado, guardar fijo); una fila por ensayo pendiente de la cotización
+(`api_obtener_detalles_cotizacion`), con selector de varias muestras, técnico y
+entrega; al guardar el JS arma los mismos arreglos de siempre (`muestra_id[]`,
+`servicio_id[]`, `norma[]`, `metodo[]`, `tecnico_id[]`, `entrega_detalle[]`,
+`incidencia_*[]`), una línea por muestra. Lo ya asignado se agrupa por ensayo y se corrige en el modal
+(`edit_detalle_id[]`/`edit_tecnico_id[]`/`edit_entrega[]`, `quitar_detalle_id[]`; el servidor lo
+rechaza si la línea ya tiene resultado o falta `ensayos.editar`); las incidencias previas son de
+solo lectura. El borrador local guarda el estado en JSON
+(`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
+
+**PDF de la solicitud y lista (HU-LIMS-33).** `proyectos/templates/proyectos/ensayos_pdf.html`
+sigue el formato VCF-LAB-FOR-089 v03 (A4 horizontal, WeasyPrint): datos generales, detalle por
+muestra/ensayo, reporte de incidencias de la solicitud, modo de supervisión, técnicos y firmas.
+`lista_solicitudes` ordena pendiente → proceso → finalizado y cada fila lleva un botón
+principal por estado (`accion-estado--iniciar` / `--registrar`). En `/proyectos/resultados/solicitud/<id>/`
+los pasos van en columna izquierda (`.rs-pasos`) y el contenido en `.rs-principal`.
+
+**Registro único de resultados (HU-LIMS-36).** Todo ensayo se registra en `compresion_registro.html`
+(`/proyectos/resultados/<detalle>/`): 6 fotos fijas (2 antes, 2 durante, 2 después; `FotoEnsayo.TIPOS_COMPRESION`) en un
+panel propio y el formulario en otro (PC: lado a lado; celular y tablet: pestañas «Fotos» y «Llenar formulario»). La
+compresión conserva su bloque de medidas (FOR-009, sesión y equipos). Los demás servicios usan el formulario que se define
+en el administrador (`PlantillaFormulario`: lista JSON de campos, `servicios` que la usan; ayuda en la pantalla del
+admin); `ResultadoEnsayo.crear_para(detalle)` copia esa lista a `esquema` y lo registrado va en `datos`
+(`proyectos/formularios_ensayo.py` valida, lee y muestra cada tipo). Cada corrección de un campo queda en `CambioResultado`
+(`campo='dato:<clave>'`). Sin plantilla se usa el formulario básico (resumen). El FOR-009 completo (datos del cliente, medidas,
+verificaciones, defectos, carga, fractura) se muestra y guarda en TODO ensayo (`_aplicar_todo`); solo en compresión es
+obligatorio. Las fotos se suben con un asistente (`[data-asistente]`): un solo botón dice cuál foto sigue; en celular
+«Tomar foto», en PC «Cargar fotos» (varias, en orden) y cámara del equipo; los 3 grupos son `<details>` plegables. El registro es una pantalla completa (`.rs-completo.rg-completo`): arriba requisitos, y en el centro un resumen en vivo
+de lo llenado (`[data-resumen-cuerpo]`, armado por JS desde los campos) junto al panel de fotos; el formulario completo va en un
+modal a pantalla completa (`[data-modal-formulario]`, columnas CSS) que se abre con «Llenar/Editar formulario» y se cierra con «Listo».
+El código del cliente sale de la cotización (`codigo_cliente_oficial`, solo lectura); `muestra-codigo_cliente` es el ID de la muestra.
+Antes de esto el formulario iba en columnas, la sesión de ensayo integrada (`_sesion_en_registro.html`; se abre por AJAX contra `abrir_sesion_ensayo` con
+`X-Requested-With`, sus campos usan `form="form-sesion"`), una lista de requisitos arriba y las fotos sin botones por recuadro
+(«Repetir esta foto» usa el asistente). Ya no se sube hoja de cálculo; el
+campo `hoja_calculo` y su descarga solo sirven a ensayos viejos.
+
+**Ensayos extra en la solicitud (HU-LIMS-48).** En el modal «Asignar ensayos», «Añadir ensayo» agrega filas (`f.extra`, ids `x<n>`) con un
+buscador del catálogo (`api_buscar_servicios`, `/proyectos/api/servicios/?q=`). Al guardar, el JS manda `servicio_id[] = 'x<Servicio.pk>'`; el servidor
+(`_detalle_adicional`) usa la línea de la cotización si el servicio ya estaba o crea una en el grupo «Ensayos adicionales (agregados en la solicitud)» con
+precio 0 (la oferta queda a la vista para ponerle precio) y requiere `ensayos.editar`. Las filas extra entran también en el borrador local.
+
+**Envío inteligente del informe (HU-LIMS-47).** «Enviar al cliente» (en `revision_compresion` y en Informes) abre `/proyectos/informe/<id>/enviar/`:
+correo o WhatsApp. El correo (`proyectos/envio_informe.py`) busca en las bandejas del usuario el pedido del cliente (por su correo y por el código de
+solicitud/cotización en el asunto), prepara en el módulo de correo una **respuesta** a ese hilo con el PDF y el enlace de validación (Para: el contacto;
+CC: quien envió o recibió el pedido; si lo reenvió otra persona, ella va en copia), desde la cuenta de la empresa (avisa si es un buzón personal) y abre el
+borrador por un enlace firmado al host del correo. `InformeFinal.mensaje_envio` liga el borrador: al salir (`correo.tasks.enviar_mensaje`) el informe pasa a
+«enviado» con `canal_envio='correo'`; WhatsApp lo registra al abrir el chat. La revisión de una solicitud es una pantalla completa (`revision.css`) con trazabilidad plegable.
+
+**Informe con el diseño oficial (HU-LIMS-46).** Los bloques del editor dibujan el formato del laboratorio: `caratula` = VCF-LAB-FOR-064
+(secciones 1–5), `notas` = secciones 6–7, `firmas` = QR + «Informe autorizado por», y `resultados` = una hoja FOR-039 por ensayo (también los que no son compresión: llevan el FOR-009 registrado, con los cálculos hechos al vuelo si no se guardaron, y sus resultados propios en «Resultados del ensayo») con su registro
+fotográfico de 5 fotos (carga, 2 antes, 2 después), esquema de fracturas, equipamiento y firma (`informe_bloques/`, estilos `.fmt-*` en `informe_hoja.css`, cabecera común en
+`_formato_cab.html`; el bloque `fotos` quedó incluido en `resultados`). `documento_inicial` arma carátula + notas + firma y luego una hoja por línea;
+los borradores viejos siguen funcionando. El sello de INACAL, la marca de agua y los dibujos de fracturas salen del informe oficial (`static/img/informe/`); el pie (con «Fin del Informe» en la última hoja) usa elementos `running()` y páginas con nombre (`caratula`/`probeta`). `regenerar_informes_diseno [--aplicar] [--codigo]` pasa los informes ya emitidos y los borradores al diseño actual y regenera el PDF (omite los que tienen bloques editados y los subidos a mano). `html_informe` regenera el QR si su archivo falta. «Revisión de resultados» tiene solo «Por revisar» y «Sin firmar» (`?vista=sin_firmar`); lo emitido
+se ve en «Informes» (`informes_lista.css`), que ya no tiene emisión manual (se eliminó `gestionar_informe`).
+
+**Revisión por ensayo con marcas (HU-LIMS-45).** Quien tiene `informes.aprobar` abre un ensayo terminado en `/proyectos/resultados/<id>/revisar/`
+(`revisar_ensayo` → `_registrar(revision=True)`: la pantalla del registro en solo lectura, «En revisión»). En la hoja (`static/js/hoja_resumen.js`) toca un dato,
+el video, los defectos o, en el panel de fotos, «Marcar como mal»: queda en rojo con un comentario opcional y se guarda en
+`ResultadoEnsayo.marcas_revision` ({clave: comentario}; la clave es el `name` del campo o `foto:<tipo>`) por `marcar_revision`. «Devolver» (`_devolver`)
+pasa el ensayo a borrador con esas marcas; el técnico ve el aviso y los datos en rojo (hoja, formulario, menú de secciones, fotos) y al volver
+a terminar `_cerrar_linea` las limpia. La aprobación sigue siendo por solicitud en `revision_compresion`. Quien ejecutó el ensayo no puede devolverlo.
+
+**Solicitudes por etapa (HU-LIMS-44).** `lista_solicitudes` calcula la etapa de cada una (`_etapa_solicitud`): por iniciar (pendiente),
+por registrar (en marcha sin ningún `ResultadoEnsayo`), en proceso (con resultados) y terminados; pestañas con conteo (`?etapa=`), orden
+registrar → proceso → iniciar → terminados, botón verde «Registrar» o ámbar «En proceso · N %» (terminados / ensayos). La pantalla
+`resultados_solicitud` agrupa las líneas: en proceso, por registrar, terminados (`d.grupo`).
+
+**Lista de resultados en filas (HU-LIMS-43).** `compresion_lista.html` + `static/css/resultados_lista.css`: pestañas separadas
+Pendientes / Terminados con su conteo («faltan N», «N en curso») y una lista de filas (`.rr`) agrupada por fecha de entrega
+(pendientes) o por el día en que se terminaron (terminados, más recientes primero); ya no hay tarjetas de «en curso» aparte.
+`?recepcion=<id>` filtra por recepción. «Datos de probetas» ya no existe: quedó fuera el botón, la vista y la ruta.
+
+**Formulario por secciones y hoja de resumen (HU-LIMS-41).** El formulario del registro ya no usa columnas CSS (causaban scroll
+horizontal): `.rg-marco` = menú lateral `.rg-rail` (`[data-ir-sec]`) + secciones `.rg-sec[data-sec=cliente|medidas|rotura]`, una visible
+a la vez en PC; bajo 900 px se apilan todas (solo scroll vertical). El resumen de la pantalla es una hoja tipo FOR-009 armada en JS
+(`pintarResumen`) con los datos fijos de `hoja_estatica` (`json_script`, de `views_compresion.py`; la sesión sale de `_datos_sesion`,
+que también devuelve el AJAX de `abrir_sesion_ensayo`). Las fotos de un lote van de a una por recuadro: en el recorte se marca el
+recuadro «subiendo» antes de cerrar el modal para que la cola no repita el mismo. El modal de la sesión ocupa casi toda la pantalla.
+
+**Registro compacto, video y equipos (HU-LIMS-40).** La pantalla del registro cuelga del `<body>` (JS la reubica) para quedar por
+encima de todo el sistema; el formulario va en columnas CSS compactas dentro del modal. Guardar/Terminar viven bajo las fotos con
+`form="form-registro"`. El video (`ResultadoEnsayo.video_archivo`, 300 MB, carpeta privada) se sube por XHR a
+`subir_video_ensayo` y se baja por `video_ensayo`; nginx del host `laboratorio.` admite 320 MB (`deploy/nginx/grupovicaf.conf`:
+hay que recargar nginx al desplegar). Los equipos se dan de alta desde la sesión con `crear_equipo_ajax` (permiso
+`equipos.editar`). Las fotos se centran solas (`CentradoFoto.sugerir`) y se suben sin recorte; si no detecta nada, abre el recorte.
+En PC solo se cargan archivos; en celular y tablet hay cámara y galería y, al abrir el formulario sin las 2 fotos de antes, un aviso.
+
+**Panel de pantalla (HU-LIMS-29).** El «panel» (título, búsqueda, filtros y acciones)
+de las 25 pantallas con `data-command-header` va siempre visible arriba: no hay
+botón «Panel» ni X. El CSS está al final del `<style>` de `base_vicafpro.html`; una
+pantalla nueva solo copia el bloque `command-header` de otra. El panel de
+proyectos filtra por **movimiento** (`avance.con_movimiento`), «Hoy» por defecto.
+Diseño (HU-LIMS-30): el panel es una sola barra [título | controles | acciones]; la
+acción principal es el botón con degradado y la secundaria lleva
+`command-header__action--secondary`. Para que una fila de controles quede debajo del
+título se le pone la clase `command-header__fila`.
+
+**Plantillas de cotización (HU-LIMS-28).** La plantilla y la cotización son la misma
+pantalla: comparten `static/js/cotizacion-config.js` (la plantilla lo configura
+con `window.CotizacionConfig.esPlantilla` y `condicionesJsonUrl`), los estilos
+(`servicios/includes/_cot_estilos.html`) y el modal del detalle
+(`servicios/includes/_detalle_modal.html`). Se guarda por fetch (JSON) y la norma
+y el método de cada ítem van por código. Un cambio en esa pantalla se hace una
+vez y vale para las dos. Se borraron `plantilla-config.js` y
+`acordeon_plantilla.js` (copias viejas que ninguna pantalla cargaba).
+
+**Borrador local (HU-LIMS-27).** Cotización, recepción de muestras, solicitud de
+ensayo y datos de probetas guardan un borrador en el navegador
+(`static/js/borrador_local.js`, `localStorage` por usuario y pantalla, 7 días);
+al volver a abrir ofrecen «Restaurar borrador / Descartar». No toca la base: una
+cotización a medias gastaría número de oferta. Se guarda solo tras un gesto de
+la persona (el JS de la página mueve campos al arrancar) y se borra al guardar
+bien (otra pantalla o redirección; con error de validación se conserva). La
+cotización restaura antes de armar sus tablas (`temprano`); las pantallas con
+filas dinámicas guardan el HTML de su tabla (`contenedores`).
+
 **Informe tipo Word (fase 2).** Todo informe, también el de compresión, pasa por el
 editor: al aprobar los resultados se abre `/proyectos/resultados/informe/<id>/editor/`
 (`views_informe_editor.py`, `informe_editor.py`, permiso `informes.aprobar`).
@@ -140,16 +292,16 @@ estado con palabras, páginas y zoom); «Salir» vuelve a la vista con el menú.
 
 **Ensayo de compresión (HU-LIMS-14).** `proyectos/views_compresion.py`:
 el técnico registra en el celular cada probeta de ASTM C39 / EC001 asignada
-(`/proyectos/resultados/`) con 5 fotos obligatorias recortadas con proporción
-fija (Cropper.js 1.6.2 vendorizado; carga 18:7, probeta 4:7, en
-`FotoEnsayo.PROPORCIONES`). Al abrir el recorte, `static/js/centrado_foto.js`
+(`/proyectos/resultados/`) con 6 fotos obligatorias recortadas con proporción
+fija (2 antes, 2 durante la carga —probeta y display— y 2 después; Cropper.js 1.6.2 vendorizado; carga 18:7, probeta 4:7, en
+`FotoEnsayo.PROPORCIONES`). La foto «durante la carga» (`durante`) queda en el registro y la revisión; el informe sigue usando las otras 5. Al abrir el recorte, `static/js/centrado_foto.js`
 coloca el marco sobre la probeta o el display (en el celular, sin librerías;
-si no encuentra nada claro deja el marco centrado). Sin las 5 fotos y la fecha no se puede terminar.
+si no encuentra nada claro deja el marco centrado). Sin las 6 fotos y la fecha no se puede terminar. El f'c se puede escribir en kg/cm² o MPa (`fc_unidad`, FOR-009): se guarda siempre en kg/cm².
 Las fotos van a `ENSAYOS_FOTOS_DIR` (privado, nunca MEDIA_ROOT; en prod debe
 existir, ser escribible por el servicio y entrar en el backup) y se sirven
 por una vista con sesión. Permiso `ensayos.registrar`.
-Medidas y cálculos (HU-LIMS-11 a 13): recepción llena los datos FOR-004 de
-cada probeta (`/proyectos/recepcion/<id>/probetas/`, permiso `muestras.editar`);
+Medidas y cálculos (HU-LIMS-11 a 13): el formulario aparte de datos FOR-004 de la recepción se eliminó (HU-LIMS-43): esos datos y la
+ubicación del proyecto se copian en el registro de cada ensayo;
 el técnico abre una `SesionEnsayo` (T/HR y los 6 equipos con calibración
 vigente; `Equipo` en `/proyectos/equipos/`, permisos `equipos.ver`/`equipos.editar`)
 y registra masa, D1-D2, L1-L3, carga y fractura. Como en el formato de registro en papel
@@ -167,6 +319,18 @@ al aprobar (todas terminadas y sesiones cerradas) se pasa al editor del informe;
 el PDF antiguo (`informe_compresion_pdf.html`, `generar_informe_compresion`)
 solo queda para regenerar informes emitidos antes del editor. Excel con openpyxl (`informes.exportar`); envío al cliente con
 `enviar_informe_cliente`.
+
+**Cotización y tareas desde el correo (HU-LIMS-50).** «+ Req. Ensayo» se quitó (el ensayo siempre sale de una cotización);
+en su lugar «+ Cotización» (barra y panel Lab / Tareas, solo con `cotizaciones.crear` y rol «gestiona») abre una ventana con lo que
+`correo/cotizacion.py` leyó del correo: cliente (contacto guardado → correo del cliente → cotización anterior → RUC → participante →
+dominio no gratuito → razón social en el texto; la lista de clientes tiene buscador: `select[data-buscador]` en `inspector.js`), contacto, teléfono, proyecto, referencia SOL y ensayos del catálogo con cantidad
+(`REGLAS_ENSAYO` por código del tarifario). Verde = leído, ámbar = falta o dudoso. «Continuar» (fetch: la CSP del correo no deja un POST
+que termine en otro host) firma los datos (`token_cotizacion`, 2 h, atado al usuario) y abre `servicios:crear_cotizacion?desde_correo=`
+en el LIMS: la pantalla de siempre sin guardar nada (el número de oferta se asigna al guardar); al guardar queda un `VinculoHilo`.
+Los requerimientos viejos siguen visibles. Las tareas se crean en una ventana como la del calendario (`_tarea_modal.html`:
+título, fecha y hora, prioridad, responsable, correo vinculado, vista previa); `tarea_crear` acepta `vence_fecha`/`vence_hora`.
+
+**Calendario ↔ correo (HU-LIMS-49).** El icono de dashboard del correo también abre en la misma pestaña. El calendario del LIMS trae «✉ Correo» (`data-abrir-correo`, solo si `puede_entrar_correo`) que abre `correo:abrir` — el correo con la sesión actual — en la misma pestaña (hay iconos para ir y volver); el icono de calendario de la barra del correo también. La barra superior del LIMS (`cabecera_base.html`) trae el mismo acceso como icono celeste de correo junto a Cotizaciones/Muestras/Ensayos (`puede_ver_correo` en `permisos_usuario`).
 
 **Calendario (HU-LIMS-21).** `CalendarioCategoria` es el «calendario»: de
 equipo (con `CalendarioMiembro` que ve o ve y crea; sin miembros lo ven todos)
@@ -197,6 +361,17 @@ hilo, responder/reenviar, redactar, buscar, avisos FCM). `API_URL` y Firebase va
 correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
 falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
+**Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
+(`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)
+copia el Word oficial: marco gris con cuadro naranja, cabecera con logo y
+contactos (`static/img/oferta/`), código del formato girado con «Página X de Y»,
+tabla de ítems con categorías A/B y subcategorías a/b, notas numeradas,
+secciones 2… con grupos, contactos, datos de pago y firmas. Los textos de
+condiciones salen del Word a `servicios/seeds/condiciones.py`
+(`python cargar_condiciones.py --apply [--solo-word]`): lo resaltado en el Word
+que es un dato a completar va entre llaves dobles (amarillo en el formulario, sin
+llaves en el PDF); los párrafos resaltados completos son alternativas sin marcar.
+Si cambia la versión del Word, actualizar `FORMATO` en `oferta_pdf.py` y el seed.
 
 ### Capa web (pública) — prefijo `web_` obligatorio
 

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("proyectos", "0012_incertidumbre_repetibilidad"),
+        ("proyectos", "0018_incertidumbre_repetibilidad"),
     ]
 
     operations = [

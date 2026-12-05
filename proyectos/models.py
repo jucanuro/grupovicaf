@@ -18,6 +18,7 @@ from django.core.validators import MinValueValidator
 from clientes.models import Cliente
 from trabajadores.models import TrabajadorProfile 
 from core.models import siguiente_correlativo
+from . import formularios_ensayo
 from servicios.models import Cotizacion, CotizacionDetalle, Servicio, CategoriaServicio, Subcategoria
 import os
 import datetime
@@ -478,6 +479,11 @@ class InformeFinal(models.Model):
         TrabajadorProfile, on_delete=models.PROTECT, related_name='informes_firmados'
     )
     descargas_count = models.PositiveIntegerField(default=0)
+    # Cómo se envió al cliente (HU-LIMS-47): 'correo' (por el módulo de correo) o 'whatsapp'. Para el correo,
+    # `mensaje_envio` es el borrador que se preparó; al salir, el informe pasa solo a «enviado».
+    CANALES_ENVIO = [('correo', 'correo'), ('whatsapp', 'WhatsApp')]
+    canal_envio = models.CharField(max_length=10, blank=True, default='', choices=CANALES_ENVIO)
+    mensaje_envio = models.PositiveIntegerField(null=True, blank=True)
 
     # Informe que arma el propio sistema (compresión, HU-LIMS-16). Vacío en
     # los informes que se suben a mano como PDF.
@@ -579,6 +585,11 @@ def _almacen_fotos_ensayo():
 def ruta_foto_ensayo(instance, filename):
     # Nombre aleatorio: ni el código de la muestra ni el del cliente en la ruta.
     return f"compresion/{timezone.now():%Y/%m}/{uuid.uuid4().hex}.jpg"
+
+
+def ruta_video_ensayo(instance, filename):
+    extension = os.path.splitext(filename)[1].lower()[:6]
+    return f"videos/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}"
 
 
 def ruta_hoja_ensayo(instance, filename):
@@ -878,6 +889,54 @@ class SesionEnsayo(models.Model):
         return cls.objects.filter(tecnico=perfil, cerrada_en__isnull=True).first()
 
 
+class PlantillaFormulario(models.Model):
+    """Formulario de resultados de uno o varios servicios (HU-LIMS-36).
+
+    Reproduce los campos del formato en papel del ensayo. Los ensayos sin
+    plantilla usan el formulario general (resumen y las 6 fotos).
+    """
+    nombre = models.CharField(max_length=150, verbose_name="Nombre del formulario")
+    servicios = models.ManyToManyField(
+        'servicios.Servicio', blank=True, related_name='plantillas_formulario',
+        verbose_name="Servicios que lo usan",
+    )
+    campos = models.JSONField(
+        default=list, blank=True,
+        help_text=("Lista de campos. Cada uno: clave, etiqueta, tipo "
+                   "(numero, texto, texto_largo, fecha, si_no, cumple, seleccion), unidad, requerido, grupo, ayuda, opciones."),
+    )
+    instrucciones = models.TextField(blank=True, default='', verbose_name="Instrucciones para el técnico")
+    activo = models.BooleanField(default=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Formulario de resultados"
+        verbose_name_plural = "Formularios de resultados"
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        errores = formularios_ensayo.validar_campos(self.campos)
+        if errores:
+            raise ValidationError({'campos': errores})
+
+    def como_esquema(self):
+        return {
+            'nombre': self.nombre, 'campos': formularios_ensayo.normalizar_campos(self.campos),
+            'instrucciones': self.instrucciones,
+        }
+
+    @classmethod
+    def para_detalle(cls, detalle):
+        servicio = getattr(detalle.servicio_cotizado, 'servicio', None)
+        if servicio is None:
+            return None
+        return cls.objects.filter(activo=True, servicios=servicio).order_by('pk').first()
+
+
 class ResultadoEnsayo(models.Model):
     """Resultado de una línea de la solicitud (muestra × ensayo).
 
@@ -911,9 +970,17 @@ class ResultadoEnsayo(models.Model):
     plantilla = models.CharField(max_length=20, choices=PLANTILLAS, default=PLANTILLA_GENERAL)
     estado = models.CharField(max_length=20, choices=ESTADOS, default=ESTADO_BORRADOR)
     resumen = models.TextField(blank=True, default='', verbose_name="Resumen de resultados")
+    # Formulario configurable por servicio (HU-LIMS-36): el esquema se copia de la
+    # plantilla al crear el resultado y `datos` guarda lo que escribió el técnico.
+    esquema = models.JSONField(default=dict, blank=True, verbose_name="Formulario del ensayo")
+    datos = models.JSONField(default=dict, blank=True, verbose_name="Datos del formulario")
     hoja_calculo = models.FileField(
         storage=_almacen_fotos_ensayo, upload_to=ruta_hoja_ensayo, blank=True,
         verbose_name="Hoja de cálculo",
+    )
+    video_archivo = models.FileField(
+        storage=_almacen_fotos_ensayo, upload_to=ruta_video_ensayo, blank=True,
+        verbose_name="Video del ensayo",
     )
     fecha_ensayo = models.DateField(null=True, blank=True, verbose_name="Fecha de ensayo")
     observaciones = models.TextField(blank=True, default='', verbose_name="Observaciones")
@@ -983,6 +1050,9 @@ class ResultadoEnsayo(models.Model):
 
     # Revisión del supervisor (HU-LIMS-15).
     observacion_revision = models.TextField(blank=True, default='', verbose_name="Observación del revisor")
+    # Campos o fotos que el revisor marcó como incorrectos al devolver el ensayo: {clave: comentario}.
+    # Las claves son el nombre del campo del formulario («d1», «dato_humedad»…) o «foto:<tipo>».
+    marcas_revision = models.JSONField(default=dict, blank=True, verbose_name="Marcas del revisor")
     aprobado_por = models.ForeignKey(
         TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='resultados_aprobados',
@@ -1018,6 +1088,21 @@ class ResultadoEnsayo(models.Model):
     @property
     def es_compresion(self):
         return self.plantilla == self.PLANTILLA_COMPRESION
+
+    @property
+    def filas_formulario(self):
+        """[(grupo, etiqueta, texto)] de lo registrado en el formulario del servicio (revisión e informe)."""
+        return formularios_ensayo.filas(self.esquema or {}, self.datos or {})
+
+    @classmethod
+    def crear_para(cls, detalle, **extra):
+        """Crea el resultado de una línea con la plantilla y el formulario de su servicio."""
+        plantilla = extra.pop('plantilla', None) or cls.plantilla_para(detalle)
+        esquema = {}
+        if plantilla == cls.PLANTILLA_GENERAL:
+            formulario = PlantillaFormulario.para_detalle(detalle)
+            esquema = formulario.como_esquema() if formulario else {}
+        return cls.objects.create(detalle=detalle, plantilla=plantilla, esquema=esquema, **extra)
 
     @property
     def tipos_foto(self):
@@ -1154,9 +1239,18 @@ class ResultadoEnsayo(models.Model):
         self.densidad = int(r.densidad) if r.densidad is not None else None
 
     def tipos_faltantes(self):
-        """Códigos de los tipos de foto que aún no se cargaron, en orden."""
-        cargados = set(self.fotos.values_list('tipo', flat=True))
+        """Códigos de los tipos de foto que aún no se cargaron, en orden.
+
+        En la galería del ensayo general no hay tipos fijos: falta `general`
+        mientras haya menos de las fotos mínimas.
+        """
+        cargados = list(self.fotos.values_list('tipo', flat=True))
         return [codigo for codigo, _ in self.tipos_foto if codigo not in cargados]
+
+    def _fotos_que_faltan(self):
+        """Frases de las fotos pendientes: 6 por ensayo (2 antes, 2 durante la carga, 2 después)."""
+        etiquetas = dict(FotoEnsayo.TIPOS)
+        return [f"la foto «{etiquetas[t]}»" for t in self.tipos_faltantes()]
 
     def faltantes_para_terminar(self):
         """Lista legible de lo que falta para poder terminar (vacía = listo)."""
@@ -1165,11 +1259,10 @@ class ResultadoEnsayo(models.Model):
         if not self.es_compresion:
             if not self.fecha_ensayo:
                 faltan.append("la fecha de ensayo")
-            if not self.resumen.strip():
-                faltan.append("el resumen de resultados")
-            if not self.hoja_calculo:
-                faltan.append("la hoja de cálculo")
-            return faltan + [f"la foto «{etiquetas[t]}»" for t in self.tipos_faltantes()]
+            # Formulario FOR-009 completo: solo se exige lo que el servicio defina como obligatorio.
+            faltan.extend(f"«{e}»" for e in formularios_ensayo.faltantes(self.esquema or {}, self.datos or {}))
+            faltan.extend(self._fotos_que_faltan())
+            return faltan
         muestra = self.detalle.muestra
         if not muestra.fecha_fabricacion or not muestra.fc_diseno:
             faltan.append("la fecha de fabricación y el f'c de la probeta (datos FOR-004 de la recepción)")
@@ -1219,34 +1312,47 @@ class CambioResultado(models.Model):
 
 class FotoEnsayo(models.Model):
     TIPO_CARGA = 'carga'
+    TIPO_DURANTE = 'durante'
     TIPO_ANTES = 'antes'
     TIPO_ANTES_PIZARRA = 'antes_pizarra'
     TIPO_DESPUES = 'despues'
     TIPO_DESPUES_PIZARRA = 'despues_pizarra'
     TIPOS = [
-        (TIPO_CARGA, 'Lectura de carga máxima'),
-        (TIPO_ANTES, 'Probeta antes del ensayo'),
-        (TIPO_ANTES_PIZARRA, 'Probeta antes del ensayo, con pizarra'),
-        (TIPO_DESPUES, 'Probeta fallada'),
-        (TIPO_DESPUES_PIZARRA, 'Probeta fallada, con pizarra'),
+        (TIPO_CARGA, 'Durante el ensayo: lectura del equipo'),
+        (TIPO_DURANTE, 'Durante el ensayo'),
+        (TIPO_ANTES, 'Antes del ensayo'),
+        (TIPO_ANTES_PIZARRA, 'Antes del ensayo, con pizarra'),
+        (TIPO_DESPUES, 'Después del ensayo'),
+        (TIPO_DESPUES_PIZARRA, 'Después del ensayo, con pizarra'),
         ('general_muestra', 'Muestra o montaje del ensayo'),
         ('general_resultado', 'Resultado o lectura del equipo'),
+        ('general', 'Foto del ensayo'),
     ]
-    TIPOS_COMPRESION = [TIPO_CARGA, TIPO_ANTES, TIPO_ANTES_PIZARRA, TIPO_DESPUES, TIPO_DESPUES_PIZARRA]
+    # 2 antes + 2 durante la carga + 2 después (FOR-009: evidencia multimedia).
+    TIPOS_COMPRESION = [TIPO_CARGA, TIPO_DURANTE, TIPO_ANTES, TIPO_ANTES_PIZARRA, TIPO_DESPUES, TIPO_DESPUES_PIZARRA]
     # Orden en que se toman en el laboratorio: en la prensa antes de ensayar,
     # el display con la carga de rotura y recién entonces la probeta rota.
-    ORDEN_TOMA = [TIPO_ANTES, TIPO_ANTES_PIZARRA, TIPO_CARGA, TIPO_DESPUES, TIPO_DESPUES_PIZARRA]
+    ORDEN_TOMA = [TIPO_ANTES, TIPO_ANTES_PIZARRA, TIPO_DURANTE, TIPO_CARGA, TIPO_DESPUES, TIPO_DESPUES_PIZARRA]
+    # Ensayos sin formato propio: galería libre de fotos (`general`), al menos
+    # MIN_FOTOS_GENERAL y como mucho MAX_FOTOS_GENERAL. Los dos tipos fijos
+    # anteriores solo quedan para fotos ya subidas.
+    TIPO_GENERAL = 'general'
     TIPOS_GENERAL = ['general_muestra', 'general_resultado']
+    TIPOS_GALERIA = [TIPO_GENERAL, *TIPOS_GENERAL]
+    MIN_FOTOS_GENERAL = 1
+    MAX_FOTOS_GENERAL = 12
     # Proporción ancho:alto de cada recuadro, medida en el informe real
     # VCF-INF-2026-4582 (FOR-039 v17): carga 111,5 x 43,3 pt; probeta 55,6 x 97,6 pt.
     PROPORCIONES = {
         TIPO_CARGA: (18, 7),
+        TIPO_DURANTE: (4, 7),
         TIPO_ANTES: (4, 7),
         TIPO_ANTES_PIZARRA: (4, 7),
         TIPO_DESPUES: (4, 7),
         TIPO_DESPUES_PIZARRA: (4, 7),
         'general_muestra': (4, 3),
         'general_resultado': (4, 3),
+        TIPO_GENERAL: None,  # se guarda con su proporción original
     }
     # Lado mayor de la foto guardada, en px.
     LADO_MAXIMO = 1600
@@ -1268,7 +1374,9 @@ class FotoEnsayo(models.Model):
         verbose_name = "Foto de ensayo"
         verbose_name_plural = "Fotos de ensayo"
         constraints = [
-            models.UniqueConstraint(fields=['ensayo', 'tipo'], name='foto_ensayo_unica_por_tipo'),
+            # Una por tipo, salvo la galería del ensayo general, que admite varias.
+            models.UniqueConstraint(fields=['ensayo', 'tipo'], condition=~models.Q(tipo='general'),
+                                    name='foto_ensayo_unica_por_tipo'),
         ]
 
     def __str__(self):
@@ -1277,13 +1385,23 @@ class FotoEnsayo(models.Model):
     @classmethod
     def tipos_de(cls, plantilla):
         """(código, etiqueta) de las fotos que pide la plantilla, en orden."""
-        codigos = cls.TIPOS_COMPRESION if plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION else cls.TIPOS_GENERAL
+        # Todo ensayo lleva las mismas 6 fotos (HU-LIMS-36); la galería libre solo queda para fotos ya subidas.
+        codigos = cls.TIPOS_COMPRESION
         etiquetas = dict(cls.TIPOS)
         return [(c, etiquetas[c]) for c in codigos]
 
     @classmethod
+    def total_requerido(cls, plantilla):
+        """Cuántas fotos pide la plantilla para terminar."""
+        return len(cls.TIPOS_COMPRESION)
+
+    @classmethod
     def proporcion(cls, tipo):
-        ancho, alto = cls.PROPORCIONES[tipo]
+        """Ancho/alto del recuadro, o None si la foto conserva la suya."""
+        medida = cls.PROPORCIONES[tipo]
+        if medida is None:
+            return None
+        ancho, alto = medida
         return ancho / alto
 
 

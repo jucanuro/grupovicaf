@@ -90,13 +90,14 @@
         var p = d.pendientes || {};
         var asignados = p.asignados || { n: 0, lista: [] };
         var fallidos = p.fallidos || { n: 0, lista: [] };
+        var vencidos = p.vencidos || { n: 0, lista: [] };
         var borradores = p.borradores || { n: 0, lista: [] };
         while (cuerpo.firstChild) { cuerpo.removeChild(cuerpo.firstChild); }
 
         // Resumen en cifras
         var resumen = el('div', 'avisos-resumen');
         [['Sin leer', d.total, 'azul'], ['Asignados a mí', asignados.n, 'ambar'],
-         ['Envíos fallidos', fallidos.n, 'rojo'], ['Borradores', borradores.n, 'suave']].forEach(function (c) {
+         ['Vencidos', vencidos.n, 'rojo'], ['Envíos fallidos', fallidos.n, 'rojo'], ['Borradores', borradores.n, 'suave']].forEach(function (c) {
             var caja = el('div', 'avisos-resumen__caja avisos-resumen__caja--' + (c[1] > 0 ? c[2] : 'cero'));
             caja.appendChild(el('strong', null, String(c[1])));
             caja.appendChild(el('span', null, c[0]));
@@ -122,6 +123,7 @@
             cuerpo.appendChild(cuentas);
         }
 
+        if (vencidos.n) { cuerpo.appendChild(seccion('Sin responder a tiempo', vencidos.n, 'rojo', vencidos.lista)); }
         if (fallidos.n) { cuerpo.appendChild(seccion('No se pudieron enviar', fallidos.n, 'rojo', fallidos.lista)); }
         cuerpo.appendChild(seccion('Asignados a mí', asignados.n, 'ambar', asignados.lista, 'No tienes correos asignados pendientes.'));
         cuerpo.appendChild(seccion('Sin leer', d.total, 'azul', d.sin_leer || [], 'Estás al día: no hay correos sin leer.'));
@@ -191,7 +193,15 @@
         var p = datos.pendientes || {};
         var asignados = (p.asignados || {}).n || 0;
         var fallidos = (p.fallidos || {}).n || 0;
-        var n = (datos.total || 0) + asignados + fallidos;
+        var vencidos = (p.vencidos || {}).n || 0;
+        var n = (datos.total || 0) + asignados + fallidos + vencidos;
+        var cuentaVencidos = document.querySelector('[data-avisos-vencidos]');
+        if (cuentaVencidos) {
+            cuentaVencidos.textContent = vencidos > 99 ? '99+' : String(vencidos);
+            cuentaVencidos.hidden = vencidos < 1;
+            var pildora = document.querySelector('[data-avisos-vencidos-pildora]');
+            if (pildora) { pildora.classList.toggle('pildora--alerta', vencidos > 0); }
+        }
         if (globoPendientes) {
             globoPendientes.textContent = n > 99 ? '99+' : String(n);
             globoPendientes.hidden = n < 1;

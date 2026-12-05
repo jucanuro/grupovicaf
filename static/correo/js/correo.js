@@ -14,7 +14,7 @@
     // Selects que se envían solos al cambiar (filtro de cuenta, mover a…).
     document.querySelectorAll('[data-autoenviar]').forEach(function (sel) {
         sel.addEventListener('change', function () {
-            if (sel.value && sel.form) {
+            if ((sel.value || sel.hasAttribute('data-enviar-vacio')) && sel.form) {
                 if (sel.form.requestSubmit) { sel.form.requestSubmit(); } else { sel.form.submit(); }
             } else if (!sel.value && sel.name === 'cuenta' && sel.form) {
                 sel.form.submit();
@@ -148,25 +148,6 @@
             if (primero) { primero.focus(); }
         });
     });
-
-    // Panel «Detalles» de la conversación (participantes, quién lo atiende, actividad).
-    // Cerrado por defecto, como en Outlook; se recuerda la preferencia en este navegador.
-    var alternar = document.querySelector('[data-alternar-detalles]');
-    var hilo = document.querySelector('.hilo');
-    if (alternar && hilo) {
-        var leer = function () { try { return window.localStorage.getItem('correo:detalles'); } catch (err) { return null; } };
-        var poner = function (abierto) {
-            hilo.classList.toggle('hilo--sin-detalles', !abierto);
-            alternar.setAttribute('aria-expanded', abierto ? 'true' : 'false');
-        };
-        poner(leer() === 'abierto');
-        alternar.addEventListener('click', function () {
-            var abierto = alternar.getAttribute('aria-expanded') !== 'true';
-            poner(abierto);
-            try { window.localStorage.setItem('correo:detalles', abierto ? 'abierto' : 'cerrado'); } catch (err) { /* sin almacenamiento */ }
-            if (abierto) { var lado = document.getElementById('detalles-hilo'); if (lado) { lado.scrollIntoView({ block: 'nearest' }); } }
-        });
-    }
 
     // Barra de búsqueda: sugerencias mientras se escribe (personas y correos), como Outlook.
     // Sin opción marcada, Enter hace la búsqueda completa de siempre.
