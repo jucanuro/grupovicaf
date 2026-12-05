@@ -32,6 +32,17 @@ void main() {
     expect(find.text('Usuario o contraseña incorrectos.'), findsOneWidget);
   });
 
+  Finder lista() => find.descendant(of: find.byKey(const Key('lista-correos')), matching: find.byType(Scrollable)).first;
+
+  Future<ApiFalsa> dentro(WidgetTester t) async {
+    final (falsa, _) = await abrir(t);
+    await t.enterText(find.byType(TextField).at(0), 'raquel');
+    await t.enterText(find.byType(TextField).at(1), 'buena');
+    await t.tap(find.text('Entrar'));
+    await t.pumpAndSettle();
+    return falsa;
+  }
+
   testWidgets('entrar, ver la bandeja, cargar más, abrir y responder', (t) async {
     final (falsa, sesion) = await abrir(t);
     await t.enterText(find.byType(TextField).at(0), 'raquel');
@@ -41,37 +52,102 @@ void main() {
     expect(sesion.estado, EstadoSesion.dentro);
     expect(find.text('Bandeja de entrada'), findsOneWidget);
     expect(find.text('Cotización 1'), findsOneWidget);
+    expect(find.text('Correo'), findsOneWidget); // barra inferior
+    expect(find.text('Pendientes'), findsOneWidget);
 
     // Pie de la lista
-    await t.scrollUntilVisible(find.text('Cargar más'), 400);
+    await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista());
     expect(find.text('Mostrando 1–20 de 45'), findsOneWidget);
     await t.tap(find.text('Cargar más'));
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Mostrando 1–40 de 45'), 400);
+    await t.scrollUntilVisible(find.text('Mostrando 1–40 de 45'), 400, scrollable: lista());
 
     // Abrir el hilo 1
-    await t.scrollUntilVisible(find.text('Cotización 1'), -600);
+    await t.scrollUntilVisible(find.text('Cotización 1'), -600, scrollable: lista());
     await t.tap(find.text('Cotización 1'));
     await t.pumpAndSettle();
     expect(find.textContaining('Posible suplantación'), findsOneWidget);
     expect(find.textContaining('imágenes externas'), findsOneWidget);
     expect(find.textContaining('planos.pdf'), findsOneWidget);
+    expect(find.byTooltip('Ver'), findsOneWidget);
+    expect(find.byTooltip('Descargar'), findsOneWidget);
 
-    // Responder: sin tocar destinatarios, el servidor decide
+    // Responder: el servidor arma el borrador con los destinatarios, como la web
     await t.tap(find.text('Responder'));
     await t.pumpAndSettle();
+    final crear = falsa.pedidos.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/borradores/'));
+    expect(jsonDecode(crear.body), {'responder_a': 100, 'modo': 'responder'});
     expect(find.text('obra@cliente.example'), findsOneWidget);
+    expect(find.text('RE: Cotización 1'), findsOneWidget);
+    expect(find.textContaining('se cita al enviar'), findsOneWidget);
     await t.enterText(find.byType(TextField).last, 'Gracias, lo revisamos hoy.');
-    await t.tap(find.byTooltip('Enviar'));
+    await t.tap(find.text('Enviar'));
     await t.pumpAndSettle();
-    final envio = falsa.pedidos.lastWhere((r) => r.url.path.endsWith('/responder/'));
-    final cuerpo = jsonDecode(envio.body) as Map<String, dynamic>;
-    expect(cuerpo['modo'], 'responder');
+    final guardado = falsa.pedidos.lastWhere((r) => r.method == 'PATCH');
+    final cuerpo = jsonDecode(guardado.body) as Map<String, dynamic>;
     expect(cuerpo['texto'], 'Gracias, lo revisamos hoy.');
-    expect(cuerpo['mensaje_id'], 100);
-    expect(cuerpo['clave'], isNotEmpty);
-    expect(cuerpo.containsKey('para'), isFalse);
+    expect(cuerpo['para'], ['obra@cliente.example']);
+    expect(falsa.rutas, contains('POST correo/borradores/90/enviar/'));
     expect(find.textContaining('Enviando'), findsOneWidget);
+  });
+
+  testWidgets('seleccionar con pulsación larga y archivar', (t) async {
+    final falsa = await dentro(t);
+    await t.longPress(find.text('Cotización 2'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Archivar'), findsOneWidget);
+    await t.tap(find.text('Cotización 3'));
+    await t.pumpAndSettle();
+    expect(find.text('2'), findsWidgets);
+    await t.tap(find.byTooltip('Archivar'));
+    await t.pumpAndSettle();
+    final pedido = falsa.pedidos.lastWhere((r) => r.url.path.endsWith('/acciones/'));
+    expect(jsonDecode(pedido.body), {
+      'accion': 'archivar',
+      'hilos': [2, 3],
+      'mensajes': [],
+      'origen': 11,
+    });
+    expect(find.text('Cotización 2'), findsNothing);
+    expect(find.textContaining('archivada'), findsOneWidget);
+  });
+
+  testWidgets('seguimiento: estado y nota interna', (t) async {
+    final falsa = await dentro(t);
+    await t.tap(find.text('Cotización 1'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Seguimiento'));
+    await t.pumpAndSettle();
+    expect(find.text('Sin responsable'), findsOneWidget);
+
+    await t.tap(find.text('Estado'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('En proceso'));
+    await t.pumpAndSettle();
+    final seg = falsa.pedidos.lastWhere((r) => r.url.path.endsWith('/seguimiento/'));
+    expect(jsonDecode(seg.body), {'estado': 'en_proceso'});
+    expect(find.text('En proceso'), findsWidgets);
+
+    await t.scrollUntilVisible(
+      find.text('Nota'),
+      200,
+      scrollable: find.descendant(of: find.byKey(const Key('seguimiento')), matching: find.byType(Scrollable)).first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nota'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Llamar al ingeniero');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(find.text('Llamar al ingeniero'), findsOneWidget);
+  });
+
+  testWidgets('pendientes muestra tareas vencidas', (t) async {
+    await dentro(t);
+    await t.tap(find.text('Pendientes'));
+    await t.pumpAndSettle();
+    expect(find.text('Enviar oferta corregida'), findsOneWidget);
+    expect(find.textContaining('1 vencido'), findsOneWidget);
   });
 
   testWidgets('clave temporal obliga a cambiarla', (t) async {
@@ -93,9 +169,11 @@ void main() {
     await t.pumpWidget(AppVicaf(sesion: sesion, correo: CorreoApi(api)));
     await t.pumpAndSettle();
     expect(find.text('Bandeja de entrada'), findsOneWidget);
-    await t.tap(find.byTooltip('Open navigation menu'));
+    await t.tap(find.text('Más'));
     await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
     await t.pumpAndSettle();
     expect(find.text('Entrar'), findsOneWidget);
     expect(almacen.datos, isEmpty);

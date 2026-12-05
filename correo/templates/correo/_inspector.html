@@ -1,0 +1,205 @@
+{% comment %}Inspector de la conversación abierta: gestión, laboratorio y tareas, historial.
+Plegado muestra solo el dock con tres botones; desplegado, un panel de 320 px con pestañas.{% endcomment %}
+{% with h=lectura.hilo a=lectura.asignacion %}
+<aside class="inspector" id="detalles-hilo" data-inspector aria-label="Gestión de la conversación">
+    <div class="inspector__dock" role="toolbar" aria-orientation="vertical" aria-label="Secciones de la conversación">
+        <button class="dock__boton" type="button" data-pestana="gestion" title="Gestión" aria-label="Gestión">{% include 'correo/_iconos.html' with nombre='gestion' %}</button>
+        <button class="dock__boton" type="button" data-pestana="lab" title="Laboratorio y tareas" aria-label="Laboratorio y tareas">{% include 'correo/_iconos.html' with nombre='probeta' %}{% if lectura.tareas_pendientes %}<span class="dock__n">{{ lectura.tareas_pendientes }}</span>{% endif %}</button>
+        <button class="dock__boton" type="button" data-pestana="historial" title="Historial" aria-label="Historial">{% include 'correo/_iconos.html' with nombre='reloj' %}</button>
+    </div>
+
+    <div class="inspector__panel">
+        <div class="pestanas" role="tablist" aria-label="Secciones de la conversación">
+            <button class="pestana" type="button" role="tab" data-pestana="gestion" id="tab-gestion" aria-controls="panel-gestion">Gestión</button>
+            <button class="pestana" type="button" role="tab" data-pestana="lab" id="tab-lab" aria-controls="panel-lab">Lab / Tareas{% if lectura.tareas_pendientes %}<span class="pestana__n">{{ lectura.tareas_pendientes }}</span>{% endif %}</button>
+            <button class="pestana" type="button" role="tab" data-pestana="historial" id="tab-historial" aria-controls="panel-historial">Historial</button>
+            <button class="pestana pestana--plegar" type="button" data-inspector-alternar aria-label="Plegar el panel" title="Plegar el panel">{% include 'correo/_iconos.html' with nombre='panel_der' %}</button>
+        </div>
+
+        {# ───────────── Gestión ───────────── #}
+        <section class="inspector__seccion" role="tabpanel" id="panel-gestion" aria-labelledby="tab-gestion" data-panel="gestion">
+            {% if lectura.puede_gestionar %}
+            <form class="seg seg--rejilla" method="post" action="{% url 'seguimiento' h.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="volver" value="{{ volver }}">
+                <label>Responsable
+                    <select name="usuario" data-autoenviar data-enviar-vacio>
+                        <option value="">Sin asignar</option>
+                        {% for pk, nombre in lectura.asignables %}<option value="{{ pk }}"{% if a.asignado_a_id == pk %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Estado
+                    <select name="estado" data-autoenviar class="seg__estado seg__estado--{{ a.estado|default:'pendiente' }}">
+                        {% for valor, nombre in lectura.estados %}<option value="{{ valor }}"{% if a.estado == valor or not a and valor == 'pendiente' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                        {% if a.estado == 'atendido' %}<option value="atendido" selected>Atendido</option>{% endif %}
+                    </select>
+                </label>
+                <label>Prioridad
+                    <select name="prioridad" data-autoenviar class="seg__prio seg__prio--{{ a.prioridad|default:'normal' }}">
+                        {% for valor, nombre in lectura.prioridades %}<option value="{{ valor }}"{% if a.prioridad == valor or not a and valor == 'normal' %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="seg__ancho">Vence
+                    <span class="seg__vence">
+                        <input type="datetime-local" name="vence_en" value="{{ a.vence_en|date:'Y-m-d\TH:i' }}" data-autoenviar data-enviar-vacio>
+                        <button class="boton boton--suave boton--chico" type="submit" name="plazo" value="cuenta" title="Poner el plazo de la cuenta ({{ lectura.plazo_cuenta_horas }} horas)">+{{ lectura.plazo_cuenta_horas }}h</button>
+                    </span>
+                </label>
+            </form>
+            {% if lectura.vencido %}<p class="seg__alerta" role="status">{% include 'correo/_iconos.html' with nombre='reloj' %}Sin respuesta: el plazo ya venció.</p>{% endif %}
+            {% else %}
+            <p class="nota">{% if a %}{{ a.get_estado_display }} · prioridad {{ a.get_prioridad_display|lower }}{% if a.asignado_a %} · {{ a.asignado_a.trabajadorprofile.nombre_completo|default:a.asignado_a.username }}{% endif %}{% else %}Sin seguimiento.{% endif %}</p>
+            {% endif %}
+
+            <div class="bloque">
+                <h3 class="bloque__titulo">Etiquetas</h3>
+                <div class="etiquetas-asignadas">
+                    {% for e in h.etiquetas.all %}<span class="marca-etiqueta et-{{ e.pk }}">{{ e.nombre }}</span>{% empty %}<span class="nota">Sin etiquetas.</span>{% endfor %}
+                    {% if lectura.puede_gestionar %}
+                    <details class="popover" data-popover>
+                        <summary class="boton boton--suave boton--chico">+ Añadir</summary>
+                        <form class="popover__caja etiquetas-pop" method="post" action="{% url 'etiquetas' h.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="volver" value="{{ volver }}">
+                            <div class="etiquetas">
+                                {% for e in lectura.etiquetas_todas %}
+                                <label class="etiqueta et-{{ e.pk }}">
+                                    <input type="checkbox" name="etiqueta" value="{{ e.pk }}"{% if e.pk in lectura.etiquetas_hilo %} checked{% endif %} data-autoenviar>
+                                    <span>{{ e.nombre }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="asignar__fila">
+                                <input type="text" name="nueva" maxlength="40" placeholder="Nueva etiqueta" aria-label="Nueva etiqueta">
+                                <button class="boton boton--suave boton--chico" type="submit">Crear</button>
+                            </div>
+                        </form>
+                    </details>
+                    {% endif %}
+                </div>
+            </div>
+
+            <details class="bloque bloque--plegable">
+                <summary>Participantes ({{ lectura.participantes|length }})</summary>
+                <ul class="personas">
+                    {% for p in lectura.participantes %}
+                    <li>
+                        <a href="{% url 'contacto' %}?correo={{ p.correo|urlencode }}">{{ p.nombre|default:p.correo }}</a>
+                        {% if p.nombre %}<small class="mono">{{ p.correo }}</small>{% endif %}
+                        {% if p.cliente %}<span class="chip chip--azul">Cliente LIMS</span>{% endif %}
+                    </li>
+                    {% empty %}<li class="nota">Sin participantes externos.</li>{% endfor %}
+                </ul>
+            </details>
+
+            <div class="bloque">
+                <h3 class="bloque__titulo">Nota interna <small>(el cliente no la ve)</small></h3>
+                {% if lectura.notas %}
+                <ul class="notas">
+                    {% for n in lectura.notas|slice:'-3:' %}
+                    <li class="nota-interna">
+                        <p>{{ n.texto|linebreaksbr }}</p>
+                        <small>{{ n.autor.trabajadorprofile.nombre_completo|default:n.autor.username|default:'—' }} · {{ n.creada_en|date:'d/m H:i' }}</small>
+                        {% if lectura.puede_gestionar %}<form method="post" action="{% url 'nota_borrar' h.pk n.pk %}" data-confirmar="¿Borrar esta nota?">{% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}"><button class="vinculo__quitar" type="submit" aria-label="Borrar la nota">×</button></form>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                {% if lectura.puede_gestionar %}
+                <form class="seg" method="post" action="{% url 'nota_crear' h.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="volver" value="{{ volver }}">
+                    <label class="solo-lector" for="nota-{{ h.pk }}">Nueva nota interna</label>
+                    <textarea id="nota-{{ h.pk }}" name="texto" rows="2" maxlength="2000" placeholder="Nota para laboratorio y operaciones…" required></textarea>
+                    <button class="boton boton--suave boton--chico" type="submit">Guardar nota</button>
+                </form>
+                {% endif %}
+            </div>
+        </section>
+
+        {# ───────────── Laboratorio y tareas ───────────── #}
+        <section class="inspector__seccion" role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" data-panel="lab" hidden>
+            <div class="bloque">
+                <h3 class="bloque__titulo">Cotización</h3>
+                {% for v in lectura.cotizaciones %}
+                <a class="req-tarjeta" href="{{ v.url }}" target="_blank" rel="noopener">
+                    <span class="req-tarjeta__codigo mono">{{ v.vinculo.codigo }}</span>
+                    <small>Cotización vinculada a este correo</small>
+                </a>
+                {% endfor %}
+                {% for r in lectura.requerimientos %}
+                <a class="req-tarjeta" href="{% url 'requerimiento_editar' r.pk %}">
+                    <span class="req-tarjeta__codigo mono">{{ r.codigo }}</span>
+                    <strong>{{ r.tipo_ensayo|default:'Requerimiento' }}{% if r.cantidad_probetas %} · {{ r.cantidad_probetas }}{% endif %}</strong>
+                    <small>Requerimiento anterior · {{ r.get_estado_display }}{% if r.codigo_solicitud %} · {{ r.codigo_solicitud }}{% endif %}</small>
+                </a>
+                {% endfor %}
+                {% if lectura.puede_cotizar %}
+                <button class="boton boton--chico boton--bloque{% if lectura.cotizaciones %} boton--suave{% endif %}" type="button" data-abrir-cotizacion data-url="{% url 'cotizacion_desde_correo' h.pk %}">+ Crear cotización desde este correo</button>
+                {% elif not lectura.cotizaciones %}<p class="nota">Sin cotización vinculada.</p>{% endif %}
+            </div>
+
+            <div class="bloque">
+                <h3 class="bloque__titulo">Tareas vinculadas</h3>
+                <ul class="tareas">
+                    {% for t in lectura.tareas %}
+                    <li class="tarea{% if t.hecha %} tarea--hecha{% endif %}">
+                        {% if lectura.puede_gestionar %}
+                        <form method="post" action="{% url 'tarea_hecha' h.pk t.pk %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}">
+                            <button class="tarea__check" type="submit" aria-label="{% if t.hecha %}Marcar como pendiente{% else %}Marcar como hecha{% endif %}">{% if t.hecha %}{% include 'correo/_iconos.html' with nombre='check' %}{% endif %}</button></form>
+                        {% endif %}
+                        <span class="tarea__texto"><strong>{{ t.titulo }}</strong>
+                            <small>{% if t.responsable %}{{ t.responsable.trabajadorprofile.nombre_completo|default:t.responsable.username }}{% endif %}{% if t.vence_en %} · {{ t.vence_en|date:'d/m H:i' }}{% endif %}</small></span>
+                    </li>
+                    {% empty %}<li class="nota">Sin tareas.</li>{% endfor %}
+                </ul>
+                {% if lectura.puede_gestionar %}
+                <button class="tarea-nueva" type="button" data-abrir-tarea>+ Nueva tarea</button>
+                {% endif %}
+            </div>
+
+            <details class="bloque bloque--plegable"{% if lectura.vinculos %} open{% endif %}>
+                <summary>Vinculado a ({{ lectura.vinculos|length }})</summary>
+                <ul class="personas">
+                    {% for v in lectura.vinculos %}
+                    <li class="vinculo">
+                        <a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.vinculo.codigo }}</a><small>{{ v.tipo }}</small>
+                        {% if lectura.puede_gestionar %}<form method="post" action="{% url 'vinculo_quitar' h.pk v.vinculo.pk %}">{% csrf_token %}<input type="hidden" name="volver" value="{{ volver }}"><button class="vinculo__quitar" type="submit" aria-label="Quitar el vínculo con {{ v.vinculo.codigo }}">×</button></form>{% endif %}
+                    </li>
+                    {% empty %}<li class="nota">Sin registros vinculados.</li>{% endfor %}
+                </ul>
+                {% if lectura.puede_gestionar %}
+                <form class="asignar" method="post" action="{% url 'vincular' h.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="volver" value="{{ volver }}">
+                    <label class="solo-lector" for="vinc-t-{{ h.pk }}">Tipo de registro</label>
+                    <select id="vinc-t-{{ h.pk }}" name="tipo">
+                        {% for valor, nombre in lectura.tipos_vinculo %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+                    </select>
+                    <div class="asignar__fila">
+                        <input type="text" name="codigo" maxlength="60" placeholder="Código" aria-label="Código del registro" required>
+                        <button class="boton boton--suave boton--chico" type="submit">Vincular</button>
+                    </div>
+                </form>
+                {% endif %}
+            </details>
+        </section>
+
+        {# ───────────── Historial ───────────── #}
+        <section class="inspector__seccion" role="tabpanel" id="panel-historial" aria-labelledby="tab-historial" data-panel="historial" hidden>
+            <h3 class="bloque__titulo">Historial de acciones</h3>
+            <ol class="actividad">
+                {% for e in lectura.eventos|slice:':40' %}
+                <li><strong>{{ e.quien }}</strong> {{ e.que|lower }}{% if e.detalle.a %}{% if e.tipo == 'asigno' or e.tipo == 'estado' or e.tipo == 'prioridad' or e.tipo == 'plazo' %} a {% else %}: {% endif %}{{ e.detalle.a }}{% endif %}{% if e.detalle.carpeta %} → {{ e.detalle.carpeta }}{% endif %} <time class="mono" datetime="{{ e.cuando|date:'c' }}">{{ e.cuando|date:'d/m H:i' }}</time></li>
+                {% empty %}<li class="nota">Sin actividad.</li>{% endfor %}
+            </ol>
+            {% if lectura.intervinientes %}
+            <h3 class="bloque__titulo">Equipo VICAF</h3>
+            <ul class="personas">
+                {% for i in lectura.intervinientes %}<li><strong>{{ i.nombre }}</strong><small>{{ i.acciones|join:', ' }}</small></li>{% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+    </div>
+</aside>
+{% endwith %}

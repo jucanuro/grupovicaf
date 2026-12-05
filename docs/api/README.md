@@ -78,6 +78,33 @@ aparte: editar el texto nunca la borra.
 | GET | `correo/contactos/?q=` | — | Sugerencias para Para/CC: recientes, cuentas y equipo VICAF, clientes del LIMS (con `clientes.ver`). |
 | GET | `correo/buscar/?q=&cuenta=&carpeta=&de=&para=&desde=&hasta=&adjunto=1&p=` | lectura | La búsqueda de la web, solo en mis cuentas, hasta 100 resultados de 20 en 20. Sin filtros, vacía. Abrir un resultado = `correo/hilos/<hilo_id>/`. |
 
+### Paridad con el correo de escritorio [Decisión Gerente 2026-12-05]
+
+Tabla completa: `paridad-correo-app.md`. Todas reutilizan `correo/acciones.py` y `correo/gestion.py` (las mismas
+funciones que las vistas web); rol «gestiona» salvo lectura.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| POST | `correo/acciones/` | `{accion: leido\|no_leido\|archivar\|eliminar\|spam\|no_spam\|mover\|fijar\|desfijar, hilos[], mensajes[], origen?, destino?}` → `{detail}`. |
+| POST · DELETE | `correo/cuentas/<slug>/carpetas/[<id>/]` | Crear `{nombre}` o borrar una carpeta personal (sus correos vuelven a Entrada). |
+| POST | `correo/hilos/<id>/seguimiento/` | Solo lo que cambia: `{usuario_id, estado, prioridad, vence_en, plazo: "cuenta"}` → `{asignacion}`. |
+| GET · PUT | `correo/etiquetas/`, `correo/hilos/<id>/etiquetas/` | Catálogo; poner `{ids[], nueva?}`. |
+| POST · DELETE | `correo/hilos/<id>/notas/[<id>/]` | Nota interna; borra el autor o quien administra. |
+| POST | `correo/hilos/<id>/tareas/[<id>/]` | Crear `{titulo, responsable_id, vence_en, prioridad, aviso_horas}` o marcar `{hecha}`. |
+| POST · DELETE | `correo/hilos/<id>/vinculos/[<id>/]` | `{tipo: cotizacion\|proyecto\|solicitud\|informe, codigo}`. |
+| GET | `correo/plantillas/?hilo=`, `correo/firmas/` | Plantillas de respuesta y firmas que puedo usar (se editan en la web). |
+| POST | `correo/mensajes/<id>/reintentar/` | Reintentar un envío fallido (202). |
+| GET | `correo/vencimientos/?mios=1` | Plazos de conversaciones y tareas, vencidos primero. |
+| GET · POST | `correo/hilos/<id>/cotizacion/` | «+ Cotización»: propuesta leída del correo / `{url}` firmada a «Nueva cotización» del LIMS (requiere `cotizaciones.crear`). |
+| GET | `correo/clientes/?q=`, `correo/cotizaciones/?q=` | Buscar cliente y cotización. |
+| POST | `correo/borradores/<id>/cotizacion/` | Adjuntar el PDF de una oferta. |
+| GET | `correo/contacto/?correo=&empresa=1` | Historial con un contacto o su empresa. |
+
+`POST correo/borradores/` acepta también `{responder_a, modo, plantilla?}`: arma la respuesta o el reenvío como en la
+web (destinatarios, asunto, firma; la cita se agrega al enviar). `PATCH` acepta `firma_id` (`null` = sin firma). La
+bandeja acepta `asignado`, `estado`, `prioridad`, `etiqueta` y `vencidos=1`; la búsqueda, además `asunto`, `cliente`,
+`proyecto`, `responsable`, `estado`, `etiqueta` y `tipo_archivo`.
+
 La app guarda el borrador en el servidor cada pocos segundos mientras se escribe (PATCH) y al salir; así nada se
 pierde si se corta la señal (sin cache offline en v1).
 
@@ -109,8 +136,8 @@ Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible p
 - `clave`: un UUID que genera la app por cada respuesta. Si se corta la señal y la app reintenta con la misma clave,
   devuelve el mismo mensaje y no envía dos veces (1 hora).
 - Límite: 20 respuestas por minuto por usuario (`API_CORREO_RESPONDER_LIMITE`); al pasarlo, 429 con `Retry-After`.
-- Si el correo rebota, el mensaje queda `estado_envio: "fallido"` (se ve al abrir el hilo otra vez). Reintentar
-  sigue siendo desde la web.
+- Si el correo rebota, el mensaje queda `estado_envio: "fallido"` (se ve al abrir el hilo otra vez) y se puede
+  reintentar con `correo/mensajes/<id>/reintentar/`.
 
 ### Bandeja en la app [Decisión Gerente 2026-12-03]
 

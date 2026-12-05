@@ -37,10 +37,18 @@ Map<String, dynamic> fila(int id, String nombre, String correo, String asunto, S
       'id': id, 'asunto': asunto, 'de': enviado ? informes : p(nombre, correo),
       'para': [enviado ? p(nombre, correo) : informes], 'extracto': extracto, 'fecha': hace(hacia),
       'mensajes': mensajes, 'no_leido': noLeido, 'adjuntos': adj, 'tipos_adjunto': adj ? ['PDF'] : [],
-      'enviado': enviado, 'estado_envio': estado, 'asignacion': asig,
+      'enviado': enviado, 'estado_envio': estado, 'asignacion': asig, 'mensaje_id': id * 10, 'borrador': false,
+      'fijado': id == 1, 'vencido': id == 2, 'etiquetas': id == 1 ? [etiquetaRotura] : (id == 3 ? [etiquetaOS] : []),
     };
 
-Map<String, dynamic> asig(String n, {bool ok = false}) => {'asignado_a': {'id': 3, 'nombre': n}, 'estado': ok ? 'atendido' : 'pendiente'};
+final etiquetaRotura = {'id': 1, 'nombre': 'Rotura de probetas', 'color': '#0E7490'};
+final etiquetaOS = {'id': 2, 'nombre': 'Orden de servicio', 'color': '#7C3AED'};
+
+Map<String, dynamic> asig(String n, {bool ok = false, String prioridad = 'normal', Duration? vence}) => {
+      'asignado_a': {'id': 3, 'nombre': n}, 'estado': ok ? 'resuelto' : 'en_proceso', 'estado_nombre': ok ? 'Resuelto' : 'En proceso',
+      'prioridad': prioridad, 'vence_en': vence == null ? null : ahora.add(vence).toUtc().toIso8601String(),
+      'recordatorio_en': null, 'vencido': false, 'abierta': !ok,
+    };
 
 final filas = [
   fila(1, 'Constructora Andina SAC', 'obras@andina.example', 'Cotización ensayo de compresión – 24 probetas',
@@ -76,7 +84,28 @@ Map<String, dynamic> mensaje(int id, Map<String, dynamic> de, String html, Durat
 final hilo = {
   'id': 1, 'asunto': 'Cotización ensayo de compresión – 24 probetas',
   'cuenta': {'slug': 'informes', 'direccion': 'informes@grupovicaf.com', 'nombre': 'Informes VICAF'},
-  'puede_gestionar': true, 'asignacion': asig('Raquel Cueva'),
+  'puede_gestionar': true, 'asignacion': asig('Raquel Cueva', prioridad: 'alta', vence: const Duration(hours: 5)),
+  'fijado': true, 'etiquetas': [etiquetaRotura],
+  'notas': [{'id': 1, 'autor': 'Frank Vigo', 'texto': 'Confirmar con el Ing. Pérez si traen las fichas impresas.',
+             'creada_en': hace(const Duration(hours: 2)), 'puede_borrar': false}],
+  'tareas': [
+    {'id': 1, 'titulo': 'Programar la recepción del jueves', 'responsable': {'id': 3, 'nombre': 'Raquel Cueva'},
+     'vence_en': ahora.add(const Duration(days: 1)).toUtc().toIso8601String(), 'prioridad': 'alta', 'hecha': false, 'vencida': false},
+    {'id': 2, 'titulo': 'Enviar la oferta firmada', 'responsable': {'id': 4, 'nombre': 'Frank Vigo'},
+     'vence_en': hace(const Duration(hours: 20)), 'prioridad': 'normal', 'hecha': true, 'vencida': false},
+  ],
+  'vinculos': [{'id': 1, 'tipo': 'cotizacion', 'tipo_nombre': 'Cotización', 'codigo': 'COT-2026-0642', 'url': 'https://lab/cot/642'}],
+  'requerimientos': [],
+  'eventos': [
+    {'quien': '', 'que': 'recibió el correo', 'tipo': 'recibido', 'cuando': hace(const Duration(days: 1)), 'detalle': 'De obras@andina.example'},
+    {'quien': 'Frank Vigo', 'que': 'asignó a Raquel Cueva', 'tipo': 'asignado', 'cuando': hace(const Duration(hours: 23)), 'detalle': ''},
+    {'quien': 'Raquel Cueva', 'que': 'respondió', 'tipo': 'enviado', 'cuando': hace(const Duration(hours: 20)), 'detalle': 'Cotización COT-2026-0642'},
+    {'quien': 'Frank Vigo', 'que': 'agregó una nota', 'tipo': 'nota', 'cuando': hace(const Duration(hours: 2)), 'detalle': ''},
+    {'quien': '', 'que': 'recibió el correo', 'tipo': 'recibido', 'cuando': hace(const Duration(minutes: 12)), 'detalle': 'De obras@andina.example'},
+  ],
+  'plantillas_rapidas': [{'id': 1, 'texto': 'Recibido, gracias', 'icono': ''}, {'id': 2, 'texto': 'Le enviamos la cotización', 'icono': ''},
+                         {'id': 3, 'texto': 'Confirmamos la fecha', 'icono': ''}],
+  'carpetas': [], 'puede_cotizar': true, 'plazo_cuenta_horas': 24,
   'asignables': [{'id': 3, 'nombre': 'Raquel Cueva'}, {'id': 4, 'nombre': 'Frank Vigo'}, {'id': 5, 'nombre': 'Carmen Díaz'}],
   'mensajes': [
     mensaje(10, p('Constructora Andina SAC', 'obras@andina.example'), '<p>Buenos días, solicitamos cotización…</p>', const Duration(days: 1)),
@@ -114,9 +143,9 @@ final cuentas = [
 
 final usuario = {'id': 3, 'username': 'raquel', 'email': 'raquel@grupovicaf.com', 'nombre_completo': 'Raquel Cueva',
   'titulo_profesional': '', 'foto': null, 'es_superusuario': false, 'debe_cambiar_clave': false, 'trabajador_id': 3, 'rol': null,
-  'permisos': ['correo.ver']};
+  'permisos': ['correo.ver', 'cotizaciones.ver', 'cotizaciones.crear']};
 
-final borrador = {'id': 90, 'cuenta': 'informes', 'de': 'informes@grupovicaf.com', 'para': [], 'cc': [], 'cco': [], 'asunto': '',
+final borrador = {'id': 90, 'modo': 'nuevo', 'original': null, 'cuenta': 'informes', 'de': 'informes@grupovicaf.com', 'para': [], 'cc': [], 'cco': [], 'asunto': '',
   'cuerpo_texto': '', 'firma_html': '<p>Grupo VICAF</p>', 'adjuntos': [], 'total_adjuntos': 0, 'max_adjuntos': 26214400,
   'actualizado': hace(Duration.zero)};
 
@@ -131,7 +160,30 @@ final cliente = MockClient((r) async {
       'resultados': filas});
   }
   if (ruta == 'correo/hilos/1/') return j(hilo);
-  if (ruta == 'correo/borradores/') return j(borrador, 201);
+  if (ruta == 'correo/borradores/') {
+    final d = jsonDecode(r.body) as Map<String, dynamic>;
+    if (d['responder_a'] == null) return j(borrador, 201);
+    return j({...borrador, 'modo': 'responder', 'asunto': 'RE: Cotización ensayo de compresión – 24 probetas',
+      'para': [p('Constructora Andina SAC', 'obras@andina.example')], 'cc': [p('Ing. Pérez', 'jperez@andina.example')],
+      'original': {'id': 12, 'hilo_id': 1, 'de': p('Constructora Andina SAC', 'obras@andina.example'), 'fecha': hace(const Duration(minutes: 12)),
+                   'asunto': 'Cotización ensayo de compresión – 24 probetas', 'extracto': 'Aceptamos la cotización COT-2026-0642…'}}, 201);
+  }
+  if (ruta == 'correo/vencimientos/') {
+    return j([
+      {'tipo': 'conversacion', 'titulo': 'Resultados de proctor modificado – Obra Baños del Inca', 'hilo_id': 2, 'cuenta': 'informes',
+       'tarea_id': null, 'vence_en': hace(const Duration(hours: 3)), 'vencido': true, 'prioridad': 'alta', 'estado': 'pendiente', 'responsable': null},
+      {'tipo': 'tarea', 'titulo': 'Programar la recepción del jueves', 'hilo_id': 1, 'cuenta': 'informes', 'tarea_id': 1,
+       'vence_en': ahora.add(const Duration(hours: 5)).toUtc().toIso8601String(), 'vencido': false, 'prioridad': 'alta', 'estado': '',
+       'responsable': 'Raquel Cueva'},
+      {'tipo': 'conversacion', 'titulo': 'Cotización ensayo de compresión – 24 probetas', 'hilo_id': 1, 'cuenta': 'informes', 'tarea_id': null,
+       'vence_en': ahora.add(const Duration(days: 2)).toUtc().toIso8601String(), 'vencido': false, 'prioridad': 'normal', 'estado': 'en_proceso',
+       'responsable': 'Raquel Cueva'},
+    ]);
+  }
+  if (ruta == 'correo/firmas/') {
+    return j([{'id': 1, 'nombre': 'Firma Informes', 'cuenta': 'informes', 'para_nuevos': true, 'para_respuestas': true,
+               'texto': 'Raquel Cueva\nÁrea de Informes · Grupo VICAF\nCajamarca'}]);
+  }
   if (ruta == 'correo/contactos/') return j([]);
   return j({'detail': 'x'}, 404);
 });
@@ -177,12 +229,13 @@ void main() {
     testWidgets('bandeja $sufijo', (t) async {
       await abrir(t, b);
       await foto(t, '2_bandeja_$sufijo');
-      await t.scrollUntilVisible(find.text('Cargar más'), 300);
+      await t.scrollUntilVisible(find.text('Cargar más'), 300,
+          scrollable: find.descendant(of: find.byKey(const Key('lista-correos')), matching: find.byType(Scrollable)).first);
       await foto(t, '3_bandeja_pie_$sufijo');
     });
     testWidgets('menu $sufijo', (t) async {
       await abrir(t, b);
-      await t.tap(find.byTooltip('Open navigation menu'));
+      await t.tap(find.byTooltip('Menú'));
       await foto(t, '4_cuentas_$sufijo');
     });
     testWidgets('hilo $sufijo', (t) async {
@@ -190,11 +243,12 @@ void main() {
       await t.tap(find.text('Cotización ensayo de compresión – 24 probetas'));
       await settle(t);
       await foto(t, '5_hilo_$sufijo');
-      await t.tap(find.descendant(of: find.byType(AppBar), matching: find.byType(PopupMenuButton<String>)));
+      await t.tap(find.text('Seguimiento'));
       await settle(t);
-      await t.tap(find.text('Asignar…'));
+      await foto(t, '7_seguimiento_$sufijo');
+      await t.tap(find.text('Actividad'));
       await settle(t);
-      await foto(t, '7_asignar_$sufijo');
+      await foto(t, '7b_actividad_$sufijo');
     });
     testWidgets('responder $sufijo', (t) async {
       await abrir(t, b);
@@ -213,6 +267,15 @@ void main() {
       await t.tap(find.text('Redactar'));
       await settle(t);
       await foto(t, '8_redactar_$sufijo');
+    });
+    testWidgets('pendientes y mas $sufijo', (t) async {
+      await abrir(t, b);
+      await t.tap(find.text('Pendientes'));
+      await settle(t);
+      await foto(t, '9_pendientes_$sufijo');
+      await t.tap(find.text('Más'));
+      await settle(t);
+      await foto(t, '10_mas_$sufijo');
     });
   }
 }

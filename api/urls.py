@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import correo, dispositivos, views
+from . import correo, correo_gestion as g, dispositivos, views
 
 app_name = 'api'
 
@@ -26,6 +26,28 @@ urlpatterns = [
     path('correo/borradores/<int:pk>/enviar/', correo.EnviarBorradorView.as_view(), name='correo_borrador_enviar'),
     path('correo/contactos/', correo.ContactosView.as_view(), name='correo_contactos'),
     path('correo/buscar/', correo.BuscarView.as_view(), name='correo_buscar'),
+    # Paridad con el correo de escritorio ([Decisión Gerente 2026-12-05])
+    path('correo/acciones/', g.AccionesView.as_view(), name='correo_acciones'),
+    path('correo/cuentas/<slug:slug>/carpetas/', g.CarpetasView.as_view(), name='correo_carpetas'),
+    path('correo/cuentas/<slug:slug>/carpetas/<int:carpeta_id>/', g.CarpetaView.as_view(), name='correo_carpeta'),
+    path('correo/hilos/<int:pk>/seguimiento/', g.SeguimientoView.as_view(), name='correo_seguimiento'),
+    path('correo/hilos/<int:pk>/etiquetas/', g.EtiquetasHiloView.as_view(), name='correo_hilo_etiquetas'),
+    path('correo/hilos/<int:pk>/notas/', g.NotasView.as_view(), name='correo_notas'),
+    path('correo/hilos/<int:pk>/notas/<int:nota_id>/', g.NotaView.as_view(), name='correo_nota'),
+    path('correo/hilos/<int:pk>/tareas/', g.TareasView.as_view(), name='correo_tareas'),
+    path('correo/hilos/<int:pk>/tareas/<int:tarea_id>/', g.TareaView.as_view(), name='correo_tarea'),
+    path('correo/hilos/<int:pk>/vinculos/', g.VinculosView.as_view(), name='correo_vinculos'),
+    path('correo/hilos/<int:pk>/vinculos/<int:vinculo_id>/', g.VinculoView.as_view(), name='correo_vinculo'),
+    path('correo/hilos/<int:pk>/cotizacion/', g.CotizacionView.as_view(), name='correo_cotizacion'),
+    path('correo/mensajes/<int:pk>/reintentar/', g.ReintentarView.as_view(), name='correo_reintentar'),
+    path('correo/borradores/<int:pk>/cotizacion/', g.AdjuntarCotizacionView.as_view(), name='correo_borrador_cotizacion'),
+    path('correo/etiquetas/', g.EtiquetasView.as_view(), name='correo_etiquetas'),
+    path('correo/plantillas/', g.PlantillasView.as_view(), name='correo_plantillas'),
+    path('correo/firmas/', g.FirmasView.as_view(), name='correo_firmas'),
+    path('correo/vencimientos/', g.VencimientosView.as_view(), name='correo_vencimientos'),
+    path('correo/clientes/', g.ClientesView.as_view(), name='correo_clientes'),
+    path('correo/cotizaciones/', g.CotizacionesView.as_view(), name='correo_cotizaciones'),
+    path('correo/contacto/', g.ContactoView.as_view(), name='correo_contacto'),
     path('dispositivos/', dispositivos.DispositivosView.as_view(), name='dispositivos'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]

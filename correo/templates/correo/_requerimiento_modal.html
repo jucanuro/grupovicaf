@@ -1,0 +1,17 @@
+{% comment %}Contenido de la ventana «+ Req. Ensayo» (se pide con fetch y se inserta en el diálogo).{% endcomment %}
+<form class="req req--modal" method="post" action="{{ accion }}">
+    {% csrf_token %}
+    <header class="dialogo__cabeza">
+        <div>
+            <h2 class="dialogo__titulo">Crear requerimiento de ensayo</h2>
+            <p class="dialogo__sub">Datos leídos del correo y de su adjunto. Revísalos antes de guardar.</p>
+        </div>
+        <button class="boton-icono" type="button" data-cerrar aria-label="Cerrar">×</button>
+    </header>
+    <p class="req__leyenda-mini"><span class="req__ok">Verde</span>: lo encontró · <span class="req__dudoso">Ámbar</span>: completar o revisar</p>
+    {% include 'correo/_requerimiento_campos.html' %}
+    <footer class="req__pie">
+        <button class="boton boton--suave" type="button" data-cerrar>Cancelar</button>
+        <button class="boton boton--primario" type="submit">Confirmar y crear</button>
+    </footer>
+</form>

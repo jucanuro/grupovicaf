@@ -1,0 +1,74 @@
+{% comment %}Ventana «+ Cotización» (HU-LIMS-50): se pide con fetch y se inserta en el diálogo.
+Muestra lo que el sistema leyó del correo (verde) y lo que falta o hay que revisar (ámbar). Al continuar
+se abre «Nueva cotización» del LIMS con estos datos; aquí no se guarda nada.{% endcomment %}
+<form class="req req--modal cot" method="post" action="{{ accion }}" data-form-cotizacion>
+    {% csrf_token %}
+    <header class="dialogo__cabeza">
+        <div>
+            <h2 class="dialogo__titulo">Crear cotización desde este correo</h2>
+            <p class="dialogo__sub">Datos leídos del correo y de sus adjuntos. Revísalos; el resto se completa en la cotización.</p>
+        </div>
+        <button class="boton-icono" type="button" data-cerrar aria-label="Cerrar">×</button>
+    </header>
+    <p class="req__leyenda-mini"><span class="req__ok">Verde</span>: lo encontró · <span class="req__dudoso">Ámbar</span>: completar o revisar</p>
+
+    <div class="req__rejilla req__rejilla--principal">
+        <div class="req__campo req__campo--ancho{% if propuesta.cliente %} req__campo--leido{% else %} req__campo--revisar{% endif %}">
+            <label for="ct-cliente">Cliente</label>
+            <select id="ct-cliente" name="cliente" data-buscador data-buscador-placeholder="Buscar por razón social o RUC…">
+                <option value="">— elegir (o crearlo en la cotización) —</option>
+                {% if propuesta.candidatos %}<optgroup label="Posibles, según el correo">
+                    {% for c in propuesta.candidatos %}<option value="{{ c.pk }}">{{ c.razon_social }}</option>{% endfor %}
+                </optgroup><optgroup label="Todos los clientes">{% endif %}
+                {% for c in clientes %}<option value="{{ c.pk }}"{% if propuesta.cliente.pk == c.pk %} selected{% endif %}>{{ c.razon_social }}{% if c.ruc %} · {{ c.ruc }}{% endif %}</option>{% endfor %}
+                {% if propuesta.candidatos %}</optgroup>{% endif %}
+            </select>
+            {% if propuesta.cliente %}<small class="cot__como">Identificado {{ propuesta.cliente_como }}.</small>{% if 'cliente' not in por_revisar %}<input type="hidden" name="encontrado" value="cliente">{% endif %}
+            {% elif propuesta.cliente_como %}<small class="cot__como cot__como--duda">No se eligió solo: {{ propuesta.cliente_como }}.</small>
+            {% else %}<small class="cot__como cot__como--duda">El remitente no coincide con ningún cliente. Elígelo o créalo en la cotización.</small>{% endif %}
+        </div>
+
+        {% for nombre, etiqueta, largo, tipo, valor in campos_texto %}
+        <div class="req__campo{% if valor %} req__campo--leido{% else %} req__campo--revisar{% endif %}">
+            <label for="ct-{{ nombre }}">{{ etiqueta }}</label>
+            <input id="ct-{{ nombre }}" type="{{ tipo }}" name="{{ nombre }}" maxlength="{{ largo }}" value="{{ valor }}">
+            {% if valor %}<input type="hidden" name="encontrado" value="{{ nombre }}">{% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="req__campo{% if propuesta.referencia %} req__campo--leido{% else %} req__campo--revisar{% endif %}">
+            <label for="ct-ref">Referencia del cliente (SOL-XXXX)</label>
+            <input id="ct-ref" type="text" name="referencia" maxlength="40" value="{{ propuesta.referencia }}" placeholder="SOL-0123">
+            {% if propuesta.referencia %}<input type="hidden" name="encontrado" value="referencia">{% endif %}
+        </div>
+        <div class="req__campo req__campo--ancho{% if propuesta.asunto_servicio %} req__campo--leido{% else %} req__campo--revisar{% endif %}">
+            <label for="ct-asunto">Asunto del servicio</label>
+            <input id="ct-asunto" type="text" name="asunto_servicio" maxlength="200" value="{{ propuesta.asunto_servicio }}">
+            {% if propuesta.asunto_servicio %}<input type="hidden" name="encontrado" value="asunto_servicio">{% endif %}
+        </div>
+    </div>
+
+    <h3 class="cot__subtitulo">Ensayos que pide</h3>
+    {% if propuesta.items %}
+    <ul class="cot__items">
+        {% for it in propuesta.items %}
+        <li class="cot__item{% if it.dudoso or not it.cantidad_leida %} cot__item--revisar{% else %} cot__item--leido{% endif %}">
+            <input type="hidden" name="item_servicio" value="{{ it.servicio_id }}">
+            <label class="cot__incluir"><input type="checkbox" name="item_incluir" value="{{ it.servicio_id }}" checked>
+                <span><strong>{{ it.nombre }}</strong>
+                    <small>{{ it.codigo }} · leído: «{{ it.texto }}»{% if it.dudoso %} · revisa la variante{% endif %}{% if not it.cantidad_leida %} · no dice cuántos{% endif %}</small></span></label>
+            <label class="cot__cant"><span class="solo-lector">Cantidad de {{ it.nombre }}</span>
+                <input type="number" name="item_cantidad" min="1" max="999" value="{{ it.cantidad }}"></label>
+        </li>
+        {% endfor %}
+    </ul>
+    <p class="nota">Los precios salen del tarifario; los ajustas y agregas más ensayos en la cotización.</p>
+    {% else %}
+    <p class="cot__vacio">No encontramos ensayos del catálogo en el correo. Los agregas en la cotización.</p>
+    {% endif %}
+
+    <footer class="req__pie">
+        <button class="boton boton--suave" type="button" data-cerrar>Cancelar</button>
+        <button class="boton boton--primario" type="submit">Continuar en la cotización</button>
+    </footer>
+</form>

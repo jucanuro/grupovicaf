@@ -91,3 +91,9 @@ def adjunto_de_token(token):
 def url_adjunto(adjunto):
     from django.urls import reverse
     return reverse('adjunto', urlconf='grupovicaf.urls_correo', args=[token_adjunto(adjunto)])
+
+
+def url_visor(adjunto):
+    """Página a pantalla completa con la vista previa y los botones Descargar y Cerrar."""
+    from django.urls import reverse
+    return reverse('adjunto_visor', urlconf='grupovicaf.urls_correo', args=[token_adjunto(adjunto)])

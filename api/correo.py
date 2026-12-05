@@ -24,17 +24,19 @@ from rest_framework.views import APIView
 from correo.asignaciones import asignar_hilo, marcar_atendido
 from correo.buscador import MAXIMO as MAXIMO_BUSQUEDA, buscar_mensajes
 from correo.busqueda import indexar
-from correo.cuentas import GESTIONA, exigir_cuenta, exigir_hilo, exigir_mensaje
-from correo.enlaces import url_adjunto, url_correo
+from correo.cuentas import GESTIONA, exigir_cuenta, exigir_hilo, exigir_mensaje, permite, roles_de
+from correo.enlaces import url_adjunto, url_correo, url_visor
 from correo.directorio import sugerir
 from correo.firma_bloque import envolver, separar
 from correo.mensajeria import (
     actualizar_tiene_adjuntos, agregar_adjunto, crear_mensaje, nuevo_message_id, preparar_cuerpo,
 )
-from correo.models import Adjunto, Asignacion, Mensaje
+from correo.models import Adjunto, Asignacion, Mensaje, PlantillaRespuesta
+from correo.seguimiento import esta_vencido, plantilla_para
 from correo.presentacion import abrir_hilo, cuerpo_para_mostrar, filas_de_hilos, nombre_usuario, panel_cuentas
 from correo.respuestas import (
-    MODOS, REENVIAR, cita_html, copiar_adjuntos, datos_respuesta, encolar_envio, firma_por_defecto,
+    MODOS, REENVIAR, cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta, encolar_envio,
+    firma_por_defecto, firmas_de, original_de,
 )
 from correo.sanitizar import html_a_texto, texto_a_html, tiene_imagenes_remotas
 
@@ -87,12 +89,24 @@ class UsuarioCortoSerializer(serializers.Serializer):
 
 
 class AsignacionSerializer(serializers.Serializer):
-    asignado_a = UsuarioCortoSerializer()
-    estado = serializers.ChoiceField(choices=['pendiente', 'atendido'])
+    asignado_a = UsuarioCortoSerializer(allow_null=True, help_text='null = sin responsable (puede tener estado y plazo).')
+    estado = serializers.ChoiceField(choices=['pendiente', 'en_proceso', 'esperando', 'resuelto', 'cerrado', 'atendido'])
+    estado_nombre = serializers.CharField()
+    prioridad = serializers.ChoiceField(choices=['alta', 'normal', 'baja'])
+    vence_en = serializers.DateTimeField(allow_null=True, help_text='Responder antes de.')
+    recordatorio_en = serializers.DateTimeField(allow_null=True)
+    vencido = serializers.BooleanField(help_text='Abierta y con el plazo ya pasado (en rojo, como la web).')
+    abierta = serializers.BooleanField(help_text='Pendiente, en proceso o esperando al cliente.')
 
 
 class EstadoAsignacionSerializer(serializers.Serializer):
     asignacion = AsignacionSerializer(allow_null=True, help_text='null = sin asignar.')
+
+
+class EtiquetaSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+    color = serializers.CharField(help_text='Hexadecimal, p. ej. #B91C1C.')
 
 
 class FilaHiloSerializer(serializers.Serializer):
@@ -109,6 +123,11 @@ class FilaHiloSerializer(serializers.Serializer):
     enviado = serializers.BooleanField(help_text='El último mensaje salió de VICAF.')
     estado_envio = serializers.CharField()
     asignacion = AsignacionSerializer(allow_null=True)
+    mensaje_id = serializers.IntegerField(help_text='Último mensaje de la fila. En Borradores: el borrador a abrir en Redactar.')
+    borrador = serializers.BooleanField(help_text='La fila es un borrador (se abre en Redactar, no como conversación).')
+    fijado = serializers.BooleanField()
+    vencido = serializers.BooleanField()
+    etiquetas = EtiquetaSerializer(many=True)
 
 
 class PaginaHilosSerializer(serializers.Serializer):
@@ -151,6 +170,24 @@ class MensajeSerializer(serializers.Serializer):
     adjuntos = AdjuntoSerializer(many=True)
 
 
+class TareaSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    titulo = serializers.CharField()
+    responsable = UsuarioCortoSerializer(allow_null=True)
+    vence_en = serializers.DateTimeField(allow_null=True)
+    prioridad = serializers.CharField()
+    hecha = serializers.BooleanField()
+    vencida = serializers.BooleanField()
+
+
+class VinculoSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    tipo = serializers.ChoiceField(choices=['cotizacion', 'proyecto', 'solicitud', 'informe'])
+    tipo_nombre = serializers.CharField()
+    codigo = serializers.CharField()
+    url = serializers.CharField(allow_blank=True, help_text='Abre el registro en el LIMS (pide sesión web).')
+
+
 class HiloSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     asunto = serializers.CharField(allow_blank=True)
@@ -161,6 +198,30 @@ class HiloSerializer(serializers.Serializer):
     asignacion = AsignacionSerializer(allow_null=True)
     asignables = UsuarioCortoSerializer(many=True, help_text='A quién se puede asignar (gestionan la cuenta).')
     mensajes = MensajeSerializer(many=True, help_text='Del más antiguo al más reciente; sin borradores.')
+    fijado = serializers.BooleanField()
+    etiquetas = EtiquetaSerializer(many=True)
+    notas = inline_serializer('NotaInterna', {
+        'id': serializers.IntegerField(), 'autor': serializers.CharField(), 'texto': serializers.CharField(),
+        'creada_en': serializers.DateTimeField(), 'puede_borrar': serializers.BooleanField()}, many=True,
+        help_text='Comentarios del equipo; nunca se envían al cliente.')
+    tareas = TareaSerializer(many=True)
+    vinculos = VinculoSerializer(many=True, help_text='Cotización, proyecto, solicitud o informe del LIMS.')
+    requerimientos = inline_serializer('RequerimientoCorto', {
+        'id': serializers.IntegerField(), 'codigo': serializers.CharField(), 'estado': serializers.CharField(),
+        'proyecto': serializers.CharField(), 'tipo_ensayo': serializers.CharField(),
+        'cantidad_probetas': serializers.IntegerField(allow_null=True), 'fecha_entrega': serializers.DateField(allow_null=True)},
+        many=True, help_text='Requerimientos de ensayo registrados antes (solo lectura).')
+    eventos = inline_serializer('EventoHilo', {
+        'quien': serializers.CharField(), 'que': serializers.CharField(), 'tipo': serializers.CharField(),
+        'cuando': serializers.DateTimeField(), 'detalle': serializers.CharField(allow_blank=True)}, many=True,
+        help_text='Bitácora: quién hizo qué y cuándo (las 50 últimas, la más reciente primero).')
+    plantillas_rapidas = inline_serializer('PlantillaRapida', {
+        'id': serializers.IntegerField(), 'texto': serializers.CharField(), 'icono': serializers.CharField()}, many=True)
+    carpetas = inline_serializer('CarpetaDestino', {
+        'id': serializers.IntegerField(), 'tipo': serializers.CharField(), 'nombre': serializers.CharField()}, many=True,
+        help_text='Carpetas de la cuenta (para «Mover a»).')
+    puede_cotizar = serializers.BooleanField(help_text='Puede usar «+ Cotización» (gestiona y cotizaciones.crear).')
+    plazo_cuenta_horas = serializers.IntegerField(help_text='Plazo de respuesta por defecto de la cuenta.')
 
 
 # ------------------------------------------------------------------ entradas
@@ -212,11 +273,18 @@ class AtendidoSerializer(serializers.Serializer):
 
 # ------------------------------------------------------------------ armado
 
-def _asignacion(hilo):
-    a = Asignacion.objects.filter(hilo=hilo).select_related('asignado_a__trabajadorprofile').first()
+def _asignacion_datos(a):
     if a is None:
         return None
-    return {'asignado_a': {'id': a.asignado_a_id, 'nombre': nombre_usuario(a.asignado_a)}, 'estado': a.estado}
+    return {
+        'asignado_a': {'id': a.asignado_a_id, 'nombre': nombre_usuario(a.asignado_a)} if a.asignado_a_id else None,
+        'estado': a.estado, 'estado_nombre': a.get_estado_display(), 'prioridad': a.prioridad,
+        'vence_en': a.vence_en, 'recordatorio_en': a.recordatorio_en, 'vencido': esta_vencido(a), 'abierta': a.abierta,
+    }
+
+
+def _asignacion(hilo):
+    return _asignacion_datos(Asignacion.objects.filter(hilo=hilo).select_related('asignado_a__trabajadorprofile').first())
 
 
 def _personas(lista):
@@ -247,7 +315,33 @@ def _mensaje(request, m):
     }
 
 
+def _etiqueta(e):
+    return {'id': e.pk, 'nombre': e.nombre, 'color': e.color}
+
+
+def _usuario_corto(u):
+    return {'id': u.pk, 'nombre': nombre_usuario(u)} if u is not None else None
+
+
+def _tarea(t):
+    return {
+        'id': t.pk, 'titulo': t.titulo, 'responsable': _usuario_corto(t.responsable), 'vence_en': t.vence_en,
+        'prioridad': t.prioridad, 'hecha': t.hecha,
+        'vencida': bool(not t.hecha and t.vence_en and t.vence_en <= timezone.now()),
+    }
+
+
+def _vinculo(v, url=''):
+    return {'id': v.pk, 'tipo': v.tipo, 'tipo_nombre': v.get_tipo_display(), 'codigo': v.codigo, 'url': url}
+
+
+def _nota(n, usuario, administra):
+    return {'id': n.pk, 'autor': nombre_usuario(n.autor), 'texto': n.texto, 'creada_en': n.creada_en,
+            'puede_borrar': n.autor_id == usuario.pk or administra}
+
+
 def _hilo(request, hilo, lectura):
+    administra = permite(roles_de(request.user).get(hilo.cuenta_id), 'administra')
     return {
         'id': hilo.pk, 'asunto': hilo.asunto,
         'cuenta': {'slug': hilo.cuenta.slug, 'direccion': hilo.cuenta.direccion, 'nombre': hilo.cuenta.nombre},
@@ -255,6 +349,23 @@ def _hilo(request, hilo, lectura):
         'asignacion': _asignacion(hilo),
         'asignables': [{'id': pk, 'nombre': nombre} for pk, nombre in lectura['asignables']],
         'mensajes': [_mensaje(request, m) for m in lectura['mensajes']],
+        'fijado': hilo.fijado,
+        'etiquetas': [_etiqueta(e) for e in hilo.etiquetas.all()],
+        'notas': [_nota(n, request.user, administra) for n in lectura['notas']],
+        'tareas': [_tarea(t) for t in lectura['tareas']],
+        'vinculos': [_vinculo(v['vinculo'], v['url']) for v in lectura['vinculos']],
+        'requerimientos': [{
+            'id': r.pk, 'codigo': r.codigo, 'estado': r.get_estado_display(), 'proyecto': r.proyecto,
+            'tipo_ensayo': r.tipo_ensayo, 'cantidad_probetas': r.cantidad_probetas, 'fecha_entrega': r.fecha_entrega,
+        } for r in lectura['requerimientos']],
+        'eventos': [{
+            'quien': e['quien'], 'que': e['que'], 'tipo': e['tipo'], 'cuando': e['cuando'],
+            'detalle': str((e['detalle'] or {}).get('a', '')) if isinstance(e['detalle'], dict) else '',
+        } for e in lectura['eventos']],
+        'plantillas_rapidas': [{'id': pk, 'texto': texto, 'icono': icono} for pk, texto, icono in lectura['plantillas_rapidas']],
+        'carpetas': [{'id': k.pk, 'tipo': k.tipo, 'nombre': k.nombre} for k in lectura['carpetas_destino']],
+        'puede_cotizar': bool(lectura.get('puede_cotizar')),
+        'plazo_cuenta_horas': lectura['plazo_cuenta_horas'],
     }
 
 
@@ -288,9 +399,15 @@ class HilosView(APIView):
         description=f'Una fila por conversación con su último mensaje en la carpeta, de la más reciente a la más '
                     f'antigua, de {POR_PAGINA} en {POR_PAGINA} (hasta {MAX_POR_PAGINA} con `por_pagina`). La misma lista '
                     f'que la web. La app pide la página siguiente con «Cargar más» y descarta las filas con un `id` '
-                    f'que ya tiene (si entra correo nuevo, la lista se corre una fila).',
+                    f'que ya tiene (si entra correo nuevo, la lista se corre una fila). Las fijadas van primero. '
+                    f'Filtros como los de la web (responsable, estado, prioridad, etiqueta, vencidos).',
         parameters=[
             OpenApiParameter('p', int, description='Página (desde 1). Si se pasa de la última, devuelve la última.'),
+            OpenApiParameter('asignado', str, description='Filtro: yo, ninguno o el id de la persona.'),
+            OpenApiParameter('estado', str, description='Filtro: pendiente, en_proceso, esperando, resuelto o cerrado.'),
+            OpenApiParameter('prioridad', str, description='Filtro: alta, normal o baja.'),
+            OpenApiParameter('etiqueta', int, description='Filtro: id de la etiqueta.'),
+            OpenApiParameter('vencidos', str, description='1 = solo las abiertas con el plazo vencido.'),
             OpenApiParameter('por_pagina', int, description=f'Filas por página, de 1 a {MAX_POR_PAGINA} (por defecto {POR_PAGINA}).'),
         ],
         responses={200: PaginaHilosSerializer, **ERRORES},
@@ -315,8 +432,10 @@ class HilosView(APIView):
                 'no_leido': f['no_leido'], 'adjuntos': f['adjunto'],
                 'tipos_adjunto': [t['etiqueta'] for t in f['tipos']],
                 'enviado': f['enviado'], 'estado_envio': m.estado_envio,
-                'asignacion': {'asignado_a': {'id': a.asignado_a_id, 'nombre': nombre_usuario(a.asignado_a)},
-                               'estado': a.estado} if a else None,
+                'asignacion': _asignacion_datos(a),
+                'mensaje_id': m.pk, 'borrador': m.estado_envio == Mensaje.BORRADOR,
+                'fijado': f['hilo'].fijado, 'vencido': f['vencido'],
+                'etiquetas': [_etiqueta(e) for e in f['etiquetas']],
             })
         return Response({
             'pagina': pagina.number, 'paginas': pagina.paginator.num_pages, 'por_pagina': por_pagina,
@@ -368,6 +487,7 @@ class EnlaceAdjuntoView(APIView):
                     'Se pide justo antes de descargar; no necesita el token para abrirse.',
         responses={200: inline_serializer('EnlaceAdjunto', {
             'url': serializers.URLField(), 'expira_en': serializers.IntegerField(help_text='Segundos.'),
+            'url_ver': serializers.URLField(help_text='Visor a pantalla completa (vista previa + Descargar), mismo vencimiento.'),
             'nombre': serializers.CharField(), 'tipo_mime': serializers.CharField(), 'tamano': serializers.IntegerField(),
         }), **ERRORES},
     )
@@ -378,6 +498,7 @@ class EnlaceAdjuntoView(APIView):
         exigir_mensaje(request.user, adjunto.mensaje_id)  # 404 si la cuenta no es suya
         return Response({
             'url': _url_adjunto_absoluta(request)(adjunto), 'expira_en': settings.CORREO_URL_FIRMADA_SEGUNDOS,
+            'url_ver': url_correo(request, url_visor(adjunto)),
             'nombre': adjunto.nombre, 'tipo_mime': adjunto.tipo_mime, 'tamano': adjunto.tamano,
         })
 
@@ -507,6 +628,15 @@ class BorradorEntradaSerializer(serializers.Serializer):
     asunto = serializers.CharField(required=False, allow_blank=True, max_length=500)
     texto = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en texto plano.')
     html = serializers.CharField(required=False, allow_blank=True, help_text='Cuerpo en HTML; se sanitiza.')
+    responder_a = serializers.IntegerField(
+        required=False, help_text='Solo al crear: mensaje al que se responde o que se reenvía. La cuenta sale de él; '
+                                  'destinatarios, asunto y adjuntos (al reenviar) los pone el servidor, como la web.')
+    modo = serializers.ChoiceField(choices=list(MODOS), required=False, default='responder',
+                                   help_text='Con `responder_a`: responder, responder_todos o reenviar.')
+    plantilla = serializers.IntegerField(required=False, help_text='Con `responder_a`: plantilla de respuesta rellenada.')
+    firma_id = serializers.IntegerField(
+        required=False, allow_null=True,
+        help_text='Al guardar: pone esa firma (de GET correo/firmas/) en lugar de la actual; null = sin firma.')
 
     def validate(self, datos):
         for campo in ('para', 'cc', 'cco'):
@@ -537,18 +667,29 @@ class BorradorSerializer(serializers.Serializer):
     total_adjuntos = serializers.IntegerField(help_text='Bytes.')
     max_adjuntos = serializers.IntegerField(help_text='Límite en bytes (25 MB).')
     actualizado = serializers.DateTimeField()
+    modo = serializers.ChoiceField(choices=['nuevo', 'responder', 'reenviar'])
+    original = inline_serializer('OriginalCitado', {
+        'id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(), 'de': PersonaSerializer(),
+        'fecha': serializers.DateTimeField(), 'asunto': serializers.CharField(), 'extracto': serializers.CharField()},
+        allow_null=True, help_text='Mensaje que se cita al final al enviar (respuesta o reenvío).')
 
 
-def _firma_bloque(user, cuenta):
+def _firma_bloque(user, cuenta, respuesta=False):
     """La firma va siempre como bloque aparte, así editar el texto nunca la toca (igual que la web)."""
-    firma = firma_por_defecto(user, cuenta, respuesta=False)
+    firma = firma_por_defecto(user, cuenta, respuesta=respuesta)
     return firma if (not firma or separar(firma)[1]) else envolver(firma)
 
 
 def _borrador(b):
     texto, firma = separar(b.cuerpo_html)
     adjuntos = [a for a in b.adjuntos.all() if not a.incrustado]
+    original = original_de(b)
     return {
+        'modo': 'responder' if b.in_reply_to else ('reenviar' if b.references else 'nuevo'),
+        'original': {
+            'id': original.pk, 'hilo_id': original.hilo_id, 'de': {'nombre': original.de_nombre, 'correo': original.de},
+            'fecha': original.fecha, 'asunto': original.asunto, 'extracto': original.vista_previa,
+        } if original else None,
         'id': b.pk, 'cuenta': b.cuenta.slug, 'de': b.de,
         'para': _personas(b.para), 'cc': _personas(b.cc), 'cco': _personas(b.cco), 'asunto': b.asunto,
         'cuerpo_texto': html_a_texto(texto), 'firma_html': firma,
@@ -565,15 +706,25 @@ def _exigir_borrador(user, pk):
     return b
 
 
-def _aplicar(b, d):
+def _aplicar(b, d, usuario):
     for campo in ('para', 'cc', 'cco'):
         if campo in d:
             setattr(b, campo, d[campo])
     if 'asunto' in d:
         b.asunto = d['asunto']
+    texto_actual, firma = separar(b.cuerpo_html)
+    if 'firma_id' in d:
+        firma = ''
+        if d['firma_id'] is not None:
+            elegida = firmas_de(usuario, cuentas_para_enviar(usuario)).filter(pk=d['firma_id']).first()
+            if elegida is None:
+                raise Http404('Firma no disponible.')
+            firma = elegida.html
     if 'texto' in d or 'html' in d:
         cuerpo = d['html'] if d.get('html') else texto_a_html(d.get('texto', ''))
-        firma = separar(b.cuerpo_html)[1]
+    else:
+        cuerpo = texto_actual
+    if 'texto' in d or 'html' in d or 'firma_id' in d:
         b.cuerpo_html, b.cuerpo_texto, b.vista_previa = preparar_cuerpo(html=cuerpo)
         b.cuerpo_html += envolver(firma)
     b.fecha = timezone.now()
@@ -583,9 +734,10 @@ def _aplicar(b, d):
 
 class BorradoresView(APIView):
     @extend_schema(
-        tags=[TAG], operation_id='correo_borrador_crear', summary='Correo nuevo: crear el borrador (HU-APP-06)',
+        tags=[TAG], operation_id='correo_borrador_crear', summary='Correo nuevo, respuesta o reenvío como borrador (HU-APP-06)',
         description='Requiere rol «gestiona» en la cuenta. Queda en Borradores (también se ve en la web) con la firma '
-                    'predeterminada aparte. Luego se agregan adjuntos y se envía.',
+                    'predeterminada aparte. Luego se agregan adjuntos y se envía. Con `responder_a` es una respuesta '
+                    '(o reenvío) del mensaje: igual que «Responder» en la web, con cita del original al enviar.',
         request=BorradorEntradaSerializer,
         responses={201: BorradorSerializer, 400: OpenApiResponse(description='Errores por campo.'), **ERRORES},
     )
@@ -593,6 +745,8 @@ class BorradoresView(APIView):
         entrada = BorradorEntradaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         d = entrada.validated_data
+        if d.get('responder_a'):
+            return self._respuesta(request, d)
         if not d.get('cuenta'):
             return Response({'cuenta': ['Elige la cuenta desde la que sale.']}, status=status.HTTP_400_BAD_REQUEST)
         cuenta = exigir_cuenta(request.user, d['cuenta'], GESTIONA)
@@ -602,7 +756,37 @@ class BorradoresView(APIView):
                 html=_firma_bloque(request.user, cuenta), estado=Mensaje.BORRADOR, creado_por=request.user,
                 message_id=nuevo_message_id(cuenta),
             )
-            _aplicar(b, d)
+            _aplicar(b, d, request.user)
+        return Response(_borrador(b), status=status.HTTP_201_CREATED)
+
+
+    def _respuesta(self, request, d):
+        """Respuesta o reenvío como borrador (igual que «Responder» de la web): se puede adjuntar, cambiar la
+        firma y los destinatarios antes de enviar; el original se cita al enviar."""
+        original = exigir_mensaje(request.user, d['responder_a'], GESTIONA)
+        if original.estado_envio == Mensaje.BORRADOR:
+            raise Http404('Mensaje no disponible.')
+        cuenta = original.cuenta
+        sugerido = datos_respuesta(original, d['modo'], cuenta)
+        cuerpo = ''
+        if d.get('plantilla'):
+            plantilla = PlantillaRespuesta.objects.filter(pk=d['plantilla'], activa=True).first()
+            if plantilla is not None:
+                cuerpo = plantilla_para(original.hilo, plantilla)['html']
+        with transaction.atomic():
+            b = crear_mensaje(
+                cuenta, 'borradores', de=cuenta.direccion, de_nombre=cuenta.nombre, para=sugerido['para'],
+                cc=sugerido['cc'], asunto=sugerido['asunto'],
+                html=_firma_bloque(request.user, cuenta, respuesta=d['modo'] != REENVIAR),
+                in_reply_to=sugerido['in_reply_to'], references=sugerido['references'], leido=True,
+                estado=Mensaje.BORRADOR, creado_por=request.user, hilo=original.hilo,
+                message_id=nuevo_message_id(cuenta),
+            )
+            copiar_adjuntos(b, sugerido['adjuntos'])
+            cambios = {k: v for k, v in d.items() if k in ('para', 'cc', 'cco', 'texto', 'html')}
+            if cuerpo and not ('texto' in cambios or 'html' in cambios):
+                cambios['html'] = cuerpo
+            _aplicar(b, cambios, request.user)
         return Response(_borrador(b), status=status.HTTP_201_CREATED)
 
 
@@ -621,7 +805,7 @@ class BorradorView(APIView):
         b = _exigir_borrador(request.user, pk)
         entrada = BorradorEntradaSerializer(data=request.data, partial=True)
         entrada.is_valid(raise_exception=True)
-        _aplicar(b, entrada.validated_data)
+        _aplicar(b, entrada.validated_data, request.user)
         return Response(_borrador(b))
 
     @extend_schema(tags=[TAG], operation_id='correo_borrador_descartar', summary='Descartar el borrador',
@@ -681,7 +865,7 @@ class EnviarBorradorView(APIView):
             return Response({'para': ['Agrega al menos un destinatario.']}, status=status.HTTP_400_BAD_REQUEST)
         if sum(a.tamano for a in b.adjuntos.all()) > MAX_BYTES:
             return Response({'adjuntos': ['Los adjuntos superan los 25 MB.']}, status=status.HTTP_400_BAD_REQUEST)
-        encolar_envio(b, request.user)
+        encolar_envio(b, request.user, cita_html(b, original_de(b)))
         return Response({'id': b.pk, 'hilo_id': b.hilo_id, 'estado_envio': Mensaje.EN_COLA},
                         status=status.HTTP_202_ACCEPTED)
 

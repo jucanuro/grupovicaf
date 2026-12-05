@@ -186,9 +186,25 @@ class AdjuntosFirmadosTests(BasePlataforma):
     def enlace_desde_la_lectura(self):
         self.entrar(self.gestor)
         html = self.get('bandeja_cuenta', 'informes', h=self.m.hilo_id).content.decode()
-        encontrado = re.search(r'href="(/a/[^"]+/)"', html)
+        encontrado = re.search(r'href="(/a/[^"/]+/)"', html)
         self.assertIsNotNone(encontrado, 'La lectura no muestra el enlace del adjunto')
         return encontrado.group(1)
+
+    def test_el_visor_abre_con_el_enlace_firmado_y_ofrece_descargar(self):
+        self.entrar(self.gestor)
+        html = self.get('bandeja_cuenta', 'informes', h=self.m.hilo_id).content.decode()
+        visor = re.search(r'href="(/a/[^"/]+/ver/)"', html)
+        self.assertIsNotNone(visor, 'La lectura no muestra el visor del adjunto')
+        self.client.logout()  # el enlace firmado es la credencial
+        respuesta = self.client.get(visor.group(1), HTTP_HOST=HOST)
+        self.assertEqual(respuesta.status_code, 200)
+        cuerpo = respuesta.content.decode()
+        self.assertIn('planos.pdf', cuerpo)
+        self.assertIn('download', cuerpo)
+        self.assertIn('?ver=1', cuerpo)
+
+    def test_visor_con_enlace_invalido_da_404(self):
+        self.assertEqual(self.client.get('/a/falso/ver/', HTTP_HOST=HOST).status_code, 404)
 
     def test_el_enlace_firmado_descarga_el_adjunto(self):
         url = self.enlace_desde_la_lectura()
@@ -297,6 +313,32 @@ class HilosTests(BasePlataforma):
         self.assertEqual([p['correo'] for p in borrador.para], ['ana@cliente.example', 'b@cliente.example'])
         self.assertEqual([p['correo'] for p in borrador.cc], ['c@cliente.example'])
 
+    def test_responder_a_un_compañero_interno_lo_incluye_y_conserva_los_demas(self):
+        interno = crear_mensaje(
+            self.informes, 'entrada', de='raquel.riojas@grupovicaf.com', asunto='Interno',
+            para=[{'nombre': '', 'correo': 'informes@grupovicaf.com'}, {'nombre': '', 'correo': 'laboratorio@grupovicaf.com'}],
+            cc=[{'nombre': '', 'correo': 'frank.gonzales@grupovicaf.com'}],
+        )
+        self.entrar(self.gestor)
+        self.get('redactar', responder=interno.pk)
+        solo = Mensaje.objects.filter(estado_envio=Mensaje.BORRADOR).latest('pk')
+        self.assertEqual([p['correo'] for p in solo.para], ['raquel.riojas@grupovicaf.com'])
+        solo.delete()
+        self.get('redactar', responder_todos=interno.pk)
+        todos = Mensaje.objects.filter(estado_envio=Mensaje.BORRADOR).latest('pk')
+        self.assertEqual([p['correo'] for p in todos.para], ['raquel.riojas@grupovicaf.com', 'laboratorio@grupovicaf.com'])
+        self.assertEqual([p['correo'] for p in todos.cc], ['frank.gonzales@grupovicaf.com'])
+
+    def test_responder_a_un_mensaje_enviado_va_a_sus_destinatarios(self):
+        enviado = crear_mensaje(
+            self.informes, 'enviados', de='informes@grupovicaf.com', asunto='Oferta', estado=Mensaje.ENVIADO,
+            para=[{'nombre': '', 'correo': 'ana@cliente.example'}],
+        )
+        self.entrar(self.gestor)
+        self.get('redactar', responder=enviado.pk)
+        borrador = Mensaje.objects.filter(estado_envio=Mensaje.BORRADOR).latest('pk')
+        self.assertEqual([p['correo'] for p in borrador.para], ['ana@cliente.example'])
+
     def test_reenviar_conserva_los_adjuntos(self):
         self.entrar(self.gestor)
         self.get('redactar', reenviar=self.m.pk)
@@ -393,7 +435,7 @@ class CarpetasYAsignacionTests(BasePlataforma):
         asignacion.refresh_from_db()
         self.assertEqual(asignacion.estado, Asignacion.ATENDIDO)
         respuesta = self.get('bandeja_cuenta', 'informes')
-        self.assertContains(respuesta, 'Atendido: Jorge Jefe')
+        self.assertContains(respuesta, 'Atendido · Jorge Jefe')
 
 
 # ------------------------------------------------------------------ búsqueda

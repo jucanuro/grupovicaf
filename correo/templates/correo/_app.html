@@ -1,29 +1,34 @@
 {% extends 'correo/base.html' %}
 {% load static correo_tags %}
-{% block head %}<script src="{% static 'correo/js/correo.js' %}" defer></script><script src="{% static 'correo/js/avisos.js' %}" defer></script>{% block head_extra %}{% endblock %}{% endblock %}
+{% block head %}<script src="{% static 'correo/js/correo.js' %}?v=4" defer></script><script src="{% static 'correo/js/avisos.js' %}?v=4" defer></script><script src="{% static 'correo/js/inspector.js' %}?v=3" defer></script>{% block head_extra %}{% endblock %}{% endblock %}
 {% block body %}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 <header class="barra barra--app">
-    <a class="barra__marca" href="{% url 'bandeja' %}">
-        <img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32">
-        <span class="barra__titulo">Correo</span>
-    </a>
+    <span class="barra__marca">
+        <button type="button" class="boton-icono" data-lateral-alternar aria-pressed="false" aria-label="Plegar el panel de carpetas" title="Plegar o desplegar las carpetas">{% include 'correo/_iconos.html' with nombre='panel_izq' %}</button>
+        <a class="barra__logo" href="{% url 'bandeja' %}">
+            <img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32">
+            <span class="barra__titulo">Correo</span>
+        </a>
+        <span class="insignia" title="Correo operativo">OPS</span>
+    </span>
     <form class="busqueda-rapida" role="search" method="get" action="{% url 'buscar' %}" data-sugerencias="{% url 'api_buscar' %}">
         <label class="solo-lector" for="q-rapida">Buscar en el correo</label>
         {% include 'correo/_iconos.html' with nombre='buscar' %}
-        <input id="q-rapida" type="search" name="q" value="{{ g.q|default:'' }}" placeholder="Buscar correos, personas, adjuntos…" autocomplete="off"
+        <input id="q-rapida" type="search" name="q" value="{{ g.q|default:'' }}" placeholder="Buscar correos, personas, adjuntos…  (Ctrl K)" autocomplete="off"
                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-rapida-lista">
         <a class="busqueda-rapida__mas" href="{% url 'buscar' %}" title="Búsqueda avanzada">Filtros</a>
         <ul id="q-rapida-lista" class="sugerencias sugerencias--busqueda" role="listbox" aria-label="Sugerencias de búsqueda" hidden></ul>
     </form>
     <div class="barra__acciones" data-avisos="{% url 'api_avisos' %}">
-        <a class="boton-icono campana" href="{% url 'bandeja' %}" aria-label="Correos sin leer" title="Correos sin leer">{% include 'correo/_iconos.html' with nombre='correo' %}<span class="campana__n" data-avisos-n hidden>0</span></a>
-        <button type="button" class="boton-icono" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
+        <a class="pildora pildora--vencidos" href="{% url 'vencimientos' %}" aria-label="Vencimientos" title="Vencimientos: correos por responder y tareas" data-avisos-vencidos-pildora>{% include 'correo/_iconos.html' with nombre='reloj' %}<span>Vencidos</span><b data-avisos-vencidos hidden>0</b></a>
+        <a class="boton-icono ic-azul campana" href="{% url 'bandeja' %}" aria-label="Correos sin leer" title="Correos sin leer">{% include 'correo/_iconos.html' with nombre='correo' %}<span class="campana__n" data-avisos-n hidden>0</span></a>
+        <button type="button" class="boton-icono ic-violeta" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
             <span class="tema-solo-claro">{% include 'correo/_iconos.html' with nombre='luna' %}</span>
             <span class="tema-solo-oscuro">{% include 'correo/_iconos.html' with nombre='sol' %}</span>
         </button>
         <div class="avisos-menu">
-            <button type="button" class="boton-icono campana" id="avisos-boton" data-avisos-abrir aria-haspopup="true" aria-expanded="false" aria-controls="avisos-panel" aria-label="Avisos y pendientes" title="Avisos y pendientes">
+            <button type="button" class="boton-icono ic-ambar campana" id="avisos-boton" data-avisos-abrir aria-haspopup="true" aria-expanded="false" aria-controls="avisos-panel" aria-label="Avisos y pendientes" title="Avisos y pendientes">
                 {% include 'correo/_iconos.html' with nombre='campana' %}<span class="campana__n campana__n--pendientes" data-avisos-pendientes hidden>0</span>
             </button>
             <section class="avisos-panel" id="avisos-panel" data-avisos-panel aria-labelledby="avisos-panel-titulo" hidden>
@@ -42,12 +47,15 @@
         </div>
         <a class="boton boton--primario boton--chico solo-movil" href="{% url 'redactar' %}{% if cuenta_actual %}?cuenta={{ cuenta_actual.slug }}{% endif %}" aria-label="Nuevo correo">{% include 'correo/_iconos.html' with nombre='lapiz' %}</a>
         {% puede_administrar_correo request.user as administra %}
-        {% if administra %}<a class="boton-icono" href="{% url 'admin_cuentas' %}" aria-label="Administrar cuentas" title="Administrar cuentas y accesos">{% include 'correo/_iconos.html' with nombre='usuarios' %}</a>{% endif %}
-        <a class="boton-icono" href="{% url 'firmas' %}" aria-label="Firmas" title="Firmas">{% include 'correo/_iconos.html' with nombre='firma' %}</a>
-        <a class="boton-icono" href="{% url_calendario_lab %}" aria-label="Calendario de actividades" title="Calendario de actividades">{% include 'correo/_iconos.html' with nombre='calendario' %}</a>
-        <a class="boton-icono" href="{{ url_inicio_lab }}" aria-label="Volver al inicio de la plataforma" title="Inicio">{% include 'correo/_iconos.html' with nombre='sistema' %}</a>
+        {% if administra %}<a class="boton-icono ic-turquesa" href="{% url 'admin_cuentas' %}" aria-label="Administrar cuentas" title="Administrar cuentas y accesos">{% include 'correo/_iconos.html' with nombre='usuarios' %}</a>{% endif %}
+        <a class="boton-icono ic-rosa" href="{% url 'firmas' %}" aria-label="Firmas" title="Firmas">{% include 'correo/_iconos.html' with nombre='firma' %}</a>
+        <a class="boton-icono ic-naranja" href="{% url_calendario_lab %}" aria-label="Calendario de actividades" title="Calendario de actividades">{% include 'correo/_iconos.html' with nombre='calendario' %}</a>
+        <a class="boton-icono ic-verde" href="{% url_dashboard_lab %}" aria-label="Dashboard del sistema LIMS" title="Dashboard del LIMS">{% include 'correo/_iconos.html' with nombre='dashboard' %}</a>
+        <a class="boton-icono ic-indigo" href="{{ url_inicio_lab }}" aria-label="Volver al inicio de la plataforma" title="Inicio">{% include 'correo/_iconos.html' with nombre='sistema' %}</a>
+        <span class="avatar avatar--barra" title="{{ request.user.trabajadorprofile.nombre_completo|default:request.user.username }}" aria-hidden="true">{{ request.user.trabajadorprofile.nombre_completo|default:request.user.username|iniciales }}</span>
+        {% if lectura %}<button type="button" class="boton-icono" data-inspector-alternar aria-pressed="false" aria-label="Mostrar u ocultar el panel de gestión" title="Panel de gestión de la conversación">{% include 'correo/_iconos.html' with nombre='panel_der' %}</button>{% endif %}
         <form method="post" action="{% url 'salir' %}">{% csrf_token %}
-            <button type="submit" class="boton-icono" aria-label="Salir del correo" title="Salir">{% include 'correo/_iconos.html' with nombre='salir' %}</button>
+            <button type="submit" class="boton-icono ic-rojo" aria-label="Salir del correo" title="Salir">{% include 'correo/_iconos.html' with nombre='salir' %}</button>
         </form>
     </div>
 </header>

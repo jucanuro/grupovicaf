@@ -37,7 +37,7 @@ def _fila_borrador(m):
 def _pendientes(user, cuentas):
     """Lo que espera acción de `user`: hilos asignados, envíos fallidos y sus borradores."""
     asignaciones = (
-        Asignacion.objects.filter(asignado_a=user, estado=Asignacion.PENDIENTE, hilo__cuenta__in=cuentas)
+        Asignacion.objects.filter(asignado_a=user, estado__in=Asignacion.ESTADOS_ABIERTOS, hilo__cuenta__in=cuentas)
         .select_related('hilo')
         .order_by('-hilo__ultimo_mensaje_en')
     )
@@ -47,12 +47,24 @@ def _pendientes(user, cuentas):
              .select_related('cuenta').order_by('-fecha').first())
         if m is not None:
             asignados.append(_fila(m))
+    vencidas = (
+        Asignacion.objects.filter(asignado_a=user, estado__in=Asignacion.ESTADOS_ABIERTOS, hilo__cuenta__in=cuentas,
+                                  vence_en__lte=timezone.now())
+        .select_related('hilo').order_by('vence_en')
+    )
+    vencidos = []
+    for a in vencidas[:MAX_LISTA]:
+        m = (a.hilo.mensajes.exclude(estado_envio=Mensaje.BORRADOR)
+             .select_related('cuenta').order_by('-fecha').first())
+        if m is not None:
+            vencidos.append(_fila(m))
     propios = Mensaje.objects.filter(cuenta__in=cuentas).select_related('cuenta')
     fallidos = propios.filter(estado_envio=Mensaje.FALLIDO).order_by('-fecha')
     en_cola = propios.filter(estado_envio=Mensaje.EN_COLA)
     borradores = propios.filter(estado_envio=Mensaje.BORRADOR, creado_por=user).order_by('-actualizado_en')
     return {
         'asignados': {'n': asignaciones.count(), 'lista': asignados},
+        'vencidos': {'n': vencidas.count(), 'lista': vencidos},
         'fallidos': {'n': fallidos.count(), 'lista': [_fila(m) for m in fallidos[:MAX_LISTA]]},
         'en_cola': en_cola.count(),
         'borradores': {

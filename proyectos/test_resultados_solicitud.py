@@ -174,12 +174,15 @@ class FlujoRealCompresionTests(CompresionBase):
     def test_el_formulario_sigue_el_orden_del_laboratorio(self):
         self.client.force_login(self.user_tec)
         html = self.client.get(self.url_registro(self.mia)).content.decode()
-        orden = ['data-datos-cliente', 'data-medidas', 'data-paso-antes', 'data-slot="antes"',
-                 'data-slot="antes_pizarra"', 'data-paso-carga', 'name="carga_kn"', 'data-preliminar',
-                 'data-slot="carga"', 'data-paso-rotura', 'name="tipo_fractura"', 'data-slot="despues"']
+        # Fotos en el orden de toma (panel junto al resumen) y el formulario en el modal, en el orden del formato.
+        orden = ['data-slot="antes"', 'data-slot="antes_pizarra"', 'data-slot="durante"', 'data-slot="carga"',
+                 'data-slot="despues"', 'data-slot="despues_pizarra"',
+                 'data-datos-cliente', 'data-medidas', 'data-paso-carga', 'name="carga_kn"', 'data-preliminar',
+                 'data-paso-rotura', 'name="tipo_fractura"']
+        html = html[html.index('data-registro-compresion'):]  # sin el CSS de la cabecera
         posiciones = [html.index(x) for x in orden]
         self.assertEqual(posiciones, sorted(posiciones))
-        self.assertIn('3. Lectura de carga máxima', html)
+        self.assertIn('4. Durante el ensayo: lectura del equipo', html)
 
     def test_corregir_un_dato_queda_en_la_trazabilidad(self):
         self.client.force_login(self.user_tec)

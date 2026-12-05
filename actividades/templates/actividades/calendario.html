@@ -74,6 +74,7 @@
                 <kbd>/</kbd>
             </label>
             <a class="vc-btn2" href="{% url 'actividades:gantt_dashboard' %}">≡ Gantt</a>
+            {% if puede_correo %}<a class="vc-btn2 vc-btn2--icono" href="{% url 'correo:abrir' %}" title="Abrir mi correo" aria-label="Abrir mi correo" data-abrir-correo>✉ Correo</a>{% endif %}
         </div>
         <div id="fullcalendar" class="vc-fc"></div>
     </section>
@@ -283,5 +284,5 @@
     };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.19/index.global.min.js"></script>
-<script src="{% static 'js/calendario.js' %}?v=3"></script>
+<script src="{% static 'js/calendario.js' %}?v=4"></script>
 {% endblock %}

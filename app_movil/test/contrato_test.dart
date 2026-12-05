@@ -45,7 +45,12 @@ void main() {
     }
     await correo.marcarLeido(h.id, false);
     await correo.marcarLeido(h.id, true);
-    final r = await correo.responder(h.id, modo: 'responder', texto: 'Prueba de contrato de la app.', clave: 'contrato-${DateTime.now().microsecondsSinceEpoch}');
+    final r = await correo.responder(
+      h.id,
+      modo: 'responder',
+      texto: 'Prueba de contrato de la app.',
+      clave: 'contrato-${DateTime.now().microsecondsSinceEpoch}',
+    );
     expect(r['estado_envio'], 'en_cola');
 
     final b = await correo.crearBorrador(cuenta.slug);

@@ -89,63 +89,81 @@ class _CampoDestinatariosState extends State<CampoDestinatarios> {
   Widget build(BuildContext context) {
     final c = context.col;
     final error = _invalido ?? widget.error;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 44,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text(widget.etiqueta, style: TextStyle(color: c.suave)),
-          ),
-        ),
-        Expanded(
-          child: Wrap(spacing: 6, runSpacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            for (final correo in widget.correos)
-              InputChip(
-                label: Text(correo, style: const TextStyle(fontSize: 13)),
-                visualDensity: VisualDensity.compact,
-                onDeleted: () {
-                  setState(() => widget.correos.remove(correo));
-                  widget.alCambiar?.call();
-                },
-              ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 140),
-              child: IntrinsicWidth(
-                child: TextField(
-                  controller: _texto,
-                  focusNode: _foco,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  onChanged: _escribiendo,
-                  onSubmitted: (_) => _confirmar(),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 14),
-                    hintText: 'correo@…',
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 44,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Text(widget.etiqueta, style: TextStyle(color: c.suave)),
               ),
             ),
-          ]),
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 0,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final correo in widget.correos)
+                    InputChip(
+                      label: Text(correo, style: const TextStyle(fontSize: 13)),
+                      visualDensity: VisualDensity.compact,
+                      onDeleted: () {
+                        setState(() => widget.correos.remove(correo));
+                        widget.alCambiar?.call();
+                      },
+                    ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 140),
+                    child: IntrinsicWidth(
+                      child: TextField(
+                        controller: _texto,
+                        focusNode: _foco,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        onChanged: _escribiendo,
+                        onSubmitted: (_) => _confirmar(),
+                        decoration: const InputDecoration(
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 14),
+                          hintText: 'correo@…',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
-      if (error != null) Padding(
-        padding: const EdgeInsets.only(left: 44, bottom: 4),
-        child: Text(error, style: TextStyle(color: c.error, fontSize: 12.5)),
-      ),
-      for (final s in _sugerencias)
-        ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.only(left: 44),
-          leading: const Icon(Icons.person_outline, size: 20),
-          title: Text(s.nombre.isEmpty ? s.correo : s.nombre),
-          subtitle: Text([s.correo, if (s.detalle.isNotEmpty) s.detalle].join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () => _agregar(s.correo),
-        ),
-    ]);
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 44, bottom: 4),
+            child: Text(error, style: TextStyle(color: c.error, fontSize: 12.5)),
+          ),
+        for (final s in _sugerencias)
+          ListTile(
+            dense: true,
+            contentPadding: const EdgeInsets.only(left: 44),
+            leading: const Icon(Icons.person_outline, size: 20),
+            title: Text(s.nombre.isEmpty ? s.correo : s.nombre),
+            subtitle: Text(
+              [s.correo, if (s.detalle.isNotEmpty) s.detalle].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => _agregar(s.correo),
+          ),
+      ],
+    );
   }
 }
 

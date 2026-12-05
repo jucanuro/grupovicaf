@@ -8,9 +8,10 @@ from django.utils.dateparse import parse_date
 
 from . import busqueda
 from .cuentas import mensajes_visibles
-from .models import Mensaje
+from .models import Asignacion, Mensaje
 
-FILTROS = ('q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante')
+FILTROS = ('q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante', 'asunto', 'cliente',
+           'proyecto', 'responsable', 'estado', 'etiqueta', 'tipo_archivo')
 MAXIMO = 100
 
 
@@ -37,6 +38,29 @@ def buscar_mensajes(user, g):
         resultados = resultados.filter(fecha__date__lte=parse_date(g['hasta']))
     if g.get('adjunto') == '1':
         resultados = resultados.filter(tiene_adjuntos=True)
+    if g.get('asunto'):
+        resultados = resultados.filter(asunto__icontains=g['asunto'])
+    if (g.get('cliente') or '').isdigit():
+        resultados = resultados.filter(hilo__participantes__cliente_id=int(g['cliente']))
+    elif g.get('cliente'):
+        resultados = resultados.filter(hilo__participantes__cliente__razon_social__icontains=g['cliente'])
+    if g.get('proyecto'):
+        resultados = resultados.filter(
+            Q(hilo__requerimientos__proyecto__icontains=g['proyecto']) | Q(hilo__vinculos__codigo__icontains=g['proyecto'])
+        )
+    if g.get('responsable') == 'ninguno':
+        resultados = resultados.filter(Q(hilo__asignacion__isnull=True) | Q(hilo__asignacion__asignado_a__isnull=True))
+    elif (g.get('responsable') or '').isdigit():
+        resultados = resultados.filter(hilo__asignacion__asignado_a_id=int(g['responsable']))
+    if g.get('estado') in dict(Asignacion.ESTADOS):
+        resultados = resultados.filter(hilo__asignacion__estado=g['estado'])
+    if (g.get('etiqueta') or '').isdigit():
+        resultados = resultados.filter(hilo__etiquetas__pk=int(g['etiqueta']))
+    extensiones = _extensiones_por_tipo().get(g.get('tipo_archivo') or '')
+    if extensiones:
+        resultados = resultados.filter(
+            adjuntos__incrustado=False, adjuntos__nombre__iregex=r'\.(' + '|'.join(extensiones) + ')$',
+        )
     if (g.get('participante') or '').isdigit():
         resultados = resultados.filter(
             Q(hilo__eventos__usuario_id=int(g['participante'])) | Q(creado_por_id=int(g['participante']))
@@ -45,4 +69,13 @@ def buscar_mensajes(user, g):
     if not hay_filtros:
         return resultados.none(), False
     resultados = busqueda.buscar(resultados, g.get('q')) if g.get('q') else resultados.order_by('-fecha')
-    return resultados, True
+    return resultados.distinct(), True
+
+
+def _extensiones_por_tipo():
+    """{'excel': ['xls', 'xlsx', …], …} a partir de la tabla de tipos de archivo."""
+    from .tipos_archivo import POR_EXTENSION
+    salida = {}
+    for extension, (clave, _etiqueta) in POR_EXTENSION.items():
+        salida.setdefault(clave, []).append(extension)
+    return salida

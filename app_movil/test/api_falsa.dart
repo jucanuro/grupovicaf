@@ -13,10 +13,10 @@ class ApiFalsa {
   bool temporal = false;
 
   http.Response _json(Object? cuerpo, [int status = 200]) => http.Response(
-        cuerpo == null ? '' : jsonEncode(cuerpo),
-        status,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
+    cuerpo == null ? '' : jsonEncode(cuerpo),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
 
   late final cliente = MockClient((r) async {
     pedidos.add(r);
@@ -24,7 +24,9 @@ class ApiFalsa {
     switch ((r.method, ruta)) {
       case ('POST', 'auth/login/'):
         final d = jsonDecode(r.body);
-        return d['password'] == 'buena' ? _json(login(temporal: temporal)) : _json({'detail': 'Usuario o contraseña incorrectos.'}, 401);
+        return d['password'] == 'buena'
+            ? _json(login(temporal: temporal))
+            : _json({'detail': 'Usuario o contraseña incorrectos.'}, 401);
       case ('GET', 'auth/me/'):
         return _json(usuario());
       case ('POST', 'auth/logout/'):
@@ -36,7 +38,54 @@ class ApiFalsa {
       case ('GET', 'correo/hilos/1/'):
         return _json(hilo());
       case ('POST', 'correo/hilos/1/responder/'):
-        return _json({'id': 200, 'hilo_id': 1, 'estado_envio': 'en_cola', 'asunto': 'RE: Cotización 1', 'para': [], 'cc': []}, 202);
+        return _json({
+          'id': 200,
+          'hilo_id': 1,
+          'estado_envio': 'en_cola',
+          'asunto': 'RE: Cotización 1',
+          'para': [],
+          'cc': [],
+        }, 202);
+      case ('POST', 'correo/borradores/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json(borrador(respuesta: d['responder_a'] != null), 201);
+      case ('GET', 'correo/borradores/90/'):
+        return _json(borrador());
+      case ('PATCH', 'correo/borradores/90/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({...borrador(respuesta: true), 'cuerpo_texto': d['texto'] ?? ''});
+      case ('POST', 'correo/borradores/90/enviar/'):
+        return _json({'id': 90, 'estado_envio': 'en_cola'}, 202);
+      case ('POST', 'correo/acciones/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({'detail': '${(d['hilos'] as List).length} conversación archivada.'});
+      case ('POST', 'correo/hilos/1/notas/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({
+          'id': 3,
+          'autor': 'Raquel Cueva',
+          'texto': d['texto'],
+          'creada_en': '2026-12-05T10:00:00Z',
+          'puede_borrar': true,
+        }, 201);
+      case ('POST', 'correo/hilos/1/seguimiento/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({
+          'asignacion': {
+            'asignado_a': null,
+            'estado': d['estado'] ?? 'pendiente',
+            'estado_nombre': '',
+            'prioridad': d['prioridad'] ?? 'normal',
+            'vence_en': null,
+            'recordatorio_en': null,
+            'vencido': false,
+            'abierta': true,
+          },
+        });
+      case ('GET', 'correo/vencimientos/'):
+        return _json(vencimientos());
+      case ('GET', 'correo/firmas/'):
+        return _json([]);
     }
     return _json({'detail': 'No encontrado.'}, 404);
   });

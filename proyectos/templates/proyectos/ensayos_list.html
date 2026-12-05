@@ -2,6 +2,50 @@
 
 {% block content %}
 <style>
+    /* Botón principal de cada fila: el siguiente paso del ensayo, grande y de color. */
+    .accion-estado { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1rem; border-radius: .8rem; font-size: 11px;
+        font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: #fff; border: 0; cursor: pointer;
+        box-shadow: 0 6px 14px -6px var(--sombra); transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+    .accion-estado:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 10px 18px -8px var(--sombra); }
+    .accion-estado--iniciar { background: linear-gradient(135deg, #2563eb, #4f46e5); --sombra: rgba(37, 99, 235, .8); }
+    .accion-estado--registrar { background: linear-gradient(135deg, #059669, #10b981); --sombra: rgba(5, 150, 105, .8); }
+    .accion-estado--proceso { background: linear-gradient(135deg, #d97706, #f59e0b); --sombra: rgba(217, 119, 6, .8); }
+    .accion-estado__pct { background: rgba(255, 255, 255, .28); border-radius: 99px; padding: .05rem .45rem; font-size: 10px; }
+    /* Tabla compacta de solicitudes (HU-LIMS-44) */
+    .se-tabla thead th { padding: .55rem .7rem !important; font-size: 9px !important; letter-spacing: .08em; }
+    .se-tabla tbody td { padding: .4rem .7rem !important; }
+    .se-tabla tbody td .text-xs { font-size: 10.5px !important; }
+    .se-tabla tbody td .text-\[11px\] { font-size: 10px !important; }
+    .se-tabla tbody td .text-\[9px\] { font-size: 8.5px !important; }
+    .se-tabla tbody td span.font-mono { font-size: 10px !important; padding: .1rem .5rem !important; }
+    .se-tabla .w-8.h-8 { width: 1.5rem; height: 1.5rem; font-size: 9px; box-shadow: none; }
+    .se-tabla i[data-lucide], .se-tabla svg { width: .8rem; height: .8rem; }
+    .accion-estado { padding: .32rem .7rem; font-size: 9px; gap: .3rem; white-space: nowrap; border-radius: .6rem; letter-spacing: .05em; }
+    .accion-estado__pct { font-size: 8.5px; padding: 0 .35rem; }
+    .se-tab { padding: .32rem .7rem; font-size: .68rem; gap: .35rem; border-radius: .7rem; } .se-tab em { font-size: .6rem; }
+    .se-ens small { font-size: .55rem; }
+    .se-estado { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: 99px; font-size: 8.5px; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; border: 1px solid; }
+    .se-estado__pt { width: .35rem; height: .35rem; border-radius: 99px; background: currentColor; }
+    .se-estado--iniciar { background: #eff6ff; color: #1d4ed8; border-color: #dbeafe; }
+    .se-estado--registrar { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .se-estado--proceso { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .se-estado--terminados { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .se-tabs { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .se-tab { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .85rem; border-radius: .9rem; background: #fff; border: 1px solid #e2e8f0; font-size: .78rem; font-weight: 800; color: #64748b; transition: all .12s; }
+    .se-tab:hover { border-color: #93c5fd; }
+    .se-tab em { font-style: normal; font-size: .68rem; background: #f1f5f9; border-radius: 99px; padding: .02rem .5rem; }
+    .se-tab--on { color: #fff; border-color: transparent; box-shadow: 0 10px 18px -12px var(--sombra); }
+    .se-tab--on em { background: rgba(255, 255, 255, .25); color: #fff; }
+    .se-tab--todas.se-tab--on { background: #0f172a; --sombra: rgba(15, 23, 42, .8); }
+    .se-tab--registrar.se-tab--on { background: linear-gradient(135deg, #059669, #10b981); --sombra: rgba(5, 150, 105, .8); }
+    .se-tab--proceso.se-tab--on { background: linear-gradient(135deg, #d97706, #f59e0b); --sombra: rgba(217, 119, 6, .8); }
+    .se-tab--iniciar.se-tab--on { background: linear-gradient(135deg, #2563eb, #4f46e5); --sombra: rgba(37, 99, 235, .8); }
+    .se-tab--terminados.se-tab--on { background: linear-gradient(135deg, #475569, #334155); --sombra: rgba(51, 65, 85, .8); }
+    .se-ens { display: inline-grid; justify-items: center; gap: .15rem; }
+    .se-ens small { font-size: .6rem; color: #64748b; font-weight: 700; white-space: nowrap; }
+</style>
+
+<style>
     .bg-vicaf-engine {
         position: fixed; top: 0; left: 0; width: 100%; height: 100%;
         background-color: #f8fafc;
@@ -117,12 +161,20 @@
         </div>
     </div>
     {% url 'proyectos:lista_solicitudes' as url_sin_filtro %}{% include 'proyectos/includes/filtro_proyecto.html' %}
+    {% if tabs %}
+    <nav class="se-tabs" aria-label="Etapas de las solicitudes" data-etapas>
+        {% for tb in tabs %}
+        <a href="?etapa={{ tb.clave }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if filtro_proyecto %}&proyecto={{ filtro_proyecto.pk }}{% endif %}" class="se-tab se-tab--{{ tb.clave }} {% if etapa == tb.clave %}se-tab--on{% endif %}" data-etapa="{{ tb.clave }}">{{ tb.texto }} <em>{{ tb.n }}</em></a>
+        {% endfor %}
+        <a href="?{% if q %}q={{ q|urlencode }}&{% endif %}{% if filtro_proyecto %}proyecto={{ filtro_proyecto.pk }}{% endif %}" class="se-tab se-tab--todas {% if not etapa %}se-tab--on{% endif %}" data-etapa="todas">Todas <em>{{ n_total }}</em></a>
+    </nav>
+    {% endif %}
     <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden"
-         data-lista-contenedor data-lista-url="{% url 'proyectos:lista_solicitudes' %}{% if filtro_proyecto %}?proyecto={{ filtro_proyecto.pk }}{% endif %}">
+         data-lista-contenedor data-lista-url="{% url 'proyectos:lista_solicitudes' %}{% if filtro_proyecto %}?proyecto={{ filtro_proyecto.pk }}{% if etapa %}&etapa={{ etapa }}{% endif %}{% elif etapa %}?etapa={{ etapa }}{% endif %}">
         
         <!-- DESKTOP -->
         <div class="hidden md:block overflow-x-auto">
-            <table class="w-full border-collapse">
+            <table class="w-full border-collapse se-tabla">
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-400 uppercase tracking-wider">
                         <th class="px-6 py-4 text-center w-16">Item</th>
@@ -149,19 +201,7 @@
                         </td>
                         
                         <td class="px-6 py-4 text-center">
-                            {% if s.estado == 'pendiente' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-black uppercase tracking-tighter">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Pendiente
-                                </span>
-                            {% elif s.estado == 'proceso' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[9px] font-black uppercase tracking-tighter status-pulse">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> En Proceso
-                                </span>
-                            {% elif s.estado == 'finalizado' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-black uppercase tracking-tighter">
-                                    <i data-lucide="check-check" class="w-3 h-3"></i> Finalizado
-                                </span>
-                            {% endif %}
+                            <span class="se-estado se-estado--{{ s.etapa }}">{% if s.etapa == 'terminados' %}<i data-lucide="check-check" class="w-3 h-3"></i>{% else %}<i class="se-estado__pt"></i>{% endif %}{% if s.etapa == 'iniciar' %}Por iniciar{% elif s.etapa == 'registrar' %}Por registrar{% elif s.etapa == 'proceso' %}En proceso{% else %}Terminado{% endif %}</span>
                         </td>
 
                         <td class="px-6 py-4 text-center">
@@ -176,7 +216,7 @@
                         </td>
                         
                         <td class="px-6 py-4 text-center">
-                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-900 text-white text-[10px] font-bold shadow-sm ring-4 ring-slate-50">{{ s.detalles.count }}</span>
+                            <span class="se-ens"><span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-900 text-white text-[10px] font-bold shadow-sm ring-4 ring-slate-50">{{ s.n_ensayos }}</span><small>ensayo{{ s.n_ensayos|pluralize }}{% if s.n_terminados %} · {{ s.n_terminados }} reg.{% endif %}</small></span>
                         </td>
 
                         <td class="px-6 py-4 text-center">
@@ -184,14 +224,20 @@
                                 {% if s.estado == 'pendiente' %}
                                     <form action="{% url 'proyectos:cambiar_estado' s.pk 'proceso' %}" method="POST" class="inline">
                                         {% csrf_token %}
-                                        <button type="submit" class="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-all" title="Iniciar Proceso">
-                                            <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                                        <button type="submit" class="accion-estado accion-estado--iniciar" title="Iniciar proceso" data-iniciar-proceso>
+                                            <i data-lucide="play" class="w-4 h-4 fill-current"></i> Iniciar
                                         </button>
                                     </form>
                                 {% elif s.estado == 'proceso' %}
-                                    <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all" title="Registrar resultados" aria-label="Registrar resultados" data-registrar-resultados>
-                                        <i data-lucide="clipboard-pen" class="w-4 h-4"></i>
+                                    {% if s.n_terminados %}
+                                    <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="accion-estado accion-estado--proceso" title="En proceso: {{ s.n_terminados }} de {{ s.n_ensayos }} ensayos terminados" aria-label="En proceso, {{ s.avance }} por ciento" data-registrar-resultados data-en-proceso>
+                                        <i data-lucide="loader" class="w-4 h-4"></i> En proceso <span class="accion-estado__pct">{{ s.avance }}%</span>
                                     </a>
+                                    {% else %}
+                                    <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="accion-estado accion-estado--registrar" title="Registrar resultados" aria-label="Registrar resultados" data-registrar-resultados>
+                                        <i data-lucide="clipboard-pen" class="w-4 h-4"></i> Registrar
+                                    </a>
+                                    {% endif %}
                                 {% else %}
                                     <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all" title="Ver resultados, revisión e informe" aria-label="Ver resultados, revisión e informe" data-ver-resultados>
                                         <i data-lucide="list-checks" class="w-4 h-4"></i>
@@ -253,19 +299,7 @@
                         </p>
 
                         <div class="mt-3">
-                            {% if s.estado == 'pendiente' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-black uppercase tracking-tighter">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Pendiente
-                                </span>
-                            {% elif s.estado == 'proceso' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[9px] font-black uppercase tracking-tighter status-pulse">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> En Proceso
-                                </span>
-                            {% elif s.estado == 'finalizado' %}
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-black uppercase tracking-tighter">
-                                    <i data-lucide="check-check" class="w-3 h-3"></i> Finalizado
-                                </span>
-                            {% endif %}
+                            <span class="se-estado se-estado--{{ s.etapa }}">{% if s.etapa == 'terminados' %}<i data-lucide="check-check" class="w-3 h-3"></i>{% else %}<i class="se-estado__pt"></i>{% endif %}{% if s.etapa == 'iniciar' %}Por iniciar{% elif s.etapa == 'registrar' %}Por registrar{% elif s.etapa == 'proceso' %}En proceso{% else %}Terminado{% endif %}</span>
                         </div>
 
                         <div class="mt-3 grid grid-cols-2 gap-2">
@@ -285,7 +319,7 @@
 
                             <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
                                 <p class="text-[8px] uppercase font-black tracking-[0.16em] text-slate-400 mb-1">Ensayos</p>
-                                <p class="text-[12px] font-black text-slate-700">{{ s.detalles.count }}</p>
+                                <p class="text-[12px] font-black text-slate-700">{{ s.n_ensayos }} <span class="text-[9px] text-slate-400 font-bold">{% if s.n_terminados %}· {{ s.n_terminados }} registrado{{ s.n_terminados|pluralize }}{% endif %}</span></p>
                             </div>
                         </div>
                     </div>
@@ -294,14 +328,20 @@
                         {% if s.estado == 'pendiente' %}
                             <form action="{% url 'proyectos:cambiar_estado' s.pk 'proceso' %}" method="POST" class="inline">
                                 {% csrf_token %}
-                                <button type="submit" class="w-9 h-9 rounded-lg border border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100 transition-all flex items-center justify-center" title="Iniciar Proceso">
-                                    <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                                <button type="submit" class="accion-estado accion-estado--iniciar w-full justify-center" title="Iniciar proceso" data-iniciar-proceso>
+                                    <i data-lucide="play" class="w-4 h-4 fill-current"></i> Iniciar
                                 </button>
                             </form>
                         {% elif s.estado == 'proceso' %}
-                            <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="w-9 h-9 rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-all flex items-center justify-center" title="Registrar resultados" aria-label="Registrar resultados">
-                                <i data-lucide="clipboard-pen" class="w-4 h-4"></i>
+                            {% if s.n_terminados %}
+                            <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="accion-estado accion-estado--proceso w-full justify-center" title="En proceso: {{ s.n_terminados }} de {{ s.n_ensayos }} ensayos terminados" aria-label="En proceso, {{ s.avance }} por ciento" data-registrar-resultados data-en-proceso>
+                                <i data-lucide="loader" class="w-4 h-4"></i> En proceso <span class="accion-estado__pct">{{ s.avance }}%</span>
                             </a>
+                            {% else %}
+                            <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="accion-estado accion-estado--registrar w-full justify-center" title="Registrar resultados" aria-label="Registrar resultados" data-registrar-resultados>
+                                <i data-lucide="clipboard-pen" class="w-4 h-4"></i> Registrar
+                            </a>
+                            {% endif %}
                         {% else %}
                             <a href="{% url 'proyectos:resultados_solicitud' s.pk %}" class="w-9 h-9 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-all flex items-center justify-center" title="Ver resultados, revisión e informe" aria-label="Ver resultados, revisión e informe">
                                 <i data-lucide="list-checks" class="w-4 h-4"></i>

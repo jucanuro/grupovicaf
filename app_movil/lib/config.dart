@@ -4,10 +4,7 @@
 ///   flutter build apk --dart-define=API_URL=https://laboratorio.grupovicaf.com/api/v1
 class Config {
   /// Raíz de la API v1, sin barra al final.
-  static const apiUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'https://laboratorio.grupovicaf.com/api/v1',
-  );
+  static const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'https://laboratorio.grupovicaf.com/api/v1');
 
   /// Firebase (avisos push). Sin estos valores la app funciona igual, sin avisos.
   static const fcmApiKey = String.fromEnvironment('FCM_API_KEY');

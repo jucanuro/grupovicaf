@@ -33,10 +33,12 @@ from .mensajeria import (
 )
 from .busqueda import indexar
 from .respuestas import (  # noqa: F401 (firma_por_defecto y _fmt se importan desde aquí)
-    _fmt, cita_html as _cita_html, copiar_adjuntos, datos_respuesta, encolar_envio, firma_por_defecto,
+    _fmt, cita_html as _cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta, encolar_envio, firma_por_defecto,
+    firmas_de, original_de,
 )
 from .directorio import sugerir
-from .models import AccesoCuenta, Firma, Mensaje
+from . import seguimiento
+from .models import Adjunto, AccesoCuenta, CuentaCorreo, EventoMensaje, Firma, Mensaje, PlantillaRespuesta
 from .sanitizar import reemplazar_cid, sanitizar_html
 from .tasks import adjuntar_cotizacion, enviar_mensaje
 from .views_correo import _csp_cuerpo, contexto_bandeja_cuenta, correo_requerido
@@ -44,24 +46,10 @@ from .views_correo import _csp_cuerpo, contexto_bandeja_cuenta, correo_requerido
 MAX_BYTES = settings.CORREO_MAX_ADJUNTOS_BYTES
 
 
-def cuentas_para_enviar(user):
-    roles = roles_de(user)
-    return [c for c in cuentas_de(user) if permite(roles.get(c.pk), GESTIONA)]
-
-
-def firmas_de(user, cuentas):
-    return Firma.objects.filter(Q(usuario=user) | Q(cuenta__in=cuentas)).select_related('cuenta').order_by('cuenta_id', 'nombre')
-
-
 PARTE = re.compile(r'(?:"[^"]*"|<[^>]*>|[^,;"<])+')
 
 
-def _original(borrador):
-    """Mensaje citado (respuesta o reenvío) a partir de In-Reply-To/References."""
-    ultimo_id = (borrador.in_reply_to or '').strip() or ((borrador.references or '').split() or [''])[-1]
-    if not ultimo_id:
-        return None
-    return Mensaje.objects.filter(cuenta=borrador.cuenta, message_id=ultimo_id).exclude(pk=borrador.pk).first()
+_original = original_de
 
 
 # ------------------------------------------------------------- crear borrador
@@ -89,17 +77,22 @@ def redactar(request):
 
     para, cc, asunto, in_reply_to, references, adjuntos = [], [], '', '', '', []
     if original is not None:
-        datos = datos_respuesta(original, modo)
+        datos = datos_respuesta(original, modo, cuenta)
         para, cc, asunto = datos['para'], datos['cc'], datos['asunto']
         in_reply_to, references, adjuntos = datos['in_reply_to'], datos['references'], datos['adjuntos']
     elif g.get('para'):
         para = direcciones(g['para'])
 
     firma = firma_por_defecto(request.user, cuenta, respuesta=modo != 'nuevo')
+    cuerpo_inicial = '<p><br></p>'
+    if original is not None and (g.get('plantilla') or '').isdigit():
+        plantilla = PlantillaRespuesta.objects.filter(pk=int(g['plantilla']), activa=True).first()
+        if plantilla is not None:
+            cuerpo_inicial = seguimiento.plantilla_para(original.hilo, plantilla)['html'] + '<p><br></p>'
     with transaction.atomic():
         borrador = crear_mensaje(
             cuenta, 'borradores', de=cuenta.direccion, de_nombre=cuenta.nombre, para=para, cc=cc, asunto=asunto,
-            html='<p><br></p>' + firma, in_reply_to=in_reply_to, references=references, leido=True,
+            html=cuerpo_inicial + firma, in_reply_to=in_reply_to, references=references, leido=True,
             estado=Mensaje.BORRADOR, creado_por=request.user, hilo=original.hilo if original else None,
             message_id=nuevo_message_id(cuenta),
         )
@@ -176,6 +169,8 @@ def borrador(request, pk):
         'original': original,
         'modo': 'responder' if b.in_reply_to else ('reenviar' if b.references else 'nuevo'),
         'firmas': firmas_de(request.user, disponibles),
+        'plantillas': list(PlantillaRespuesta.objects.filter(activa=True)),
+        'hilo_borrador': b.hilo_id,
         'adjuntos': _adjuntos_json(b),
         'puede_cotizar': puede_cotizar,
         'completo': request.GET.get('completo') == '1',

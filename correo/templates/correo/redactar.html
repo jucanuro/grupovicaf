@@ -4,7 +4,7 @@
 {% block head_extra %}
 <link rel="stylesheet" href="{% static 'vendor/quill-2.0.3/quill.snow.css' %}">
 <script src="{% static 'vendor/quill-2.0.3/quill.js' %}" defer></script>
-<script src="{% static 'correo/js/redactar.js' %}?v=firma2" defer></script>
+<script src="{% static 'correo/js/redactar.js' %}?v=plantillas1" defer></script>
 {% endblock %}
 {% block clase_app %}app--leyendo app--redactando{% if completo %} app--completo{% endif %}{% endblock %}
 {% block contenido %}
@@ -24,6 +24,13 @@
             <input id="r-archivos" class="solo-lector" type="file" multiple data-subir>
             {% if puede_cotizar %}
             <button class="comando" type="button" data-abrir-cotizaciones>{% include 'correo/_iconos.html' with nombre='documento' %}<span>Cotización</span></button>
+            {% endif %}
+            {% if plantillas %}
+            <label class="solo-lector" for="r-plantilla">Insertar plantilla de respuesta</label>
+            <select id="r-plantilla" class="redactor__firma" data-insertar-plantilla data-url-plantilla="{% url 'api_plantilla' 0 %}" data-hilo="{{ hilo_borrador|default_if_none:'' }}">
+                <option value="">Plantilla…</option>
+                {% for p in plantillas %}<option value="{{ p.pk }}">{{ p.nombre }}</option>{% endfor %}
+            </select>
             {% endif %}
             {% if firmas %}
             <label class="solo-lector" for="r-firma">Insertar firma</label>

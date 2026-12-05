@@ -1,0 +1,28 @@
+{% extends 'correo/_app.html' %}
+{% block title %}Requerimiento de ensayo · Correo VICAF{% endblock %}
+{% block contenido %}
+<div class="pagina pagina--ancha">
+    <header class="pagina__cabeza">
+        <div>
+            <h1 class="pagina__titulo">{% if req %}{{ req.codigo }} · Requerimiento de ensayo{% else %}Crear requerimiento de ensayo{% endif %}</h1>
+            <p class="lista__sub">Correo: <strong>{{ hilo.asunto|default:'(sin asunto)' }}</strong></p>
+        </div>
+        <div class="pagina__acciones"><a class="boton boton--suave" href="{{ volver }}">Volver al correo</a></div>
+    </header>
+
+    {% if not req %}
+    <div class="aviso aviso--suave req__leyenda" role="note">
+        <p>El sistema leyó el correo y sus adjuntos y propone estos datos. <span class="req__ok">Verde</span>: lo encontró. <span class="req__dudoso">Ámbar</span>: no lo encontró o hay que completarlo. No se guarda nada hasta que confirmes.</p>
+    </div>
+    {% endif %}
+
+    <form class="req" method="post" action="{{ accion }}">
+        {% csrf_token %}
+        {% include 'correo/_requerimiento_campos.html' %}
+        <div class="req__pie">
+            <a class="boton boton--suave" href="{{ volver }}">Cancelar</a>
+            <button class="boton boton--primario" type="submit">{% if req %}Guardar cambios{% else %}Confirmar y crear{% endif %}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

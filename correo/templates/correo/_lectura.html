@@ -3,11 +3,36 @@
 <div class="hilo">
     <header class="hilo__cabeza">
         <h2 class="hilo__asunto">{{ h.asunto|default:lectura.ultimo.asunto|default:'(sin asunto)' }}</h2>
-        <p class="hilo__meta">
+        <div class="hilo__meta">
             <span class="chip">{{ h.cuenta.nombre }}</span>
+            {% if lectura.puede_gestionar %}
+            <form method="post" action="{% url 'acciones' %}" class="hilo__fijar">
+                {% csrf_token %}
+                <input type="hidden" name="hilos" value="{{ h.pk }}">
+                <input type="hidden" name="volver" value="{{ volver }}">
+                {% if h.fijado %}
+                <button class="boton-fijar boton-fijar--activo" name="accion" value="desfijar" aria-pressed="true" title="Quitar fijado">{% include 'correo/_iconos.html' with nombre='fijar' %}<span>Fijado</span></button>
+                {% else %}
+                <button class="boton-fijar" name="accion" value="fijar" aria-pressed="false" title="Fijar arriba">{% include 'correo/_iconos.html' with nombre='fijar' %}<span>Fijar</span></button>
+                {% endif %}
+            </form>
+            {% endif %}
             <span>{{ lectura.mensajes|length }} mensaje{{ lectura.mensajes|length|pluralize }}</span>
-            {% if lectura.asignacion %}<span class="chip {% if lectura.asignacion.estado == 'atendido' %}chip--verde{% else %}chip--ambar{% endif %}">{% if lectura.asignacion.estado == 'atendido' %}Atendido{% else %}Atiende{% endif %}: {{ lectura.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:lectura.asignacion.asignado_a.username }}</span>{% endif %}
-        </p>
+            {% if lectura.puede_gestionar %}
+            <details class="popover" data-popover>
+                <summary class="marca-estado marca-estado--{{ lectura.asignacion.estado|default:'sin' }} marca-editable" title="Cambiar estado o responsable"><i class="marca-estado__punto" aria-hidden="true"></i>{% if lectura.asignacion %}{{ lectura.asignacion.get_estado_display }}{% if lectura.asignacion.asignado_a %} · {{ lectura.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:lectura.asignacion.asignado_a.username }}{% endif %}{% else %}Sin seguimiento{% endif %}{% include 'correo/_iconos.html' with nombre='chevron' %}</summary>
+                {% include 'correo/_seg_menu.html' %}
+            </details>
+            <details class="popover" data-popover>
+                <summary class="marca-prio marca-prio--{{ lectura.asignacion.prioridad|default:'normal' }} marca-editable" title="Cambiar la prioridad">Prioridad {{ lectura.asignacion.get_prioridad_display|default:'Normal'|lower }}{% include 'correo/_iconos.html' with nombre='chevron' %}</summary>
+                {% include 'correo/_seg_menu.html' %}
+            </details>
+            {% elif lectura.asignacion %}
+            <span class="marca-estado marca-estado--{{ lectura.asignacion.estado }}"><i class="marca-estado__punto" aria-hidden="true"></i>{{ lectura.asignacion.get_estado_display }}{% if lectura.asignacion.asignado_a %} · {{ lectura.asignacion.asignado_a.trabajadorprofile.nombre_completo|default:lectura.asignacion.asignado_a.username }}{% endif %}</span>
+            {% endif %}
+            {% if lectura.vencido %}<span class="marca-vencido">Vencido</span>{% endif %}
+            {% for e in h.etiquetas.all %}<span class="marca-etiqueta et-{{ e.pk }}">{{ e.nombre }}</span>{% endfor %}
+        </div>
     </header>
 
     <div class="hilo__cuerpo">
@@ -76,19 +101,42 @@
                 {% endif %}
 
                 {% if m.lista_adjuntos %}
-                <ul class="adjuntos" aria-label="Adjuntos">
-                    {% for a in m.lista_adjuntos %}
-                    <li class="adjunto-fila">
-                        <span class="adjunto adjunto--info">
-                            {% tipo_archivo a.nombre a.tipo_mime %}
-                            <span class="adjunto__nombre">{{ a.nombre }}</span>
-                            <span class="adjunto__peso mono">{{ a.tamano|filesizeformat }}</span>
-                        </span>
-                        {% if a.url_ver %}<a class="adjunto__accion" href="{{ a.url_ver }}" target="_blank" rel="noopener" aria-label="Ver {{ a.nombre }}">Ver</a>{% endif %}
-                        <a class="adjunto__accion" href="{{ a.url }}" download aria-label="Descargar {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='descargar' %}Descargar</a>
-                    </li>
-                    {% endfor %}
-                </ul>
+                <section class="adj-galeria" aria-label="Archivos adjuntos">
+                    <p class="adj-galeria__cab">{% include 'correo/_iconos.html' with nombre='clip' %}<strong>{{ m.lista_adjuntos|length }} archivo{{ m.lista_adjuntos|length|pluralize }} adjunto{{ m.lista_adjuntos|length|pluralize }}</strong></p>
+                    <ul class="adj-galeria__lista">
+                        {% for a in m.lista_adjuntos %}
+                        <li class="adj-tile">
+                            <a class="adj-tile__vista" href="{{ a.url_visor }}" target="_blank" rel="noopener" aria-label="Abrir {{ a.nombre }}">
+                                {% if a.es_imagen and a.url_ver %}
+                                <img src="{{ a.url_ver }}" alt="" loading="lazy">
+                                {% elif a.es_pdf and a.miniatura_ok %}
+                                <canvas class="adj-tile__lienzo" data-miniatura-pdf="{{ a.url_ver }}" hidden></canvas>
+                                <span class="adj-tile__icono tipo--{{ a.tipo_clave }}" data-miniatura-respaldo aria-hidden="true">
+                                    <svg viewBox="0 0 48 60" focusable="false"><path class="hoja" d="M8 2h21l13 13v41a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="pliegue" d="M29 2v11a2 2 0 0 0 2 2h11z"/><rect class="banda" x="6" y="34" width="36" height="18" rx="2.5"/><text class="etq" x="24" y="47" text-anchor="middle">{{ a.tipo_etiqueta }}</text></svg>
+                                </span>
+                                {% elif a.es_office and a.miniatura_ok and a.url_ver %}
+                                <iframe class="adj-tile__mini" src="{{ a.url_ver }}" title="" tabindex="-1" loading="lazy" aria-hidden="true"></iframe>
+                                {% else %}
+                                <span class="adj-tile__icono tipo--{{ a.tipo_clave }}" aria-hidden="true">
+                                    <svg viewBox="0 0 48 60" focusable="false"><path class="hoja" d="M8 2h21l13 13v41a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path class="pliegue" d="M29 2v11a2 2 0 0 0 2 2h11z"/><rect class="banda" x="6" y="34" width="36" height="18" rx="2.5"/><text class="etq" x="24" y="47" text-anchor="middle">{{ a.tipo_etiqueta }}</text></svg>
+                                </span>
+                                {% endif %}
+                            </a>
+                            <span class="adj-tile__acciones">
+                                <a class="adj-tile__boton" href="{{ a.url_visor }}" target="_blank" rel="noopener" title="Ver" aria-label="Ver {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='ojo' %}</a>
+                                <a class="adj-tile__boton" href="{{ a.url }}" download title="Descargar" aria-label="Descargar {{ a.nombre }}">{% include 'correo/_iconos.html' with nombre='descargar' %}</a>
+                            </span>
+                            <div class="adj-tile__pie">
+                                {% tipo_archivo a.nombre a.tipo_mime %}
+                                <span class="adj-tile__datos">
+                                    <span class="adj-tile__nombre" title="{{ a.nombre }}">{{ a.nombre }}</span>
+                                    <span class="adj-tile__peso">{{ a.tamano|filesizeformat }}</span>
+                                </span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </section>
                 {% endif %}
 
                 {% if m.imagenes_remotas %}
@@ -104,61 +152,16 @@
 
             </details>
         {% endfor %}
+        {% if lectura.puede_gestionar %}
+        <section class="respuesta-rapida" aria-label="Respuesta rápida">
+            <span class="respuesta-rapida__texto">{% include 'correo/_iconos.html' with nombre='responder' %}Responder a <strong>{{ lectura.ultimo|remitente }}</strong></span>
+            <span class="respuesta-rapida__botones">
+                {% for pk, texto, icono in lectura.plantillas_rapidas %}<a class="boton boton--suave boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}&amp;plantilla={{ pk }}">{% include 'correo/_iconos.html' with nombre=icono %}{{ texto }}</a>{% endfor %}
+                <a class="boton boton--primario boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}">Responder</a>
+            </span>
+        </section>
+        {% endif %}
         </div>
-
-        <aside class="hilo__lado" id="detalles-hilo" aria-label="Detalles de la conversación">
-            <section class="tarjeta-lado">
-                <h3 class="tarjeta-lado__titulo">Participantes</h3>
-                <ul class="personas">
-                    {% for p in lectura.participantes %}
-                    <li>
-                        <a href="{% url 'contacto' %}?correo={{ p.correo|urlencode }}">{{ p.nombre|default:p.correo }}</a>
-                        {% if p.nombre %}<small class="mono">{{ p.correo }}</small>{% endif %}
-                        {% if p.cliente %}<span class="chip chip--azul">Cliente LIMS</span>{% endif %}
-                    </li>
-                    {% empty %}<li class="nota">Sin participantes externos.</li>{% endfor %}
-                </ul>
-            </section>
-
-            <section class="tarjeta-lado">
-                <h3 class="tarjeta-lado__titulo">Equipo VICAF</h3>
-                <ul class="personas">
-                    {% for i in lectura.intervinientes %}
-                    <li><strong>{{ i.nombre }}</strong><small>{{ i.acciones|join:', ' }}</small></li>
-                    {% empty %}<li class="nota">Nadie del equipo intervino aún.</li>{% endfor %}
-                </ul>
-                {% if lectura.puede_gestionar %}
-                <form class="asignar" method="post" action="{% url 'asignar' h.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="volver" value="{{ volver }}">
-                    <label for="asignar-{{ h.pk }}">Quién lo atiende</label>
-                    <div class="asignar__fila">
-                        <select id="asignar-{{ h.pk }}" name="usuario">
-                            <option value="">Sin asignar</option>
-                            {% for pk, nombre in lectura.asignables %}<option value="{{ pk }}"{% if lectura.asignacion.asignado_a_id == pk %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-                        </select>
-                        <button class="boton boton--suave boton--chico" type="submit">Asignar</button>
-                    </div>
-                </form>
-                <form method="post" action="{% url 'atendido' h.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="volver" value="{{ volver }}">
-                    <button class="boton boton--chico {% if lectura.asignacion.estado == 'atendido' %}boton--suave{% else %}boton--verde{% endif %} boton--bloque" type="submit">
-                        {% include 'correo/_iconos.html' with nombre='check' %}{% if lectura.asignacion.estado == 'atendido' %}Volver a pendiente{% else %}Marcar como atendido{% endif %}
-                    </button>
-                </form>
-                {% endif %}
-            </section>
-
-            <section class="tarjeta-lado">
-                <h3 class="tarjeta-lado__titulo">Actividad</h3>
-                <ol class="actividad">
-                    {% for e in lectura.eventos|slice:':12' %}
-                    <li><strong>{{ e.quien }}</strong> {{ e.que|lower }}{% if e.detalle.a %} a {{ e.detalle.a }}{% endif %}{% if e.detalle.carpeta %} → {{ e.detalle.carpeta }}{% endif %} <time class="mono" datetime="{{ e.cuando|date:'c' }}">{{ e.cuando|date:'d/m H:i' }}</time></li>
-                    {% empty %}<li class="nota">Sin actividad.</li>{% endfor %}
-                </ol>
-            </section>
-        </aside>
     </div>
 </div>
 {% endwith %}

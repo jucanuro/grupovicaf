@@ -1,5 +1,5 @@
 {% extends "base_vicafpro.html" %}
-{% load static %}
+{% load static l10n %}
 
 {% block content %}
 <style>
@@ -120,7 +120,17 @@
             <form method="post" enctype="multipart/form-data" id="approvalForm" class="space-y-8">
                 {% csrf_token %}
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+                {% if puede_interno %}
+                <label class="flex items-start gap-3 rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-4 cursor-pointer" data-interno-caja>
+                    <input type="checkbox" name="usuario_interno" value="1" id="id_usuario_interno" class="mt-1 w-4 h-4 accent-indigo-600">
+                    <span>
+                        <span class="block text-[12px] font-black uppercase tracking-wider text-indigo-900">Usuario interno</span>
+                        <span class="block text-[11px] text-indigo-800/80">Aprobación de administración o gerencia: no pide voucher ni oferta firmada por el cliente.</span>
+                    </span>
+                </label>
+                {% endif %}
+
+                <div id="campos-cliente" class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
                     
                     <div class="space-y-2 w-full"> 
                         <label class="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-1">
@@ -138,7 +148,7 @@
                             <i data-lucide="banknote" class="w-3 h-3 text-emerald-500"></i> Importe Liquidado (S/.)
                         </label>
                         <input type="number" step="0.01" name="monto_pagado" id="id_monto_pagado"
-                               value="{{ monto_pagado_value|default:cotizacion.monto_total|floatformat:2 }}" 
+                               value="{{ monto_pagado_value|default:cotizacion.monto_total|floatformat:2|unlocalize }}" 
                                class="input-engine font-mono text-indigo-600" required>
                         <div id="monto-error" class="hidden text-[9px] text-rose-600 font-bold uppercase tracking-wider mt-1"></div>
                         <div class="text-[9px] text-slate-400 font-medium mt-1">
@@ -176,7 +186,8 @@
                 </div>
 
                 <div class="pt-6 border-t border-slate-100">
-                    <!-- Checklist de validación -->
+                    <!-- Checklist de validación (solo cliente) -->
+                    <div id="checklist-cliente">
                     <div class="mb-6 p-4 bg-slate-50 rounded-xl border border-slate-200">
                         <h4 class="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-3 flex items-center gap-2">
                             <i data-lucide="check-circle" class="w-4 h-4"></i> Checklist de Validación
@@ -200,9 +211,10 @@
                             </div>
                         </div>
                     </div>
-                    
+                    </div>
+
                     <button type="submit" id="submitBtn" 
-                            class="group bg-slate-900 text-white px-10 py-4 rounded-xl text-[11px] font-black uppercase tracking-[0.2em] hover:bg-blue-600 transition-all flex items-center gap-4 shadow-xl shadow-slate-200 hover:shadow-blue-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                            class="group bg-slate-900 text-white px-10 py-4 rounded-xl text-[11px] font-black uppercase tracking-[0.2em] hover:bg-blue-600 transition-all flex items-center gap-4 shadow-xl shadow-slate-200 hover:shadow-blue-200 active:scale-95">
                         <i data-lucide="rocket" class="w-4 h-4 group-hover:animate-bounce"></i>
                         GENERAR PROYECTO AHORA
                     </button>
@@ -220,15 +232,28 @@
         if (typeof lucide !== 'undefined') lucide.createIcons();
         
         const approvalForm = document.getElementById('approvalForm');
+        const internoInputRef = () => document.getElementById('id_usuario_interno');
         const submitBtn = document.getElementById('submitBtn');
         const codigoInput = document.getElementById('id_codigo_voucher');
         const montoInput = document.getElementById('id_monto_pagado');
         const voucherInput = document.getElementById('id_imagen_voucher');
         const documentoInput = document.getElementById('id_documento_firmado_cliente');
         
+        // Botón: se ve apagado solo cuando de verdad está desactivado.
+        function pintarBoton(activo) {
+            if (!submitBtn) return;
+            submitBtn.disabled = !activo;
+            submitBtn.classList.toggle('opacity-50', !activo);
+            submitBtn.style.cursor = activo ? 'pointer' : 'not-allowed';
+        }
+
         // Validación en tiempo real
         function validateForm() {
             let isValid = true;
+            if (internoInputRef() && internoInputRef().checked) {
+                if (submitBtn) pintarBoton(true);
+                return true;
+            }
             
             // Validar código voucher
             const codigoError = document.getElementById('codigo-error');
@@ -247,7 +272,7 @@
             const montoError = document.getElementById('monto-error');
             const checkMonto = document.getElementById('check-monto');
             const montoValue = parseFloat(montoInput.value) || 0;
-            const cotizacionMonto = {{ cotizacion.monto_total|default:0 }};
+            const cotizacionMonto = {{ cotizacion.monto_total|default:0|unlocalize }};
             
             if (montoValue <= 0) {
                 montoError.textContent = 'Monto debe ser mayor a 0';
@@ -282,7 +307,7 @@
                 checkDocumento.className = 'w-3 h-3 rounded-full bg-emerald-400 flex-shrink-0';
             }
             
-            submitBtn.disabled = !isValid;
+            pintarBoton(isValid);
             submitBtn.classList.toggle('opacity-50', !isValid);
             submitBtn.classList.toggle('cursor-not-allowed', !isValid);
             
@@ -337,6 +362,28 @@
             });
         }
         
+        // Usuario interno: se desactivan los datos del cliente y se aprueba directo (HU-LIMS-51).
+        const internoInput = document.getElementById('id_usuario_interno');
+        if (internoInput) {
+            const camposCliente = [codigoInput, montoInput, voucherInput, documentoInput];
+            const aplicarInterno = () => {
+                const interno = internoInput.checked;
+                camposCliente.forEach((c) => {
+                    if (!c) return;
+                    c.disabled = interno;
+                    c.required = !interno;
+                });
+                if (approvalForm) approvalForm.noValidate = interno;
+                const campos = document.getElementById('campos-cliente');
+                const checklist = document.getElementById('checklist-cliente');
+                if (campos) campos.classList.toggle('hidden', interno);
+                if (checklist) checklist.classList.toggle('hidden', interno);
+                validateForm();
+            };
+            internoInput.addEventListener('change', aplicarInterno);
+            aplicarInterno();
+        }
+
         // Inicializar validación
         validateForm();
     });

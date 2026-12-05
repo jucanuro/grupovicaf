@@ -161,8 +161,12 @@ def _puntaje_phishing(msg, remitente, html='', texto='', adjuntos=()):
         puntos += 2
     if not _tiene_dkim(msg):
         puntos += 1
-    if _fraccion_cjk(_texto(msg.get('Subject')) + ' ' + remitente['nombre']) > 0.3:
-        puntos += 1
+    # Chino/japonés/coreano en el asunto, el nombre o el cuerpo: aquí nadie escribe así (+2 solo basta
+    # para No deseado; los clientes y remitentes de confianza se salvan antes de llegar aquí).
+    texto_visible = re.sub(r'<[^>]+>', ' ', texto or html or '')[:4000]
+    if (_fraccion_cjk(_texto(msg.get('Subject')) + ' ' + remitente['nombre']) > 0.3
+            or _fraccion_cjk(texto_visible) > 0.3):
+        puntos += 2
     contenido = f'{_texto(msg.get("Subject"))} {texto} {html}'
     # Plantilla de spam sin rellenar: {{EMAIL}}, %%nombre%%…
     if _PLANTILLA.search(contenido):
@@ -247,13 +251,17 @@ class RecepcionEML(ServicioRecepcion):
         sha = hashlib.sha256(crudo).hexdigest()
         creados = []
         for cuenta in cuentas:
-            repetido = Mensaje.objects.filter(cuenta=cuenta, eml_sha256=sha)
-            if message_id:
-                repetido = repetido | Mensaje.objects.filter(cuenta=cuenta, message_id=message_id)
-            if repetido.exists():
-                logger.info('Correo repetido en %s (%s): se ignora.', cuenta.direccion, message_id or sha[:12])
-                continue
             with transaction.atomic():
+                # Cloudflare entrega una copia por cada destinatario (informes@, raquel@, frank@…) y cada
+                # copia corre en su propia tarea, a la vez. Se bloquea la cuenta y se vuelve a revisar
+                # dentro: la segunda tarea espera a la primera y ve el mensaje ya creado.
+                CuentaCorreo.objects.select_for_update().get(pk=cuenta.pk)
+                repetido = Mensaje.objects.filter(cuenta=cuenta, eml_sha256=sha)
+                if message_id:
+                    repetido = repetido | Mensaje.objects.filter(cuenta=cuenta, message_id=message_id)
+                if repetido.exists():
+                    logger.info('Correo repetido en %s (%s): se ignora.', cuenta.direccion, message_id or sha[:12])
+                    continue
                 creados.append(crear_mensaje(
                     cuenta, carpeta,
                     de=remitente['correo'], de_nombre=remitente['nombre'], para=para, cc=cc,

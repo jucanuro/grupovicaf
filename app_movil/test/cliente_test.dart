@@ -20,7 +20,9 @@ void main() {
       cliente: MockClient((r) async {
         expect(r.headers['Authorization'], 'Bearer viejo');
         expect(r.url.toString(), 'https://x/api/v1/correo/cuentas/');
-        return json([{'nombre': 'Señal ñandú'}]);
+        return json([
+          {'nombre': 'Señal ñandú'},
+        ]);
       }),
     );
     final d = await c.get('correo/cuentas/');
@@ -60,7 +62,12 @@ void main() {
   });
 
   test('errores por campo y mensajes por estado', () {
-    final e = ApiError.desdeRespuesta(400, jsonEncode({'para': ['«x» no es un correo válido.']}));
+    final e = ApiError.desdeRespuesta(
+      400,
+      jsonEncode({
+        'para': ['«x» no es un correo válido.'],
+      }),
+    );
     expect(e.campo('para'), '«x» no es un correo válido.');
     expect(e.mensaje, '«x» no es un correo válido.');
     expect(ApiError.desdeRespuesta(403, '').mensaje, 'No tienes permiso para esto.');

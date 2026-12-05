@@ -186,3 +186,123 @@ def filtrar_por_proyecto(queryset, proyecto, campo_cotizacion='cotizacion_id'):
     if not proyecto.cotizacion_id:
         return queryset.none()
     return queryset.filter(**{campo_cotizacion: proyecto.cotizacion_id})
+
+
+# ---------------------------------------------------------------------------
+# Pestañas y filtro por fecha del panel (HU-LIMS-25, REQ-LIMS-97 a 102).
+# ---------------------------------------------------------------------------
+
+# RN-14: cada proyecto cae en UNA pestaña según su acción más urgente (RN-11),
+# en el orden del flujo. Así ninguna pestaña repite proyectos.
+PESTANAS = (
+    ('todos', 'Todos', 'layout-grid'),
+    ('muestras', 'Muestras', 'flask-conical'),
+    ('ensayo', 'En ensayo', 'hammer'),
+    ('informes', 'Por emitir informe', 'file-pen-line'),
+    ('completos', 'Con informe', 'file-check-2'),
+)
+_PESTANA_POR_ACCION = {
+    'registrar': 'muestras',
+    'solicitud': 'muestras',
+    'ensayo': 'ensayo',
+    'informe': 'informes',
+    'completo': 'completos',
+}
+
+PERIODOS = (
+    ('hoy', 'Hoy'),
+    ('todas', 'Todas las fechas'),
+    ('rango', 'Elegir fechas…'),
+)
+
+
+def pestana_de(valor):
+    claves = {clave for clave, _, _ in PESTANAS}
+    return valor if valor in claves else 'todos'
+
+
+def pestana_del_proyecto(proyecto):
+    """RN-14. Sin cotización cuenta como «Muestras»: lo primero es vincularla."""
+    av = proyecto.avance
+    if av['sin_cotizacion'] or not av['accion']:
+        return 'muestras'
+    return _PESTANA_POR_ACCION.get(av['accion']['tipo'], 'muestras')
+
+
+def contar_pestanas(proyectos, activa):
+    conteo = {clave: 0 for clave, _, _ in PESTANAS}
+    for p in proyectos:
+        conteo[pestana_del_proyecto(p)] += 1
+    conteo['todos'] = len(proyectos)
+    return [
+        {'clave': clave, 'etiqueta': etiqueta, 'icono': icono, 'cantidad': conteo[clave], 'activa': clave == activa}
+        for clave, etiqueta, icono in PESTANAS
+    ]
+
+
+def _fecha(texto):
+    from datetime import date
+    try:
+        return date.fromisoformat((texto or '').strip())
+    except ValueError:
+        return None
+
+
+def filtro_fechas_panel(params, hoy=None):
+    """RN-15: «Hoy» por defecto; también todas las fechas o un rango propio.
+
+    Se filtra por movimiento del proyecto (ver `con_movimiento`), no por su fecha
+    de inicio. Semana, semana anterior y mes se agregarán cuando se definan.
+    """
+    from django.utils import timezone
+
+    hoy = hoy or timezone.localdate()
+    periodo = params.get('periodo', '')
+    if periodo not in {clave for clave, _ in PERIODOS}:
+        periodo = 'rango' if (params.get('desde') or params.get('hasta')) else 'hoy'
+    desde = hasta = None
+    if periodo == 'hoy':
+        desde = hasta = hoy
+    elif periodo == 'rango':
+        desde, hasta = _fecha(params.get('desde')), _fecha(params.get('hasta'))
+        if desde and hasta and desde > hasta:
+            desde, hasta = hasta, desde
+    return {
+        'periodo': periodo,
+        'desde': desde,
+        'hasta': hasta,
+        'periodos': [{'clave': c, 'etiqueta': e, 'activo': c == periodo} for c, e in PERIODOS],
+    }
+
+
+# Dónde se nota que un proyecto «se manejó» (RN-15): (campo, es_fecha_con_hora).
+_MOVIMIENTOS = (
+    ('creado_en', True),                                                      # el proyecto se creó
+    ('modificado_en', True),                                                  # se editó o cambió de estado
+    ('cotizacion__recepciones__fecha_recepcion', True),                      # llegaron muestras
+    ('cotizacion__solicitudes_ensayo__fecha_solicitud', False),              # se pidió un ensayo
+    ('cotizacion__solicitudes_ensayo__detalles__resultado__actualizado_en', True),  # se registró un resultado
+    ('cotizacion__solicitudes_ensayo__informe_final__fecha_emision', True),  # se emitió un informe
+)
+
+
+def con_movimiento(queryset, desde, hasta):
+    """RN-15: proyectos con algún movimiento entre `desde` y `hasta` (inclusive).
+
+    Sin fechas devuelve todo. Un movimiento es: creación, edición, recepción de
+    muestras, solicitud de ensayo, resultado registrado o informe emitido.
+    """
+    from django.db.models import Q
+
+    if not desde and not hasta:
+        return queryset
+    condicion = Q()
+    for campo, con_hora in _MOVIMIENTOS:
+        base = f'{campo}__date' if con_hora else campo
+        parte = Q()
+        if desde:
+            parte &= Q(**{f'{base}__gte': desde})
+        if hasta:
+            parte &= Q(**{f'{base}__lte': hasta})
+        condicion |= parte
+    return queryset.filter(condicion).distinct()

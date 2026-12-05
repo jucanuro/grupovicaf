@@ -355,6 +355,25 @@
         });
     }
 
+    // ------------------------------------------------- plantillas de respuesta
+    // Se insertan con los datos del requerimiento del correo (cliente, cantidad, fechas) ya rellenados.
+    var selPlantilla = document.querySelector('[data-insertar-plantilla]');
+    if (selPlantilla && quill) {
+        selPlantilla.addEventListener('change', function () {
+            if (!selPlantilla.value) { return; }
+            var url = selPlantilla.getAttribute('data-url-plantilla').replace(/0\/$/, selPlantilla.value + '/');
+            var hilo = selPlantilla.getAttribute('data-hilo');
+            if (hilo) { url += '?hilo=' + encodeURIComponent(hilo); }
+            fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (datos) {
+                var rango = quill.getSelection() || { index: 0 };
+                quill.clipboard.dangerouslyPasteHTML(rango.index, datos.html || '', 'user');
+                var asunto = document.querySelector('input[name="asunto"]');
+                if (asunto && !asunto.value.trim() && datos.asunto) { asunto.value = datos.asunto; asunto.dispatchEvent(new Event('input', { bubbles: true })); }
+            }).catch(function () { window.alert('No se pudo cargar la plantilla.'); });
+            selPlantilla.value = '';
+        });
+    }
+
     // ------------------------------- destinatarios como «chips» + autocompletado
     // El campo visible solo sirve para escribir; lo que se envía y autoguarda es
     // un input oculto con el mismo `name` («Nombre <correo>, …»). Sin JS, el

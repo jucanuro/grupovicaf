@@ -103,6 +103,63 @@ class InformeCompresionTests(CompresionBase):
         self.assertContains(self.client.get(self.url_registro(self.mia)), 'está borrosa')
         self.assertContains(self.client.get(reverse('proyectos:mis_ensayos_compresion')), 'Devuelta')
 
+    def test_el_revisor_abre_el_ensayo_terminado_en_la_pantalla_de_revision(self):
+        self.terminar(self.mia, self.user_tec)
+        self.client.force_login(self.user_jefe)
+        r = self.client.get(reverse('proyectos:revisar_ensayo', args=[self.mia.pk]))
+        self.assertEqual(r.status_code, 200)
+        for marca in ('data-modo-revision="1"', 'data-form-devolver', 'data-marcar-foto="antes"', 'id="marcas-revision"'):
+            self.assertContains(r, marca)
+        self.assertTrue(r.context['puede_devolver'])
+        # Solo lectura: no acepta cambios por esta ruta.
+        self.assertEqual(self.client.post(reverse('proyectos:revisar_ensayo', args=[self.mia.pk])).status_code, 405)
+        # El técnico no entra a la revisión.
+        self.client.force_login(self.user_tec)
+        self.assertEqual(self.client.get(reverse('proyectos:revisar_ensayo', args=[self.mia.pk])).status_code, 403)
+
+    def test_devolver_con_marcas_las_guarda_y_el_tecnico_las_ve_en_rojo(self):
+        import json
+        self.terminar(self.mia, self.user_tec)
+        self.client.force_login(self.user_jefe)
+        marcas = {'d1': 'No coincide con la foto', 'foto:carga': ''}
+        r = self.client.post(reverse('proyectos:marcar_revision', args=[self.mia.pk]), {'marcas': json.dumps(marcas)})
+        self.assertEqual(r.json(), {'ok': True, 'n': 2})
+        # Sin comentario escrito, las marcas bastan para devolver.
+        self.client.post(self.url, {'accion': 'devolver', 'detalle_id': self.mia.pk, 'observacion': '',
+                                    'marcas': json.dumps(marcas)})
+        e = ResultadoEnsayo.objects.get(detalle=self.mia)
+        self.assertEqual(e.estado, ResultadoEnsayo.ESTADO_BORRADOR)
+        self.assertEqual(e.marcas_revision, marcas)
+        self.assertIn('2 datos marcados', e.observacion_revision)
+        self.client.force_login(self.user_tec)
+        r = self.client.get(self.url_registro(self.mia))
+        self.assertContains(r, '2 datos marcados en rojo')
+        self.assertEqual(r.context['marcas_revision'], marcas)
+        # Al volver a terminar, las marcas se limpian.
+        self.abrir_sesion()
+        self.client.post(self.url_registro(self.mia), {
+            'accion': 'terminar', 'fecha_ensayo': (date.today() - timedelta(days=1)).isoformat(),
+            **TerminarTests.MEDIDAS_P1,
+        })
+        e.refresh_from_db()
+        self.assertTrue(e.terminado)
+        self.assertEqual(e.marcas_revision, {})
+
+    def test_la_lista_de_terminados_lleva_al_revisor_a_la_revision(self):
+        self.terminar(self.mia, self.user_tec)
+        url_rev = reverse('proyectos:revisar_ensayo', args=[self.mia.pk])
+        self.client.force_login(self.user_jefe)
+        # El jefe no ve ensayos ajenos en «Mis resultados» salvo que vea todos; con permiso de aprobar y de ver todos sí.
+        from trabajadores.models import TrabajadorProfile  # noqa: F401
+        r = self.client.get(reverse('proyectos:revision_compresion', args=[self.mia.solicitud_id]))
+        self.assertContains(r, url_rev)
+        self.assertContains(r, 'data-revisar')
+
+    def test_no_se_marca_un_ensayo_que_no_esta_terminado(self):
+        self.client.force_login(self.user_jefe)
+        r = self.client.post(reverse('proyectos:marcar_revision', args=[self.mia.pk]), {'marcas': '{"d1": ""}'})
+        self.assertEqual(r.status_code, 409)
+
     @patch('proyectos.views_informe_editor.generar_informe_editor')
     def test_aprobar_lleva_al_editor_y_emitir_pide_el_pdf(self, tarea):
         self.terminar_todas()
@@ -150,7 +207,8 @@ class InformeCompresionTests(CompresionBase):
         self.assertIn('621,0', texto)
         self.assertIn('VCF-EQ-PRC-001', texto)
         self.assertIn('Fin del Informe', lector.pages[-1].extract_text())
-        self.assertIn('NTP ISO/IEC 17025', texto)
+        # El PDF puede partir la frase en dos líneas («ISO/\nIEC»).
+        self.assertIn('NTP ISO/IEC 17025', ' '.join(texto.replace('/\n', '/').split()))
         self.assertIn('19,34', texto)  # T final de la sesión, corregida: 19,42 × 1,02037 − 0,47531 (REQ-LIMS-R09)
 
         r = self.client.get(reverse('proyectos:pdf_informe_compresion', args=[informe.pk]))
@@ -158,29 +216,92 @@ class InformeCompresionTests(CompresionBase):
         self.client.force_login(self.user_tec)
         self.assertEqual(self.client.get(reverse('proyectos:pdf_informe_compresion', args=[informe.pk])).status_code, 403)
 
-    def test_enviar_al_cliente(self):
-        informe = self.emitir()
-        with patch('proyectos.views_informe_compresion.enviar_informe_cliente') as tarea:
-            self.client.post(self.url, {'accion': 'enviar'})
-            tarea.delay.assert_called_once_with(informe.pk, 'a@b.pe')
-        enviar_informe_cliente.apply(args=[informe.pk, 'a@b.pe'])
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['a@b.pe'])
-        self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
-        self.assertIn(str(informe.slug_validacion), mail.outbox[0].body)
-        informe.refresh_from_db()
-        self.assertEqual(informe.estado_envio, 'enviado')
-
-    def test_sin_correo_del_cliente_no_envia(self):
-        informe = self.emitir()
+    def preparar_correo(self, de='cliente@empresa.pe', personal=False):
+        """Un usuario con correo, una cuenta y el pedido del cliente recibido en ella."""
+        from correo.mensajeria import crear_mensaje
+        from correo.models import AccesoCuenta, CuentaCorreo
+        rol = rol_con_permisos('Correo informes', 'correo.ver', 'informes.ver', 'informes.aprobar')
+        usuario, _ = crear_trabajador('correista', rol, 'Carla Correo')
+        cuenta = CuentaCorreo.objects.create(direccion='ventas@vicaf.pe', nombre='Ventas VICAF', slug='ventas', personal=personal)
+        AccesoCuenta.objects.create(usuario=usuario, cuenta=cuenta, rol=AccesoCuenta.GESTIONA)
         cot = self.mia.solicitud.cotizacion
-        type(cot).objects.filter(pk=cot.pk).update(correo_contacto='')
-        type(cot.cliente).objects.filter(pk=cot.cliente_id).update(correo_contacto='')
-        with patch('proyectos.views_informe_compresion.enviar_informe_cliente') as tarea:
-            self.client.post(self.url, {'accion': 'enviar'})
-            tarea.delay.assert_not_called()
+        type(cot).objects.filter(pk=cot.pk).update(correo_contacto='cliente@empresa.pe', persona_contacto='Ana Pérez')
+        pedido = crear_mensaje(
+            cuenta, 'entrada', de=de, de_nombre='Ana Pérez', para=[{'nombre': '', 'correo': cuenta.direccion},
+                                                                {'nombre': 'Obra', 'correo': 'obra@empresa.pe'}],
+            asunto=f'Solicitud de ensayos {self.mia.solicitud.codigo_solicitud}', html='<p>Necesitamos ensayos</p>',
+            leido=True,
+        )
+        return usuario, cuenta, pedido
+
+    def test_enviar_al_cliente_lleva_a_la_pantalla_de_envio(self):
+        informe = self.emitir()
+        r = self.client.post(self.url, {'accion': 'enviar'})
+        self.assertRedirects(r, reverse('proyectos:enviar_informe', args=[informe.pk]), fetch_redirect_response=False)
+        r = self.client.get(reverse('proyectos:enviar_informe', args=[informe.pk]))
+        self.assertContains(r, 'Por correo')
+        self.assertContains(r, 'Por WhatsApp')
+        self.assertContains(r, str(informe.slug_validacion))
+
+    def test_correo_inteligente_responde_al_pedido_con_copia(self):
+        from proyectos import envio_informe as envio
+        informe = self.emitir()
+        usuario, cuenta, pedido = self.preparar_correo()
+        plan = envio.planear_correo(usuario, informe)
+        self.assertEqual(plan.modo, 'respuesta')
+        self.assertEqual(plan.origen.pk, pedido.pk)
+        self.assertTrue(plan.cuenta_empresa)
+        self.assertEqual([p['correo'] for p in plan.para], ['cliente@empresa.pe'])
+        self.assertEqual([p['correo'] for p in plan.cc], ['obra@empresa.pe'])  # sin copiar a nuestra propia cuenta
+        self.assertTrue(plan.asunto.startswith('RE: '))
+        borrador = envio.crear_borrador_correo(usuario, informe, plan)
+        self.assertEqual(borrador.hilo_id, pedido.hilo_id)
+        self.assertEqual(borrador.in_reply_to, pedido.message_id)
+        self.assertEqual(borrador.adjuntos.count(), 1)
+        self.assertEqual(borrador.adjuntos.first().nombre, f'{informe.codigo_informe}.pdf')
+        self.assertIn(str(informe.slug_validacion), borrador.cuerpo_html)
         informe.refresh_from_db()
-        self.assertEqual(informe.estado_envio, 'pendiente')
+        self.assertEqual(informe.mensaje_envio, borrador.pk)
+
+    def test_si_otra_persona_reenvio_el_pedido_va_con_copia_a_quien_lo_envio(self):
+        from proyectos import envio_informe as envio
+        informe = self.emitir()
+        usuario, cuenta, pedido = self.preparar_correo(de='intermediario@gestor.pe')
+        plan = envio.planear_correo(usuario, informe)
+        self.assertEqual([p['correo'] for p in plan.para], ['cliente@empresa.pe'])
+        self.assertIn('intermediario@gestor.pe', [p['correo'] for p in plan.cc])
+
+    def test_cuenta_personal_avisa_y_sin_pedido_redacta_uno_nuevo(self):
+        from proyectos import envio_informe as envio
+        informe = self.emitir()
+        usuario, cuenta, pedido = self.preparar_correo(personal=True)
+        plan = envio.planear_correo(usuario, informe)
+        self.assertFalse(plan.cuenta_empresa)
+        self.assertIn('personal', plan.aviso)
+        pedido.delete()
+        plan = envio.planear_correo(usuario, informe)
+        self.assertEqual(plan.modo, 'nuevo')
+        self.assertEqual([p['correo'] for p in plan.para], ['cliente@empresa.pe'])
+
+    def test_al_salir_el_correo_el_informe_queda_enviado(self):
+        from correo.tasks import enviar_mensaje
+        from correo.models import Mensaje
+        from proyectos import envio_informe as envio
+        informe = self.emitir()
+        usuario, cuenta, pedido = self.preparar_correo()
+        borrador = envio.crear_borrador_correo(usuario, informe)
+        Mensaje.objects.filter(pk=borrador.pk).update(estado_envio=Mensaje.EN_COLA)
+        with override_settings(CORREO_ENVIO='simulado'):
+            enviar_mensaje.apply(args=[borrador.pk])
+        informe.refresh_from_db()
+        self.assertEqual((informe.estado_envio, informe.canal_envio), ('enviado', 'correo'))
+
+    def test_whatsapp_registra_el_envio(self):
+        informe = self.emitir()
+        r = self.client.post(reverse('proyectos:enviar_informe_whatsapp', args=[informe.pk]))
+        self.assertEqual(r.json(), {'ok': True})
+        informe.refresh_from_db()
+        self.assertEqual((informe.estado_envio, informe.canal_envio), ('enviado', 'whatsapp'))
 
     def test_excel_con_numeros(self):
         self.terminar(self.mia, self.user_tec)
@@ -221,7 +342,7 @@ class FlujoResultadosTests(CompresionBase):
         self.url_revision = reverse('proyectos:revision_compresion', args=[self.solicitud.pk])
 
     def subir_fotos_generales(self, detalle):
-        for tipo in FotoEnsayo.TIPOS_GENERAL:
+        for tipo in FotoEnsayo.TIPOS_COMPRESION:
             ancho, alto = FotoEnsayo.PROPORCIONES[tipo]
             self.assertEqual(self.subir(detalle, tipo, jpeg(ancho * 100, alto * 100)).status_code, 200)
 
@@ -231,18 +352,17 @@ class FlujoResultadosTests(CompresionBase):
         datos = {
             'accion': 'terminar', 'fecha_ensayo': (date.today() - timedelta(days=1)).isoformat(),
             'resumen': 'Máxima densidad seca 1,95 g/cm³; humedad óptima 12,4 %.',
-            'hoja_calculo': hoja(),
         }
         datos.update(extra)
         return self.client.post(self.url_registro(detalle), datos)
 
-    def test_plantilla_general_pide_resumen_hoja_y_fotos(self):
+    def test_plantilla_general_pide_resumen_y_las_seis_fotos(self):
         self.client.force_login(self.user_tec)
         r = self.client.post(self.url_registro(self.proctor), {
             'accion': 'terminar', 'fecha_ensayo': (date.today() - timedelta(days=1)).isoformat(),
         }, follow=True)
-        self.assertContains(r, 'el resumen de resultados')
-        self.assertContains(r, 'la hoja de cálculo')
+        self.assertContains(r, 'la foto «Antes del ensayo»')
+        self.assertNotContains(r, 'hoja de resultados')
         e = ResultadoEnsayo.objects.get(detalle=self.proctor)
         self.assertEqual(e.plantilla, ResultadoEnsayo.PLANTILLA_GENERAL)
         self.assertFalse(e.terminado)
@@ -261,11 +381,21 @@ class FlujoResultadosTests(CompresionBase):
         r = self.client.post(self.url_registro(self.proctor), {
             'accion': 'guardar', 'hoja_calculo': hoja('virus.exe'),
         }, follow=True)
-        self.assertContains(r, 'Excel, ODS, CSV o PDF')
+        self.assertContains(r, 'Excel, ODS, CSV, PDF o una foto')
         self.assertFalse(ResultadoEnsayo.objects.get(detalle=self.proctor).hoja_calculo)
 
+    def test_la_pantalla_ya_no_pide_hojas_y_trae_el_panel_de_fotos(self):
+        self.client.force_login(self.user_tec)
+        r = self.client.get(self.url_registro(self.proctor))
+        self.assertNotContains(r, 'name="hoja_foto"')
+        self.assertNotContains(r, 'name="hoja_calculo"')
+        self.assertContains(r, 'data-fotos-ensayo')
+        self.assertContains(r, 'data-abrir-formulario')
+        self.assertContains(r, 'data-modal-formulario')
+        self.assertContains(r, 'Llenar formulario')
+
     def test_hoja_solo_para_quien_ve_la_linea(self):
-        self.terminar_general(self.proctor, self.user_tec)
+        self.terminar_general(self.proctor, self.user_tec, hoja_calculo=hoja())
         url = reverse('proyectos:hoja_resultado', args=[self.proctor.pk])
         r = self.client.get(url)
         self.assertEqual(r.status_code, 200)
@@ -344,3 +474,4 @@ class FlujoResultadosTests(CompresionBase):
         )
         self.assertEqual(ResultadoEnsayo.objects.filter(estado=ResultadoEnsayo.ESTADO_APROBADO).count(), 3)
         self.assertFalse(InformeFinal.objects.filter(solicitud=self.solicitud).exists())
+

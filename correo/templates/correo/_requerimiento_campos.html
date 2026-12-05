@@ -1,0 +1,92 @@
+{% comment %}Campos del requerimiento de ensayo: los usa la ventana (+ Req. Ensayo) y la página completa.
+`propuesta` trae lo que el sistema leyó del correo; `por_revisar` lo que no encontró.{% endcomment %}
+<div class="req__rejilla req__rejilla--principal">
+    <div class="req__campo{% if 'cliente' in por_revisar %} req__campo--revisar{% elif propuesta.cliente %} req__campo--leido{% endif %}">
+        <label for="rq-cliente">Cliente</label>
+        <select id="rq-cliente" name="cliente">
+            <option value="">— elegir —</option>
+            {% for c in clientes %}<option value="{{ c.pk }}"{% if propuesta.cliente.pk == c.pk %} selected{% endif %}>{{ c.razon_social }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="req__campo{% if 'tipo_ensayo' in por_revisar %} req__campo--revisar{% elif propuesta.tipo_ensayo %} req__campo--leido{% endif %}">
+        <label for="rq-tipo">Tipo de ensayo</label>
+        <select id="rq-tipo" name="tipo_ensayo">
+            <option value="">— elegir —</option>
+            {% for t in tipos_ensayo %}<option value="{{ t }}"{% if propuesta.tipo_ensayo == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+            {% if propuesta.tipo_ensayo and propuesta.tipo_ensayo not in tipos_ensayo %}<option value="{{ propuesta.tipo_ensayo }}" selected>{{ propuesta.tipo_ensayo }}</option>{% endif %}
+        </select>
+    </div>
+    <div class="req__campo{% if 'cantidad_probetas' in por_revisar %} req__campo--revisar{% elif propuesta.cantidad_probetas %} req__campo--leido{% endif %}">
+        <label for="rq-cant">Cantidad de muestras</label>
+        <input id="rq-cant" type="number" min="1" max="9999" name="cantidad_probetas" value="{{ propuesta.cantidad_probetas|default_if_none:'' }}">
+    </div>
+    <div class="req__campo{% if 'codigo_solicitud' in por_revisar %} req__campo--revisar{% elif propuesta.codigo_solicitud %} req__campo--leido{% endif %}">
+        <label for="rq-sol">Código (SOL-XXXX)</label>
+        <input id="rq-sol" type="text" name="codigo_solicitud" maxlength="40" value="{{ propuesta.codigo_solicitud }}" placeholder="SOL-0123">
+    </div>
+    <div class="req__campo{% if 'fecha_entrega' in por_revisar %} req__campo--revisar{% elif propuesta.fecha_entrega %} req__campo--leido{% endif %}">
+        <label for="rq-ent">Fecha estimada de entrega</label>
+        <input id="rq-ent" type="date" name="fecha_entrega" value="{{ propuesta.fecha_entrega|date:'Y-m-d' }}">
+        {% if propuesta.entrega_calculada %}<small>Calculada: 24 h después del ensayo (sábado y domingo pasan al lunes).</small>{% endif %}
+    </div>
+    <div class="req__campo req__campo--leido">
+        <label for="rq-arch">Archivo vinculado</label>
+        <select id="rq-arch" name="archivo">
+            <option value="">— ninguno —</option>
+            {% for nombre in adjuntos_hilo %}<option value="{{ nombre }}"{% if nombre in propuesta.adjuntos_origen or forloop.first and not propuesta.adjuntos_origen and not req %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+    </div>
+</div>
+
+<details class="req__mas">
+    <summary>Más datos del ensayo</summary>
+    <div class="req__rejilla">
+        <div class="req__campo{% if 'proyecto' in por_revisar %} req__campo--revisar{% elif propuesta.proyecto %} req__campo--leido{% endif %}">
+            <label for="rq-proyecto">Proyecto u obra</label>
+            <input id="rq-proyecto" type="text" name="proyecto" maxlength="200" value="{{ propuesta.proyecto }}">
+        </div>
+        <div class="req__campo{% if 'resistencia' in por_revisar %} req__campo--revisar{% elif propuesta.resistencia %} req__campo--leido{% endif %}">
+            <label for="rq-res">Resistencia solicitada</label>
+            <input id="rq-res" type="text" name="resistencia" maxlength="80" value="{{ propuesta.resistencia }}" placeholder="f'c 210 kg/cm²">
+        </div>
+        <div class="req__campo{% if 'elemento' in por_revisar %} req__campo--revisar{% elif propuesta.elemento %} req__campo--leido{% endif %}">
+            <label for="rq-elem">Elemento</label>
+            <input id="rq-elem" type="text" name="elemento" maxlength="200" value="{{ propuesta.elemento }}">
+        </div>
+        <div class="req__campo{% if 'codigos' in por_revisar %} req__campo--revisar{% elif propuesta.codigos %} req__campo--leido{% endif %}">
+            <label for="rq-cod">Códigos de las probetas</label>
+            <input id="rq-cod" type="text" name="codigos" maxlength="300" value="{{ propuesta.codigos }}" placeholder="G-01 a G-12">
+        </div>
+        <div class="req__campo{% if 'fecha_vaciado' in por_revisar %} req__campo--revisar{% elif propuesta.fecha_vaciado %} req__campo--leido{% endif %}">
+            <label for="rq-vac">Fecha de vaciado</label>
+            <input id="rq-vac" type="date" name="fecha_vaciado" value="{{ propuesta.fecha_vaciado|date:'Y-m-d' }}">
+        </div>
+        <div class="req__campo{% if 'fecha_recepcion' in por_revisar %} req__campo--revisar{% elif propuesta.fecha_recepcion %} req__campo--leido{% endif %}">
+            <label for="rq-rec">Fecha de recepción</label>
+            <input id="rq-rec" type="date" name="fecha_recepcion" value="{{ propuesta.fecha_recepcion|date:'Y-m-d' }}">
+        </div>
+        <div class="req__campo{% if 'fecha_ensayo' in por_revisar %} req__campo--revisar{% elif propuesta.fecha_ensayo %} req__campo--leido{% endif %}">
+            <label for="rq-ens">Fecha estimada de ensayo</label>
+            <input id="rq-ens" type="date" name="fecha_ensayo" value="{{ propuesta.fecha_ensayo|date:'Y-m-d' }}">
+        </div>
+        <div class="req__campo req__campo--leido">
+            <label for="rq-resp">Responsable</label>
+            <select id="rq-resp" name="responsable">
+                <option value="">— sin responsable —</option>
+                {% for pk, nombre in responsables %}<option value="{{ pk }}"{% if req.responsable_id == pk or not req and pk == request.user.pk %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        {% if req %}
+        <div class="req__campo req__campo--leido">
+            <label for="rq-estado">Estado</label>
+            <select id="rq-estado" name="estado">
+                {% for valor, nombre in estados %}<option value="{{ valor }}"{% if req.estado == valor %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="req__campo req__campo--ancho">
+            <label for="rq-obs">Observaciones</label>
+            <textarea id="rq-obs" name="observaciones" rows="2" maxlength="2000">{{ propuesta.observaciones }}</textarea>
+        </div>
+    </div>
+</details>

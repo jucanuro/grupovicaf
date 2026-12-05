@@ -1,0 +1,49 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ adjunto.nombre }}</title>
+    <link rel="stylesheet" href="{% static 'correo/css/visor.css' %}?v=2">
+</head>
+<body>
+<div class="visor">
+    <header class="visor__barra">
+        <span class="visor__tipo visor__tipo--{{ tipo_clave }}">{{ tipo_etiqueta }}</span>
+        <span class="visor__nombre" title="{{ adjunto.nombre }}">{{ adjunto.nombre }}</span>
+        <span class="visor__peso">{{ adjunto.tamano|filesizeformat }}</span>
+        {% if es_pdf %}
+        <span class="visor__herramientas" data-herramientas hidden>
+            <span class="visor__paginado" data-paginado aria-live="polite"></span>
+            <button class="visor__icono" type="button" data-zoom="-" aria-label="Reducir">&minus;</button>
+            <button class="visor__icono" type="button" data-zoom="+" aria-label="Ampliar">+</button>
+        </span>
+        {% endif %}
+        <a class="visor__boton visor__boton--primario" href="{{ descarga }}" download aria-label="Descargar {{ adjunto.nombre }}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span class="visor__boton--texto">Descargar</span>
+        </a>
+        <button class="visor__boton" type="button" data-cerrar aria-label="Cerrar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <span class="visor__boton--texto">Cerrar</span>
+        </button>
+    </header>
+    <main class="visor__cuerpo">
+        {% if es_pdf %}
+        <div class="visor__paginas" data-visor-pdf="{{ vista_src }}" data-pdfjs="{% static 'vendor/pdfjs-4.10.38/' %}"></div>
+        <noscript><iframe src="{{ vista_src }}" title="Vista previa de {{ adjunto.nombre }}"></iframe></noscript>
+        {% elif vista_src %}
+        <iframe src="{{ vista_src }}" title="Vista previa de {{ adjunto.nombre }}"></iframe>
+        {% else %}
+        <div class="visor__sin">
+            <p>Este formato no tiene vista previa en el correo.</p>
+            <a class="visor__boton visor__boton--primario" href="{{ descarga }}" download>Descargar {{ adjunto.nombre }}</a>
+        </div>
+        {% endif %}
+    </main>
+</div>
+<script src="{% static 'correo/js/visor.js' %}?v=2"></script>
+{% if es_pdf %}<script src="{% static 'correo/js/visor_pdf.js' %}?v=2"></script>{% endif %}
+</body>
+</html>

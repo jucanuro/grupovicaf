@@ -1,5 +1,5 @@
 {% load static %}<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-pdfjs="{% static 'vendor/pdfjs-4.10.38/' %}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,7 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'correo/css/correo.css' %}?v=ver1">
+    <link rel="stylesheet" href="{% static 'correo/css/correo.css' %}?v=ver16">
+    {% if user.is_authenticated and request.es_host_correo %}<link rel="stylesheet" href="{% url 'etiquetas_css' %}">{% endif %}
     {% if request.es_host_correo %}{# PWA: solo en email.<dominio>; las pantallas del LIMS que usan esta base no la tienen #}
     <link rel="manifest" href="{% url 'manifest' %}">
     <meta name="theme-color" content="#1D4ED8">
@@ -20,6 +21,8 @@
     <meta name="apple-mobile-web-app-title" content="Correo VICAF">
     <link rel="apple-touch-icon" href="{% static 'correo/pwa/apple-touch-icon.png' %}">
     <script src="{% static 'correo/js/pwa.js' %}" defer></script>
+    <script src="{% static 'correo/js/miniaturas.js' %}?v=2" defer></script>
+    <script src="{% static 'correo/js/calendario_mini.js' %}?v=cal2" defer></script>
     {% endif %}
     {% block head %}{% endblock %}
 </head>

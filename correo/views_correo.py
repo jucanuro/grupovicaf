@@ -4,7 +4,9 @@ Toda consulta pasa por correo.cuentas (acceso validado en el servidor).
 """
 import mimetypes
 import os
+from urllib.parse import urlencode
 
+from django.utils import timezone
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout
@@ -24,6 +26,7 @@ from clientes.models import Cliente
 from servicios.models import Cotizacion
 from trabajadores.permissions import trabajador_tiene_permiso
 
+from . import acciones as acciones_correo
 from . import busqueda
 from .almacen import es_r2, url_prefirmada
 from .cuentas import (
@@ -34,12 +37,26 @@ from .mensajeria import carpeta as carpeta_de, mover, registrar_evento
 from .asignaciones import asignar_hilo, marcar_atendido
 from .buscador import MAXIMO as MAXIMO_BUSQUEDA, buscar_mensajes
 from .avisos import resumen_avisos
-from .models import Adjunto, Asignacion, Carpeta, Contacto, EventoMensaje, Hilo, Mensaje
+from .models import Adjunto, Asignacion, Carpeta, Contacto, Etiqueta, EventoMensaje, Hilo, Mensaje
 from .permisos import motivo_sin_correo, puede_entrar_correo
-from .presentacion import abrir_hilo, cuerpo_para_mostrar, filas_de_hilos, panel_cuentas
+from .presentacion import (
+    abrir_hilo, aplicar_filtros, cuerpo_para_mostrar, filas_de_hilos, filtros_activos, nombre_usuario, panel_cuentas,
+    resumen_responsables,
+)
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
-from .tipos_archivo import tipo_vista_previa
+from .tipos_archivo import tipo_de, tipo_vista_previa
+from .vista_documento import es_documento_previo, html_de
 
+def _extensiones_por_tipo():
+    """{'excel': ['xls', 'xlsx', …], …} a partir de la tabla de tipos de archivo."""
+    from .tipos_archivo import POR_EXTENSION
+    salida = {}
+    for extension, (clave, _etiqueta) in POR_EXTENSION.items():
+        salida.setdefault(clave, []).append(extension)
+    return salida
+
+
+EXTENSIONES_POR_TIPO = _extensiones_por_tipo()
 BACKEND = 'core.backends.UsuarioOCorreoBackend'  # el de AUTHENTICATION_BACKENDS: si no, la sesión no es válida
 URLCONF_LAB = 'grupovicaf.urls_lab'
 
@@ -94,9 +111,47 @@ def salir(request):
 
 # ---------------------------------------------------------- tres paneles
 
+def _url_sin(request, quitar=None, agregar=None):
+    """URL de la lista actual sin el parámetro `quitar` (y con `agregar`), conservando los demás filtros."""
+    params = {k: v for k, v in request.GET.items() if k not in ('p', 'h') and k != quitar and v != ''}
+    params.update(agregar or {})
+    return request.path + ('?' + urlencode(params) if params else '')
+
+
+def _chips_filtro(request, filtros, responsables, etiquetas):
+    """Chips removibles de los filtros activos (texto + enlace que lo quita)."""
+    nombres_resp = {str(pk): nombre for pk, nombre, *_ in responsables}
+    por_etiqueta = {str(e.pk): e.nombre for e in etiquetas}
+    chips = []
+    for clave, valor in filtros.items():
+        if clave == 'asignado':
+            texto = {'yo': 'Asignados a mí', 'ninguno': 'Sin responsable'}.get(valor, nombres_resp.get(valor, 'Responsable'))
+        elif clave == 'estado':
+            texto = dict(Asignacion.ESTADOS).get(valor, valor)
+        elif clave == 'etiqueta':
+            texto = por_etiqueta.get(valor, 'Etiqueta')
+        elif clave == 'prioridad':
+            texto = f"Prioridad {dict(Asignacion.PRIORIDADES).get(valor, valor).lower()}"
+        else:
+            texto = 'Vencidos'
+        chips.append({'texto': texto, 'quitar': _url_sin(request, clave)})
+    return chips
+
+
+def _responsables_filtro(user):
+    """Personas que gestionan alguna de las cuentas del usuario (para el filtro «Responsable»)."""
+    personas = (get_user_model().objects.filter(accesos_correo__cuenta__in=cuentas_de(user).values('pk'),
+                                                accesos_correo__rol__in=['gestiona', 'administra'])
+                .select_related('trabajadorprofile').distinct().order_by('username'))
+    return [(u.pk, nombre_usuario(u)) for u in personas]
+
+
 def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=None, extra=None, abrir=True):
     """Contexto de la lista (y del hilo abierto con ?h=). Lo usa también Redactar,
     que muestra la lista a la izquierda y el correo nuevo en el panel de lectura."""
+    filtros = filtros_activos(request)
+    if filtros:  # los filtros se conservan al abrir un correo o pasar de página
+        url_base += ('&' if '?' in url_base else '?') + urlencode(filtros)
     hilo_id = request.GET.get('h') if abrir else None
     lectura = None
     if hilo_id and hilo_id.isdigit():
@@ -105,6 +160,11 @@ def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=
     if carpeta is not None and carpeta.tipo == 'borradores':
         for fila in filas:
             fila['url'] = reverse('borrador', args=[fila['mensaje'].pk])
+    resumen = resumen_responsables(cuenta, carpeta) if (
+        cuenta is not None and carpeta is not None and carpeta.tipo == 'entrada' and not cuenta.personal) else None
+    por_persona = {p['id']: p['n'] for p in resumen['personas']} if resumen else {}
+    responsables = [(pk, nombre, por_persona.get(pk)) for pk, nombre in _responsables_filtro(request.user)]
+    etiquetas = list(Etiqueta.objects.all())
     contexto = {
         'cuentas': panel_cuentas(request.user),
         'cuenta_actual': cuenta,
@@ -116,7 +176,15 @@ def contexto_bandeja(request, *, titulo, filtro, url_base, cuenta=None, carpeta=
         'lectura': lectura,
         'url_inicio_lab': url_lab(request, reverse('inicio', urlconf=URLCONF_LAB)),
         'volver': request.get_full_path() if abrir else url_base,
-        # «Mover a» de la barra de comandos: carpetas de la cuenta (o del hilo abierto).
+        'filtros': filtros,
+        'filtros_qs': ('&' + urlencode(filtros)) if filtros else '',
+        'chips_filtro': _chips_filtro(request, filtros, responsables, etiquetas),
+        'etiquetas_filtro': etiquetas,
+        'responsables_filtro': responsables,
+        'sin_responsable_n': resumen['sin_asignar'] if resumen else None,
+        'estados_filtro': Asignacion.ESTADOS[:5],
+        'prioridades_filtro': Asignacion.PRIORIDADES,
+        'url_vencidos': _url_sin(request, 'vencidos') if filtros.get('vencidos') else _url_sin(request, None, {'vencidos': '1'}),
         'carpetas_mover': (list(cuenta.carpetas.order_by('orden', 'nombre')) if cuenta is not None
                            else list(lectura['carpetas_destino']) if lectura else []),
     }
@@ -239,7 +307,35 @@ def _descarga_por_servidor():
     return valor.strip().lower() == 'servidor'
 
 
+LIMITE_VISTA_DOCUMENTO = 25 * 1024 * 1024
+
+
 @never_cache
+def adjunto_visor(request, token):
+    """Visor a pantalla completa de un adjunto (como en Gmail): vista previa + Descargar + Cerrar.
+
+    El enlace firmado vale lo mismo que el de descarga (CORREO_URL_FIRMADA_SEGUNDOS).
+    """
+    from .enlaces import url_adjunto
+    pk = adjunto_de_token(token)
+    if pk is None:
+        raise Http404('El enlace venció. Vuelve a abrir el correo.')
+    adj = get_object_or_404(Adjunto, pk=pk)
+    vista = bool(tipo_vista_previa(adj.nombre, adj.tipo_mime) or es_documento_previo(adj.nombre))
+    tipo_clave, tipo_etiqueta = tipo_de(adj.nombre, adj.tipo_mime)
+    respuesta = render(request, 'correo/visor_adjunto.html', {
+        'adjunto': adj,
+        'tipo_clave': tipo_clave,
+        'tipo_etiqueta': tipo_etiqueta,
+        'vista_src': url_adjunto(adj) + '?ver=1' if vista else '',
+        'es_pdf': tipo_vista_previa(adj.nombre, adj.tipo_mime) == 'application/pdf',
+        'descarga': url_adjunto(adj),
+    })
+    return respuesta
+
+
+@never_cache
+@xframe_options_sameorigin  # el visor muestra la vista previa en un iframe del mismo origen
 def adjunto(request, token):
     """Descarga con enlace firmado de corta duración (como una URL prefirmada de R2).
 
@@ -249,6 +345,17 @@ def adjunto(request, token):
     if pk is None:
         raise Http404('El enlace venció. Vuelve a abrir el correo.')
     adj = get_object_or_404(Adjunto, pk=pk)
+    if request.GET.get('ver') == '1' and es_documento_previo(adj.nombre) and adj.tamano <= LIMITE_VISTA_DOCUMENTO:
+        # Excel, Word y PowerPoint: se convierte a HTML de solo texto y tablas (sin scripts).
+        with adj.archivo.open('rb') as f:
+            html = html_de(f.read(), adj.nombre)
+        if html:
+            respuesta = HttpResponse(html, content_type='text/html; charset=utf-8')
+            # Sin scripts ni recursos externos; solo se permiten los estilos en línea de la tabla.
+            respuesta['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+            respuesta['X-Content-Type-Options'] = 'nosniff'
+            respuesta['Cache-Control'] = 'private, max-age=300'
+            return respuesta
     seguro_en_linea = adj.tipo_mime in ('image/png', 'image/jpeg', 'image/gif', 'image/webp')
     tipo = adj.tipo_mime if seguro_en_linea else (mimetypes.guess_type(adj.nombre)[0] or adj.tipo_mime)
     vista = tipo_vista_previa(adj.nombre, adj.tipo_mime) if request.GET.get('ver') == '1' else None
@@ -276,76 +383,37 @@ def adjunto(request, token):
 
 # ---------------------------------------------------------------- acciones
 
-ACCIONES = {'leido', 'no_leido', 'archivar', 'eliminar', 'spam', 'mover', 'no_spam'}
+ACCIONES = acciones_correo.ACCIONES
 
 
 @require_POST
 @correo_requerido
 def acciones(request):
-    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura)."""
+    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura). Reglas en correo/acciones.py."""
     accion = request.POST.get('accion', '')
     volver = destino_seguro(request.POST.get('volver', '/'))
     if accion.startswith('mover:'):
         accion, destino_id = 'mover', accion.split(':', 1)[1]
     else:
         destino_id = request.POST.get('destino')
-    if accion not in ACCIONES:
-        messages.error(request, 'Acción no válida.')
-        return redirect(volver)
-
-    visibles = mensajes_visibles(request.user).select_related('cuenta', 'carpeta', 'hilo')
-    hilos = [int(x) for x in request.POST.getlist('hilos') if x.isdigit()]
-    ids = [int(x) for x in request.POST.getlist('mensajes') if x.isdigit()]
-    origen = request.POST.get('origen', '')
+    hilos = request.POST.getlist('hilos')
+    ids = request.POST.getlist('mensajes')
     # Barra de comandos: sin casillas marcadas, la acción va sobre el hilo abierto.
     abierto = request.POST.get('hilo_abierto', '')
-    if not hilos and not ids and abierto.isdigit():
-        hilos = [int(abierto)]
-    seleccion = Q(pk__in=ids)
-    if hilos:
-        filtro_hilos = Q(hilo__in=hilos)
-        if origen.isdigit():
-            filtro_hilos &= Q(carpeta_id=int(origen))
-        elif origen == 'entrada':
-            filtro_hilos &= Q(carpeta__tipo='entrada')
-        seleccion |= filtro_hilos
-    objetivo = list(visibles.filter(seleccion).exclude(estado_envio=Mensaje.BORRADOR))
-    if not objetivo:
-        messages.info(request, 'No seleccionaste ningún correo.')
+    sin_hilos = not [x for x in hilos if x.isdigit()]
+    if abierto.isdigit() and sin_hilos and (accion.endswith('fijar') or not [x for x in ids if x.isdigit()]):
+        hilos = [abierto]
+    try:
+        texto = acciones_correo.aplicar(request.user, accion, hilos, ids, request.POST.get('origen', ''), destino_id)
+    except acciones_correo.NadaSeleccionado as exc:
+        messages.info(request, str(exc))
         return redirect(volver)
-
-    roles = roles_de(request.user)
-    if any(not permite(roles.get(m.cuenta_id), GESTIONA) for m in objetivo):
-        raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
-
-    with transaction.atomic():
-        if accion in ('leido', 'no_leido'):
-            Mensaje.objects.filter(pk__in=[m.pk for m in objetivo]).update(leido=(accion == 'leido'))
-            texto = 'Marcados como leídos.' if accion == 'leido' else 'Marcados como no leídos.'
-        elif accion == 'mover':
-            destino = Carpeta.objects.filter(pk=destino_id, cuenta__in=cuentas_de(request.user)).first() \
-                if str(destino_id).isdigit() else None
-            if destino is None or any(m.cuenta_id != destino.cuenta_id for m in objetivo):
-                messages.error(request, 'Elige una carpeta de la misma cuenta.')
-                return redirect(volver)
-            mover(objetivo, destino, request.user)
-            texto = f'Movidos a {destino.nombre}.'
-        else:
-            tipo = {'archivar': 'archivados', 'spam': 'spam', 'no_spam': 'entrada', 'eliminar': 'papelera'}[accion]
-            evento = {'archivar': EventoMensaje.ARCHIVO, 'eliminar': EventoMensaje.ELIMINO}.get(accion, EventoMensaje.MOVIO)
-            definitivos = [m for m in objetivo if accion == 'eliminar' and m.carpeta.tipo == 'papelera']
-            for m in definitivos:
-                registrar_evento(m.hilo, EventoMensaje.ELIMINO, request.user, None, definitivo=True, asunto=m.asunto)
-                m.delete()
-            restantes = [m for m in objetivo if m not in definitivos]
-            for cuenta_id in {m.cuenta_id for m in restantes}:
-                de_cuenta = [m for m in restantes if m.cuenta_id == cuenta_id]
-                mover(de_cuenta, carpeta_de(de_cuenta[0].cuenta, tipo), request.user, evento)
-            texto = {
-                'archivar': 'Archivados.', 'spam': 'Movidos a Correo no deseado.', 'no_spam': 'Devueltos a la bandeja.',
-                'eliminar': 'Eliminados definitivamente.' if definitivos and not restantes else 'Movidos a la Papelera.',
-            }[accion]
+    except acciones_correo.AccionInvalida as exc:
+        messages.error(request, str(exc))
+        return redirect(volver)
     messages.success(request, texto)
+    if accion in ('fijar', 'desfijar'):
+        return redirect(volver)
     # Si el hilo abierto ya no está en esta carpeta, cerrar el panel de lectura. También
     # al marcar como no leído: volver a abrirlo lo marcaría leído otra vez.
     if accion != 'leido' and '?h=' in volver:
@@ -426,6 +494,9 @@ def buscar(request):
         'cuentas': panel_cuentas(request.user),
         'resultados': resultados, 'hay_filtros': hay_filtros, 'g': g,
         'tipos_carpeta': Carpeta.TIPOS[:-1],
+        'estados': Asignacion.ESTADOS[:5],
+        'etiquetas': list(Etiqueta.objects.all()),
+        'tipos_archivo': [('pdf', 'PDF'), ('excel', 'Excel'), ('word', 'Word'), ('ppt', 'PowerPoint'), ('imagen', 'Imagen'), ('zip', 'Comprimido')],
         'companeros': [(u.pk, nombre_usuario(u)) for u in companeros],
         'url_inicio_lab': url_lab(request, reverse('inicio', urlconf=URLCONF_LAB)),
     })

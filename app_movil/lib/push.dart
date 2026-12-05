@@ -37,8 +37,7 @@ class Avisos {
     }
   }
 
-  static int? hiloDe(Map<String, dynamic> datos) =>
-      datos['tipo'] == 'correo' ? int.tryParse('${datos['hilo_id']}') : null;
+  static int? hiloDe(Map<String, dynamic> datos) => datos['tipo'] == 'correo' ? int.tryParse('${datos['hilo_id']}') : null;
 
   /// Tras entrar: pide permiso (Android 13+), registra el token y escucha los avisos.
   Future<void> activar() async {

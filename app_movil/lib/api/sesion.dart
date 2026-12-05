@@ -41,14 +41,13 @@ class Sesion extends ChangeNotifier {
   }
 
   Future<void> entrar(String usuarioOCorreo, String clave) async {
-    final d = await api.postPublico('auth/login/', {'username': usuarioOCorreo.trim(), 'password': clave})
-        as Map<String, dynamic>;
+    final d =
+        await api.postPublico('auth/login/', {'username': usuarioOCorreo.trim(), 'password': clave}) as Map<String, dynamic>;
     await _aceptar(d);
   }
 
   Future<void> cambiarClave(String actual, String nueva) async {
-    final d = await api.post('auth/cambiar-clave/', {'clave_actual': actual, 'clave_nueva': nueva})
-        as Map<String, dynamic>;
+    final d = await api.post('auth/cambiar-clave/', {'clave_actual': actual, 'clave_nueva': nueva}) as Map<String, dynamic>;
     await _aceptar(d);
   }
 

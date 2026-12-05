@@ -787,6 +787,8 @@ def crear_editar_cotizacion(request, pk=None):
                         "Revisá el precio de los ítems agregados."
                     )
 
+                if is_editing and cotizacion.estado == 'Enviada':
+                    cotizacion.requiere_reenvio = True  # el cliente ya tiene una versión anterior
                 cotizacion.save()
 
                 if condiciones_data:
@@ -800,6 +802,9 @@ def crear_editar_cotizacion(request, pk=None):
                         'contenido_condiciones_configurado',
                         'fecha_actualizacion',
                     ])
+
+                if not is_editing and not cotizacion.es_plantilla and request.POST.get('desde_correo'):
+                    _vincular_con_correo(request, request.POST['desde_correo'], cotizacion)
 
                 identificador = cotizacion.nombre_plantilla if cotizacion.es_plantilla else cotizacion.numero_oferta
                 mensaje_exito = f"¡Cotización/Plantilla {identificador} procesada con éxito! ✅"
@@ -851,6 +856,17 @@ def crear_editar_cotizacion(request, pk=None):
                 except (TypeError, ValueError):
                     pass
 
+    desde_correo = None
+    token_correo = '' if is_editing else (request.POST.get('desde_correo') or request.GET.get('desde_correo') or '')
+    if token_correo:
+        desde_correo = _datos_desde_correo(request, token_correo)
+        if desde_correo is None:
+            token_correo = ''
+            if request.method == 'GET':
+                messages.warning(request, 'El enlace desde el correo venció o no es tuyo: la cotización se abrió vacía.')
+        elif request.method == 'GET':
+            cotizacion = desde_correo['cotizacion']
+
     clientes = Cliente.objects.all().order_by('razon_social')
     servicios_queryset = Servicio.objects.all().select_related('norma', 'metodo')
     categorias_principales = CategoriaServicio.objects.all()
@@ -892,6 +908,9 @@ def crear_editar_cotizacion(request, pk=None):
                     'total_detalle': str(detalle.total_detalle)
                 })
 
+    if desde_correo and request.method == 'GET':
+        detalles_list = desde_correo['detalles']
+
     if cotizacion and cotizacion.pk and cotizacion.condiciones_secciones.exists():
         condiciones_list = _obtener_condiciones_desde_snapshot(cotizacion)
     else:
@@ -914,8 +933,79 @@ def crear_editar_cotizacion(request, pk=None):
         'trabajadores': trabajadores,
         'es_clonacion': es_clonacion,
         'plantillas': plantillas,
+        'desde_correo': desde_correo,
+        'token_correo': token_correo,
     }
     return render(request, 'servicios/cotizaciones_form.html', context)
+
+
+# ------------------------------------------------------------------ cotización desde un correo (HU-LIMS-50)
+
+
+def _datos_desde_correo(request, token):
+    """Cotización sin guardar y sus ítems con lo que se revisó en la ventana del correo, o None.
+
+    No se crea nada: el número de oferta se asigna recién al guardar, como siempre."""
+    from correo.cotizacion import leer_token
+    carga = leer_token(token, request.user)
+    if carga is None:
+        return None
+    asunto = carga.get('as') or ''
+    referencia = carga.get('rf') or ''
+    if referencia and referencia.lower() not in asunto.lower():
+        asunto = f'{asunto} (Ref. {referencia})'.strip()
+    cliente = Cliente.objects.filter(pk=carga.get('c')).first() if carga.get('c') else None
+    cotizacion = Cotizacion(
+        cliente_id=cliente.pk if cliente else None, persona_contacto=carga.get('pc') or '', correo_contacto=carga.get('cc') or '',
+        telefono_contacto=carga.get('tc') or '', asunto_servicio=asunto[:255],
+        proyecto_asociado=carga.get('pr') or '',
+    )
+    servicios = Servicio.objects.in_bulk([s for s, _ in carga.get('i', [])])
+    detalles, ensayos = [], []
+    for servicio_id, cantidad in carga.get('i', []):
+        servicio = servicios.get(servicio_id)
+        if servicio is None:
+            continue
+        cantidad = Decimal(max(1, int(cantidad)))
+        detalles.append({
+            'tipo_fila': 'servicio', 'servicio_id': servicio.pk, 'descripcion_especifica': servicio.nombre,
+            'norma_manual': servicio.norma.codigo if servicio.norma_id else '',
+            'metodo_manual': servicio.metodo.codigo if servicio.metodo_id else '',
+            'unidad_medida': servicio.unidad_base, 'cantidad': str(cantidad),
+            'precio_unitario': str(servicio.precio_base), 'total_detalle': str(servicio.precio_base * cantidad),
+        })
+        ensayos.append(f'{int(cantidad)} × {servicio.nombre}')
+    encontrados = set(carga.get('ok') or [])
+    campos = [
+        ('cliente', 'Cliente', cliente.razon_social if cliente else ''),
+        ('persona_contacto', 'Contacto', cotizacion.persona_contacto),
+        ('correo_contacto', 'Correo', cotizacion.correo_contacto),
+        ('telefono_contacto', 'Teléfono', cotizacion.telefono_contacto),
+        ('asunto_servicio', 'Asunto', carga.get('as') or ''),
+        ('proyecto_asociado', 'Proyecto', cotizacion.proyecto_asociado),
+        ('referencia', 'Referencia', referencia),
+    ]
+    resumen = [
+        {'etiqueta': etiqueta, 'valor': valor, 'leido': bool(valor) and clave in encontrados}
+        for clave, etiqueta, valor in campos
+    ]
+    return {
+        'cotizacion': cotizacion, 'detalles': detalles, 'ensayos': ensayos, 'resumen': resumen,
+        'asunto_correo': carga.get('a') or '', 'faltan': [r['etiqueta'] for r in resumen if not r['valor']],
+    }
+
+
+def _vincular_con_correo(request, token, cotizacion):
+    """La cotización nueva queda vinculada a la conversación del correo de la que salió."""
+    from correo.cotizacion import leer_token, vincular_cotizacion
+    carga = leer_token(token, request.user)
+    if carga is None:
+        return
+    try:
+        with transaction.atomic():  # punto de guardado: un fallo aquí no anula la cotización
+            vincular_cotizacion(carga, cotizacion, request.user)
+    except Exception:  # el vínculo es un extra: nunca debe impedir guardar la cotización
+        logger.exception('No se pudo vincular la cotización %s con el correo', cotizacion.pk)
 
 crear_cotizacion = crear_editar_cotizacion
 editar_cotizacion = crear_editar_cotizacion
@@ -1087,115 +1177,25 @@ def reemplazar_tokens_condicion(texto, cotizacion):
 @login_required
 @permiso_requerido('cotizaciones.ver')
 def generar_pdf_cotizacion(request, pk):
+    """PDF de la oferta con el diseño del Word VCF-LAB-FOR-001 v7 (servicios/oferta_pdf.py)."""
+    from .oferta_pdf import generar_pdf
+
     cotizacion = get_object_or_404(
         Cotizacion.objects.prefetch_related(
             'grupos__detalles_items__servicio__norma',
-            'condiciones_secciones__items__children'
-        ).select_related(
-            'cliente',
-            'trabajador_responsable',
-            'servicio_general'
-        ),
-        pk=pk
+            'condiciones_secciones__items__children',
+        ).select_related('cliente', 'trabajador_responsable', 'servicio_general'),
+        pk=pk,
     )
-
-    jefe_laboratorio = cotizacion.trabajador_responsable
-    if not jefe_laboratorio:
-        try:
-            jefe_laboratorio = TrabajadorProfile.objects.select_related('user').get(user__username='raquel')
-        except (TrabajadorProfile.DoesNotExist, TrabajadorProfile.MultipleObjectsReturned):
-            jefe_laboratorio = None
-
-    tasa_igv_decimal = cotizacion.tasa_igv if cotizacion.tasa_igv is not None else Decimal('0.18')
-    subtotal = cotizacion.subtotal if cotizacion.subtotal is not None else Decimal('0.00')
-    igv_amount = cotizacion.impuesto_igv if cotizacion.impuesto_igv is not None else (subtotal * tasa_igv_decimal)
-    monto_total = cotizacion.monto_total if cotizacion.monto_total is not None else (subtotal + igv_amount)
-    igv_porcentaje = int(tasa_igv_decimal * 100)
-
-    grupos_qs = cotizacion.grupos.all().order_by('orden', 'id')
-    grupos_visibles = [g for g in grupos_qs if g.nombre_grupo != "ENSAYOS DE LABORATORIO"]
-
-    if not grupos_visibles:
-        grupos_visibles = list(grupos_qs)
-
-    def serializar_items_pdf(items_queryset):
-        items_pdf = []
-
-        for item in items_queryset.order_by('orden', 'id'):
-            if item.seleccionado and (item.texto_final or '').strip():
-                items_pdf.append({
-                    'texto': reemplazar_tokens_condicion(
-                        item.texto_final.strip(),
-                        cotizacion
-                    )
-                })
-
-            children = item.children.all().order_by('orden', 'id')
-            for child in children:
-                if child.seleccionado and (child.texto_final or '').strip():
-                    items_pdf.append({
-                        'texto': reemplazar_tokens_condicion(
-                            child.texto_final.strip(),
-                            cotizacion
-                        )
-                    })
-
-        return items_pdf
-
-    secciones_condiciones_pdf = []
-
-    if cotizacion.condiciones_secciones.exists():
-        for seccion in cotizacion.condiciones_secciones.all().order_by('orden', 'id'):
-            root_items = seccion.items.filter(parent__isnull=True)
-            items_pdf = serializar_items_pdf(root_items)
-
-            if items_pdf:
-                secciones_condiciones_pdf.append({
-                    'codigo': seccion.codigo,
-                    'titulo': seccion.titulo,
-                    'items': items_pdf
-                })
-
-    firma_aprobacion = None
-    if jefe_laboratorio:
-        posibles_campos = ['firma', 'firma_digital', 'imagen_firma']
-        for campo in posibles_campos:
-            archivo = getattr(jefe_laboratorio, campo, None)
-            if archivo:
-                try:
-                    firma_aprobacion = request.build_absolute_uri(archivo.url)
-                    break
-                except Exception:
-                    firma_aprobacion = None
-
-    context = {
-        'cotizacion': cotizacion,
-        'grupos': grupos_visibles,
-        'subtotal_final': subtotal,
-        'igv_monto_final': igv_amount,
-        'monto_total_final': monto_total,
-        'igv_porcentaje': igv_porcentaje,
-        'jefe_laboratorio': jefe_laboratorio,
-        'secciones_condiciones_pdf': secciones_condiciones_pdf,
-        'firma_aprobacion': firma_aprobacion,
-    }
-
-    template = get_template('servicios/cotizacion_pdf.html')
-    html = template.render(context)
-
-    response = HttpResponse(content_type='application/pdf')
-    nombre_archivo = f"{cotizacion.numero_oferta}.pdf" if cotizacion.numero_oferta else f"Cotizacion_{pk}.pdf"
-    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
-
-    pisa_status = pisa.CreatePDF(
-        html,
-        dest=response,
-        link_callback=link_callback
-    )
-
-    if pisa_status.err:
+    try:
+        contenido = generar_pdf(cotizacion, lambda texto: reemplazar_tokens_condicion(texto, cotizacion))
+    except Exception:
+        logger.exception("No se pudo generar el PDF de la cotización %s", pk)
         return HttpResponse('Tuvimos errores al generar el PDF.', status=500)
 
+    response = HttpResponse(contenido, content_type='application/pdf')
+    nombre_archivo = f"{cotizacion.numero_oferta}.pdf" if cotizacion.numero_oferta else f"Cotizacion_{pk}.pdf"
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
     return response
 
 def _marcar_cotizacion(request, pk, estado, texto):
@@ -1225,9 +1225,111 @@ def marcar_cotizacion_enviada(request, pk):
 @login_required
 @permiso_requerido('cotizaciones.ver')
 @require_POST
+def enviar_cotizacion_correo(request, pk):
+    """«Enviar»: abre el correo con el destinatario del cliente, el asunto y el PDF ya adjunto."""
+    from correo.permisos import puede_entrar_correo
+    from . import envio_cotizacion as envio
+    cotizacion = get_object_or_404(Cotizacion, pk=pk, es_plantilla=False)
+    if cotizacion.estado not in ('Pendiente', 'Enviada'):
+        messages.error(request, f'La cotización {cotizacion.numero_oferta} está {cotizacion.get_estado_display().lower()}.')
+        return redirect('servicios:lista_cotizaciones')
+    if not puede_entrar_correo(request.user):
+        messages.error(request, 'No tienes acceso al módulo de correo para enviar la cotización.')
+        return redirect('servicios:lista_cotizaciones')
+    borrador, motivo = envio.crear_borrador(request.user, cotizacion)
+    if borrador is None:
+        messages.error(request, motivo)
+        return redirect('servicios:lista_cotizaciones')
+    return redirect(envio.url_redactar(request, borrador))
+
+
+def _qr_cotizacion(cotizacion):
+    from . import qr as envio_qr
+    return envio_qr.qr_data_uri(envio_qr.url_verificacion(cotizacion)) if cotizacion.numero_oferta else ''
+
+
+def verificar_cotizacion(request, numero):
+    """Verificación pública del QR de la cotización: solo confirma el número y la fecha de emisión."""
+    from django.http import Http404
+    from django.http import HttpResponse
+    cotizacion = Cotizacion.objects.filter(numero_oferta=numero, es_plantilla=False).only(
+        'numero_oferta', 'fecha_generacion').first()
+    if cotizacion is None:
+        raise Http404('Cotización no encontrada.')
+    html = (
+        '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Verificación de cotización</title>'
+        '<style>body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;display:grid;place-items:center;min-height:100vh}'
+        '.c{background:#fff;border-radius:14px;padding:28px 32px;max-width:420px;box-shadow:0 10px 30px rgba(15,23,42,.12);text-align:center}'
+        '.ok{color:#15803d;font-weight:700;font-size:15px}.n{font-family:monospace;font-size:20px;font-weight:800;margin:10px 0}'
+        '.f{color:#475569;font-size:13px}</style></head><body><div class="c">'
+        '<p class="ok">Cotización auténtica</p>'
+        f'<p class="n">{numero}</p>'
+        f'<p class="f">Emitida el {cotizacion.fecha_generacion:%d/%m/%Y} por Grupo VICAF SAC.</p>'
+        '</div></body></html>'
+    )
+    return HttpResponse(html)
+
+
+@login_required
+@permiso_requerido('cotizaciones.ver')
+def enviar_cotizacion(request, pk):
+    """Pantalla de envío de una cotización: correo (borrador con el cliente) o WhatsApp (mensaje listo)."""
+    from correo.permisos import puede_entrar_correo
+    from . import envio_cotizacion as envio
+    from . import qr as envio_qr
+    cotizacion = get_object_or_404(Cotizacion, pk=pk, es_plantilla=False)
+    correo_cliente, nombre = envio.destinatario(cotizacion)
+    telefono = ''.join(ch for ch in str(cotizacion.telefono_contacto or cotizacion.cliente.celular_contacto or '') if ch.isdigit())
+    if len(telefono) == 9:
+        telefono = '51' + telefono
+    saludo = f"Hola {nombre.split(' ')[0]}" if nombre else "Hola"
+    texto = (f"{saludo}, le saluda Grupo VICAF. Le compartimos la cotización {cotizacion.numero_oferta or 'S/N'}"
+             f"{' por ' + cotizacion.asunto_servicio if cotizacion.asunto_servicio else ''}. ¿Podemos coordinar?")
+    return render(request, 'servicios/enviar_cotizacion.html', {
+        'cotizacion': cotizacion,
+        'puede_correo': puede_entrar_correo(request.user),
+        'correo_cliente': correo_cliente,
+        'nombre': nombre,
+        'telefono': telefono,
+        'texto_whatsapp': texto,
+        'ya_enviada': cotizacion.estado == 'Enviada' and not cotizacion.requiere_reenvio,
+        'qr': _qr_cotizacion(cotizacion),
+        'url_verificacion': envio_qr.url_verificacion(cotizacion) if cotizacion.numero_oferta else '',
+    })
+
+
+@login_required
+@permiso_requerido('cotizaciones.ver')
+@require_POST
+def registrar_cotizacion_whatsapp(request, pk):
+    """Deja registrado que la cotización se mandó por WhatsApp (el chat lo abre el navegador)."""
+    from django.http import JsonResponse
+    with transaction.atomic():
+        cotizacion = get_object_or_404(Cotizacion.objects.select_for_update(), pk=pk, es_plantilla=False)
+        if cotizacion.estado not in ('Pendiente', 'Enviada'):
+            return JsonResponse({'ok': False, 'error': 'La cotización ya no está pendiente de envío.'}, status=409)
+        cotizacion.canal_envio = 'whatsapp'
+        cotizacion.requiere_reenvio = False
+        if cotizacion.estado == 'Pendiente':
+            cotizacion.estado = 'Enviada'
+        cotizacion.save(update_fields=['canal_envio', 'requiere_reenvio', 'estado', 'fecha_actualizacion'])
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@permiso_requerido('cotizaciones.ver')
+@require_POST
 def marcar_cotizacion_rechazada(request, pk):
     """REQ-LIMS-23: Pendiente o Enviada → Rechazada."""
     return _marcar_cotizacion(request, pk, 'Rechazada', 'rechazada')
+
+
+def puede_aprobar_interno(user):
+    """Aprobación interna sin voucher: administración (superusuario) o quien tenga el permiso de aprobación interna."""
+    if not user.is_authenticated:
+        return False
+    return user.is_superuser or trabajador_tiene_permiso(user, 'cotizaciones.aprobar_interna')
 
 
 @login_required
@@ -1239,13 +1341,16 @@ def aprobar_cotizacion(request, pk):
         messages.warning(request, f'La cotización {cotizacion.numero_oferta} ya fue aprobada anteriormente.')
         return redirect('proyectos:lista_proyectos_pendientes')
 
+    puede_interno = puede_aprobar_interno(request.user)
     if request.method == 'POST':
+        # Usuario interno (gerencia/administración): aprueba sin voucher ni oferta firmada del cliente (HU-LIMS-51).
+        interno = puede_interno and request.POST.get('usuario_interno') == '1'
         codigo_voucher = request.POST.get('codigo_voucher', '').strip()
         monto_pagado_str = request.POST.get('monto_pagado', '0').strip()
         imagen_voucher = request.FILES.get('imagen_voucher')
         documento_firmado_cliente = request.FILES.get('documento_firmado_cliente')
         
-        # Validaciones adicionales
+        # Validaciones adicionales (solo para aprobación del cliente)
         errores = []
         
         if not codigo_voucher or len(codigo_voucher) < 3:
@@ -1284,11 +1389,17 @@ def aprobar_cotizacion(request, pk):
             if hasattr(documento_firmado_cliente, 'content_type') and documento_firmado_cliente.content_type != 'application/pdf':
                 errores.append('El documento firmado debe ser un archivo PDF.')
         
+        if interno:
+            errores = []
+            codigo_voucher = codigo_voucher or 'INTERNO'
+            monto_pagado = cotizacion.monto_total
         if errores:
             return render(request, 'servicios/aprobar_cotizacion.html', {
                 'cotizacion': cotizacion,
+                'puede_interno': puede_interno,
                 'error': ' '.join(errores),
                 'codigo_voucher_value': codigo_voucher,
+                'puede_interno': puede_interno,
                 'monto_pagado_value': monto_pagado_str,
             })
 
@@ -1299,16 +1410,18 @@ def aprobar_cotizacion(request, pk):
                     'cotizacion': cotizacion,
                     'error': 'Esta cotización ya tiene un voucher registrado.',
                     'codigo_voucher_value': codigo_voucher,
+                'puede_interno': puede_interno,
                     'monto_pagado_value': monto_pagado_str,
                 })
             
-            voucher = Voucher.objects.create(
-                cotizacion=cotizacion,
-                codigo=codigo_voucher,
-                monto_pagado=monto_pagado, 
-                imagen=imagen_voucher,
-                documento_firmado=documento_firmado_cliente 
-            )
+            if not interno:
+                Voucher.objects.create(
+                    cotizacion=cotizacion,
+                    codigo=codigo_voucher,
+                    monto_pagado=monto_pagado,
+                    imagen=imagen_voucher,
+                    documento_firmado=documento_firmado_cliente
+                )
             
             cotizacion.estado = 'Aceptada'
             cotizacion.save()
@@ -1329,7 +1442,7 @@ def aprobar_cotizacion(request, pk):
                     'estado': 'PENDIENTE',
                     'descripcion_proyecto': f"Proyecto generado automáticamente desde cotización {cotizacion.numero_oferta}.",
                     'monto_cotizacion': cotizacion.monto_total,
-                    'codigo_voucher': voucher.codigo,
+                    'codigo_voucher': codigo_voucher,
                     'numero_muestras': total_muestras,
                 }
             )
@@ -1347,10 +1460,11 @@ def aprobar_cotizacion(request, pk):
                 'cotizacion': cotizacion,
                 'error': f'Ocurrió un error al procesar la aprobación: {str(e)}',
                 'codigo_voucher_value': codigo_voucher,
+                'puede_interno': puede_interno,
                 'monto_pagado_value': monto_pagado_str,
             })
     
-    return render(request, 'servicios/aprobar_cotizacion.html', {'cotizacion': cotizacion})
+    return render(request, 'servicios/aprobar_cotizacion.html', {'cotizacion': cotizacion, 'puede_interno': puede_interno})
 
 @login_required
 @permiso_requerido('servicios.ver')
@@ -1517,6 +1631,8 @@ def crear_editar_plantilla(request, pk=None):
     else:
         plantilla = PlantillaCotizacion(activo=True)
 
+    es_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
+
     if request.method == 'POST':
         try:
             with transaction.atomic():
@@ -1593,10 +1709,23 @@ def crear_editar_plantilla(request, pk=None):
 
                     servicio = Servicio.objects.get(pk=int(servicio_id))
 
+                    # Igual que en la cotización: la norma y el método se guardan por su código.
+                    norma_txt = ""
+                    norma_id = item.get('norma_id')
+                    if norma_id and str(norma_id).isdigit():
+                        n = Norma.objects.filter(pk=norma_id).first()
+                        norma_txt = n.codigo if n else ""
+                    metodo_txt = ""
+                    metodo_id = item.get('metodo_id')
+                    if metodo_id and str(metodo_id).isdigit():
+                        m = Metodo.objects.filter(pk=metodo_id).first()
+                        metodo_txt = m.codigo if m else ""
+
                     PlantillaDetalle.objects.create(
                         grupo=grupo_actual,
                         servicio=servicio,
-                        norma_manual=item.get('norma_nombre', ''),
+                        norma_manual=norma_txt or item.get('norma_manual', '') or '',
+                        metodo_manual=metodo_txt or item.get('metodo_manual', '') or '',
                         descripcion_especifica=item.get('descripcion_especifica') or servicio.nombre,
                         unidad_medida=item.get('unidad_medida') or servicio.unidad_base,
                         cantidad=Decimal(str(item.get('cantidad', '1')).replace(',', '.')),
@@ -1611,10 +1740,15 @@ def crear_editar_plantilla(request, pk=None):
                     plantilla.condiciones_secciones.all().delete()
 
                 messages.success(request, f"Plantilla '{plantilla.nombre_plantilla}' guardada.")
+                if es_ajax:
+                    return JsonResponse({'status': 'success', 'redirect_url': redirect('servicios:lista_plantillas').url})
                 return redirect('servicios:lista_plantillas')
 
         except Exception as e:
             error = f'Error: {str(e)}'
+            if es_ajax:
+                # La pantalla no se recarga: no se pierde lo escrito (detalle y contenido).
+                return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
             if is_editing and pk:
                 plantilla = get_object_or_404(
                     PlantillaCotizacion.objects.prefetch_related(
@@ -1631,7 +1765,9 @@ def crear_editar_plantilla(request, pk=None):
             'nombre': s.nombre,
             'precio_base': str(s.precio_base),
             'norma_codigo': s.norma.codigo if s.norma else '',
+            'norma_pk': s.norma_id,
             'metodo_codigo': s.metodo.codigo if s.metodo else '',
+            'metodo_pk': s.metodo_id,
             'unidad_base': s.unidad_base
         })
 
@@ -1645,11 +1781,20 @@ def crear_editar_plantilla(request, pk=None):
                 })
 
             for detalle in grupo.detalles_items.all():
+                servicio = detalle.servicio
+                norma_cod = detalle.norma_manual or (servicio.norma.codigo if servicio.norma_id else '')
+                metodo_cod = detalle.metodo_manual or (servicio.metodo.codigo if servicio.metodo_id else '')
+                # Plantillas guardadas antes de este cambio traen la norma y el método juntos en `norma_manual`.
+                norma_nombre = norma_cod if ' / ' in norma_cod else norma_cod + (f' / {metodo_cod}' if metodo_cod else '')
                 detalles_list.append({
                     'tipo_fila': 'servicio',
-                    'servicio_id': detalle.servicio.pk,
+                    'servicio_id': servicio.pk,
                     'descripcion_especifica': detalle.descripcion_especifica,
-                    'norma_nombre': detalle.norma_manual,
+                    'norma_id': servicio.norma_id,
+                    'metodo_id': servicio.metodo_id,
+                    'norma_manual': detalle.norma_manual,
+                    'metodo_manual': detalle.metodo_manual,
+                    'norma_nombre': norma_nombre,
                     'unidad_medida': detalle.unidad_medida,
                     'cantidad': str(detalle.cantidad),
                     'precio_unitario': str(detalle.precio_unitario)
