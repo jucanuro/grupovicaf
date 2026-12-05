@@ -158,28 +158,101 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
     );
   }
 
-  Future<void> _elegirEtiqueta() async {
+  static const _nombresFiltro = {
+    'mios': 'Míos',
+    'sin_asignar': 'Sin asignar',
+    'vencidos': 'Vencidos',
+    'alta': 'Prioridad alta',
+  };
+
+  int _activos(BandejaEstado e) => (e.filtro != 'todos' ? 1 : 0) + (e.etiqueta != null ? 1 : 0);
+
+  /// Hoja con todos los filtros a la vista (en lugar de una fila que se desliza).
+  Future<void> _filtros() async {
     final e = _e!;
     if (_etiquetas.isEmpty) {
       try {
         _etiquetas = await context.correo.etiquetas();
       } on ApiError catch (err) {
         if (mounted) avisar(context, err.mensaje, error: true);
-        return;
       }
     }
     if (!mounted) return;
-    final v = await elegirOpcion<int>(
-      context,
-      titulo: 'Filtrar por etiqueta',
-      actual: e.etiqueta,
-      opciones: [
-        if (e.etiqueta != null) Opcion(-1, 'Quitar el filtro', Icons.filter_alt_off_rounded, color: context.col.suave),
-        for (final t in _etiquetas) Opcion(t.id, t.nombre, Icons.sell_rounded, color: Color(t.argb)),
-      ],
+    var filtro = e.filtro;
+    int? etiqueta = e.etiqueta;
+    const opciones = [
+      ('todos', 'Todos', Icons.all_inbox_rounded),
+      ('mios', 'Míos', Icons.person_rounded),
+      ('sin_asignar', 'Sin asignar', Icons.person_off_rounded),
+      ('vencidos', 'Vencidos', Icons.alarm_rounded),
+      ('alta', 'Prioridad alta', Icons.keyboard_double_arrow_up_rounded),
+    ];
+    final aplicar = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final c = ctx.col;
+          Widget titulo(String t) => Padding(
+                padding: const EdgeInsets.only(top: 18, bottom: 8),
+                child: Text(t, style: TextStyle(fontWeight: FontWeight.w700, color: c.suave, fontSize: 13, letterSpacing: .3)),
+              );
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Filtros', style: Theme.of(ctx).textTheme.titleLarge),
+                  titulo('MOSTRAR'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final (clave, texto, icono) in opciones)
+                      ChoiceChip(
+                        avatar: Icon(icono, size: 18, color: filtro == clave ? c.acento : c.suave),
+                        showCheckmark: false,
+                        label: Text(texto),
+                        selected: filtro == clave,
+                        onSelected: (_) => set(() => filtro = clave),
+                      ),
+                  ]),
+                  if (_etiquetas.isNotEmpty) ...[
+                    titulo('ETIQUETA'),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final t in _etiquetas)
+                        ChoiceChip(
+                          avatar: CircleAvatar(backgroundColor: Color(t.argb), radius: 6),
+                          showCheckmark: false,
+                          label: Text(t.nombre),
+                          selected: etiqueta == t.id,
+                          onSelected: (s) => set(() => etiqueta = s ? t.id : null),
+                        ),
+                    ]),
+                  ],
+                  const SizedBox(height: 22),
+                  Row(children: [
+                    TextButton(
+                      onPressed: filtro == 'todos' && etiqueta == null
+                          ? null
+                          : () => set(() {
+                                filtro = 'todos';
+                                etiqueta = null;
+                              }),
+                      child: const Text('Limpiar'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: BotonDegradado(texto: 'Ver resultados', icono: Icons.check_rounded, alPulsar: () => Navigator.pop(ctx, true)),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
     );
-    if (v == null) return;
-    await e.filtrar(e.filtro, etiqueta: v == -1 ? null : v, quitarEtiqueta: v == -1);
+    if (aplicar != true) return;
+    await e.filtrar(filtro, etiqueta: etiqueta, quitarEtiqueta: etiqueta == null);
   }
 
   @override
@@ -318,43 +391,37 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              children: [
-                for (final (clave, texto, icono) in const [
-                  ('todos', 'Todos', Icons.all_inbox_rounded),
-                  ('mios', 'Míos', Icons.person_rounded),
-                  ('sin_asignar', 'Sin asignar', Icons.person_off_rounded),
-                  ('vencidos', 'Vencidos', Icons.alarm_rounded),
-                  ('alta', 'Prioridad alta', Icons.keyboard_double_arrow_up_rounded),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      avatar: Icon(icono, size: 17, color: e.filtro == clave ? c.acento : c.suave),
-                      showCheckmark: false,
-                      label: Text(texto),
-                      selected: e.filtro == clave,
-                      onSelected: (_) => e.filtrar(clave),
-                    ),
-                  ),
-                FilterChip(
-                  avatar: Icon(Icons.sell_rounded, size: 17, color: e.etiqueta != null ? c.acento : c.suave),
-                  showCheckmark: false,
-                  label: Text(
-                    e.etiqueta == null
-                        ? 'Etiqueta'
-                        : (_etiquetas.where((t) => t.id == e.etiqueta).firstOrNull?.nombre ?? 'Etiqueta'),
-                  ),
-                  selected: e.etiqueta != null,
-                  onSelected: (_) => _elegirEtiqueta(),
-                ),
-              ],
+          Row(children: [
+            Badge(
+              isLabelVisible: _activos(e) > 0,
+              label: Text('${_activos(e)}'),
+              child: FilledButton.tonalIcon(
+                onPressed: _filtros,
+                icon: const Icon(Icons.tune_rounded, size: 19),
+                label: const Text('Filtros'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 42), padding: const EdgeInsets.symmetric(horizontal: 16)),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 36,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  if (e.filtro != 'todos')
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InputChip(label: Text(_nombresFiltro[e.filtro] ?? e.filtro), onDeleted: () => e.filtrar('todos')),
+                    ),
+                  if (e.etiqueta != null)
+                    InputChip(
+                      avatar: const Icon(Icons.sell_rounded, size: 16),
+                      label: Text(_etiquetas.where((t) => t.id == e.etiqueta).firstOrNull?.nombre ?? 'Etiqueta'),
+                      onDeleted: () => e.filtrar(e.filtro, quitarEtiqueta: true),
+                    ),
+                ]),
+              ),
+            ),
+          ]),
           const SizedBox(height: 4),
         ],
       ),

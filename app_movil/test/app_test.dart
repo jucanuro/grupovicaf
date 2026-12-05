@@ -112,6 +112,28 @@ void main() {
     expect(find.textContaining('archivada'), findsOneWidget);
   });
 
+  testWidgets('Filtros abre una hoja con todo a la vista y aplica', (t) async {
+    final falsa = await dentro(t);
+    t.view.physicalSize = const Size(900, 1800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Filtros'));
+    await t.pumpAndSettle();
+    expect(find.text('Vencidos'), findsOneWidget);
+    expect(find.text('Prioridad alta'), findsOneWidget);
+    expect(find.text('Rotura de probetas'), findsOneWidget);
+    await t.tap(find.text('Míos'));
+    await t.tap(find.text('Rotura de probetas'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ver resultados'));
+    await t.pumpAndSettle();
+    final q = falsa.pedidos.lastWhere((r) => r.url.path.endsWith('/hilos/')).url.queryParameters;
+    expect(q['asignado'], 'yo');
+    expect(q['etiqueta'], '1');
+    expect(find.byType(InputChip), findsNWidgets(2)); // filtros activos, con X para quitarlos
+  });
+
   testWidgets('seguimiento: estado y nota interna', (t) async {
     final falsa = await dentro(t);
     await t.tap(find.text('Cotización 1'));
