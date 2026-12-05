@@ -47,51 +47,56 @@ class _PantallaLoginState extends State<PantallaLogin> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: AutofillGroup(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Icon(Icons.science_outlined, size: 48, color: c.acento),
-                  const SizedBox(height: 12),
-                  Text('Grupo VICAF',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(Icons.science_outlined, size: 48, color: c.acento),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Grupo VICAF',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.texto)),
-                  Text('Entra con tu usuario del LIMS',
-                      textAlign: TextAlign.center, style: TextStyle(color: c.suave)),
-                  const SizedBox(height: 28),
-                  TextField(
-                    controller: _usuario,
-                    autofillHints: const [AutofillHints.username],
-                    textInputAction: TextInputAction.next,
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'Usuario o correo'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _clave,
-                    obscureText: _ocultar,
-                    autofillHints: const [AutofillHints.password],
-                    onSubmitted: (_) => _entrar(),
-                    decoration: InputDecoration(
-                      labelText: 'Contraseña',
-                      suffixIcon: IconButton(
-                        tooltip: _ocultar ? 'Mostrar contraseña' : 'Ocultar contraseña',
-                        icon: Icon(_ocultar ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                        onPressed: () => setState(() => _ocultar = !_ocultar),
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: c.texto),
+                    ),
+                    Text(
+                      'Entra con tu usuario del LIMS',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: c.suave),
+                    ),
+                    const SizedBox(height: 28),
+                    TextField(
+                      controller: _usuario,
+                      autofillHints: const [AutofillHints.username],
+                      textInputAction: TextInputAction.next,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      decoration: const InputDecoration(labelText: 'Usuario o correo'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _clave,
+                      obscureText: _ocultar,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => _entrar(),
+                      decoration: InputDecoration(
+                        labelText: 'Contraseña',
+                        suffixIcon: IconButton(
+                          tooltip: _ocultar ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                          icon: Icon(_ocultar ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          onPressed: () => setState(() => _ocultar = !_ocultar),
+                        ),
                       ),
                     ),
-                  ),
-                  if (aviso != null) ...[
-                    const SizedBox(height: 12),
-                    Text(aviso, style: TextStyle(color: c.error)),
+                    if (aviso != null) ...[const SizedBox(height: 12), Text(aviso, style: TextStyle(color: c.error))],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _enviando ? null : _entrar,
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      child: _enviando
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('Entrar'),
+                    ),
                   ],
-                  const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _enviando ? null : _entrar,
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    child: _enviando
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Entrar'),
-                  ),
-                ]),
+                ),
               ),
             ),
           ),
@@ -148,47 +153,48 @@ class _PantallaCambiarClaveState extends State<PantallaCambiarClave> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cambiar contraseña'),
-        actions: [
-          if (widget.obligatoria) TextButton(onPressed: () => context.sesion.salir(), child: const Text('Salir')),
+        actions: [if (widget.obligatoria) TextButton(onPressed: () => context.sesion.salir(), child: const Text('Salir'))],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (widget.obligatoria)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text('Tu contraseña es temporal. Elige una nueva para continuar.', style: TextStyle(color: c.suave)),
+            ),
+          TextField(
+            controller: _actual,
+            obscureText: true,
+            decoration: InputDecoration(labelText: 'Contraseña actual', errorText: _eActual),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nueva,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: 'Contraseña nueva',
+              helperText: '10 caracteres o más, no solo números.',
+              errorText: _eNueva,
+              errorMaxLines: 3,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _repite,
+            obscureText: true,
+            onSubmitted: (_) => _guardar(),
+            decoration: const InputDecoration(labelText: 'Repite la contraseña nueva'),
+          ),
+          if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: c.error))],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _enviando ? null : _guardar,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            child: Text(_enviando ? 'Guardando…' : 'Guardar'),
+          ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        if (widget.obligatoria)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text('Tu contraseña es temporal. Elige una nueva para continuar.', style: TextStyle(color: c.suave)),
-          ),
-        TextField(
-          controller: _actual,
-          obscureText: true,
-          decoration: InputDecoration(labelText: 'Contraseña actual', errorText: _eActual),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _nueva,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: 'Contraseña nueva',
-            helperText: '10 caracteres o más, no solo números.',
-            errorText: _eNueva,
-            errorMaxLines: 3,
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _repite,
-          obscureText: true,
-          onSubmitted: (_) => _guardar(),
-          decoration: const InputDecoration(labelText: 'Repite la contraseña nueva'),
-        ),
-        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: c.error))],
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _enviando ? null : _guardar,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          child: Text(_enviando ? 'Guardando…' : 'Guardar'),
-        ),
-      ]),
     );
   }
 }

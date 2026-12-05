@@ -45,13 +45,13 @@ class ApiError implements Exception {
   }
 
   static String _porEstado(int status) => switch (status) {
-        401 => 'Tu sesión venció. Vuelve a entrar.',
-        403 => 'No tienes permiso para esto.',
-        404 => 'No se encontró o ya no tienes acceso.',
-        429 => 'Demasiados intentos seguidos. Espera un momento.',
-        >= 500 => 'El servidor no respondió bien. Intenta de nuevo.',
-        _ => 'No se pudo completar ($status).',
-      };
+    401 => 'Tu sesión venció. Vuelve a entrar.',
+    403 => 'No tienes permiso para esto.',
+    404 => 'No se encontró o ya no tienes acceso.',
+    429 => 'Demasiados intentos seguidos. Espera un momento.',
+    >= 500 => 'El servidor no respondió bien. Intenta de nuevo.',
+    _ => 'No se pudo completar ($status).',
+  };
 
   @override
   String toString() => mensaje;
@@ -90,8 +90,8 @@ class AlmacenMemoria implements AlmacenTokens {
 /// (el refresh rota: el anterior deja de servir) y avisa cuando la sesión ya no sirve.
 class ApiCliente {
   ApiCliente({required this.base, http.Client? cliente, AlmacenTokens? almacen})
-      : _http = cliente ?? http.Client(),
-        almacen = almacen ?? const AlmacenSeguro();
+    : _http = cliente ?? http.Client(),
+      almacen = almacen ?? const AlmacenSeguro();
 
   final String base;
   final http.Client _http;
@@ -127,21 +127,22 @@ class ApiCliente {
     return query == null || query.isEmpty ? u : u.replace(queryParameters: query);
   }
 
-  Future<dynamic> get(String ruta, {Map<String, String>? query}) =>
-      _enviar(() => http.Request('GET', uri(ruta, query)));
+  Future<dynamic> get(String ruta, {Map<String, String>? query}) => _enviar(() => http.Request('GET', uri(ruta, query)));
 
   Future<dynamic> post(String ruta, [Object? cuerpo]) => _enviar(() => _json('POST', ruta, cuerpo));
 
   Future<dynamic> patch(String ruta, Object cuerpo) => _enviar(() => _json('PATCH', ruta, cuerpo));
 
+  Future<dynamic> put(String ruta, Object cuerpo) => _enviar(() => _json('PUT', ruta, cuerpo));
+
   Future<dynamic> delete(String ruta, [Object? cuerpo]) => _enviar(() => _json('DELETE', ruta, cuerpo));
 
   /// Sube un archivo (multipart, campo `archivo`).
   Future<dynamic> subir(String ruta, String nombre, List<int> bytes) => _enviar(() {
-        final r = http.MultipartRequest('POST', uri(ruta));
-        r.files.add(http.MultipartFile.fromBytes('archivo', bytes, filename: nombre));
-        return r;
-      });
+    final r = http.MultipartRequest('POST', uri(ruta));
+    r.files.add(http.MultipartFile.fromBytes('archivo', bytes, filename: nombre));
+    return r;
+  });
 
   /// Sin token (login y refresh).
   Future<dynamic> postPublico(String ruta, Object cuerpo) async {

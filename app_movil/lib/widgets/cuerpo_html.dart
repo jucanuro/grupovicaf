@@ -30,8 +30,10 @@ class CuerpoHtml extends StatelessWidget {
           }
           return null;
         },
-        onErrorBuilder: (context, element, error) => Text('[No se pudo mostrar una parte]',
-            style: TextStyle(color: c.suave, fontStyle: FontStyle.italic)),
+        onErrorBuilder: (context, element, error) => Text(
+          '[No se pudo mostrar una parte]',
+          style: TextStyle(color: c.suave, fontStyle: FontStyle.italic),
+        ),
       ),
     );
   }

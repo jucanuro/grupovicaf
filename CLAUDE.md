@@ -356,8 +356,12 @@ marca leído), `leido/`, `responder/` (202, Celery `correo`; `clave` evita doble
 `buscar/` (`correo/buscador.py`, el mismo filtro que la pantalla Buscar); avisos push: `dispositivos/` (`DispositivoMovil`) y
 `api.tasks.avisar_correo_nuevo` (FCM HTTP v1, solo remitente y asunto; apagado sin `FCM_CREDENCIALES`). Sin lógica propia: reutiliza `correo/cuentas.py`, `presentacion.py`, `respuestas.py`
 (responder/reenviar y cola de salida, también lo usa la web) y `asignaciones.py`. Un cambio en esas reglas vale para las dos.
-**App Flutter (`app_movil/`, Android).** Consume esta API sin lógica propia (correo: bandeja de 20 con «Cargar más»,
-hilo, responder/reenviar, redactar, buscar, avisos FCM). `API_URL` y Firebase van por `--dart-define`. El HTML del
+Paridad con el correo de escritorio (Decisión Gerente 2026-12-05, `docs/api/paridad-correo-app.md`): `api/correo_gestion.py`
+(acciones, carpetas, seguimiento, etiquetas, notas, tareas, vínculos, plantillas, firmas, reintentar, vencimientos,
+«+ Cotización», contacto) sobre `correo/acciones.py` y `correo/gestion.py`, que también usan las vistas web.
+**App Flutter (`app_movil/`, Android).** Consume esta API sin lógica propia: bandeja de 20 con «Cargar más», filtros,
+selección múltiple, hilo con Seguimiento y Actividad, redactar/responder siempre como borrador, buscar con filtros,
+«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`) y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
 correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
 falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.

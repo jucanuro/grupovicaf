@@ -10,14 +10,21 @@ el mismo código que la web). La app nunca ve credenciales SMTP.
 
 ## Qué hace
 
+Diseño 2026-12 (claro y oscuro, `lib/tema.dart`): azul VICAF con degradado a índigo, tarjetas redondeadas, botones
+tipo píldora e iconos redondeados. Paridad con el correo de escritorio: `../docs/api/paridad-correo-app.md`.
+
 | Pantalla | Archivo | Qué hace |
 |---|---|---|
 | Entrar | `lib/pantallas/login.dart` | Usuario o correo + contraseña (JWT). Clave temporal: obliga a cambiarla. |
-| Bandeja | `lib/pantallas/bandeja.dart` | Cuentas y carpetas en el menú lateral; 20 por página, «Cargar más» y «Mostrando 1–20 de N» (Decisión Gerente 2026-12-03); esqueleto al cargar y estado vacío. |
-| Hilo | `lib/pantallas/hilo.dart` | Mensajes (abiertos el último y los nuevos), aviso de posible suplantación, «Falló el envío», imágenes externas bloqueadas, adjuntos con enlace firmado (300 s), asignar y atendido. |
-| Responder / reenviar | `lib/pantallas/responder.dart` | Texto plano; el servidor agrega firma y cita. Una clave única por envío evita duplicados si la red falla. |
-| Redactar | `lib/pantallas/redactar.dart` | Borrador en el servidor con autoguardado, varias cuentas, adjuntos hasta 25 MB. |
-| Buscar | `lib/pantallas/buscar.dart` | La misma búsqueda que la web, de 20 en 20. |
+| Inicio | `lib/pantallas/inicio.dart` | Barra inferior: Correo (con no leídos), Pendientes y Más. |
+| Bandeja | `lib/pantallas/bandeja.dart` | Buscador, filtros rápidos (míos, sin asignar, vencidos, alta, etiqueta), 20 por página con «Cargar más» (Decisión Gerente 2026-12-03), deslizar para archivar/eliminar, selección múltiple (leído, fijar, spam, mover), cuentas y carpetas en el menú (crear/borrar carpetas personales). |
+| Conversación | `lib/pantallas/hilo.dart` | Pestañas Conversación (avisos, adjuntos Ver/Descargar, reintentar, respuestas rápidas), Seguimiento (responsable, estado, prioridad, plazo, etiquetas, tareas, notas, vínculos, «+ Cotización») y Actividad (bitácora). |
+| Redactar / responder | `lib/pantallas/redactar.dart` | Siempre un borrador en el servidor con autoguardado: nuevo, respuesta, reenvío o borrador guardado. Para/CC/CCO, adjuntos y oferta del LIMS, firma, plantillas; el servidor pone firma y cita. |
+| Buscar | `lib/pantallas/buscar.dart` | La búsqueda de la web con filtros (cuenta, carpeta, adjuntos y tipo, fechas, estado, etiqueta). |
+| Cotización | `lib/pantallas/cotizacion.dart` | «+ Cotización»: revisa lo leído del correo y continúa en el LIMS. |
+| Contacto | `lib/pantallas/contacto.dart` | Historial con la persona o su empresa y sus cotizaciones. |
+| Pendientes | `lib/pantallas/pendientes.dart` | Plazos y tareas del correo (todos o míos), vencidos primero. |
+| Más | `lib/pantallas/mas.dart` | Perfil, tema (sistema/claro/oscuro), firmas, cambiar contraseña, cerrar sesión. |
 | Avisos | `lib/push.dart` | FCM: solo remitente y asunto; tocar el aviso abre el hilo. Apagado si no se compila con Firebase. |
 
 Seguridad: tokens en el almacenamiento cifrado de Android (`flutter_secure_storage`), el
