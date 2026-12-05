@@ -167,6 +167,17 @@ void main() {
     expect(find.text('Reunión con Frank'), findsOneWidget);
   });
 
+  testWidgets('el menú lateral lista las cuentas y sus carpetas y cambia de carpeta', (t) async {
+    await dentro(t);
+    await t.tap(find.byTooltip('Menú'));
+    await t.pumpAndSettle();
+    expect(find.text('VICAF'), findsOneWidget);
+    expect(find.text('Nueva carpeta'), findsWidgets);
+    await t.tap(find.text('Enviados').first);
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Menú'), findsOneWidget); // cerró el menú
+  });
+
   testWidgets('seguimiento: estado y nota interna', (t) async {
     final falsa = await dentro(t);
     await t.tap(find.text('Cotización 1'));

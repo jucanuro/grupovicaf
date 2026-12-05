@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/cliente.dart';
 import '../servicios.dart';
 import '../tema.dart';
+import '../widgets/marca.dart';
 
 class PantallaLogin extends StatefulWidget {
   const PantallaLogin({super.key});
@@ -50,8 +51,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.science_outlined, size: 48, color: c.acento),
-                    const SizedBox(height: 12),
+                    const Center(child: MarcaVicaf(tamano: 84)),
+                    const SizedBox(height: 16),
                     Text(
                       'Grupo VICAF',
                       textAlign: TextAlign.center,
