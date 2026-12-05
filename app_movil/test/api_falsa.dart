@@ -10,6 +10,33 @@ import 'datos.dart';
 class ApiFalsa {
   final pedidos = <http.Request>[];
   int totalBandeja = 45;
+  late final actividadesHoy = <Map<String, dynamic>>[
+    actividad(40, 'Visita a obra Baños del Inca', DateTime.now().copyWith(hour: 9, minute: 30)),
+  ];
+
+  static Map<String, dynamic> actividad(int id, String titulo, DateTime inicio) => {
+    'id': id,
+    'titulo': titulo,
+    'descripcion': 'Revisar el avance del vaciado.',
+    'clase': 'VISITA',
+    'clase_visible': 'Visita',
+    'estado': 'PROGRAMADA',
+    'estado_visible': 'Programada',
+    'prioridad': 'ALTA',
+    'prioridad_visible': 'Alta',
+    'calendario': {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO'},
+    'inicio': inicio.toUtc().toIso8601String(),
+    'fin': inicio.add(const Duration(hours: 1)).toUtc().toIso8601String(),
+    'todo_el_dia': false,
+    'ubicacion': 'Baños del Inca',
+    'enlace': '',
+    'automatica': false,
+    'participantes': [
+      {'trabajador_id': 7, 'nombre': 'Frank Vigo', 'rol': 'RESPONSABLE', 'confirmado': false},
+    ],
+    'recordatorios': [30],
+    'puede_editar': true,
+  };
   bool temporal = false;
 
   http.Response _json(Object? cuerpo, [int status = 200]) => http.Response(
@@ -86,10 +113,38 @@ class ApiFalsa {
         return _json(vencimientos());
       case ('GET', 'correo/etiquetas/'):
         return _json([
-          {'id': 1, 'nombre': 'Rotura de probetas', 'color': '#0E7490'}
+          {'id': 1, 'nombre': 'Rotura de probetas', 'color': '#0E7490'},
         ]);
       case ('GET', 'correo/firmas/'):
         return _json([]);
+      case ('GET', 'agenda/calendarios/'):
+        return _json([
+          {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO', 'puede_crear': true},
+          {'id': 2, 'nombre': 'Mi agenda', 'color': '#0d9488', 'tipo': 'PERSONAL', 'puede_crear': true},
+        ]);
+      case ('GET', 'agenda/actividades/'):
+        return _json(actividadesHoy);
+      case ('GET', 'agenda/personas/'):
+        return _json([
+          {'trabajador_id': 7, 'nombre': 'Frank Vigo', 'rol': '', 'confirmado': false},
+          {'trabajador_id': 8, 'nombre': 'Carmen Díaz', 'rol': '', 'confirmado': false},
+        ]);
+      case ('POST', 'agenda/actividades/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        final nueva = actividad(50, d['titulo'] as String, DateTime.parse(d['inicio'] as String).toLocal());
+        actividadesHoy.add(nueva);
+        return _json(nueva, 201);
+      case ('PATCH', 'agenda/actividades/40/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        actividadesHoy[0] = {
+          ...actividadesHoy[0],
+          ...d.map((k, v) => MapEntry(k == 'estado' ? 'estado' : k, v)),
+          'estado_visible': d['estado'] == 'COMPLETADA' ? 'Completada' : 'Programada',
+        };
+        return _json(actividadesHoy[0]);
+      case ('DELETE', 'agenda/actividades/40/'):
+        actividadesHoy.removeAt(0);
+        return _json(null, 204);
     }
     return _json({'detail': 'No encontrado.'}, 404);
   });

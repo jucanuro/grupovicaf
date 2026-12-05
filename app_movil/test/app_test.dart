@@ -58,6 +58,8 @@ void main() {
     // Pie de la lista
     await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista());
     expect(find.text('Mostrando 1–20 de 45'), findsOneWidget);
+    await t.drag(lista(), const Offset(0, -200)); // que «Redactar» no tape el botón
+    await t.pumpAndSettle();
     await t.tap(find.text('Cargar más'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Mostrando 1–40 de 45'), 400, scrollable: lista());
@@ -118,7 +120,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpAndSettle();
-    await t.tap(find.text('Filtros'));
+    await t.tap(find.byTooltip('Filtros'));
     await t.pumpAndSettle();
     expect(find.text('Vencidos'), findsOneWidget);
     expect(find.text('Prioridad alta'), findsOneWidget);
@@ -132,6 +134,37 @@ void main() {
     expect(q['asignado'], 'yo');
     expect(q['etiqueta'], '1');
     expect(find.byType(InputChip), findsNWidgets(2)); // filtros activos, con X para quitarlos
+  });
+
+  testWidgets('Agenda: muestra lo de hoy, crea y completa una actividad', (t) async {
+    final falsa = await dentro(t);
+    await t.tap(find.text('Agenda'));
+    await t.pumpAndSettle();
+    expect(find.text('Visita a obra Baños del Inca'), findsOneWidget);
+    expect(find.textContaining('Baños del Inca'), findsWidgets);
+
+    // detalle y completar
+    await t.tap(find.text('Visita a obra Baños del Inca'));
+    await t.pumpAndSettle();
+    expect(find.text('Frank Vigo'), findsWidgets);
+    await t.tap(find.text('Completar'));
+    await t.pumpAndSettle();
+    final cambio = falsa.pedidos.lastWhere((r) => r.method == 'PATCH' && r.url.path.endsWith('/agenda/actividades/40/'));
+    expect(jsonDecode(cambio.body), {'estado': 'COMPLETADA'});
+
+    // nueva actividad
+    await t.tap(find.text('Nueva actividad'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Reunión con Frank');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    final nueva = jsonDecode(
+      falsa.pedidos.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/agenda/actividades/')).body,
+    );
+    expect(nueva['titulo'], 'Reunión con Frank');
+    expect(nueva['calendario_id'], 1);
+    expect(nueva['recordatorios'], [30]);
+    expect(find.text('Reunión con Frank'), findsOneWidget);
   });
 
   testWidgets('seguimiento: estado y nota interna', (t) async {

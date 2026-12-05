@@ -27,3 +27,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # Figtree (OFL, ver assets/fuentes/OFL-Figtree.txt): letra redonda y legible, de la familia de Google Sans.
+    - family: Figtree
+      fonts:
+        - asset: assets/fuentes/Figtree.ttf

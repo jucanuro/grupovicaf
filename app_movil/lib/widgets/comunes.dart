@@ -14,14 +14,14 @@ class Avatar extends StatelessWidget {
   final bool marcado;
 
   static const _paleta = [
-    Color(0xFF2563EB),
-    Color(0xFF0D9488),
-    Color(0xFF7C3AED),
-    Color(0xFFD97706),
-    Color(0xFFE11D48),
-    Color(0xFF16A34A),
-    Color(0xFF0284C7),
-    Color(0xFF9333EA),
+    Color(0xFF3B6FE0),
+    Color(0xFF0F9488),
+    Color(0xFF7E57D6),
+    Color(0xFFD9822B),
+    Color(0xFFD9466B),
+    Color(0xFF2E9D57),
+    Color(0xFF0F8FC4),
+    Color(0xFF9B4FD0),
   ];
 
   static Color colorDe(String correo) => _paleta[correo.codeUnits.fold<int>(0, (a, b) => a + b) % _paleta.length];
@@ -39,7 +39,7 @@ class Avatar extends StatelessWidget {
                 key: const ValueKey('marcado'),
                 width: tamano,
                 height: tamano,
-                decoration: BoxDecoration(gradient: c.degradado, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.acento, shape: BoxShape.circle),
                 child: Icon(Icons.check_rounded, color: Colors.white, size: tamano * .55),
               )
             : Container(
@@ -47,24 +47,10 @@ class Avatar extends StatelessWidget {
                 width: tamano,
                 height: tamano,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [
-                      color.withValues(alpha: context.oscuro ? .32 : .18),
-                      color.withValues(alpha: context.oscuro ? .18 : .08),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: context.oscuro ? color.withValues(alpha: .85) : color),
                 child: Text(
                   persona.iniciales,
-                  style: TextStyle(
-                    color: context.oscuro ? Color.lerp(color, Colors.white, .35) : color,
-                    fontWeight: FontWeight.w700,
-                    fontSize: tamano * .36,
-                  ),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: tamano * .4),
                 ),
               ),
       ),
