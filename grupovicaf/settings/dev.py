@@ -9,6 +9,11 @@ DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 ALLOWED_HOSTS = ['*']
 
+# App Flutter en el navegador (flutter run -d web-server): CORS solo para /api/v1/ y
+# solo desde http://localhost:<puerto>. Ver api/cors_dev.py y app_movil/README.md.
+if DEBUG:
+    MIDDLEWARE = ['api.cors_dev.CorsApiDevMiddleware'] + MIDDLEWARE
+
 # En Docker (docker-compose.dev.yml) el servicio 'db' expone Postgres y
 # se inyecta DB_HOST=db por entorno. Sin Docker, se sigue usando sqlite3
 # (heredado de base.py) para no requerir Postgres local.
