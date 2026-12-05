@@ -26,6 +26,26 @@ access se renueva solo una vez por 401 (el refresh rota), sin copia de seguridad
 (`flutter_widget_from_html_core`), no con un WebView: no hay JavaScript que ejecutar, y cada
 enlace muestra su destino real antes de abrirse.
 
+## Probar en el navegador (local, lo más rápido)
+
+Para ver las pantallas sin emulador ni celular. Solo para pruebas: la app que se publica es la de Android.
+
+```bash
+# 1. LIMS local (Docker) con un usuario y correos de ejemplo
+docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml exec lab python manage.py createsuperuser
+docker compose -f docker-compose.dev.yml exec lab python manage.py seed_correo_demo --usuario <usuario>
+
+# 2. App en http://localhost:5000 (ábrela en Chrome de Windows; en WSL «localhost» llega igual)
+cd app_movil
+flutter pub get
+flutter run -d web-server --web-port 5000 --dart-define=API_URL=http://localhost:8100/api/v1
+```
+
+La API acepta el navegador gracias a `api/cors_dev.py`: CORS solo con `DEBUG=True`, solo en `/api/v1/` y solo desde
+`http://localhost:<puerto>` o `http://127.0.0.1:<puerto>` (`API_CORS_ORIGENES_DEV` para cambiarlo). En producción no
+existe. En el navegador no hay avisos push ni cámara nativa. Si el LIMS usa otro `LAB_HOST_PORT`, cambia el 8100.
+
 ## Comandos
 
 ```bash
