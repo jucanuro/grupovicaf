@@ -336,15 +336,13 @@ class _PantallaAgendaState extends State<PantallaAgenda> {
                 width: 34,
                 height: 34,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: elegido ? c.acento : (hoy ? c.acentoSuave : null)),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: elegido ? c.marca : (hoy ? c.acentoSuave : null)),
                 child: Text(
                   '${d.day}',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: elegido || hoy ? FontWeight.w700 : FontWeight.w500,
-                    color: elegido
-                        ? (context.oscuro ? c.fondo : Colors.white)
-                        : (hoy ? c.acento : (delMes ? c.texto : c.suave.withValues(alpha: .55))),
+                    color: elegido ? Colors.white : (hoy ? c.acento : (delMes ? c.texto : c.suave.withValues(alpha: .55))),
                   ),
                 ),
               ),
@@ -400,9 +398,7 @@ class _PantallaAgendaState extends State<PantallaAgenda> {
       cuerpo = Vacio(
         icono: Icons.event_available_rounded,
         titulo: 'Sin actividades',
-        texto: 'No hay nada programado para este día.',
-        accion: _puedeCrear ? 'Nueva actividad' : null,
-        alPulsar: _puedeCrear ? _nueva : null,
+        texto: _puedeCrear ? 'Toca «Nueva actividad» para agendar algo.' : 'No hay nada programado para este día.',
       );
     } else {
       cuerpo = ListView.builder(

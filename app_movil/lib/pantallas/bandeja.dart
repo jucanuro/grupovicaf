@@ -729,7 +729,7 @@ class CajonCorreo extends StatelessWidget {
                                 ? Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: k.noLeidos > 0 ? (elegida ? c.acento : c.acentoSuave) : Colors.transparent,
+                                      color: k.noLeidos > 0 ? (elegida ? c.marca : c.acentoSuave) : Colors.transparent,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(

@@ -39,7 +39,7 @@ class Avatar extends StatelessWidget {
                 key: const ValueKey('marcado'),
                 width: tamano,
                 height: tamano,
-                decoration: BoxDecoration(color: c.acento, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: c.marca, shape: BoxShape.circle),
                 child: Icon(Icons.check_rounded, color: Colors.white, size: tamano * .55),
               )
             : Container(
