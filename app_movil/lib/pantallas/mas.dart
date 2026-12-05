@@ -60,7 +60,11 @@ class _PantallaMasState extends State<PantallaMas> {
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(gradient: c.degradado, borderRadius: BorderRadius.circular(24)),
+              decoration: BoxDecoration(
+                gradient: c.degradado,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: c.marca.withValues(alpha: .35), blurRadius: 24, offset: const Offset(0, 10))],
+              ),
               child: Row(
                 children: [
                   Container(
@@ -93,6 +97,7 @@ class _PantallaMasState extends State<PantallaMas> {
             const SizedBox(height: 16),
             Seccion(
               icono: Icons.palette_rounded,
+              color: const Color(0xFF7C3AED),
               titulo: 'Apariencia',
               child: ListenableBuilder(
                 listenable: control,
@@ -100,10 +105,14 @@ class _PantallaMasState extends State<PantallaMas> {
                   width: double.infinity,
                   child: SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
                     segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: Text('Sistema'), icon: Icon(Icons.brightness_auto_rounded)),
-                      ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode_rounded)),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_rounded)),
+                      ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
+                      ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
+                      ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro')),
                     ],
                     selected: {control.modo},
                     onSelectionChanged: (s) => control.cambiar(s.first),
@@ -114,6 +123,7 @@ class _PantallaMasState extends State<PantallaMas> {
             const SizedBox(height: 12),
             Seccion(
               icono: Icons.draw_rounded,
+              color: const Color(0xFFEA580C),
               titulo: 'Mis firmas',
               contador: _firmas?.length,
               child: _firmas == null
@@ -147,7 +157,7 @@ class _PantallaMasState extends State<PantallaMas> {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const IconoTonal(Icons.password_rounded, tamano: 38),
+                    leading: IconoTonal(Icons.password_rounded, tamano: 38, color: tono(context, const Color(0xFF0D9488))),
                     title: const Text('Cambiar contraseña'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.push(

@@ -386,7 +386,7 @@ class _PantallaRedactarState extends State<PantallaRedactar> {
   }
 
   String get _titulo => switch (_b?.modo ?? (widget.responderA == null ? 'nuevo' : widget.modo)) {
-    'nuevo' => widget.borradorId == null ? 'Nuevo correo' : 'Borrador',
+    'nuevo' => widget.borradorId == null ? 'Redactar' : 'Borrador',
     'reenviar' => 'Reenviar',
     _ => 'Responder',
   };

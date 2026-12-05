@@ -19,12 +19,18 @@ class Colores extends ThemeExtension<Colores> {
     required this.alerta,
     required this.error,
     required this.esqueleto,
+    required this.marca,
+    required this.marca2,
   });
 
   /// texto: principal; suave: secundario; superficie2: tarjetas tonales y campos; acentoSuave: fondo de lo elegido.
   final Color texto, suave, borde, fondo, superficie, superficie2, acento, acento2, acentoSuave, ok, alerta, error, esqueleto;
 
-  LinearGradient get degradado => LinearGradient(colors: [acento, acento2], begin: Alignment.topLeft, end: Alignment.bottomRight);
+  /// Azul e índigo intensos para superficies rellenas (botones, tarjeta de perfil): llevan texto blanco
+  /// en claro y en oscuro. `acento` es para texto e iconos sobre el fondo (en oscuro es más claro).
+  final Color marca, marca2;
+
+  LinearGradient get degradado => LinearGradient(colors: [marca, marca2], begin: Alignment.topLeft, end: Alignment.bottomRight);
 
   static const claro = Colores(
     texto: Color(0xFF111827),
@@ -40,22 +46,26 @@ class Colores extends ThemeExtension<Colores> {
     alerta: Color(0xFFB45309),
     error: Color(0xFFDC2626),
     esqueleto: Color(0xFFE6EBF3),
+    marca: Color(0xFF1D4ED8),
+    marca2: Color(0xFF5B3FD9),
   );
 
   static const oscuro = Colores(
-    texto: Color(0xFFE6EAF2),
-    suave: Color(0xFF98A4BA),
-    borde: Color(0xFF243250),
-    fondo: Color(0xFF0C111C),
-    superficie: Color(0xFF131B2C),
-    superficie2: Color(0xFF1A2438),
-    acento: Color(0xFF8AB4FF),
-    acento2: Color(0xFFA5B4FC),
-    acentoSuave: Color(0xFF22386A),
+    texto: Color(0xFFF1F4FA),
+    suave: Color(0xFFAAB6CC),
+    borde: Color(0xFF2A3754),
+    fondo: Color(0xFF070B14),
+    superficie: Color(0xFF101828),
+    superficie2: Color(0xFF1A2540),
+    acento: Color(0xFF7CB0FF),
+    acento2: Color(0xFFA78BFA),
+    acentoSuave: Color(0xFF1E3A78),
     ok: Color(0xFF4ADE80),
     alerta: Color(0xFFFBBF24),
-    error: Color(0xFFF87171),
+    error: Color(0xFFFF7A7A),
     esqueleto: Color(0xFF1B2640),
+    marca: Color(0xFF2F6BFF),
+    marca2: Color(0xFF7A4DFF),
   );
 
   @override
@@ -69,6 +79,23 @@ extension ColoresDe on BuildContext {
   Colores get col => Theme.of(this).extension<Colores>()!;
   bool get oscuro => Theme.of(this).brightness == Brightness.dark;
 }
+
+/// Tonos vivos para iconos (cada sección con su color, como las apps de Google). En oscuro se aclaran
+/// para que se lean sobre el fondo; el recuadro tonal usa el mismo color con transparencia.
+const tonosIconos = [
+  Color(0xFF2563EB), // azul
+  Color(0xFF7C3AED), // violeta
+  Color(0xFF0D9488), // verde azulado
+  Color(0xFFEA580C), // naranja
+  Color(0xFFDB2777), // rosa
+  Color(0xFF0891B2), // cian
+  Color(0xFF4F46E5), // índigo
+  Color(0xFF16A34A), // verde
+  Color(0xFFD97706), // ámbar
+];
+
+/// El color de un tono para el modo actual (más claro en oscuro).
+Color tono(BuildContext context, Color base) => context.oscuro ? Color.lerp(base, Colors.white, .38)! : base;
 
 /// Prioridad → color (alta en rojo, baja en gris, como la web).
 Color colorPrioridad(Colores c, String p) => switch (p) {
@@ -92,7 +119,8 @@ ThemeData tema(Brightness brillo) {
       ColorScheme.fromSeed(
         seedColor: const Color(0xFF1D4ED8),
         brightness: brillo,
-        primary: c.acento,
+        primary: brillo == Brightness.dark ? c.marca : c.acento,
+        onPrimary: Colors.white,
         secondary: c.acento2,
         surface: c.superficie,
         error: c.error,
@@ -160,7 +188,9 @@ ThemeData tema(Brightness brillo) {
         foregroundColor: c.texto,
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: redondo)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(shape: redondo, foregroundColor: c.acento),
+    ),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.texto)),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.acentoSuave,

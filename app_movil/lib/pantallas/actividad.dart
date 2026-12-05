@@ -181,14 +181,12 @@ class _DetalleActividadState extends State<_DetalleActividad> {
               if (a.puedeEditar)
                 Row(
                   children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: _ocupado ? null : _editar,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('Editar'),
-                      ),
+                    IconButton.filledTonal(
+                      tooltip: 'Editar',
+                      onPressed: _ocupado ? null : _editar,
+                      icon: const Icon(Icons.edit_outlined),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _ocupado ? null : () => _estado(a.completada ? 'PROGRAMADA' : 'COMPLETADA'),
