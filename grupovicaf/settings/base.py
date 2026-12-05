@@ -329,9 +329,17 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'API VICAF (app móvil)',
-    'DESCRIPTION': 'API REST del LIMS para la app Flutter. v1: autenticación y correo (leer y responder).',
+    'DESCRIPTION': 'API REST del LIMS para la app Flutter: autenticación y correo con las mismas funciones que el '
+                   'correo web (leer, responder, redactar, buscar, carpetas, seguimiento, etiquetas, notas, tareas, '
+                   'vínculos con el LIMS, plantillas, firmas y «+ Cotización»).',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'SCHEMA_PATH_PREFIX': r'/api/v1',
     'COMPONENT_SPLIT_REQUEST': True,
+    'ENUM_NAME_OVERRIDES': {
+        'ModoBorradorEnum': ['nuevo', 'responder', 'reenviar'],
+        'TipoVencimientoEnum': ['correo', 'tarea'],
+        'ModoRespuestaEnum': ['responder', 'responder_todos', 'reenviar'],
+        'TipoVinculoEnum': ['cotizacion', 'proyecto', 'solicitud', 'informe'],
+    },
 }

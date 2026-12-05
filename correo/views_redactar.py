@@ -33,7 +33,8 @@ from .mensajeria import (
 )
 from .busqueda import indexar
 from .respuestas import (  # noqa: F401 (firma_por_defecto y _fmt se importan desde aquí)
-    _fmt, cita_html as _cita_html, copiar_adjuntos, datos_respuesta, encolar_envio, firma_por_defecto,
+    _fmt, cita_html as _cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta, encolar_envio, firma_por_defecto,
+    firmas_de, original_de,
 )
 from .directorio import sugerir
 from . import seguimiento
@@ -45,24 +46,10 @@ from .views_correo import _csp_cuerpo, contexto_bandeja_cuenta, correo_requerido
 MAX_BYTES = settings.CORREO_MAX_ADJUNTOS_BYTES
 
 
-def cuentas_para_enviar(user):
-    roles = roles_de(user)
-    return [c for c in cuentas_de(user) if permite(roles.get(c.pk), GESTIONA)]
-
-
-def firmas_de(user, cuentas):
-    return Firma.objects.filter(Q(usuario=user) | Q(cuenta__in=cuentas)).select_related('cuenta').order_by('cuenta_id', 'nombre')
-
-
 PARTE = re.compile(r'(?:"[^"]*"|<[^>]*>|[^,;"<])+')
 
 
-def _original(borrador):
-    """Mensaje citado (respuesta o reenvío) a partir de In-Reply-To/References."""
-    ultimo_id = (borrador.in_reply_to or '').strip() or ((borrador.references or '').split() or [''])[-1]
-    if not ultimo_id:
-        return None
-    return Mensaje.objects.filter(cuenta=borrador.cuenta, message_id=ultimo_id).exclude(pk=borrador.pk).first()
+_original = original_de
 
 
 # ------------------------------------------------------------- crear borrador

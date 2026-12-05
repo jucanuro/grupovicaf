@@ -6,12 +6,14 @@ una sola copia de la lógica, así la app responde exactamente como la web.
 import html as html_lib
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import formats, timezone
 
 from .busqueda import indexar
 from .firma_bloque import envolver
 from .mensajeria import actualizar_tiene_adjuntos, carpeta, normalizar_asunto, preparar_cuerpo, registrar_evento
-from .models import Adjunto, CuentaCorreo, EventoMensaje, Firma, Mensaje
+from .cuentas import GESTIONA, cuentas_de, permite, roles_de
+from .models import Adjunto, EventoMensaje, Firma, Mensaje
 
 RESPONDER, RESPONDER_TODOS, REENVIAR = 'responder', 'responder_todos', 'reenviar'
 MODOS = (RESPONDER, RESPONDER_TODOS, REENVIAR)
@@ -126,3 +128,22 @@ def copiar_adjuntos(borrador, adjuntos):
         )
     if adjuntos:
         actualizar_tiene_adjuntos(borrador)
+
+
+def original_de(borrador):
+    """Mensaje citado (respuesta o reenvío) a partir de In-Reply-To/References."""
+    ultimo_id = (borrador.in_reply_to or '').strip() or ((borrador.references or '').split() or [''])[-1]
+    if not ultimo_id:
+        return None
+    return Mensaje.objects.filter(cuenta=borrador.cuenta, message_id=ultimo_id).exclude(pk=borrador.pk).first()
+
+
+def cuentas_para_enviar(user):
+    """Cuentas desde las que el usuario puede escribir (rol «gestiona» o más)."""
+    roles = roles_de(user)
+    return [c for c in cuentas_de(user) if permite(roles.get(c.pk), GESTIONA)]
+
+
+def firmas_de(user, cuentas):
+    """Firmas personales del usuario y las compartidas de esas cuentas."""
+    return Firma.objects.filter(Q(usuario=user) | Q(cuenta__in=cuentas)).select_related('cuenta').order_by('cuenta_id', 'nombre')

@@ -3,23 +3,20 @@ requerimientos de ensayo, vencimientos y plantillas de respuesta.
 
 Todas las acciones exigen el rol «gestiona» sobre la cuenta del hilo (correo.cuentas.exigir_hilo).
 """
-from datetime import datetime, time, timedelta
-
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
 from clientes.models import Cliente
 
 from . import cotizacion as cot
+from . import gestion
 from . import seguimiento as seg
-from .cuentas import GESTIONA, cuentas_de, exigir_hilo, permite, roles_de
+from .cuentas import GESTIONA, cuentas_de, exigir_hilo
 from .enlaces import destino_seguro, url_lab
 from .mensajeria import registrar_evento
 from .models import (
@@ -37,24 +34,10 @@ def _volver(request, hilo=None):
     return destino_seguro(request.POST.get('volver') or por_defecto)
 
 
-def _momento(texto):
-    """Fecha y hora escritas en un formulario (datetime-local o solo fecha) → datetime con zona, o None."""
-    texto = (texto or '').strip()
-    if not texto:
-        return None
-    valor = parse_datetime(texto)
-    if valor is None:
-        dia = parse_date(texto)
-        if dia is None:
-            return None
-        valor = datetime.combine(dia, time(18, 0))
-    return timezone.make_aware(valor) if timezone.is_naive(valor) else valor
+_momento = gestion.momento
 
 
-def _gestores(hilo):
-    return get_user_model().objects.filter(
-        accesos_correo__cuenta=hilo.cuenta, accesos_correo__rol__in=[AccesoCuenta.GESTIONA, AccesoCuenta.ADMINISTRA],
-    ).distinct()
+_gestores = gestion.gestores
 
 
 # ------------------------------------------------------------------ responsable, estado, prioridad, vencimiento
@@ -65,48 +48,11 @@ def _gestores(hilo):
 def seguimiento(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     volver = _volver(request, hilo)
-    p = request.POST
-    a, _ = Asignacion.objects.get_or_create(hilo=hilo)
-    responsable_antes, prioridad_antes = a.asignado_a_id, a.prioridad
-
-    if 'usuario' in p:
-        usuario_id = p.get('usuario')
-        if usuario_id:
-            persona = _gestores(hilo).filter(pk=usuario_id).first()
-            if persona is None:
-                messages.error(request, 'Esa persona no gestiona esta cuenta.')
-                return redirect(volver)
-            if a.asignado_a_id != persona.pk:
-                a.asignado_a, a.asignado_por = persona, request.user
-                registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a=nombre_usuario(persona))
-        elif a.asignado_a_id:
-            a.asignado_a = None
-            registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a='(nadie)')
-
-    if p.get('estado') in dict(Asignacion.ESTADOS) and p['estado'] != a.estado:
-        a.estado = p['estado']
-        registrar_evento(hilo, EventoMensaje.ESTADO, request.user, a=a.get_estado_display())
-
-    if p.get('prioridad') in dict(Asignacion.PRIORIDADES) and p['prioridad'] != a.prioridad:
-        a.prioridad = p['prioridad']
-        registrar_evento(hilo, EventoMensaje.PRIORIDAD, request.user, a=a.get_prioridad_display())
-
-    if 'vence_en' in p:
-        a.vence_en = _momento(p.get('vence_en'))
-        registrar_evento(hilo, EventoMensaje.PLAZO, request.user, a=a.vence_en.strftime('%d/%m %H:%M') if a.vence_en else '(sin fecha)')
-    elif p.get('plazo') == 'cuenta':
-        a.vence_en = seg.plazo_por_defecto(hilo.cuenta)
-        registrar_evento(hilo, EventoMensaje.PLAZO, request.user, a=a.vence_en.strftime('%d/%m %H:%M'))
-
-    if 'recordatorio_en' in p:
-        a.recordatorio_en = _momento(p.get('recordatorio_en'))
-
-    # Al tomar un correo o subirlo a prioridad alta sin fecha, se le pone el plazo de la cuenta.
-    tomado = a.asignado_a_id and a.asignado_a_id != responsable_antes
-    subio_a_alta = a.prioridad == Asignacion.ALTA and prioridad_antes != Asignacion.ALTA
-    if a.vence_en is None and a.abierta and (tomado or subio_a_alta):
-        a.vence_en = seg.plazo_por_defecto(hilo.cuenta)
-    a.save()
+    try:
+        gestion.actualizar_seguimiento(hilo, request.user, request.POST)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect(volver)
     messages.success(request, 'Seguimiento actualizado.')
     return redirect(volver)
 
@@ -118,17 +64,7 @@ def seguimiento(request, pk):
 @correo_requerido
 def etiquetas(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
-    ids = [int(x) for x in request.POST.getlist('etiqueta') if x.isdigit()]
-    elegidas = list(Etiqueta.objects.filter(pk__in=ids))
-    nueva = (request.POST.get('nueva') or '').strip()[:40]
-    if nueva:
-        etiqueta, _ = Etiqueta.objects.get_or_create(nombre__iexact=nueva, defaults={'nombre': nueva})
-        elegidas.append(etiqueta)
-    antes = set(hilo.etiquetas.values_list('nombre', flat=True))
-    hilo.etiquetas.set(elegidas)
-    despues = {e.nombre for e in elegidas}
-    if antes != despues:
-        registrar_evento(hilo, EventoMensaje.ETIQUETA, request.user, a=', '.join(sorted(despues)) or '(ninguna)')
+    gestion.poner_etiquetas(hilo, request.user, request.POST.getlist('etiqueta'), request.POST.get('nueva'))
     return redirect(_volver(request, hilo))
 
 
@@ -139,10 +75,7 @@ def etiquetas(request, pk):
 @correo_requerido
 def nota_crear(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
-    texto = (request.POST.get('texto') or '').strip()[:2000]
-    if texto:
-        NotaInterna.objects.create(hilo=hilo, autor=request.user, texto=texto)
-        registrar_evento(hilo, EventoMensaje.NOTA, request.user)
+    gestion.crear_nota(hilo, request.user, request.POST.get('texto'))
     return redirect(_volver(request, hilo))
 
 
@@ -151,10 +84,7 @@ def nota_crear(request, pk):
 def nota_borrar(request, pk, nota_id):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     nota = get_object_or_404(NotaInterna, pk=nota_id, hilo=hilo)
-    roles = roles_de(request.user)
-    if nota.autor_id != request.user.pk and not permite(roles.get(hilo.cuenta_id), 'administra'):
-        raise PermissionDenied('Solo quien escribió la nota o quien administra la cuenta puede borrarla.')
-    nota.delete()
+    gestion.borrar_nota(hilo, request.user, nota)
     return redirect(_volver(request, hilo))
 
 
@@ -165,20 +95,14 @@ def nota_borrar(request, pk, nota_id):
 @correo_requerido
 def tarea_crear(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
-    titulo = (request.POST.get('titulo') or '').strip()[:200] or (hilo.asunto or 'Tarea')[:200]
-    responsable = _gestores(hilo).filter(pk=request.POST.get('responsable') or 0).first() or request.user
-    aviso = request.POST.get('aviso_horas', '24')
     # La ventana (como la del calendario) manda fecha y hora por separado; la forma vieja, vence_en.
     vence = request.POST.get('vence_en')
     if not vence and request.POST.get('vence_fecha'):
         hora = (request.POST.get('vence_hora') or '').strip()
         vence = f"{request.POST['vence_fecha']}T{hora or '18:00'}"
-    TareaCorreo.objects.create(
-        hilo=hilo, titulo=titulo, responsable=responsable, vence_en=_momento(vence),
-        aviso_horas=int(aviso) if aviso.isdigit() else 24, creada_por=request.user,
-        prioridad=request.POST.get('prioridad') if request.POST.get('prioridad') in dict(Asignacion.PRIORIDADES) else Asignacion.NORMAL,
-    )
-    registrar_evento(hilo, EventoMensaje.TAREA, request.user, a=titulo)
+    p = request.POST
+    gestion.crear_tarea(hilo, request.user, p.get('titulo'), p.get('responsable'), vence, p.get('aviso_horas', '24'),
+                        p.get('prioridad') or '')
     messages.success(request, 'Tarea creada.')
     return redirect(_volver(request, hilo))
 
@@ -188,9 +112,7 @@ def tarea_crear(request, pk):
 def tarea_hecha(request, pk, tarea_id):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     tarea = get_object_or_404(TareaCorreo, pk=tarea_id, hilo=hilo)
-    tarea.hecha = not tarea.hecha
-    tarea.hecha_en = timezone.now() if tarea.hecha else None
-    tarea.save(update_fields=['hecha', 'hecha_en'])
+    gestion.marcar_tarea(tarea)
     return redirect(_volver(request, hilo))
 
 
@@ -201,20 +123,10 @@ def tarea_hecha(request, pk, tarea_id):
 @correo_requerido
 def vincular(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
-    tipo = request.POST.get('tipo')
-    if tipo not in dict(VinculoHilo.TIPOS):
-        messages.error(request, 'Elige qué tipo de registro quieres vincular.')
-        return redirect(_volver(request, hilo))
-    encontrado = seg.resolver_vinculo(tipo, request.POST.get('codigo'))
-    if encontrado is None:
-        messages.error(request, 'No encontramos ese código en el sistema. Revisa el número e inténtalo de nuevo.')
-        return redirect(_volver(request, hilo))
-    objeto_id, codigo = encontrado
-    _, creado = VinculoHilo.objects.get_or_create(
-        hilo=hilo, tipo=tipo, objeto_id=objeto_id, defaults={'codigo': codigo, 'creado_por': request.user},
-    )
-    if creado:
-        registrar_evento(hilo, EventoMensaje.VINCULO, request.user, a=codigo)
+    try:
+        gestion.vincular(hilo, request.user, request.POST.get('tipo'), request.POST.get('codigo'))
+    except ValueError as exc:
+        messages.error(request, str(exc))
     return redirect(_volver(request, hilo))
 
 

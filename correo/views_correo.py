@@ -26,6 +26,7 @@ from clientes.models import Cliente
 from servicios.models import Cotizacion
 from trabajadores.permissions import trabajador_tiene_permiso
 
+from . import acciones as acciones_correo
 from . import busqueda
 from .almacen import es_r2, url_prefirmada
 from .cuentas import (
@@ -382,91 +383,37 @@ def adjunto(request, token):
 
 # ---------------------------------------------------------------- acciones
 
-ACCIONES = {'leido', 'no_leido', 'archivar', 'eliminar', 'spam', 'mover', 'no_spam', 'fijar', 'desfijar'}
+ACCIONES = acciones_correo.ACCIONES
 
 
 @require_POST
 @correo_requerido
 def acciones(request):
-    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura)."""
+    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura). Reglas en correo/acciones.py."""
     accion = request.POST.get('accion', '')
     volver = destino_seguro(request.POST.get('volver', '/'))
     if accion.startswith('mover:'):
         accion, destino_id = 'mover', accion.split(':', 1)[1]
     else:
         destino_id = request.POST.get('destino')
-    if accion not in ACCIONES:
-        messages.error(request, 'Acción no válida.')
-        return redirect(volver)
-
-    visibles = mensajes_visibles(request.user).select_related('cuenta', 'carpeta', 'hilo')
-    hilos = [int(x) for x in request.POST.getlist('hilos') if x.isdigit()]
-    ids = [int(x) for x in request.POST.getlist('mensajes') if x.isdigit()]
-    origen = request.POST.get('origen', '')
+    hilos = request.POST.getlist('hilos')
+    ids = request.POST.getlist('mensajes')
     # Barra de comandos: sin casillas marcadas, la acción va sobre el hilo abierto.
     abierto = request.POST.get('hilo_abierto', '')
-    if not hilos and not ids and abierto.isdigit():
-        hilos = [int(abierto)]
-
-    roles = roles_de(request.user)
-
-    if accion in ('fijar', 'desfijar'):
-        hilo_ids = hilos or ([int(abierto)] if abierto.isdigit() else [])
-        if not hilo_ids and ids:
-            hilo_ids = list(visibles.filter(pk__in=ids).values_list('hilo_id', flat=True).distinct())
-        hilos_objs = Hilo.objects.filter(pk__in=hilo_ids, cuenta__in=cuentas_de(request.user))
-        if any(not permite(roles.get(h.cuenta_id), GESTIONA) for h in hilos_objs):
-            raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
-        ahora = timezone.now() if accion == 'fijar' else None
-        hilos_objs.update(fijado=(accion == 'fijar'), fijado_en=ahora)
-        texto = 'Conversaciones fijadas.' if accion == 'fijar' else 'Conversaciones desfijadas.'
-        messages.success(request, texto)
+    sin_hilos = not [x for x in hilos if x.isdigit()]
+    if abierto.isdigit() and sin_hilos and (accion.endswith('fijar') or not [x for x in ids if x.isdigit()]):
+        hilos = [abierto]
+    try:
+        texto = acciones_correo.aplicar(request.user, accion, hilos, ids, request.POST.get('origen', ''), destino_id)
+    except acciones_correo.NadaSeleccionado as exc:
+        messages.info(request, str(exc))
         return redirect(volver)
-
-    seleccion = Q(pk__in=ids)
-    if hilos:
-        filtro_hilos = Q(hilo__in=hilos)
-        if origen.isdigit():
-            filtro_hilos &= Q(carpeta_id=int(origen))
-        elif origen == 'entrada':
-            filtro_hilos &= Q(carpeta__tipo='entrada')
-        seleccion |= filtro_hilos
-    objetivo = list(visibles.filter(seleccion).exclude(estado_envio=Mensaje.BORRADOR))
-    if not objetivo:
-        messages.info(request, 'No seleccionaste ningún correo.')
+    except acciones_correo.AccionInvalida as exc:
+        messages.error(request, str(exc))
         return redirect(volver)
-
-    if any(not permite(roles.get(m.cuenta_id), GESTIONA) for m in objetivo):
-        raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
-
-    with transaction.atomic():
-        if accion in ('leido', 'no_leido'):
-            Mensaje.objects.filter(pk__in=[m.pk for m in objetivo]).update(leido=(accion == 'leido'))
-            texto = 'Marcados como leídos.' if accion == 'leido' else 'Marcados como no leídos.'
-        elif accion == 'mover':
-            destino = Carpeta.objects.filter(pk=destino_id, cuenta__in=cuentas_de(request.user)).first() \
-                if str(destino_id).isdigit() else None
-            if destino is None or any(m.cuenta_id != destino.cuenta_id for m in objetivo):
-                messages.error(request, 'Elige una carpeta de la misma cuenta.')
-                return redirect(volver)
-            mover(objetivo, destino, request.user)
-            texto = f'Movidos a {destino.nombre}.'
-        else:
-            tipo = {'archivar': 'archivados', 'spam': 'spam', 'no_spam': 'entrada', 'eliminar': 'papelera'}[accion]
-            evento = {'archivar': EventoMensaje.ARCHIVO, 'eliminar': EventoMensaje.ELIMINO}.get(accion, EventoMensaje.MOVIO)
-            definitivos = [m for m in objetivo if accion == 'eliminar' and m.carpeta.tipo == 'papelera']
-            for m in definitivos:
-                registrar_evento(m.hilo, EventoMensaje.ELIMINO, request.user, None, definitivo=True, asunto=m.asunto)
-                m.delete()
-            restantes = [m for m in objetivo if m not in definitivos]
-            for cuenta_id in {m.cuenta_id for m in restantes}:
-                de_cuenta = [m for m in restantes if m.cuenta_id == cuenta_id]
-                mover(de_cuenta, carpeta_de(de_cuenta[0].cuenta, tipo), request.user, evento)
-            texto = {
-                'archivar': 'Archivados.', 'spam': 'Movidos a Correo no deseado.', 'no_spam': 'Devueltos a la bandeja.',
-                'eliminar': 'Eliminados definitivamente.' if definitivos and not restantes else 'Movidos a la Papelera.',
-            }[accion]
     messages.success(request, texto)
+    if accion in ('fijar', 'desfijar'):
+        return redirect(volver)
     # Si el hilo abierto ya no está en esta carpeta, cerrar el panel de lectura. También
     # al marcar como no leído: volver a abrirlo lo marcaría leído otra vez.
     if accion != 'leido' and '?h=' in volver:
