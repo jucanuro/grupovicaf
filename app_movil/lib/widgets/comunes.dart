@@ -201,8 +201,19 @@ class EsqueletoBandeja extends StatelessWidget {
 
 /// Tarjeta de sección (Seguimiento, Tareas, Notas…): icono tonal, título y acción a la derecha.
 class Seccion extends StatelessWidget {
-  const Seccion({super.key, required this.icono, required this.titulo, required this.child, this.accion, this.contador});
+  const Seccion({
+    super.key,
+    required this.icono,
+    required this.titulo,
+    required this.child,
+    this.accion,
+    this.contador,
+    this.color,
+  });
   final IconData icono;
+
+  /// Color del icono; sin él, el de `IconoTonal.colorDe`.
+  final Color? color;
   final String titulo;
   final Widget child;
   final Widget? accion;
@@ -219,7 +230,7 @@ class Seccion extends StatelessWidget {
           children: [
             Row(
               children: [
-                IconoTonal(icono, tamano: 34),
+                IconoTonal(icono, tamano: 34, color: color == null ? null : tono(context, color!)),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
@@ -243,23 +254,33 @@ class Seccion extends StatelessWidget {
   }
 }
 
-/// Icono en un cuadro redondeado con fondo tonal.
+/// Icono en un cuadro redondeado con fondo tonal. Sin color, toma uno de `tonosIconos` según el icono:
+/// así cada sección tiene siempre el mismo color propio.
 class IconoTonal extends StatelessWidget {
   const IconoTonal(this.icono, {super.key, this.color, this.tamano = 40});
   final IconData icono;
   final Color? color;
   final double tamano;
 
+  static Color colorDe(IconData i) => tonosIconos[i.codePoint % tonosIconos.length];
+
   @override
   Widget build(BuildContext context) {
-    final c = context.col;
-    final col = color ?? c.acento;
+    final col = color ?? tono(context, colorDe(icono));
     return Container(
       width: tamano,
       height: tamano,
       decoration: BoxDecoration(
-        color: col.withValues(alpha: context.oscuro ? .18 : .1),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            col.withValues(alpha: context.oscuro ? .28 : .16),
+            col.withValues(alpha: context.oscuro ? .14 : .07),
+          ],
+        ),
         borderRadius: BorderRadius.circular(tamano * .32),
+        border: Border.all(color: col.withValues(alpha: context.oscuro ? .28 : .12)),
       ),
       child: Icon(icono, color: col, size: tamano * .52),
     );

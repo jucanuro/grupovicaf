@@ -377,7 +377,7 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
             padding: const EdgeInsets.only(left: 8),
             child: Row(
               children: [
-                Flexible(
+                Expanded(
                   child: Text(
                     e.carpeta?.nombre ?? 'Correo',
                     maxLines: 1,
@@ -385,7 +385,6 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.3, color: c.texto),
                   ),
                 ),
-                const Spacer(),
                 Badge(
                   isLabelVisible: _activos(e) > 0,
                   label: Text('${_activos(e)}'),
@@ -578,6 +577,18 @@ class CajonCorreo extends StatelessWidget {
     }
   }
 
+  /// Cada carpeta con su color, como las etiquetas de Gmail.
+  static const _colorCarpeta = {
+    'entrada': Color(0xFF2563EB),
+    'salida': Color(0xFF4F46E5),
+    'enviados': Color(0xFF0D9488),
+    'borradores': Color(0xFFEA580C),
+    'archivados': Color(0xFF7C3AED),
+    'spam': Color(0xFFD97706),
+    'papelera': Color(0xFFDC2626),
+    'personal': Color(0xFF0891B2),
+  };
+
   static const _contorno = {
     'entrada': Icons.inbox_outlined,
     'salida': Icons.outbox_outlined,
@@ -705,6 +716,7 @@ class CajonCorreo extends StatelessWidget {
                                   ? (iconosCarpeta[k.tipo] ?? Icons.folder_rounded)
                                   : (_contorno[k.tipo] ?? Icons.folder_outlined),
                               size: 23,
+                              color: tono(context, _colorCarpeta[k.tipo] ?? const Color(0xFF64748B)),
                             ),
                             title: Text(
                               k.nombre,
