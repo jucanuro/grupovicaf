@@ -873,6 +873,7 @@ class Usuario {
     required this.debeCambiarClave,
     required this.permisos,
     this.trabajadorId,
+    this.esSuperusuario = false,
   });
   final int id;
   final String username;
@@ -883,8 +884,10 @@ class Usuario {
 
   /// Su ficha de trabajador (para no invitarse a sí mismo en la agenda).
   final int? trabajadorId;
+  final bool esSuperusuario;
 
-  bool puede(String permiso) => permisos.contains(permiso);
+  /// El superusuario puede todo (como en el servidor), aunque su lista de permisos no traiga el código.
+  bool puede(String permiso) => esSuperusuario || permisos.contains(permiso);
 
   factory Usuario.json(Map<String, dynamic> j) => Usuario(
     id: j['id'] as int,
@@ -894,5 +897,6 @@ class Usuario {
     debeCambiarClave: (j['debe_cambiar_clave'] as bool?) ?? false,
     permisos: (j['permisos'] as List? ?? const []).cast<String>(),
     trabajadorId: j['trabajador_id'] as int?,
+    esSuperusuario: j['es_superusuario'] == true,
   );
 }

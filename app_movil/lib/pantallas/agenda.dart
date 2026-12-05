@@ -152,7 +152,7 @@ class _PantallaAgendaState extends State<PantallaAgenda> {
     final c = context.col;
     final delDia = _del(_dia);
     return Scaffold(
-      floatingActionButton: _puedeCrear && _calendarios.any((k) => k.puedeCrear)
+      floatingActionButton: _puedeCrear
           ? FloatingActionButton.extended(
               heroTag: null,
               onPressed: _nueva,

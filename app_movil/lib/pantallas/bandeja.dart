@@ -6,6 +6,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import '../widgets/fila_hilo.dart';
+import '../widgets/marca.dart';
 import 'bandeja_estado.dart';
 import 'buscar.dart';
 import 'hilo.dart';
@@ -593,59 +594,93 @@ class CajonCorreo extends StatelessWidget {
     final c = context.col;
     final usuario = context.sesion.usuario;
     final nombre = usuario?.nombreCompleto.isNotEmpty == true ? usuario!.nombreCompleto : (usuario?.username ?? '');
+    final yo = Persona(nombre: nombre, correo: usuario?.email.isNotEmpty == true ? usuario!.email : (usuario?.username ?? 'yo'));
     return Drawer(
-      width: 320,
+      width: 324,
       child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 28),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(gradient: c.degradado, borderRadius: BorderRadius.circular(11)),
-                    child: const Icon(Icons.mail_rounded, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'VICAF',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -.5, color: c.acento),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Correo',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, color: c.suave),
+                  const MarcaVicaf(tamano: 48),
+                  const SizedBox(width: 14),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'VICAF',
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.6,
+                          height: 1,
+                          color: c.acento,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'CORREO',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 2.2, color: c.suave),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Text(
-                nombre,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, color: c.suave),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: c.superficie2, borderRadius: BorderRadius.circular(20)),
+              child: Row(
+                children: [
+                  Avatar(yo, tamano: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nombre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.texto),
+                        ),
+                        if (usuario?.email.isNotEmpty == true)
+                          Text(
+                            usuario!.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: c.suave),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Divider(height: 20),
-            for (final cuenta in estado.cuentas) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
-                child: Row(
+            const SizedBox(height: 10),
+            for (final cuenta in estado.cuentas)
+              _GrupoCuenta(
+                inicial: estado.cuenta?.slug == cuenta.slug || estado.cuentas.length == 1,
+                cabecera: Row(
                   children: [
+                    Avatar(Persona(nombre: cuenta.nombre, correo: cuenta.direccion), tamano: 36),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             cuenta.nombre,
-                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.texto),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.texto),
                           ),
                           Text(
-                            '${cuenta.direccion}${cuenta.puedeGestionar ? '' : ' · solo lectura'}',
+                            cuenta.puedeGestionar ? cuenta.direccion : '${cuenta.direccion} · solo lectura',
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12.5, color: c.suave),
                           ),
@@ -654,61 +689,129 @@ class CajonCorreo extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              for (final k in cuenta.carpetas)
-                Builder(
-                  builder: (context) {
-                    final elegida = estado.cuenta?.slug == cuenta.slug && estado.carpeta?.id == k.id;
-                    return ListTile(
-                      visualDensity: const VisualDensity(vertical: -.5),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      leading: Icon(
-                        elegida ? (iconosCarpeta[k.tipo] ?? Icons.folder_rounded) : (_contorno[k.tipo] ?? Icons.folder_outlined),
-                      ),
-                      title: Text(
-                        k.nombre,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: elegida || k.noLeidos > 0 ? FontWeight.w700 : FontWeight.w500,
+                children: [
+                  for (final k in cuenta.carpetas)
+                    Builder(
+                      builder: (context) {
+                        final elegida = estado.cuenta?.slug == cuenta.slug && estado.carpeta?.id == k.id;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 1),
+                          child: ListTile(
+                            dense: true,
+                            visualDensity: const VisualDensity(vertical: .5),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                            leading: Icon(
+                              elegida
+                                  ? (iconosCarpeta[k.tipo] ?? Icons.folder_rounded)
+                                  : (_contorno[k.tipo] ?? Icons.folder_outlined),
+                              size: 23,
+                            ),
+                            title: Text(
+                              k.nombre,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: elegida || k.noLeidos > 0 ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                            trailing: k.contador > 0
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: k.noLeidos > 0 ? (elegida ? c.acento : c.acentoSuave) : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      k.contador > 99 ? '99+' : '${k.contador}',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: k.noLeidos > 0 ? (elegida ? Colors.white : c.acento) : c.suave,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            selected: elegida,
+                            onTap: () {
+                              Navigator.pop(context);
+                              estado.abrir(cuenta, k);
+                            },
+                            onLongPress: k.tipo == 'personal' && cuenta.puedeGestionar
+                                ? () => _eliminarCarpeta(context, cuenta, k)
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
+                  if (cuenta.puedeGestionar)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 6, top: 2, bottom: 6),
+                        child: TextButton.icon(
+                          onPressed: () => _nuevaCarpeta(context, cuenta),
+                          icon: const Icon(Icons.add_rounded, size: 20),
+                          label: const Text('Nueva carpeta'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.acento,
+                            textStyle: const TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 14.5),
+                          ),
                         ),
                       ),
-                      trailing: k.contador > 0
-                          ? Text(
-                              k.contador > 99 ? '99+' : '${k.contador}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: k.noLeidos > 0 ? FontWeight.w700 : FontWeight.w500,
-                                color: elegida ? c.acento : c.suave,
-                              ),
-                            )
-                          : null,
-                      selected: elegida,
-                      onTap: () {
-                        Navigator.pop(context);
-                        estado.abrir(cuenta, k);
-                      },
-                      onLongPress: k.tipo == 'personal' && cuenta.puedeGestionar
-                          ? () => _eliminarCarpeta(context, cuenta, k)
-                          : null,
-                    );
-                  },
-                ),
-              if (cuenta.puedeGestionar)
-                ListTile(
-                  visualDensity: const VisualDensity(vertical: -.5),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  leading: Icon(Icons.add_rounded, color: c.acento),
-                  title: Text(
-                    'Nueva carpeta',
-                    style: TextStyle(color: c.acento, fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  onTap: () => _nuevaCarpeta(context, cuenta),
-                ),
-              const Divider(height: 20),
-            ],
+                    ),
+                  const SizedBox(height: 4),
+                ],
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Cuenta con sus carpetas plegables (la cuenta abierta empieza desplegada).
+class _GrupoCuenta extends StatefulWidget {
+  const _GrupoCuenta({required this.inicial, required this.cabecera, required this.children});
+  final bool inicial;
+  final Widget cabecera;
+  final List<Widget> children;
+
+  @override
+  State<_GrupoCuenta> createState() => _GrupoCuentaState();
+}
+
+class _GrupoCuentaState extends State<_GrupoCuenta> {
+  late bool _abierto = widget.inicial;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.col;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _abierto = !_abierto),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(child: widget.cabecera),
+                AnimatedRotation(
+                  turns: _abierto ? .5 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(Icons.keyboard_arrow_down_rounded, color: c.suave),
+                ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _abierto ? Column(children: widget.children) : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
