@@ -76,6 +76,20 @@ compilar con `--dart-define=FCM_API_KEY=… FCM_APP_ID=… FCM_SENDER_ID=… FCM
 igual, sin avisos.
 
 CI: `.github/workflows/app-movil.yml` analiza, prueba y deja un APK de prueba en
-Actions → «Artifacts» (`vicaf-apk`, 14 días). Ese APK va firmado con la clave de depuración:
-sirve para instalarlo a mano y probar, no para la Play Store (la firma de publicación queda
-pendiente).
+Actions → «Artifacts» (`vicaf-apk`, 14 días). Sin firma configurada va con la clave de
+depuración: sirve para probar, pero un APK nuevo puede no instalarse encima del anterior.
+
+### Firma de publicación
+
+Se crea una sola vez y se guarda fuera del repo (si se pierde, no se puede actualizar la app
+instalada):
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$HOME/claves-vicaf:/k" eclipse-temurin:21 \
+  keytool -genkeypair -keystore /k/vicaf.jks -alias vicaf -keyalg RSA -keysize 2048 -validity 10000
+```
+
+En GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_BASE64`
+(`base64 -w0 ~/claves-vicaf/vicaf.jks`) y `ANDROID_KEYSTORE_CLAVE` (la contraseña).
+Para compilar en local, `android/key.properties` con `storeFile` (ruta al `.jks`),
+`storePassword`, `keyAlias=vicaf` y `keyPassword`.

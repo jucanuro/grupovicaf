@@ -33,12 +33,15 @@ test.describe('plataforma de correo', () => {
         await expect(page.locator('.mensaje')).not.toHaveCount(0);
         // Como Outlook: solo el último mensaje abierto; los anteriores plegados en una línea.
         await expect(page.locator('.mensaje--ultimo')).toHaveAttribute('open', '');
-        // Detalles (participantes, quién lo atiende, actividad) en un panel que se abre con un botón.
-        const detalles = page.getByRole('button', { name: 'Detalles de la conversación' });
-        if ((await detalles.getAttribute('aria-expanded')) !== 'true') { await detalles.click(); }
-        await expect(page.getByRole('heading', { name: 'Participantes' })).toBeVisible();
-        await detalles.click();
-        await expect(page.getByRole('heading', { name: 'Participantes' })).toBeHidden();
+        // Panel de gestión (participantes, quién lo atiende, actividad): se abre y se pliega con un botón.
+        const panel = page.getByRole('button', { name: 'Mostrar u ocultar el panel de gestión' });
+        if ((await panel.getAttribute('aria-pressed')) !== 'true') { await panel.click(); }
+        const participantes = page.locator('[data-inspector] summary', { hasText: 'Participantes' });
+        await expect(participantes).toBeVisible();
+        await panel.click();
+        // En pantallas angostas el panel plegado sale de la vista en vez de ocultarse.
+        await expect(panel).toHaveAttribute('aria-pressed', 'false');
+        await expect(participantes).not.toBeInViewport();
 
         const cuerpo = page.locator('iframe[data-cuerpo]').last();
         await expect(cuerpo).toHaveAttribute('sandbox', /allow-same-origin/);

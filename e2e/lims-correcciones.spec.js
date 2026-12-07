@@ -42,7 +42,7 @@ test('«Nueva recepción» pide el proyecto y abre el formulario de recepción',
     await expect(page.getByRole('heading', { name: '¿De qué proyecto son las muestras?' })).toBeVisible();
 
     await page.getByPlaceholder(/Buscar por código/).fill('P-E2E-01');
-    await page.getByRole('button', { name: 'Buscar' }).click();
+    await page.getByPlaceholder(/Buscar por código/).press('Enter');
     const proyecto = page.getByTestId('proyectos-recepcion').getByRole('link').first();
     await expect(proyecto).toContainText('P-E2E-01');
     await proyecto.click();
