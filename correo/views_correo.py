@@ -18,7 +18,6 @@ from django.http import FileResponse, Http404, HttpResponse, HttpResponseRedirec
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
@@ -27,6 +26,7 @@ from clientes.models import Cliente
 from servicios.models import Cotizacion
 from trabajadores.permissions import trabajador_tiene_permiso
 
+from . import acciones as acciones_correo
 from . import busqueda
 from .almacen import es_r2, url_prefirmada
 from .cuentas import (
@@ -34,11 +34,14 @@ from .cuentas import (
 )
 from .enlaces import adjunto_de_token, consumir_enlace, destino_seguro, url_adjunto, url_lab
 from .mensajeria import carpeta as carpeta_de, mover, registrar_evento
+from .asignaciones import asignar_hilo, marcar_atendido
+from .buscador import MAXIMO as MAXIMO_BUSQUEDA, buscar_mensajes
 from .avisos import resumen_avisos
 from .models import Adjunto, Asignacion, Carpeta, Contacto, Etiqueta, EventoMensaje, Hilo, Mensaje
 from .permisos import motivo_sin_correo, puede_entrar_correo
 from .presentacion import (
-    abrir_hilo, aplicar_filtros, filas_de_hilos, filtros_activos, nombre_usuario, panel_cuentas, resumen_responsables,
+    abrir_hilo, aplicar_filtros, cuerpo_para_mostrar, filas_de_hilos, filtros_activos, nombre_usuario, panel_cuentas,
+    resumen_responsables,
 )
 from .sanitizar import bloquear_imagenes_remotas, origenes_propios, reemplazar_cid, tiene_imagenes_remotas
 from .tipos_archivo import tipo_de, tipo_vista_previa
@@ -275,12 +278,7 @@ def mensaje_cuerpo(request, pk):
     return respuesta
 
 
-def _cuerpo_para_mostrar(mensaje, imagenes):
-    por_cid = {a.content_id.strip('<>'): a for a in mensaje.adjuntos.exclude(content_id='')}
-    html = reemplazar_cid(mensaje.cuerpo_html, lambda cid: url_adjunto(por_cid[cid]) if cid in por_cid else None)
-    if not imagenes:
-        html, _ = bloquear_imagenes_remotas(html)
-    return html
+_cuerpo_para_mostrar = cuerpo_para_mostrar
 
 
 @correo_requerido
@@ -385,91 +383,37 @@ def adjunto(request, token):
 
 # ---------------------------------------------------------------- acciones
 
-ACCIONES = {'leido', 'no_leido', 'archivar', 'eliminar', 'spam', 'mover', 'no_spam', 'fijar', 'desfijar'}
+ACCIONES = acciones_correo.ACCIONES
 
 
 @require_POST
 @correo_requerido
 def acciones(request):
-    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura)."""
+    """Acciones en bloque sobre hilos (lista) o mensajes (panel de lectura). Reglas en correo/acciones.py."""
     accion = request.POST.get('accion', '')
     volver = destino_seguro(request.POST.get('volver', '/'))
     if accion.startswith('mover:'):
         accion, destino_id = 'mover', accion.split(':', 1)[1]
     else:
         destino_id = request.POST.get('destino')
-    if accion not in ACCIONES:
-        messages.error(request, 'Acción no válida.')
-        return redirect(volver)
-
-    visibles = mensajes_visibles(request.user).select_related('cuenta', 'carpeta', 'hilo')
-    hilos = [int(x) for x in request.POST.getlist('hilos') if x.isdigit()]
-    ids = [int(x) for x in request.POST.getlist('mensajes') if x.isdigit()]
-    origen = request.POST.get('origen', '')
+    hilos = request.POST.getlist('hilos')
+    ids = request.POST.getlist('mensajes')
     # Barra de comandos: sin casillas marcadas, la acción va sobre el hilo abierto.
     abierto = request.POST.get('hilo_abierto', '')
-    if not hilos and not ids and abierto.isdigit():
-        hilos = [int(abierto)]
-
-    roles = roles_de(request.user)
-
-    if accion in ('fijar', 'desfijar'):
-        hilo_ids = hilos or ([int(abierto)] if abierto.isdigit() else [])
-        if not hilo_ids and ids:
-            hilo_ids = list(visibles.filter(pk__in=ids).values_list('hilo_id', flat=True).distinct())
-        hilos_objs = Hilo.objects.filter(pk__in=hilo_ids, cuenta__in=cuentas_de(request.user))
-        if any(not permite(roles.get(h.cuenta_id), GESTIONA) for h in hilos_objs):
-            raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
-        ahora = timezone.now() if accion == 'fijar' else None
-        hilos_objs.update(fijado=(accion == 'fijar'), fijado_en=ahora)
-        texto = 'Conversaciones fijadas.' if accion == 'fijar' else 'Conversaciones desfijadas.'
-        messages.success(request, texto)
+    sin_hilos = not [x for x in hilos if x.isdigit()]
+    if abierto.isdigit() and sin_hilos and (accion.endswith('fijar') or not [x for x in ids if x.isdigit()]):
+        hilos = [abierto]
+    try:
+        texto = acciones_correo.aplicar(request.user, accion, hilos, ids, request.POST.get('origen', ''), destino_id)
+    except acciones_correo.NadaSeleccionado as exc:
+        messages.info(request, str(exc))
         return redirect(volver)
-
-    seleccion = Q(pk__in=ids)
-    if hilos:
-        filtro_hilos = Q(hilo__in=hilos)
-        if origen.isdigit():
-            filtro_hilos &= Q(carpeta_id=int(origen))
-        elif origen == 'entrada':
-            filtro_hilos &= Q(carpeta__tipo='entrada')
-        seleccion |= filtro_hilos
-    objetivo = list(visibles.filter(seleccion).exclude(estado_envio=Mensaje.BORRADOR))
-    if not objetivo:
-        messages.info(request, 'No seleccionaste ningún correo.')
+    except acciones_correo.AccionInvalida as exc:
+        messages.error(request, str(exc))
         return redirect(volver)
-
-    if any(not permite(roles.get(m.cuenta_id), GESTIONA) for m in objetivo):
-        raise PermissionDenied('Tu rol en la cuenta es de solo lectura.')
-
-    with transaction.atomic():
-        if accion in ('leido', 'no_leido'):
-            Mensaje.objects.filter(pk__in=[m.pk for m in objetivo]).update(leido=(accion == 'leido'))
-            texto = 'Marcados como leídos.' if accion == 'leido' else 'Marcados como no leídos.'
-        elif accion == 'mover':
-            destino = Carpeta.objects.filter(pk=destino_id, cuenta__in=cuentas_de(request.user)).first() \
-                if str(destino_id).isdigit() else None
-            if destino is None or any(m.cuenta_id != destino.cuenta_id for m in objetivo):
-                messages.error(request, 'Elige una carpeta de la misma cuenta.')
-                return redirect(volver)
-            mover(objetivo, destino, request.user)
-            texto = f'Movidos a {destino.nombre}.'
-        else:
-            tipo = {'archivar': 'archivados', 'spam': 'spam', 'no_spam': 'entrada', 'eliminar': 'papelera'}[accion]
-            evento = {'archivar': EventoMensaje.ARCHIVO, 'eliminar': EventoMensaje.ELIMINO}.get(accion, EventoMensaje.MOVIO)
-            definitivos = [m for m in objetivo if accion == 'eliminar' and m.carpeta.tipo == 'papelera']
-            for m in definitivos:
-                registrar_evento(m.hilo, EventoMensaje.ELIMINO, request.user, None, definitivo=True, asunto=m.asunto)
-                m.delete()
-            restantes = [m for m in objetivo if m not in definitivos]
-            for cuenta_id in {m.cuenta_id for m in restantes}:
-                de_cuenta = [m for m in restantes if m.cuenta_id == cuenta_id]
-                mover(de_cuenta, carpeta_de(de_cuenta[0].cuenta, tipo), request.user, evento)
-            texto = {
-                'archivar': 'Archivados.', 'spam': 'Movidos a Correo no deseado.', 'no_spam': 'Devueltos a la bandeja.',
-                'eliminar': 'Eliminados definitivamente.' if definitivos and not restantes else 'Movidos a la Papelera.',
-            }[accion]
     messages.success(request, texto)
+    if accion in ('fijar', 'desfijar'):
+        return redirect(volver)
     # Si el hilo abierto ya no está en esta carpeta, cerrar el panel de lectura. También
     # al marcar como no leído: volver a abrirlo lo marcaría leído otra vez.
     if accion != 'leido' and '?h=' in volver:
@@ -482,23 +426,12 @@ def acciones(request):
 def asignar(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     volver = destino_seguro(request.POST.get('volver', '/'))
-    usuario_id = request.POST.get('usuario')
-    if not usuario_id:
-        Asignacion.objects.filter(hilo=hilo).delete()
-        registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a='(nadie)')
-        messages.success(request, 'Se quitó la asignación.')
+    try:
+        asignado = asignar_hilo(hilo, request.user, request.POST.get('usuario'))
+    except ValueError as exc:
+        messages.error(request, str(exc))
         return redirect(volver)
-    asignado = get_user_model().objects.filter(
-        pk=usuario_id, accesos_correo__cuenta=hilo.cuenta, accesos_correo__rol__in=['gestiona', 'administra'],
-    ).first()
-    if asignado is None:
-        messages.error(request, 'Esa persona no gestiona esta cuenta.')
-        return redirect(volver)
-    Asignacion.objects.update_or_create(
-        hilo=hilo, defaults={'asignado_a': asignado, 'asignado_por': request.user, 'estado': Asignacion.PENDIENTE},
-    )
-    registrar_evento(hilo, EventoMensaje.ASIGNO, request.user, a=asignado.username)
-    messages.success(request, 'Conversación asignada.')
+    messages.success(request, 'Conversación asignada.' if asignado else 'Se quitó la asignación.')
     return redirect(volver)
 
 
@@ -507,13 +440,7 @@ def asignar(request, pk):
 def atendido(request, pk):
     hilo = exigir_hilo(request.user, pk, GESTIONA)
     volver = destino_seguro(request.POST.get('volver', '/'))
-    asignacion, _ = Asignacion.objects.get_or_create(
-        hilo=hilo, defaults={'asignado_a': request.user, 'asignado_por': request.user},
-    )
-    asignacion.estado = Asignacion.PENDIENTE if asignacion.estado == Asignacion.ATENDIDO else Asignacion.ATENDIDO
-    asignacion.save(update_fields=['estado', 'actualizado_en'])
-    if asignacion.estado == Asignacion.ATENDIDO:
-        registrar_evento(hilo, EventoMensaje.ATENDIO, request.user)
+    asignacion = marcar_atendido(hilo, request.user)
     messages.success(request, 'Marcada como atendida.' if asignacion.estado == 'atendido' else 'Marcada como pendiente.')
     return redirect(volver)
 
@@ -554,57 +481,8 @@ def carpeta_eliminar(request, cuenta, carpeta_id):
 @correo_requerido
 def buscar(request):
     g = request.GET
-    resultados = mensajes_visibles(request.user).exclude(estado_envio=Mensaje.BORRADOR) \
-        .select_related('cuenta', 'carpeta', 'hilo')
-    if g.get('cuenta'):
-        resultados = resultados.filter(cuenta__slug=g['cuenta'])
-    if g.get('carpeta'):
-        resultados = resultados.filter(carpeta__tipo=g['carpeta'])
-    else:
-        resultados = resultados.exclude(carpeta__tipo__in=['papelera', 'spam'])
-    if g.get('de'):
-        resultados = resultados.filter(Q(de__icontains=g['de']) | Q(de_nombre__icontains=g['de']))
-    if g.get('para'):
-        resultados = busqueda.filtrar_direccion(resultados, 'para', g['para'])
-    if parse_date(g.get('desde') or ''):
-        resultados = resultados.filter(fecha__date__gte=parse_date(g['desde']))
-    if parse_date(g.get('hasta') or ''):
-        resultados = resultados.filter(fecha__date__lte=parse_date(g['hasta']))
-    if g.get('adjunto') == '1':
-        resultados = resultados.filter(tiene_adjuntos=True)
-    if g.get('asunto'):
-        resultados = resultados.filter(asunto__icontains=g['asunto'])
-    if (g.get('cliente') or '').isdigit():
-        resultados = resultados.filter(hilo__participantes__cliente_id=int(g['cliente']))
-    elif g.get('cliente'):
-        resultados = resultados.filter(hilo__participantes__cliente__razon_social__icontains=g['cliente'])
-    if g.get('proyecto'):
-        resultados = resultados.filter(
-            Q(hilo__requerimientos__proyecto__icontains=g['proyecto']) | Q(hilo__vinculos__codigo__icontains=g['proyecto'])
-        )
-    if g.get('responsable') == 'ninguno':
-        resultados = resultados.filter(Q(hilo__asignacion__isnull=True) | Q(hilo__asignacion__asignado_a__isnull=True))
-    elif (g.get('responsable') or '').isdigit():
-        resultados = resultados.filter(hilo__asignacion__asignado_a_id=int(g['responsable']))
-    if g.get('estado') in dict(Asignacion.ESTADOS):
-        resultados = resultados.filter(hilo__asignacion__estado=g['estado'])
-    if (g.get('etiqueta') or '').isdigit():
-        resultados = resultados.filter(hilo__etiquetas__pk=int(g['etiqueta']))
-    extensiones = EXTENSIONES_POR_TIPO.get(g.get('tipo_archivo') or '')
-    if extensiones:
-        resultados = resultados.filter(
-            adjuntos__incrustado=False, adjuntos__nombre__iregex=r'\.(' + '|'.join(extensiones) + ')$',
-        )
-    if (g.get('participante') or '').isdigit():
-        resultados = resultados.filter(
-            Q(hilo__eventos__usuario_id=int(g['participante'])) | Q(creado_por_id=int(g['participante']))
-        ).distinct()
-    hay_filtros = any(g.get(k) for k in (
-        'q', 'cuenta', 'carpeta', 'de', 'para', 'desde', 'hasta', 'adjunto', 'participante', 'asunto', 'cliente',
-        'proyecto', 'responsable', 'estado', 'etiqueta', 'tipo_archivo'))
-    resultados = busqueda.buscar(resultados, g.get('q')) if g.get('q') else resultados.order_by('-fecha')
-    resultados = resultados.distinct()
-    resultados = list(resultados[:100]) if hay_filtros else []
+    resultados, hay_filtros = buscar_mensajes(request.user, g)
+    resultados = list(resultados[:MAXIMO_BUSQUEDA]) if hay_filtros else []
     for m in resultados:
         m.url = reverse('carpeta', args=[m.cuenta.slug, m.carpeta_id]) + f'?h={m.hilo_id}'
     cuentas_usuario = list(cuentas_de(request.user))

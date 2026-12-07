@@ -1,0 +1,156 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:vicaf/api/cliente.dart';
+
+import 'datos.dart';
+
+/// Servidor falso con las rutas que usa la app; guarda lo que se le pidió.
+class ApiFalsa {
+  final pedidos = <http.Request>[];
+  int totalBandeja = 45;
+  late final actividadesHoy = <Map<String, dynamic>>[
+    actividad(40, 'Visita a obra Baños del Inca', DateTime.now().copyWith(hour: 9, minute: 30)),
+  ];
+
+  static Map<String, dynamic> actividad(int id, String titulo, DateTime inicio) => {
+    'id': id,
+    'titulo': titulo,
+    'descripcion': 'Revisar el avance del vaciado.',
+    'clase': 'VISITA',
+    'clase_visible': 'Visita',
+    'estado': 'PROGRAMADA',
+    'estado_visible': 'Programada',
+    'prioridad': 'ALTA',
+    'prioridad_visible': 'Alta',
+    'calendario': {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO'},
+    'inicio': inicio.toUtc().toIso8601String(),
+    'fin': inicio.add(const Duration(hours: 1)).toUtc().toIso8601String(),
+    'todo_el_dia': false,
+    'ubicacion': 'Baños del Inca',
+    'enlace': '',
+    'automatica': false,
+    'participantes': [
+      {'trabajador_id': 7, 'nombre': 'Frank Vigo', 'rol': 'RESPONSABLE', 'confirmado': false},
+    ],
+    'recordatorios': [30],
+    'puede_editar': true,
+  };
+  bool temporal = false;
+
+  http.Response _json(Object? cuerpo, [int status = 200]) => http.Response(
+    cuerpo == null ? '' : jsonEncode(cuerpo),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  late final cliente = MockClient((r) async {
+    pedidos.add(r);
+    final ruta = r.url.path.replaceFirst('/api/v1/', '');
+    switch ((r.method, ruta)) {
+      case ('POST', 'auth/login/'):
+        final d = jsonDecode(r.body);
+        return d['password'] == 'buena'
+            ? _json(login(temporal: temporal))
+            : _json({'detail': 'Usuario o contraseña incorrectos.'}, 401);
+      case ('GET', 'auth/me/'):
+        return _json(usuario());
+      case ('POST', 'auth/logout/'):
+        return _json(null, 204);
+      case ('GET', 'correo/cuentas/'):
+        return _json(cuentas());
+      case ('GET', 'correo/cuentas/informes/carpetas/11/hilos/'):
+        return _json(pagina(int.parse(r.url.queryParameters['p'] ?? '1'), total: totalBandeja));
+      case ('GET', 'correo/hilos/1/'):
+        return _json(hilo());
+      case ('POST', 'correo/hilos/1/responder/'):
+        return _json({
+          'id': 200,
+          'hilo_id': 1,
+          'estado_envio': 'en_cola',
+          'asunto': 'RE: Cotización 1',
+          'para': [],
+          'cc': [],
+        }, 202);
+      case ('POST', 'correo/borradores/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json(borrador(respuesta: d['responder_a'] != null), 201);
+      case ('GET', 'correo/borradores/90/'):
+        return _json(borrador());
+      case ('PATCH', 'correo/borradores/90/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({...borrador(respuesta: true), 'cuerpo_texto': d['texto'] ?? ''});
+      case ('POST', 'correo/borradores/90/enviar/'):
+        return _json({'id': 90, 'estado_envio': 'en_cola'}, 202);
+      case ('POST', 'correo/acciones/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({'detail': '${(d['hilos'] as List).length} conversación archivada.'});
+      case ('POST', 'correo/hilos/1/notas/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({
+          'id': 3,
+          'autor': 'Raquel Cueva',
+          'texto': d['texto'],
+          'creada_en': '2026-12-05T10:00:00Z',
+          'puede_borrar': true,
+        }, 201);
+      case ('POST', 'correo/hilos/1/seguimiento/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({
+          'asignacion': {
+            'asignado_a': null,
+            'estado': d['estado'] ?? 'pendiente',
+            'estado_nombre': '',
+            'prioridad': d['prioridad'] ?? 'normal',
+            'vence_en': null,
+            'recordatorio_en': null,
+            'vencido': false,
+            'abierta': true,
+          },
+        });
+      case ('GET', 'correo/vencimientos/'):
+        return _json(vencimientos());
+      case ('GET', 'correo/etiquetas/'):
+        return _json([
+          {'id': 1, 'nombre': 'Rotura de probetas', 'color': '#0E7490'},
+        ]);
+      case ('GET', 'correo/firmas/'):
+        return _json([]);
+      case ('GET', 'agenda/calendarios/'):
+        return _json([
+          {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO', 'puede_crear': true},
+          {'id': 2, 'nombre': 'Mi agenda', 'color': '#0d9488', 'tipo': 'PERSONAL', 'puede_crear': true},
+        ]);
+      case ('GET', 'agenda/actividades/'):
+        return _json(actividadesHoy);
+      case ('GET', 'agenda/personas/'):
+        return _json([
+          {'trabajador_id': 7, 'nombre': 'Frank Vigo', 'rol': '', 'confirmado': false},
+          {'trabajador_id': 8, 'nombre': 'Carmen Díaz', 'rol': '', 'confirmado': false},
+        ]);
+      case ('POST', 'agenda/actividades/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        final nueva = actividad(50, d['titulo'] as String, DateTime.parse(d['inicio'] as String).toLocal());
+        actividadesHoy.add(nueva);
+        return _json(nueva, 201);
+      case ('PATCH', 'agenda/actividades/40/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        actividadesHoy[0] = {
+          ...actividadesHoy[0],
+          ...d.map((k, v) => MapEntry(k == 'estado' ? 'estado' : k, v)),
+          'estado_visible': d['estado'] == 'COMPLETADA' ? 'Completada' : 'Programada',
+        };
+        return _json(actividadesHoy[0]);
+      case ('DELETE', 'agenda/actividades/40/'):
+        actividadesHoy.removeAt(0);
+        return _json(null, 204);
+    }
+    return _json({'detail': 'No encontrado.'}, 404);
+  });
+
+  ApiCliente api({AlmacenMemoria? almacen}) =>
+      ApiCliente(base: 'https://lab.test/api/v1', cliente: cliente, almacen: almacen ?? AlmacenMemoria());
+
+  List<String> get rutas => pedidos.map((r) => '${r.method} ${r.url.path.replaceFirst('/api/v1/', '')}').toList();
+}

@@ -13,8 +13,8 @@ from .enlaces import url_adjunto, url_visor
 LIMITE_MINIATURA = 15 * 1024 * 1024  # más grande: se muestra solo el icono del tipo
 from .mensajeria import registrar_evento
 from .tipos_archivo import tipo_de, tipo_vista_previa
+from .sanitizar import bloquear_imagenes_remotas, reemplazar_cid, tiene_imagenes_remotas
 from .vista_documento import es_documento_previo
-from .sanitizar import tiene_imagenes_remotas
 from . import seguimiento
 from trabajadores.permissions import trabajador_tiene_permiso
 from .models import (
@@ -57,7 +57,17 @@ def panel_cuentas(user):
     return cuentas
 
 
-def filas_de_hilos(request, filtro, url_base, seleccionado=None):
+def cuerpo_para_mostrar(mensaje, imagenes, url=url_adjunto):
+    """HTML ya sanitizado del mensaje, con las imágenes cid: apuntando a su enlace
+    firmado (`url(adjunto)`) y, si `imagenes` es False, sin imágenes remotas."""
+    html = mensaje.cuerpo_html
+    if not imagenes:  # antes de poner los cid: así su enlace (aunque sea absoluto) nunca se bloquea
+        html, _ = bloquear_imagenes_remotas(html)
+    por_cid = {a.content_id.strip('<>'): a for a in mensaje.adjuntos.exclude(content_id='')}
+    return reemplazar_cid(html, lambda cid: url(por_cid[cid]) if cid in por_cid else None)
+
+
+def filas_de_hilos(request, filtro, url_base, seleccionado=None, por_pagina=POR_PAGINA):
     """Lista agrupada por conversación: una fila por hilo con su último mensaje.
 
     `filtro`: dict de lookups sobre Mensaje (p. ej. {'carpeta': carpeta}).
@@ -78,7 +88,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
         .order_by('-fijado', '-fijado_en', '-ultima')
     )
     hilos = aplicar_filtros(hilos, request)
-    pagina = Paginator(hilos, POR_PAGINA).get_page(request.GET.get('p'))
+    pagina = Paginator(hilos, por_pagina).get_page(request.GET.get('p'))
     ids = [h.pk for h in pagina]
     ultimos = {}
     consulta = Mensaje.objects.filter(hilo__in=ids, **filtro)
@@ -115,7 +125,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None):
             'vencido': seguimiento.esta_vencido(getattr(h, 'asignacion', None)),
             'etiquetas': list(h.etiquetas.all()),
             'url': f'{url_base}{"&" if "?" in url_base else "?"}h={h.pk}' + (f'&p={pagina.number}' if pagina.number > 1 else ''),
-            'url_completa': reverse('mensaje', args=[m.pk]),
+            'url_completa': reverse('mensaje', urlconf='grupovicaf.urls_correo', args=[m.pk]),
             'enviado': m.estado_envio != Mensaje.RECIBIDO,
         })
     return filas, pagina

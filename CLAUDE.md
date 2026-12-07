@@ -341,6 +341,33 @@ calendario). El cliente es opcional (solo referencia); «Enviar aviso al
 cliente» encola `actividades.tasks.enviar_aviso_cliente` (sin observaciones).
 Frontend en `static/js/calendario.js` + `static/css/calendario.css`.
 
+**API de la app móvil (VCF-APP, app `api`).** REST con DRF bajo `/api/v1/` solo en `urls_lab.py` (la web y el
+host del correo dan 404). v1 = autenticación JWT (simplejwt): `auth/login/` (usuario o correo, mismo backend que
+el login web), `auth/refresh/` (rota y anula el anterior; rechaza cuentas inactivas), `auth/logout/` (lista negra)
+y `auth/me/` (ficha, rol y permisos `módulo.acción` de `api/perfil.py`, lista blanca), `auth/cambiar-clave/` (anula los refresh
+de todos los celulares). Con clave temporal, todo endpoint salvo `me` y `cambiar-clave` da 403 (`api/permissions.SinClaveTemporal`,
+en los permisos por defecto: un endpoint nuevo lo hereda). Sin sesión ni CSRF: solo
+`Authorization: Bearer`. Límite de intentos por IP y por usuario (`api/throttles.py`, cache Redis;
+`API_NUM_PROXIES=1` en prod para leer la IP de nginx). Contrato en `docs/api/openapi-v1.yaml` (drf-spectacular):
+regenerarlo al cambiar la API. Guía en `docs/api/README.md`.
+Correo en la app (`api/correo.py`, HU-APP-01 a 08; bandeja de 20 en 20, «Cargar más»): `correo/cuentas/`, `.../carpetas/<id>/hilos/`, `correo/hilos/<id>/` (lo
+marca leído), `leido/`, `responder/` (202, Celery `correo`; `clave` evita doble envío), `asignar/`, `atendido/` y
+`correo/adjuntos/<id>/enlace/`; v1.1: `correo/borradores/` (crear, PATCH, adjuntos multipart, `enviar/`), `contactos/` y
+`buscar/` (`correo/buscador.py`, el mismo filtro que la pantalla Buscar); avisos push: `dispositivos/` (`DispositivoMovil`) y
+`api.tasks.avisar_correo_nuevo` (FCM HTTP v1, solo remitente y asunto; apagado sin `FCM_CREDENCIALES`). Sin lógica propia: reutiliza `correo/cuentas.py`, `presentacion.py`, `respuestas.py`
+(responder/reenviar y cola de salida, también lo usa la web) y `asignaciones.py`. Un cambio en esas reglas vale para las dos.
+Paridad con el correo de escritorio (Decisión Gerente 2026-12-05, `docs/api/paridad-correo-app.md`): `api/correo_gestion.py`
+(acciones, carpetas, seguimiento, etiquetas, notas, tareas, vínculos, plantillas, firmas, reintentar, vencimientos,
+«+ Cotización», contacto) sobre `correo/acciones.py` y `correo/gestion.py`, que también usan las vistas web.
+**App Flutter (`app_movil/`, Android).** Consume esta API sin lógica propia: bandeja de 20 con «Cargar más», filtros,
+selección múltiple, hilo con Seguimiento y Actividad, redactar/responder siempre como borrador, buscar con filtros,
+«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`) y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
+correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
+falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
+Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calendarios|personas|actividades/`) sobre
+`actividades/visibilidad.py` y los permisos `calendario.*` de la web; pestaña «Agenda» (mes + día, crear, editar, completar,
+eliminar, invitar). Diseño estilo Gmail con la letra Figtree empaquetada (`app_movil/assets/fuentes`, OFL).
+Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)
 copia el Word oficial: marco gris con cuadro naranja, cabecera con logo y

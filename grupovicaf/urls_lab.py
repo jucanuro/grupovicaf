@@ -17,6 +17,8 @@ urlpatterns = [
     path('proyectos/', include('proyectos.urls',namespace='proyectos')),
     path('actividades/', include('actividades.urls',namespace='actividades')),
     path('analisis/', include('analisis.urls', namespace='analisis')),
+    # API REST para la app móvil (Flutter). Solo en el LIMS, nunca en la web pública.
+    path('api/v1/', include('api.urls', namespace='api')),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
