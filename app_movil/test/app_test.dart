@@ -82,6 +82,7 @@ void main() {
     expect(find.text('obra@cliente.example'), findsOneWidget);
     expect(find.text('RE: Cotización 1'), findsOneWidget);
     expect(find.textContaining('se cita al enviar'), findsOneWidget);
+    expect(find.byKey(const Key('vista-firma'), skipOffstage: false), findsOneWidget); // la firma del correo web
     await t.enterText(find.byType(TextField).last, 'Gracias, lo revisamos hoy.');
     await t.tap(find.text('Enviar'));
     await t.pumpAndSettle();
