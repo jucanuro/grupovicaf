@@ -73,7 +73,9 @@ flutter build apk --release --dart-define=API_URL=https://laboratorio.grupovicaf
 Avisos push: crear el proyecto de Firebase de VICAF, app Android `com.grupovicaf.app`, y
 compilar con `--dart-define=FCM_API_KEY=… FCM_APP_ID=… FCM_SENDER_ID=… FCM_PROYECTO=…`
 (en el servidor, `FCM_CREDENCIALES` y `FCM_PROYECTO` del `.env`). Sin ellos la app funciona
-igual, sin avisos.
+igual, sin avisos. En el CI esos cuatro valores van como *variables* del repositorio
+(Settings → Secrets and variables → Actions → Variables) con el mismo nombre. El aviso usa el
+canal «correo» (importancia alta, `MainActivity.kt`).
 
 CI: `.github/workflows/app-movil.yml` analiza, prueba y deja un APK de prueba en
 Actions → «Artifacts» (`vicaf-apk`, 14 días). Sin firma configurada va con la clave de
