@@ -9,6 +9,7 @@ import '../modelos/correo.dart';
 import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
+import '../widgets/cuerpo_html.dart';
 import '../widgets/destinatarios.dart';
 
 /// Redactar, responder, reenviar o seguir un borrador: siempre es un borrador en el servidor
@@ -569,6 +570,21 @@ class _PantallaRedactarState extends State<PantallaRedactar> {
             ),
           ),
         ),
+        if (b.firmaHtml.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          // La misma firma del correo web, tal como la verá quien lo recibe (sobre blanco).
+          Theme(
+            data: tema(Brightness.light),
+            child: Card(
+              key: const Key('vista-firma'),
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: CuerpoHtml(html: b.firmaHtml, texto: ''),
+              ),
+            ),
+          ),
+        ],
         if (b.adjuntos.isNotEmpty) ...[
           const SizedBox(height: 10),
           Wrap(

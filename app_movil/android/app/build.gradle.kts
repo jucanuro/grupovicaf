@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -13,7 +14,19 @@ val clavesFirma = Properties().apply {
     if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 
+// Los --dart-define=FCM_* también se dejan como recursos de Android: así Firebase
+// arranca aunque la app esté cerrada y llegue un aviso (sin google-services.json).
+val definiciones = (project.findProperty("dart-defines") as String?).orEmpty()
+    .split(",").filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it)).split("=", limit = 2) }
+    .filter { it.size == 2 }
+    .associate { it[0] to it[1] }
+
 android {
+    buildFeatures {
+        resValues = true
+    }
+
     namespace = "com.grupovicaf.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -36,6 +49,14 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        mapOf(
+            "google_api_key" to "FCM_API_KEY",
+            "google_app_id" to "FCM_APP_ID",
+            "gcm_defaultSenderId" to "FCM_SENDER_ID",
+            "project_id" to "FCM_PROYECTO",
+        ).forEach { (recurso, clave) ->
+            definiciones[clave]?.takeIf { it.isNotBlank() }?.let { resValue("string", recurso, it) }
+        }
     }
 
     signingConfigs {
