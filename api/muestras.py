@@ -174,7 +174,7 @@ class RecepcionesView(APIView):
                      '`q` busca en cliente, procedencia, quien entregó, N° de recepción y código de laboratorio. '
                      '`filtro`: hoy, semana (desde el lunes) o sin_solicitud (alguna muestra sin ensayo asignado).'),
         parameters=[OpenApiParameter('q', str), OpenApiParameter('filtro', str, enum=list(FILTROS)),
-                    OpenApiParameter('pagina', int), OpenApiParameter('por_pagina', int)],
+                    OpenApiParameter('proyecto_id', int), OpenApiParameter('pagina', int), OpenApiParameter('por_pagina', int)],
         responses={200: inline_serializer('PaginaRecepciones', {
             'pagina': serializers.IntegerField(), 'paginas': serializers.IntegerField(),
             'total': serializers.IntegerField(), 'hay_mas': serializers.BooleanField(),
@@ -192,6 +192,10 @@ class RecepcionesView(APIView):
             if q.lstrip('#').isdigit():
                 filtro_q |= Q(pk=int(q.lstrip('#')))
             consulta = consulta.filter(pk__in=RecepcionMuestra.objects.filter(filtro_q).values('pk'))
+        proyecto_id = (request.query_params.get('proyecto_id') or '').strip()
+        if proyecto_id.isdigit():
+            # Las recepciones del proyecto = las de su cotización (como `?proyecto=` en la web).
+            consulta = consulta.filter(cotizacion__in=Proyecto.objects.filter(pk=int(proyecto_id)).values('cotizacion_id'))
         filtro = request.query_params.get('filtro')
         hoy = timezone.localdate()
         if filtro == 'hoy':
