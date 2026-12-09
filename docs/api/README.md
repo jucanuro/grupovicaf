@@ -157,6 +157,18 @@ Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible p
 - Si `sin_verificar` es `true`, mostrar el aviso de posible suplantación como en la web.
 - Sin cache offline en v1: solo lo último abierto, en memoria.
 
+## LIMS (pestaña Inicio de la app)
+
+| Método | Ruta | Auth | Qué hace |
+|---|---|---|---|
+| GET | `lims/dashboard/?periodo=mes\|6m\|12m\|rango&desde=&hasta=` | Bearer | Mismas cifras que `/dashboard/` del LIMS web (HU-APP-10 a 14). Sale de `core/dashboard.py` sin lógica propia; lista blanca en `api/dashboard.py` (sin montos, RUC ni nombres de clientes). |
+
+- Lo ve todo usuario activo, como la web [Decisión Gerente 2026-12-09]. Las vencidas no dependen del periodo y,
+  para quien no tiene `ensayos.ver_todos`, solo cuentan las solicitudes con ensayos suyos.
+- `comercial.tasa_aceptacion` es `null` si nada se decidió: la app muestra «—», no 0 %.
+- Series: `comercial.por_mes` (una fila por mes del periodo), `laboratorio.ensayos_semana` (12 semanas),
+  `clientes.nuevos_por_mes` (12 meses) e `informes.emitidos_por_mes`.
+
 ## Errores
 
 | Código | Cuándo | Qué hace la app |

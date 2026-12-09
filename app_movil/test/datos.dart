@@ -151,3 +151,90 @@ List<Map<String, dynamic>> vencimientos() => [
     'responsable': 'Raquel Cueva',
   },
 ];
+
+/// GET lims/dashboard/ (api/dashboard.py).
+Map<String, dynamic> dashboard({String periodo = '6m', int vencidas = 2, bool conCotizaciones = true}) => {
+  'periodo': {
+    'clave': periodo,
+    'desde': '2026-07-01',
+    'hasta': '2026-12-09',
+    'opciones': [
+      {'clave': 'mes', 'etiqueta': 'Este mes'},
+      {'clave': '6m', 'etiqueta': 'Últimos 6 meses'},
+      {'clave': '12m', 'etiqueta': '12 meses'},
+      {'clave': 'rango', 'etiqueta': 'Rango'},
+    ],
+  },
+  'generado': '2026-12-09T16:00:00Z',
+  'clientes': {
+    'total': 312,
+    'nuevos_periodo': 14,
+    'nuevos_por_mes': [1, 2, 0, 3, 1, 2, 4, 1, 2, 3, 1, 2],
+  },
+  'comercial': {
+    'tiene_datos': conCotizaciones,
+    'emitidas': conCotizaciones ? 148 : 0,
+    'emitidas_anterior': 125,
+    'diferencia': 23,
+    'tendencia': 'sube',
+    'pendientes': 20,
+    'enviadas': 121,
+    'en_gestion': 52,
+    'aceptadas': 76,
+    'rechazadas': 31,
+    'anuladas': 7,
+    'decididas': 107,
+    'tasa_aceptacion': conCotizaciones ? 71 : null,
+    'conversion_global': 51,
+    'pct_enviadas': 82,
+    'pct_aceptadas_de_enviadas': 63,
+    'emitidas_por_mes': [18, 22, 21, 26, 26, 35],
+    'tasa_por_mes': [60, null, 70, 72, 75, 71],
+    'por_mes': [
+      for (final (m, a, g, p) in [
+        ('Jul', 10, 6, 2),
+        ('Ago', 12, 7, 3),
+        ('Set', 14, 5, 2),
+        ('Oct', 15, 8, 3),
+        ('Nov', 16, 6, 4),
+        ('Dic', 9, 25, 1),
+      ])
+        {'etiqueta': m, 'etiqueta_larga': '$m 2026', 'aceptadas': a, 'en_gestion': g, 'perdidas': p, 'total': a + g + p},
+    ],
+  },
+  'laboratorio': {
+    'tiene_datos': true,
+    'solicitudes_total': 94,
+    'segmentos': [
+      {'clave': 'pendiente', 'etiqueta': 'Pendientes', 'cantidad': 17, 'porcentaje': 18},
+      {'clave': 'proceso', 'etiqueta': 'En proceso', 'cantidad': 25, 'porcentaje': 27},
+      {'clave': 'finalizado', 'etiqueta': 'Finalizadas', 'cantidad': 52, 'porcentaje': 55},
+    ],
+    'vencidas_total': vencidas,
+    'vencidas': [
+      for (var i = 0; i < vencidas && i < 5; i++) {'codigo': 'SOL-2026-04${12 + i}', 'dias_atraso': 5 - i},
+    ],
+    'ensayos_semana_total': 236,
+    'ensayos_semana': [
+      for (var i = 0; i < 12; i++)
+        {'etiqueta': 'Sem. ${39 + i}', 'etiqueta_larga': 'Semana ${39 + i}', 'cantidad': 14 + (i * 7) % 15},
+    ],
+  },
+  'proyectos': {
+    'tiene_datos': true,
+    'total': 58,
+    'etapas': [
+      {'clave': 'PENDIENTE', 'etiqueta': 'Pendiente de Inicio', 'cantidad': 8},
+      {'clave': 'EN_CURSO', 'etiqueta': 'En Curso', 'cantidad': 21},
+      {'clave': 'MUESTRAS_ASIGNADAS', 'etiqueta': 'Técnicos Asignados', 'cantidad': 14},
+      {'clave': 'MUESTRAS_VALIDADAS', 'etiqueta': 'Muestras Validadas (Listo para Informe)', 'cantidad': 0},
+      {'clave': 'FINALIZADO', 'etiqueta': 'Finalizado', 'cantidad': 13},
+      {'clave': 'CANCELADO', 'etiqueta': 'Cancelado', 'cantidad': 2},
+    ],
+  },
+  'informes': {
+    'por_enviar': 6,
+    'emitidos_periodo': 41,
+    'emitidos_por_mes': [5, 6, 8, 7, 9, 6],
+  },
+};

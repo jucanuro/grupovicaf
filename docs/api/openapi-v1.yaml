@@ -2151,6 +2151,44 @@ paths:
       responses:
         '204':
           description: Listo (también si el token no existía).
+  /api/v1/lims/dashboard/:
+    get:
+      operationId: lims_dashboard
+      description: 'Mismas cifras que /dashboard/ del LIMS web. `periodo`: mes, 6m
+        (por defecto), 12m o rango (con `desde` y `hasta` ISO; invertidas se ordenan,
+        inválidas caen a 6m). Las vencidas no dependen del periodo y, para quien no
+        ve todos los ensayos, solo cuentan las suyas. `tasa_aceptacion` es null si
+        nada se decidió.'
+      summary: Dashboard del laboratorio (pestaña Inicio)
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+      - in: query
+        name: hasta
+        schema:
+          type: string
+      - in: query
+        name: periodo
+        schema:
+          type: string
+          enum:
+          - 12m
+          - 6m
+          - mes
+          - rango
+      tags:
+      - LIMS
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
 components:
   schemas:
     AccionEnum:
@@ -2814,6 +2852,38 @@ components:
       - direccion
       - nombre
       - slug
+    Dashboard:
+      type: object
+      properties:
+        periodo:
+          type: object
+          additionalProperties: {}
+        generado:
+          type: string
+          format: date-time
+        clientes:
+          type: object
+          additionalProperties: {}
+        comercial:
+          type: object
+          additionalProperties: {}
+        laboratorio:
+          type: object
+          additionalProperties: {}
+        proyectos:
+          type: object
+          additionalProperties: {}
+        informes:
+          type: object
+          additionalProperties: {}
+      required:
+      - clientes
+      - comercial
+      - generado
+      - informes
+      - laboratorio
+      - periodo
+      - proyectos
     DispositivoRegistrado:
       type: object
       properties:

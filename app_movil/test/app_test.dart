@@ -32,6 +32,12 @@ void main() {
     expect(find.text('Usuario o contraseña incorrectos.'), findsOneWidget);
   });
 
+  // La app abre en Inicio (dashboard del LIMS, [Decisión Gerente 2026-12-09]); el correo es la segunda pestaña.
+  Future<void> alCorreo(WidgetTester t) async {
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Correo')));
+    await t.pumpAndSettle();
+  }
+
   Finder lista() => find.descendant(of: find.byKey(const Key('lista-correos')), matching: find.byType(Scrollable)).first;
 
   Future<ApiFalsa> dentro(WidgetTester t) async {
@@ -40,6 +46,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(1), 'buena');
     await t.tap(find.text('Entrar'));
     await t.pumpAndSettle();
+    await alCorreo(t);
     return falsa;
   }
 
@@ -50,6 +57,8 @@ void main() {
     await t.tap(find.text('Entrar'));
     await t.pumpAndSettle();
     expect(sesion.estado, EstadoSesion.dentro);
+    expect(find.text('Cotizaciones emitidas'), findsOneWidget); // abre en Inicio
+    await alCorreo(t);
     expect(find.text('Bandeja de entrada'), findsOneWidget);
     expect(find.text('Cotización 1'), findsOneWidget);
     expect(find.text('Correo'), findsOneWidget); // barra inferior
@@ -82,6 +91,7 @@ void main() {
     expect(find.text('obra@cliente.example'), findsOneWidget);
     expect(find.text('RE: Cotización 1'), findsOneWidget);
     expect(find.textContaining('se cita al enviar'), findsOneWidget);
+    expect(find.byKey(const Key('vista-firma'), skipOffstage: false), findsOneWidget); // la firma del correo web
     await t.enterText(find.byType(TextField).last, 'Gracias, lo revisamos hoy.');
     await t.tap(find.text('Enviar'));
     await t.pumpAndSettle();
@@ -234,7 +244,7 @@ void main() {
     await sesion.iniciar();
     await t.pumpWidget(AppVicaf(sesion: sesion, correo: CorreoApi(api)));
     await t.pumpAndSettle();
-    expect(find.text('Bandeja de entrada'), findsOneWidget);
+    expect(find.text('Cotizaciones emitidas'), findsOneWidget);
     await t.tap(find.text('Más'));
     await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));

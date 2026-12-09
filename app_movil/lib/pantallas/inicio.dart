@@ -4,10 +4,12 @@ import '../servicios.dart';
 import 'agenda.dart';
 import 'bandeja.dart';
 import 'bandeja_estado.dart';
+import 'dashboard.dart';
 import 'mas.dart';
 import 'pendientes.dart';
 
-/// Pantalla principal: barra inferior con Correo (contador de no leídos), Pendientes y Más.
+/// Pantalla principal: barra inferior con Inicio (dashboard del LIMS), Correo (contador de no leídos), Agenda,
+/// Pendientes y Más. [Decisión Gerente 2026-12-09] la app abre en Inicio.
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
 
@@ -39,13 +41,15 @@ class _PantallaInicioState extends State<PantallaInicio> {
     return Scaffold(
       key: _andamio,
       drawer: CajonCorreo(estado: b),
+      drawerEnableOpenDragGesture: _pestana == 1,
       body: IndexedStack(
         index: _pestana,
         children: [
+          const PantallaDashboard(),
           PantallaBandeja(estado: b, alMenu: () => _andamio.currentState?.openDrawer()),
           _agendaAbierta ? const PantallaAgenda() : const SizedBox(),
           // Pendientes se vuelve a pedir cada vez que se abre: así no muestra plazos viejos.
-          _pestana == 2 ? PantallaPendientes(alCambiar: b.refrescar) : const SizedBox(),
+          _pestana == 3 ? PantallaPendientes(alCambiar: b.refrescar) : const SizedBox(),
           const PantallaMas(),
         ],
       ),
@@ -57,9 +61,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 selectedIndex: _pestana,
                 onDestinationSelected: (i) => setState(() {
                   _pestana = i;
-                  if (i == 1) _agendaAbierta = true;
+                  if (i == 2) _agendaAbierta = true;
                 }),
                 destinations: [
+                  const NavigationDestination(
+                    icon: Icon(Icons.space_dashboard_outlined),
+                    selectedIcon: Icon(Icons.space_dashboard_rounded),
+                    label: 'Inicio',
+                  ),
                   NavigationDestination(
                     icon: Badge(
                       isLabelVisible: b.noLeidosTotal > 0,

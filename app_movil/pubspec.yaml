@@ -1,7 +1,7 @@
 name: vicaf
 description: "App móvil del personal de Grupo VICAF (correo primero)."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.2+3
 
 environment:
   sdk: ^3.14.0

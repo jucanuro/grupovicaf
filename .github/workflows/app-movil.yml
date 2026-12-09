@@ -35,10 +35,26 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - name: APK de prueba (firmado con la clave de depuración)
+      # Con los secretos ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_CLAVE (alias «vicaf»)
+      # el APK sale con la firma de publicación; sin ellos, con la de depuración.
+      - name: Preparar la firma de publicación
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CLAVE: ${{ secrets.ANDROID_KEYSTORE_CLAVE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "Sin secretos: firma de depuración"; exit 0; fi
+          echo "$KEYSTORE" | base64 -d > android/vicaf.jks
+          printf 'storeFile=vicaf.jks\nstorePassword=%s\nkeyAlias=vicaf\nkeyPassword=%s\n' "$CLAVE" "$CLAVE" > android/key.properties
+      # Avisos de correo: variables del repositorio FCM_* (identificadores de Firebase,
+      # no son secretos). Vacías = APK sin avisos.
+      - name: APK
         run: >-
           flutter build apk --release
           --dart-define=API_URL=${{ github.event.inputs.api_url || 'https://laboratorio.grupovicaf.com/api/v1' }}
+          --dart-define=FCM_API_KEY=${{ vars.FCM_API_KEY }}
+          --dart-define=FCM_APP_ID=${{ vars.FCM_APP_ID }}
+          --dart-define=FCM_SENDER_ID=${{ vars.FCM_SENDER_ID }}
+          --dart-define=FCM_PROYECTO=${{ vars.FCM_PROYECTO }}
       - uses: actions/upload-artifact@v4
         with:
           name: vicaf-apk

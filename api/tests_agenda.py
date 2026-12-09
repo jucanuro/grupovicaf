@@ -1,7 +1,7 @@
 """Pruebas de la agenda en la app (api/agenda.py): las mismas reglas de visibilidad y permisos del calendario web."""
 from datetime import timedelta
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -11,6 +11,8 @@ from actividades.models import CalendarioActividad, CalendarioCategoria, Calenda
 from trabajadores.testing import crear_trabajador, rol_con_permisos
 
 
+# La API solo existe en el host del LIMS: sin esto las pruebas fallan con SITE_ROLE=web (CI).
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
 class BaseAgenda(TestCase):
     def setUp(self):
         full = rol_con_permisos('Agenda completa', 'calendario.ver', 'calendario.crear', 'calendario.editar',

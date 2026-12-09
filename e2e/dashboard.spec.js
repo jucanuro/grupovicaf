@@ -167,13 +167,17 @@ test('marcar una cotización como enviada y luego como rechazada (REQ-LIMS-22 a 
     const lista = `${LAB_URL}/servicios/cotizaciones/?q=COT-E2E-MARCAR`;
     await page.goto(lista);
     const fila = page.locator('tr').filter({ hasText: 'COT-E2E-MARCAR' });
-    const enviar = fila.getByRole('button', { name: 'Marcar como enviada COT-E2E-MARCAR' });
+    const enviar = fila.getByRole('link', { name: 'Enviar cotización COT-E2E-MARCAR al cliente' });
     const rechazar = fila.getByRole('button', { name: 'Marcar como rechazada COT-E2E-MARCAR' });
 
     await expect(fila.locator('.status-pill')).toHaveText(/Pendiente/);
     await enviar.click();
 
-    await expect(page.getByText('marcada como enviada al cliente')).toBeVisible();
+    // Se marca como enviada desde la pantalla de envío; el chat de WhatsApp no se abre de verdad.
+    await page.context().route('https://wa.me/**', (ruta) => ruta.fulfill({ body: 'ok' }));
+    const registro = page.waitForResponse((r) => r.request().method() === 'POST' && /whatsapp/.test(r.url()));
+    await page.getByRole('button', { name: 'Abrir WhatsApp' }).click();
+    expect((await registro).status()).toBe(200);
     await page.goto(lista);
     await expect(fila.locator('.status-pill')).toHaveText(/Enviada/);
     await expect(enviar).toHaveCount(0);

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Backup diario de Postgres (pg_dump -F c) + mediafiles (tar.gz), retención
-# 7 días. Pensado para correr como vicafbackup.service (systemd), que ya
+# Backup diario de Postgres (pg_dump -F c) + mediafiles y fotos de ensayos
+# (tar.gz), retención 7 días. Pensado para correr como vicafbackup.service (systemd), que ya
 # inyecta las variables de /var/www/projects/grupovicaf/.env vía
 # EnvironmentFile. Ejecutable a mano para probar: ./deploy/scripts/backup.sh
 set -euo pipefail
@@ -28,9 +28,17 @@ echo "[backup] $(date -Iseconds) — empaquetando mediafiles..."
 tar -czf "$BACKUP_DIR/mediafiles_${FECHA}.tar.gz" \
     -C "$PROJECT_DIR" mediafiles
 
+# Fotos y videos de los ensayos: carpeta privada, fuera de mediafiles.
+ENSAYOS_DIR="${ENSAYOS_FOTOS_DIR:-$PROJECT_DIR/ensayos_privado}"
+if [ -d "$ENSAYOS_DIR" ]; then
+    echo "[backup] $(date -Iseconds) — empaquetando fotos de ensayos..."
+    tar -czf "$BACKUP_DIR/ensayos_${FECHA}.tar.gz" \
+        -C "$(dirname "$ENSAYOS_DIR")" "$(basename "$ENSAYOS_DIR")"
+fi
+
 echo "[backup] $(date -Iseconds) — purgando backups de más de ${RETENTION_DIAS} días..."
 find "$BACKUP_DIR" -maxdepth 1 -type f \
-    \( -name 'grupovicaf_*.dump' -o -name 'mediafiles_*.tar.gz' \) \
+    \( -name 'grupovicaf_*.dump' -o -name 'mediafiles_*.tar.gz' -o -name 'ensayos_*.tar.gz' \) \
     -mtime "+${RETENTION_DIAS}" -delete
 
 echo "[backup] $(date -Iseconds) — listo: $BACKUP_DIR/grupovicaf_${FECHA}.dump, $BACKUP_DIR/mediafiles_${FECHA}.tar.gz"
