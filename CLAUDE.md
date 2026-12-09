@@ -369,7 +369,8 @@ Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calend
 eliminar, invitar). Diseño estilo Gmail con la letra Figtree empaquetada (`app_movil/assets/fuentes`, OFL).
 LIMS en la app (Decisión Gerente 2026-12-09): pestaña «Inicio» (la app abre ahí) = dashboard del LIMS por `GET lims/dashboard/`
 (`api/dashboard.py`, lista blanca sobre `core/dashboard.construir_dashboard`: un cambio en el dashboard web vale para los dos);
-gráficos con widgets propios en `lib/pantallas/dashboard.dart`. Siguiente: muestras.
+gráficos con widgets propios en `lib/pantallas/dashboard.dart`.
+Muestras en la app (Decisión Gerente 2026-12-09, DP-APP-11 a 14; HU-APP-15 a 19): barra Inicio·Correo·Laboratorio·Agenda·Más (Pendientes pasó al menú del correo y a Más). `api/muestras.py` (`lims/recepciones/` lista de 20 y alta, `<id>/`, `<id>/muestras/`, `<id>/pdf/` enlace firmado de 300 s, `<id>/whatsapp/`, `lims/proyectos/`, `lims/catalogos/muestras/`; permisos `muestras.ver|crear|editar`, `clave` evita doble guardado) sobre `proyectos/recepciones.py`, que también guarda la recepción de la web (`guardar_desde_web`): un cambio en esa lógica vale para las dos. El PDF firmado se abre sin sesión en `proyectos:pdf_recepcion_firmado`. Pantallas: `laboratorio.dart`, `recepcion.dart`, `nueva_recepcion.dart`.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)

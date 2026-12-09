@@ -39,6 +39,22 @@ class ApiFalsa {
   };
   bool temporal = false;
   bool dashboardFalla = false;
+  int totalRecepciones = 25;
+  final recepcionesCreadas = <Map<String, dynamic>>[];
+
+  List<Map<String, dynamic>> _filasRecepcion(int pagina) {
+    final hoy = DateTime.now();
+    final todas = [
+      for (final r in recepcionesCreadas) {...r, 'muestras': (r['muestras'] as List).length},
+      for (var i = 1; i <= totalRecepciones; i++)
+        filaRecepcion(
+          i,
+          fecha: hoy.subtract(Duration(days: i - 1)),
+          estado: i == 2 ? 'proceso' : 'sin_solicitud',
+        ),
+    ];
+    return todas.skip((pagina - 1) * 20).take(20).toList();
+  }
 
   http.Response _json(Object? cuerpo, [int status = 200]) => http.Response(
     cuerpo == null ? '' : jsonEncode(cuerpo),
@@ -49,6 +65,21 @@ class ApiFalsa {
   late final cliente = MockClient((r) async {
     pedidos.add(r);
     final ruta = r.url.path.replaceFirst('/api/v1/', '');
+    final rec = RegExp(r'^lims/recepciones/(\d+)/(muestras/|pdf/|whatsapp/)?$').firstMatch(ruta);
+    if (rec != null) {
+      final id = int.parse(rec[1]!);
+      switch ((r.method, rec[2])) {
+        case ('GET', null):
+          return _json(recepcion(id, estado: id == 2 ? 'proceso' : 'sin_solicitud'));
+        case ('POST', 'muestras/'):
+          final d = jsonDecode(r.body) as Map<String, dynamic>;
+          return _json(recepcion(id, muestras: 2 + (d['muestras'] as List).length), 201);
+        case ('POST', 'pdf/'):
+          return _json({'url': 'https://laboratorio.example/proyectos/recepcion/pdf/T/', 'expira_en': 300});
+        case ('POST', 'whatsapp/'):
+          return _json({'url': 'https://wa.me/51976123456?text=Hola'});
+      }
+    }
     switch ((r.method, ruta)) {
       case ('POST', 'auth/login/'):
         final d = jsonDecode(r.body);
@@ -122,6 +153,28 @@ class ApiFalsa {
         if (dashboardFalla) return _json({'detail': 'Sin conexión con el servidor.'}, 503);
         final periodo = r.url.queryParameters['periodo'] ?? '6m';
         return _json(dashboard(periodo: periodo, conCotizaciones: periodo != 'mes'));
+      case ('GET', 'lims/recepciones/'):
+        final p = int.parse(r.url.queryParameters['pagina'] ?? '1');
+        final total = totalRecepciones + recepcionesCreadas.length;
+        return _json({
+          'pagina': p,
+          'paginas': (total / 20).ceil(),
+          'por_pagina': 20,
+          'total': total,
+          'hay_mas': p * 20 < total,
+          'puede_crear': true,
+          'resultados': _filasRecepcion(p),
+        });
+      case ('POST', 'lims/recepciones/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        final nueva = recepcion(900, muestras: (d['muestras'] as List).length)
+          ..['responsable_cliente'] = d['responsable_cliente'];
+        recepcionesCreadas.insert(0, nueva);
+        return _json(nueva, 201);
+      case ('GET', 'lims/proyectos/'):
+        return _json(proyectosRecepcion());
+      case ('GET', 'lims/catalogos/muestras/'):
+        return _json(catalogosMuestras());
       case ('GET', 'agenda/calendarios/'):
         return _json([
           {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO', 'puede_crear': true},

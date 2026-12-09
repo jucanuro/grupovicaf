@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, views
+from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, muestras, views
 
 app_name = 'api'
 
@@ -53,6 +53,13 @@ urlpatterns = [
     path('agenda/actividades/', agenda.ActividadesView.as_view(), name='agenda_actividades'),
     path('agenda/actividades/<int:pk>/', agenda.ActividadView.as_view(), name='agenda_actividad'),
     path('lims/dashboard/', dashboard.DashboardView.as_view(), name='lims_dashboard'),
+    path('lims/recepciones/', muestras.RecepcionesView.as_view(), name='lims_recepciones'),
+    path('lims/recepciones/<int:pk>/', muestras.RecepcionView.as_view(), name='lims_recepcion'),
+    path('lims/recepciones/<int:pk>/muestras/', muestras.AgregarMuestrasView.as_view(), name='lims_recepcion_muestras'),
+    path('lims/recepciones/<int:pk>/pdf/', muestras.PdfRecepcionView.as_view(), name='lims_recepcion_pdf'),
+    path('lims/recepciones/<int:pk>/whatsapp/', muestras.WhatsappRecepcionView.as_view(), name='lims_recepcion_whatsapp'),
+    path('lims/proyectos/', muestras.ProyectosRecepcionView.as_view(), name='lims_proyectos_recepcion'),
+    path('lims/catalogos/muestras/', muestras.CatalogosMuestrasView.as_view(), name='lims_catalogos_muestras'),
     path('dispositivos/', dispositivos.DispositivosView.as_view(), name='dispositivos'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]

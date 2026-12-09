@@ -68,8 +68,13 @@ class _PantallaPendientesState extends State<PantallaPendientes> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text('Pendientes', style: Theme.of(context).textTheme.headlineSmall),
+              padding: EdgeInsets.fromLTRB(Navigator.canPop(context) ? 4 : 20, 16, 20, 4),
+              child: Row(
+                children: [
+                  if (Navigator.canPop(context)) const BackButton(),
+                  Text('Pendientes', style: Theme.of(context).textTheme.headlineSmall),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

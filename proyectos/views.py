@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
+from .recepciones import enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion
 from .tasks import procesar_informe_final
 from .avance import (
     calcular_avance, con_movimiento, contar_pestanas, filtrar_por_proyecto, filtro_fechas_panel, pestana_de,
@@ -199,28 +200,8 @@ def _seleccionar_proyecto_recepcion(request):
     Pantalla completa: tabla ordenable (más recientes primero) agrupada por
     fecha de creación, con el avance de muestras ya recibidas por proyecto.
     """
-    proyectos = (
-        Proyecto.objects.filter(cotizacion__isnull=False)
-        .exclude(estado__in=['FINALIZADO', 'CANCELADO'])
-        .select_related('cliente', 'cotizacion')
-        .only(
-            'id', 'codigo_proyecto', 'nombre_proyecto', 'estado', 'creado_en',
-            'fecha_entrega_estimada', 'cliente__razon_social', 'cotizacion__numero_oferta',
-        )
-        .annotate(
-            total_muestras=Count('cotizacion__recepciones__muestras', distinct=True),
-            total_recepciones=Count('cotizacion__recepciones', distinct=True),
-            ultima_recepcion=Max('cotizacion__recepciones__fecha_recepcion'),
-        )
-    )
     query = (request.GET.get('q') or '').strip()
-    if query:
-        proyectos = proyectos.filter(
-            Q(nombre_proyecto__icontains=query)
-            | Q(codigo_proyecto__icontains=query)
-            | Q(cliente__razon_social__icontains=query)
-            | Q(cotizacion__numero_oferta__icontains=query)
-        )
+    proyectos = proyectos_para_recepcion(query)
     orden = request.GET.get('orden')
     if orden not in _ORDEN_ELEGIR_PROYECTO:
         orden = 'recientes'
@@ -302,77 +283,14 @@ def gestionar_recepcion_muestra(request, proyecto_id=None, pk=None):
 
     if request.method == 'POST':
         try:
-            with transaction.atomic():
-                if not is_editing:
-                    fecha_str = request.POST.get('fecha_recepcion')
-                    hora_str = request.POST.get('hora_recepcion') or "00:00"
-
-                    if fecha_str:
-                        fecha_final = datetime.strptime(f"{fecha_str} {hora_str}", "%Y-%m-%d %H:%M")
-                        fecha_final = timezone.make_aware(fecha_final, timezone.get_current_timezone())
-                    else:
-                        fecha_final = timezone.now()
-
-                    recepcion = RecepcionMuestra.objects.create(
-                        cotizacion=proyecto.cotizacion,
-                        procedencia=request.POST.get('procedencia', '').upper(),
-                        responsable_cliente=request.POST.get('responsable_entrega', '').upper(),
-                        telefono=request.POST.get('telefono_entrega', ''),
-                        fecha_recepcion=fecha_final,
-                        fecha_muestreo=request.POST.get('fecha_muestreo') or None,
-                        responsable_recepcion=request.user,
-                    )
-
-                tipos_ids = request.POST.getlist('tipo_muestra_id[]')
-                cantidades = request.POST.getlist('cantidad[]')
-                unidades_ids = request.POST.getlist('unidad_medida_id[]')
-                masas = request.POST.getlist('masa[]')
-                descripciones = request.POST.getlist('descripcion[]')
-                observaciones_list = request.POST.getlist('observaciones[]')
-
-                muestras_a_crear = []
-
-                for i in range(len(tipos_ids)):
-                    if tipos_ids[i]:
-                        try:
-                            cant_val = int(float(cantidades[i])) if i < len(cantidades) and cantidades[i] else 1
-                        except ValueError:
-                            cant_val = 1
-
-                        try:
-                            masa_val = Decimal(str(masas[i])) if i < len(masas) and masas[i] else Decimal('0.00')
-                        except (InvalidOperation, ValueError):
-                            masa_val = Decimal('0.00')
-
-                        unidad_medida_id = None
-
-                        if i < len(unidades_ids) and unidades_ids[i]:
-                            unidad_medida_id = unidades_ids[i]
-
-                        muestra = MuestraDetalle(
-                            recepcion=recepcion,
-                            tipo_muestra_id=tipos_ids[i],
-                            nro_item=recepcion.muestras.count() + i + 1,
-                            descripcion=descripciones[i][:255] if i < len(descripciones) else '',
-                            masa_aprox=masa_val,
-                            cantidad=cant_val,
-                            unidad_medida_id=unidad_medida_id,
-                            observaciones=observaciones_list[i] if i < len(observaciones_list) else ''
-                        )
-
-                        muestras_a_crear.append(muestra)
-
-                for m in muestras_a_crear:
-                    m.save()
-
-                action_text = "agregadas" if is_editing else "registradas"
-
-                messages.success(
-                    request,
-                    f"¡Éxito! {len(muestras_a_crear)} muestras {action_text} a la recepción #{recepcion.id}."
-                )
-
-                return redirect('proyectos:lista_muestras_recepcion', recepcion_id=recepcion.id)
+            # El guardado vive en proyectos/recepciones.py (compartido con la app).
+            recepcion, muestras_a_crear = guardar_desde_web(proyecto, request.user, request.POST, recepcion)
+            action_text = "agregadas" if is_editing else "registradas"
+            messages.success(
+                request,
+                f"¡Éxito! {len(muestras_a_crear)} muestras {action_text} a la recepción #{recepcion.id}."
+            )
+            return redirect('proyectos:lista_muestras_recepcion', recepcion_id=recepcion.id)
 
         except Exception as e:
             logger.exception("Error al guardar la recepción de muestras")
@@ -496,9 +414,7 @@ class RecepcionMuestraListView(HeaderSearchMixin, LoginRequiredMixin, ListView):
         return context
 
 
-@login_required
-@permiso_requerido('muestras.ver')
-def generar_pdf_recepcion(request, recepcion_id):
+def _pdf_recepcion(recepcion_id, user, base_url):
     recepcion = get_object_or_404(
         RecepcionMuestra.objects.select_related(
             'cotizacion__cliente',
@@ -514,17 +430,35 @@ def generar_pdf_recepcion(request, recepcion_id):
         'muestras': recepcion.muestras.all(),
         'proyecto': proyecto,
         'cliente': recepcion.cotizacion.cliente,
-        'user': request.user,
+        'user': user,
     }
 
     html_string = render_to_string('proyectos/muestras_pdf.html', context)
-    html = HTML(string=html_string, base_url=request.build_absolute_uri('/'))
-    pdf_file = html.write_pdf()
+    pdf_file = HTML(string=html_string, base_url=base_url).write_pdf()
 
     response = HttpResponse(pdf_file, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="Cargo_Recepcion_{recepcion.id}.pdf"'
-
     return response
+
+
+@login_required
+@permiso_requerido('muestras.ver')
+def generar_pdf_recepcion(request, recepcion_id):
+    return _pdf_recepcion(recepcion_id, request.user, request.build_absolute_uri('/'))
+
+
+def pdf_recepcion_firmado(request, token):
+    """PDF de la recepción para la app: enlace firmado de 300 s (api/muestras.py), sin sesión web."""
+    from django.contrib.auth.models import User
+    from .recepciones import leer_token_pdf
+    datos = leer_token_pdf(token)
+    if datos is None:
+        raise Http404
+    recepcion_id, user_id = datos
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is None or not trabajador_tiene_permiso(user, 'muestras.ver'):
+        raise Http404
+    return _pdf_recepcion(recepcion_id, user, request.build_absolute_uri('/'))
 
 
 def limpiar_numero_whatsapp(numero: str) -> str:
@@ -548,48 +482,14 @@ def generar_y_enviar_whatsapp(request, recepcion_id):
         if request.method != 'POST':
             return JsonResponse({'ok': False, 'message': 'Método no permitido.'}, status=405)
 
-        if hasattr(recepcion, 'cotizacion') and recepcion.cotizacion:
-            cliente = recepcion.cotizacion.cliente
-        else:
-            cliente = getattr(recepcion, 'cliente', None)
-
-        telefono_manual = request.POST.get('telefono', '').strip()
-
-        if len(telefono_manual) > 20:
-            return JsonResponse({'ok': False, 'message': 'Número de teléfono no puede exceder 20 caracteres.'}, status=400)
-
+        telefono_manual = request.POST.get('telefono', '')
         if re.search(r'[<>]', telefono_manual):
             logger.warning(f"Intento de XSS en generar_y_enviar_whatsapp por usuario {request.user.username}")
-            return JsonResponse({'ok': False, 'message': 'Caracteres no permitidos detectados.'}, status=400)
-
-        telefono_cliente = ""
-
-        if cliente:
-            telefono_cliente = (
-                getattr(cliente, 'telefono', '') or
-                getattr(cliente, 'telefono_contacto', '') or
-                getattr(cliente, 'celular_contacto', '') or
-                ''
-            )
-
-        telefono_destino = limpiar_numero_whatsapp(telefono_manual or telefono_cliente)
-
-        if not telefono_destino:
-            return JsonResponse({'ok': False, 'message': 'No se encontró un número válido de WhatsApp.'}, status=400)
-
-        if len(telefono_destino) < 9:
-            return JsonResponse({'ok': False, 'message': 'Número de teléfono inválido.'}, status=400)
-
-        pdf_url = request.build_absolute_uri(
-            f"/proyectos/recepcion/{recepcion.id}/pdf/"
-        )
-
-        mensaje = (
-            f"Estimado cliente, le compartimos el Cargo de Recepción de Muestras N° {recepcion.id:05d}.\n\n"
-            f"Puede verlo o descargarlo aquí:\n{pdf_url}"
-        )
-
-        whatsapp_url = f"https://wa.me/{telefono_destino}?text={quote(mensaje)}"
+        pdf_url = request.build_absolute_uri(f"/proyectos/recepcion/{recepcion.id}/pdf/")
+        # Mismo texto y validaciones que la app (proyectos/recepciones.py).
+        whatsapp_url, error = enlace_whatsapp(recepcion, telefono_manual, pdf_url)
+        if error:
+            return JsonResponse({'ok': False, 'message': error}, status=400)
 
         logger.info(f"WhatsApp generado para recepción {recepcion.id} por usuario {request.user.username}")
 

@@ -1,4 +1,5 @@
 import '../modelos/dashboard.dart';
+import '../modelos/muestras.dart';
 import 'cliente.dart';
 
 /// Llamadas del LIMS (api/dashboard.py y, después, muestras). Sin reglas propias: todo sale del servidor.
@@ -16,4 +17,54 @@ class LimsApi {
     };
     return Dashboard.json(await c.get('lims/dashboard/', query: query) as Map<String, dynamic>);
   }
+
+  Future<PaginaRecepciones> recepciones({String q = '', String? filtro, int pagina = 1}) async => PaginaRecepciones.json(
+    await c.get('lims/recepciones/', query: {'pagina': '$pagina', if (q.isNotEmpty) 'q': q, 'filtro': ?filtro})
+        as Map<String, dynamic>,
+  );
+
+  Future<Recepcion> recepcion(int id) async => Recepcion.json(await c.get('lims/recepciones/$id/') as Map<String, dynamic>);
+
+  /// Nueva recepción con sus muestras. [clave] evita registrarla dos veces si se reintenta.
+  Future<Recepcion> crearRecepcion({
+    required int proyectoId,
+    required String entrega,
+    required String telefono,
+    required String procedencia,
+    required DateTime fecha,
+    required List<NuevaMuestra> muestras,
+    required String clave,
+  }) async => Recepcion.json(
+    await c.post('lims/recepciones/', {
+      'proyecto_id': proyectoId,
+      'responsable_cliente': entrega,
+      'telefono': telefono,
+      'procedencia': procedencia,
+      'fecha_recepcion': fecha.toUtc().toIso8601String(),
+      'clave': clave,
+      'muestras': [for (final m in muestras) m.json()],
+    }) as Map<String, dynamic>,
+  );
+
+  Future<Recepcion> agregarMuestras(int id, List<NuevaMuestra> muestras, {required String clave}) async => Recepcion.json(
+    await c.post('lims/recepciones/$id/muestras/', {
+      'clave': clave,
+      'muestras': [for (final m in muestras) m.json()],
+    }) as Map<String, dynamic>,
+  );
+
+  Future<List<ProyectoRecepcion>> proyectos({String q = ''}) async =>
+      ((await c.get('lims/proyectos/', query: {if (q.isNotEmpty) 'q': q})) as List)
+          .map((e) => ProyectoRecepcion.json(e as Map<String, dynamic>))
+          .toList();
+
+  Future<CatalogosMuestras> catalogos() async =>
+      CatalogosMuestras.json(await c.get('lims/catalogos/muestras/') as Map<String, dynamic>);
+
+  /// Enlace firmado (300 s) al PDF de la recepción.
+  Future<String> enlacePdf(int id) async =>
+      ((await c.post('lims/recepciones/$id/pdf/', {})) as Map<String, dynamic>)['url'] as String;
+
+  Future<String> enlaceWhatsapp(int id) async =>
+      ((await c.post('lims/recepciones/$id/whatsapp/', {})) as Map<String, dynamic>)['url'] as String;
 }
