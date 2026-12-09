@@ -104,6 +104,15 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
     final cot = p.cotizacion;
     final etapa = av.etapa;
     final puedeMuestras = context.sesion.usuario?.puede('muestras.ver') ?? false;
+    final siguiente = switch (av.accion?.tipo) {
+      'registrar' => 'muestras',
+      'solicitud' || 'ensayo' => 'ensayos',
+      'informe' => 'informes',
+      _ => '',
+    };
+    final enEnsayo = etapa('en_ensayo')?.cantidad ?? 0;
+    final conInforme = etapa('informe')?.cantidad ?? 0;
+    final muestrasHechas = av.total > 0 && (etapa('por_ingresar')?.cantidad ?? 0) == 0;
     return ListView(
       key: const Key('detalle-proyecto'),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
@@ -146,19 +155,24 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
             texto: 'Recibidas ${etapa('recibida')?.cantidad ?? 0}',
             alPulsar: puedeMuestras ? () => _muestras(p) : null,
             clave: const Key('paso-muestras'),
+            hecho: muestrasHechas,
+            siguiente: siguiente == 'muestras',
           ),
           _Paso(
             icono: Icons.assignment_rounded,
             titulo: 'Ensayos',
-            detalle: '${etapa('en_ensayo')?.cantidad ?? 0} muestras en ensayo',
+            detalle: '$enEnsayo muestras en ensayo',
             texto: 'Asignar ensayos, programa del día y resultados: paso siguiente de la app (hoy en escritorio).',
+            hecho: av.total > 0 && conInforme == av.total,
+            siguiente: siguiente == 'ensayos',
           ),
           _Paso(
             icono: Icons.verified_rounded,
             titulo: 'Informes',
-            detalle: '${etapa('informe')?.cantidad ?? 0} muestras con informe',
+            detalle: '$conInforme muestras con informe',
             texto: 'Revisión y emisión se hacen en escritorio.',
-            ultimo: true,
+            hecho: av.completo,
+            siguiente: siguiente == 'informes',
           ),
           if (av.accion != null) ...[const SizedBox(height: 10), _accion(p, av.accion!)],
         ],
@@ -213,7 +227,8 @@ class _Paso extends StatelessWidget {
     this.texto,
     this.barra,
     this.alerta = false,
-    this.ultimo = false,
+    this.hecho = false,
+    this.siguiente = false,
     this.alPulsar,
     this.clave,
   });
@@ -222,7 +237,7 @@ class _Paso extends StatelessWidget {
   final Widget? chip;
   final String? texto;
   final double? barra;
-  final bool alerta, ultimo;
+  final bool alerta, hecho, siguiente;
   final VoidCallback? alPulsar;
   final Key? clave;
 
@@ -233,6 +248,12 @@ class _Paso extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
         key: clave,
+        shape: siguiente
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: c.acento, width: 1.6),
+              )
+            : null,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: alPulsar,
@@ -258,7 +279,11 @@ class _Paso extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          if (chip != null)
+                          if (siguiente)
+                            Chip2('Siguiente etapa', color: c.acento, icono: Icons.arrow_forward_rounded)
+                          else if (hecho)
+                            Chip2('Hecha', color: c.ok, icono: Icons.check_rounded)
+                          else if (chip != null)
                             Flexible(
                               child: Align(alignment: Alignment.centerRight, child: chip),
                             ),

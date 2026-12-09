@@ -41,7 +41,8 @@ void main() {
     final falsa = await abrir(t);
     expect(falsa.rutas, contains('GET lims/panel/proyectos/'));
     expect(falsa.pedidos.firstWhere((r) => r.url.path.endsWith('panel/proyectos/')).url.queryParameters['periodo'], 'hoy');
-    expect(find.text('Proyectos'), findsWidgets);
+    expect(find.text('Proyectos'), findsOneWidget); // sin sección Muestras aparte: todo vive dentro del proyecto
+    expect(find.byKey(const Key('secciones-laboratorio')), findsNothing);
     expect(find.text('Constructora Cumbe SAC'), findsOneWidget);
     expect(find.text('17%'), findsWidgets);
     expect(find.text('Registrar 3 muestras'), findsOneWidget);
@@ -65,6 +66,7 @@ void main() {
     expect(find.text('Aceptada'), findsOneWidget);
     expect(find.text('Muestras'), findsOneWidget);
     expect(find.text('1 de 4 registradas'), findsOneWidget);
+    expect(find.text('Siguiente etapa'), findsOneWidget); // registrar muestras es lo que sigue
     // «Muestras» abre las recepciones de ESTE proyecto.
     await t.tap(find.byKey(const Key('paso-muestras')));
     await t.pumpAndSettle();
@@ -86,6 +88,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Revisar y emitir informe'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const Key('accion-registrar')), findsNothing);
     expect(find.text('Revisar y emitir informe'), findsOneWidget);
+    expect(find.text('Siguiente etapa'), findsOneWidget); // aquí lo que sigue es el informe
     expect(find.textContaining('escritorio'), findsWidgets);
   });
 }
