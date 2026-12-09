@@ -10,8 +10,11 @@ import '../widgets/comunes.dart';
 /// Nueva recepción (HU-APP-17) o, con [agregarA], agregar muestras a una existente (HU-APP-18).
 /// Devuelve la recepción guardada.
 class PantallaNuevaRecepcion extends StatefulWidget {
-  const PantallaNuevaRecepcion({super.key, this.agregarA});
+  const PantallaNuevaRecepcion({super.key, this.agregarA, this.proyecto});
   final Recepcion? agregarA;
+
+  /// Proyecto ya elegido (se llega desde el panel de proyectos): no se cambia.
+  final ProyectoRecepcion? proyecto;
 
   @override
   State<PantallaNuevaRecepcion> createState() => _PantallaNuevaRecepcionState();
@@ -30,6 +33,12 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
   String? _error;
 
   bool get _agregando => widget.agregarA != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _proyecto = widget.proyecto;
+  }
 
   @override
   void didChangeDependencies() {
@@ -162,8 +171,8 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
                           subtitle: Text(
                             _proyecto == null ? 'Abiertos y con cotización' : '${_proyecto!.nombre} · ${_proyecto!.cotizacion}',
                           ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: _elegirProyecto,
+                          trailing: widget.proyecto == null ? const Icon(Icons.chevron_right_rounded) : null,
+                          onTap: widget.proyecto == null ? _elegirProyecto : null,
                         ),
                         const SizedBox(height: 6),
                         TextField(

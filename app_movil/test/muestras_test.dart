@@ -24,6 +24,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Laboratorio')));
     await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byKey(const Key('secciones-laboratorio')), matching: find.text('Muestras')));
+    await t.pumpAndSettle();
     return falsa;
   }
 
