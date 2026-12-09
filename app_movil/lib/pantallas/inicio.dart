@@ -6,10 +6,10 @@ import 'bandeja.dart';
 import 'bandeja_estado.dart';
 import 'dashboard.dart';
 import 'mas.dart';
-import 'pendientes.dart';
+import 'laboratorio.dart';
 
-/// Pantalla principal: barra inferior con Inicio (dashboard del LIMS), Correo (contador de no leídos), Agenda,
-/// Pendientes y Más. [Decisión Gerente 2026-12-09] la app abre en Inicio.
+/// Pantalla principal: barra inferior con Inicio (dashboard del LIMS), Correo (contador de no leídos), Laboratorio,
+/// Agenda y Más. [Decisión Gerente 2026-12-09] la app abre en Inicio; Pendientes pasó al menú del correo y a Más.
 class PantallaInicio extends StatefulWidget {
   const PantallaInicio({super.key});
 
@@ -22,6 +22,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   int _pestana = 0;
   final _andamio = GlobalKey<ScaffoldState>();
   bool _agendaAbierta = false; // se pide al abrirla por primera vez y luego se conserva
+  bool _labAbierto = false;
 
   @override
   void didChangeDependencies() {
@@ -47,9 +48,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
         children: [
           const PantallaDashboard(),
           PantallaBandeja(estado: b, alMenu: () => _andamio.currentState?.openDrawer()),
+          _labAbierto ? const PantallaLaboratorio() : const SizedBox(),
           _agendaAbierta ? const PantallaAgenda() : const SizedBox(),
-          // Pendientes se vuelve a pedir cada vez que se abre: así no muestra plazos viejos.
-          _pestana == 3 ? PantallaPendientes(alCambiar: b.refrescar) : const SizedBox(),
           const PantallaMas(),
         ],
       ),
@@ -61,7 +61,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
                 selectedIndex: _pestana,
                 onDestinationSelected: (i) => setState(() {
                   _pestana = i;
-                  if (i == 2) _agendaAbierta = true;
+                  if (i == 2) _labAbierto = true;
+                  if (i == 3) _agendaAbierta = true;
                 }),
                 destinations: [
                   const NavigationDestination(
@@ -83,14 +84,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
                     label: 'Correo',
                   ),
                   const NavigationDestination(
+                    icon: Icon(Icons.science_outlined),
+                    selectedIcon: Icon(Icons.science_rounded),
+                    label: 'Laboratorio',
+                  ),
+                  const NavigationDestination(
                     icon: Icon(Icons.calendar_month_outlined),
                     selectedIcon: Icon(Icons.calendar_month_rounded),
                     label: 'Agenda',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.task_alt_outlined),
-                    selectedIcon: Icon(Icons.task_alt_rounded),
-                    label: 'Pendientes',
                   ),
                   const NavigationDestination(
                     icon: Icon(Icons.grid_view_outlined),

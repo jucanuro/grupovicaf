@@ -6,6 +6,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'login.dart';
+import 'pendientes.dart';
 
 /// Perfil, apariencia (sistema, claro u oscuro), firmas del correo y cerrar sesión.
 class PantallaMas extends StatefulWidget {
@@ -92,6 +93,16 @@ class _PantallaMasState extends State<PantallaMas> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: ListTile(
+                leading: IconoTonal(Icons.task_alt_rounded, tamano: 38, color: tono(context, const Color(0xFFEA580C))),
+                title: const Text('Pendientes'),
+                subtitle: const Text('Plazos de conversaciones y tareas del correo'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaPendientes())),
               ),
             ),
             const SizedBox(height: 16),

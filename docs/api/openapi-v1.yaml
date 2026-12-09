@@ -2151,6 +2151,21 @@ paths:
       responses:
         '204':
           description: Listo (también si el token no existía).
+  /api/v1/lims/catalogos/muestras/:
+    get:
+      operationId: lims_catalogos_muestras
+      summary: Tipos de muestra y unidades
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogosMuestras'
+          description: ''
   /api/v1/lims/dashboard/:
     get:
       operationId: lims_dashboard
@@ -2189,6 +2204,197 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/lims/proyectos/:
+    get:
+      operationId: lims_proyectos_recepcion
+      description: Abiertos y con cotización, más recientes primero (hasta 50). `q`
+        busca en código, nombre, cliente y N° de oferta.
+      summary: Proyectos para una recepción nueva
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProyectoRecepcion'
+          description: ''
+  /api/v1/lims/recepciones/:
+    get:
+      operationId: lims_recepciones
+      description: 'De la más reciente a la más antigua, de 20 en 20 (hasta 50). `q`
+        busca en cliente, procedencia, quien entregó, N° de recepción y código de
+        laboratorio. `filtro`: hoy, semana (desde el lunes) o sin_solicitud (alguna
+        muestra sin ensayo asignado).'
+      summary: Recepciones de muestras (HU-APP-15)
+      parameters:
+      - in: query
+        name: filtro
+        schema:
+          type: string
+          enum:
+          - hoy
+          - semana
+          - sin_solicitud
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaRecepciones'
+          description: ''
+    post:
+      operationId: lims_recepcion_crear
+      description: 'Las mismas reglas que la web: procedencia y quien entrega en mayúsculas,
+        código de laboratorio generado al guardar, todo en una transacción. Sin `fecha_recepcion`,
+        ahora.'
+      summary: Registrar una recepción con sus muestras (HU-APP-17)
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaRecepcionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          description: La recepción creada (como el detalle).
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/recepciones/{id}/:
+    get:
+      operationId: lims_recepcion
+      summary: Detalle de una recepción (HU-APP-16)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Cabecera, muestras con código y estado de su ensayo.
+  /api/v1/lims/recepciones/{id}/muestras/:
+    post:
+      operationId: lims_recepcion_muestras
+      summary: Agregar muestras a una recepción (HU-APP-18)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MuestrasRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          description: La recepción actualizada.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/recepciones/{id}/pdf/:
+    post:
+      operationId: lims_recepcion_pdf
+      description: Enlace firmado de 300 s al mismo PDF de la web; se abre sin sesión.
+      summary: Enlace al PDF de la recepción (HU-APP-16)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlacePdf'
+          description: ''
+  /api/v1/lims/recepciones/{id}/whatsapp/:
+    post:
+      operationId: lims_recepcion_whatsapp
+      description: El mismo texto, teléfono y validaciones que la web. `telefono`
+        opcional (si no, el del cliente).
+      summary: Enlace de WhatsApp de la recepción
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatsappRecepcionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlaceWhatsapp'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
 components:
   schemas:
     AccionEnum:
@@ -2635,6 +2841,22 @@ components:
           maxLength: 80
       required:
       - nombre
+    CatalogosMuestras:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        unidades:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - tipos
+      - unidades
     ClaseEnum:
       enum:
       - REUNION
@@ -2935,6 +3157,25 @@ components:
       - tipo_mime
       - url
       - url_ver
+    EnlacePdf:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expira_en:
+          type: integer
+      required:
+      - expira_en
+      - url
+    EnlaceWhatsapp:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+      required:
+      - url
     EntradaEstadoEnum:
       enum:
       - PROGRAMADA
@@ -3209,6 +3450,34 @@ components:
       - para
       - tipos_adjunto
       - vencido
+    FilaMuestraRequest:
+      type: object
+      properties:
+        tipo_muestra_id:
+          type: integer
+        cantidad:
+          type: integer
+          maximum: 10000
+          minimum: 1
+        unidad_medida_id:
+          type: integer
+          nullable: true
+        masa:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        descripcion:
+          type: string
+          default: ''
+          maxLength: 255
+        observaciones:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - cantidad
+      - masa
+      - tipo_muestra_id
     FirmaCorta:
       type: object
       properties:
@@ -3528,6 +3797,20 @@ components:
         * `responder` - responder
         * `responder_todos` - responder_todos
         * `reenviar` - reenviar
+    MuestrasRequest:
+      type: object
+      properties:
+        muestras:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaMuestraRequest'
+        clave:
+          type: string
+          description: Identificador que genera la app (UUID). Si reintenta con la
+            misma clave, no se registra dos veces.
+          maxLength: 64
+      required:
+      - muestras
     NotaCreada:
       type: object
       properties:
@@ -3577,6 +3860,44 @@ components:
           maxLength: 2000
       required:
       - texto
+    NuevaRecepcionRequest:
+      type: object
+      properties:
+        muestras:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaMuestraRequest'
+        clave:
+          type: string
+          description: Identificador que genera la app (UUID). Si reintenta con la
+            misma clave, no se registra dos veces.
+          maxLength: 64
+        proyecto_id:
+          type: integer
+        responsable_cliente:
+          type: string
+          minLength: 1
+          maxLength: 255
+        telefono:
+          type: string
+          default: ''
+          maxLength: 20
+        procedencia:
+          type: string
+          default: ''
+          maxLength: 255
+        fecha_recepcion:
+          type: string
+          format: date-time
+          nullable: true
+        fecha_muestreo:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - muestras
+      - proyecto_id
+      - responsable_cliente
     OriginalCitado:
       type: object
       properties:
@@ -3634,6 +3955,31 @@ components:
       - pagina
       - paginas
       - por_pagina
+      - resultados
+      - total
+    PaginaRecepciones:
+      type: object
+      properties:
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        total:
+          type: integer
+        hay_mas:
+          type: boolean
+        puede_crear:
+          type: boolean
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - hay_mas
+      - pagina
+      - paginas
+      - puede_crear
       - resultados
       - total
     Participante:
@@ -3870,6 +4216,35 @@ components:
       - proyecto_asociado
       - referencia
       - telefono_contacto
+    ProyectoRecepcion:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: string
+        creado_en:
+          type: string
+          format: date-time
+        muestras:
+          type: integer
+        recepciones:
+          type: integer
+      required:
+      - cliente
+      - codigo
+      - cotizacion
+      - creado_en
+      - id
+      - muestras
+      - nombre
+      - recepciones
     RefreshRespuesta:
       type: object
       properties:
@@ -4332,6 +4707,12 @@ components:
       - tipo
       - tipo_nombre
       - url
+    WhatsappRecepcionRequest:
+      type: object
+      properties:
+        telefono:
+          type: string
+          minLength: 1
   securitySchemes:
     jwtAuth:
       type: http

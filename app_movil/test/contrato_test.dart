@@ -87,4 +87,23 @@ void main() {
     expect((r.desde, r.hasta), (DateTime(2026, 10, 1), DateTime(2026, 10, 31)));
     await sesion.salir();
   }, skip: saltar);
+
+  test('muestras: lista, detalle, catálogos, proyectos y enlaces', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final p = await lims.recepciones();
+    expect(p.total, greaterThan(0));
+    expect(p.filas.length, lessThanOrEqualTo(20));
+    final r = await lims.recepcion(p.filas.first.id);
+    expect(r.muestras, isNotEmpty);
+    expect(r.muestras.first.codigo, startsWith('V-M-'));
+    final cat = await lims.catalogos();
+    expect(cat.tipos, isNotEmpty);
+    expect(cat.unidades, isNotEmpty);
+    expect(await lims.proyectos(), isA<List>());
+    expect(await lims.enlacePdf(r.fila.id), contains('/proyectos/recepcion/pdf/'));
+    await sesion.salir();
+  }, skip: saltar);
 }

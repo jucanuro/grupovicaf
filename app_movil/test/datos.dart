@@ -12,7 +12,15 @@ Map<String, dynamic> usuario({bool temporal = false}) => {
   'debe_cambiar_clave': temporal,
   'trabajador_id': 3,
   'rol': null,
-  'permisos': ['correo.ver', 'calendario.ver', 'calendario.crear', 'calendario.editar'],
+  'permisos': [
+    'correo.ver',
+    'calendario.ver',
+    'calendario.crear',
+    'calendario.editar',
+    'muestras.ver',
+    'muestras.crear',
+    'muestras.editar',
+  ],
 };
 
 Map<String, dynamic> login({bool temporal = false}) => {
@@ -238,3 +246,86 @@ Map<String, dynamic> dashboard({String periodo = '6m', int vencidas = 2, bool co
     'emitidos_por_mes': [5, 6, 8, 7, 9, 6],
   },
 };
+
+/// Recepción de muestras como la manda `lims/recepciones/<id>/`.
+Map<String, dynamic> recepcion(
+  int id, {
+  DateTime? fecha,
+  int muestras = 2,
+  String estado = 'sin_solicitud',
+  String cliente = 'Constructora Cumbe SAC',
+}) {
+  final f = fecha ?? DateTime.now();
+  return {
+    'id': id,
+    'numero': id.toString().padLeft(5, '0'),
+    'fecha_recepcion': f.toUtc().toIso8601String(),
+    'cliente': cliente,
+    'cotizacion': 'COT-2026-0${100 + id}',
+    'proyecto': {'id': 30 + id, 'codigo': 'PRY-2026-0$id', 'nombre': 'Pavimentación Jr. Amalia Puga'},
+    'procedencia': 'OBRA JR. AMALIA PUGA',
+    'responsable_cliente': 'LUIS CHÁVEZ',
+    'telefono': '976 123 456',
+    'fecha_muestreo': null,
+    'responsable_recepcion': 'Raquel Cueva',
+    'estado': estado,
+    'estado_visible': {
+      'sin_solicitud': 'Sin solicitud',
+      'pendiente': 'Por iniciar',
+      'proceso': 'En proceso',
+      'finalizado': 'Terminado',
+    }[estado],
+    'muestras': [
+      for (var i = 0; i < muestras; i++)
+        {
+          'id': id * 10 + i,
+          'item': i + 1,
+          'codigo_laboratorio': 'V-M-2026-PC-0${400 + id * 10 + i}',
+          'tipo': {'id': 1, 'nombre': 'Probeta de concreto', 'sigla': 'PC'},
+          'cantidad': 3,
+          'unidad': {'id': 1, 'codigo': 'UND'},
+          'masa': '0.00',
+          'descripcion': 'F\'C 210 · 7 DÍAS',
+          'observaciones': '',
+          'estado': estado,
+          'estado_visible': 'Sin solicitud',
+        },
+    ],
+    'puede_editar': true,
+  };
+}
+
+/// Fila de la lista (la cabecera de la recepción con el conteo de muestras).
+Map<String, dynamic> filaRecepcion(
+  int id, {
+  DateTime? fecha,
+  String estado = 'sin_solicitud',
+  String cliente = 'Constructora Cumbe SAC',
+}) {
+  final r = recepcion(id, fecha: fecha, estado: estado, cliente: cliente);
+  return {...r, 'muestras': (r['muestras'] as List).length}..remove('puede_editar');
+}
+
+Map<String, dynamic> catalogosMuestras() => {
+  'tipos': [
+    {'id': 1, 'nombre': 'Probeta de concreto', 'sigla': 'PC'},
+    {'id': 2, 'nombre': 'Suelo', 'sigla': 'SU'},
+  ],
+  'unidades': [
+    {'id': 1, 'codigo': 'UND', 'nombre': 'Unidad'},
+    {'id': 2, 'codigo': 'KG', 'nombre': 'Kilogramo'},
+  ],
+};
+
+List<Map<String, dynamic>> proyectosRecepcion() => [
+  {
+    'id': 31,
+    'codigo': 'PRY-2026-01',
+    'nombre': 'Pavimentación Jr. Amalia Puga',
+    'cliente': 'Constructora Cumbe SAC',
+    'cotizacion': 'COT-2026-0101',
+    'creado_en': '2026-12-01T15:00:00Z',
+    'muestras': 4,
+    'recepciones': 2,
+  },
+];

@@ -10,6 +10,7 @@ import '../widgets/marca.dart';
 import 'bandeja_estado.dart';
 import 'buscar.dart';
 import 'hilo.dart';
+import 'pendientes.dart';
 import 'redactar.dart';
 
 const iconosCarpeta = {
@@ -671,7 +672,18 @@ class CajonCorreo extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
+            ListTile(
+              key: const Key('cajon-pendientes'),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              leading: Icon(Icons.task_alt_rounded, color: tono(context, const Color(0xFFEA580C))),
+              title: const Text('Pendientes'),
+              onTap: () async {
+                Navigator.pop(context);
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaPendientes(alCambiar: estado.refrescar)));
+              },
+            ),
+            const SizedBox(height: 4),
             for (final cuenta in estado.cuentas)
               _GrupoCuenta(
                 inicial: estado.cuenta?.slug == cuenta.slug || estado.cuentas.length == 1,

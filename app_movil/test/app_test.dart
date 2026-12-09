@@ -62,7 +62,7 @@ void main() {
     expect(find.text('Bandeja de entrada'), findsOneWidget);
     expect(find.text('Cotización 1'), findsOneWidget);
     expect(find.text('Correo'), findsOneWidget); // barra inferior
-    expect(find.text('Pendientes'), findsOneWidget);
+    expect(find.text('Laboratorio'), findsOneWidget);
 
     // Pie de la lista
     await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista());
@@ -218,9 +218,20 @@ void main() {
     expect(find.text('Llamar al ingeniero'), findsOneWidget);
   });
 
-  testWidgets('pendientes muestra tareas vencidas', (t) async {
+  testWidgets('pendientes muestra tareas vencidas (desde Más y desde el menú del correo)', (t) async {
     await dentro(t);
+    await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Pendientes'));
+    await t.pumpAndSettle();
+    expect(find.text('Enviar oferta corregida'), findsOneWidget);
+    expect(find.textContaining('1 vencido'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await alCorreo(t);
+    await t.tap(find.byTooltip('Menú'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('cajon-pendientes')));
     await t.pumpAndSettle();
     expect(find.text('Enviar oferta corregida'), findsOneWidget);
     expect(find.textContaining('1 vencido'), findsOneWidget);
@@ -246,6 +257,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Cotizaciones emitidas'), findsOneWidget);
     await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
