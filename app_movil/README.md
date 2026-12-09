@@ -94,8 +94,9 @@ docker run --rm -it --user "$(id -u):$(id -g)" -v "$HOME/claves-vicaf:/k" eclips
 En GitHub → Settings → Secrets and variables → Actions: `ANDROID_KEYSTORE_BASE64`
 (`base64 -w0 ~/claves-vicaf/vicaf.jks`) y `ANDROID_KEYSTORE_CLAVE` (la contraseña).
 Con los secretos puestos, el CI deja además `vicaf-aab` (el archivo que se sube a Google
-Play, prueba interna). Cada subida a Play exige un número mayor después del `+` en
-`version:` de `pubspec.yaml`.
+Play, prueba interna). El CI pone como número de compilación el de la ejecución
+(`--build-number`), así cada APK es «más nuevo» y, con la misma firma, actualiza la app ya
+instalada sin desinstalarla.
 
 Para compilar en local, `android/key.properties` con `storeFile` (ruta al `.jks`),
 `storePassword`, `keyAlias=vicaf` y `keyPassword`.
