@@ -367,6 +367,9 @@ falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/work
 Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calendarios|personas|actividades/`) sobre
 `actividades/visibilidad.py` y los permisos `calendario.*` de la web; pestaña «Agenda» (mes + día, crear, editar, completar,
 eliminar, invitar). Diseño estilo Gmail con la letra Figtree empaquetada (`app_movil/assets/fuentes`, OFL).
+LIMS en la app (Decisión Gerente 2026-12-09): pestaña «Inicio» (la app abre ahí) = dashboard del LIMS por `GET lims/dashboard/`
+(`api/dashboard.py`, lista blanca sobre `core/dashboard.construir_dashboard`: un cambio en el dashboard web vale para los dos);
+gráficos con widgets propios en `lib/pantallas/dashboard.dart`. Siguiente: muestras.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)

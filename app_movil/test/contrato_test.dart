@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vicaf/api/cliente.dart';
 import 'package:vicaf/api/correo_api.dart';
+import 'package:vicaf/api/lims_api.dart';
 import 'package:vicaf/api/sesion.dart';
 
 void main() {
@@ -70,5 +71,20 @@ void main() {
 
     await sesion.salir();
     expect(sesion.estado, EstadoSesion.fuera);
+  }, skip: saltar);
+
+  test('dashboard del LIMS: periodos y forma de la respuesta', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final d = await lims.dashboard();
+    expect(d.periodo, '6m');
+    expect(d.porMes.length, 6);
+    expect(d.ensayosSemana.length, 12);
+    expect(d.opciones.map((o) => o.clave), containsAll(['mes', '6m', '12m', 'rango']));
+    final r = await lims.dashboard(periodo: 'rango', desde: DateTime(2026, 10, 31), hasta: DateTime(2026, 10, 1));
+    expect((r.desde, r.hasta), (DateTime(2026, 10, 1), DateTime(2026, 10, 31)));
+    await sesion.salir();
   }, skip: saltar);
 }

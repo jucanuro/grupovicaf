@@ -38,6 +38,7 @@ class ApiFalsa {
     'puede_editar': true,
   };
   bool temporal = false;
+  bool dashboardFalla = false;
 
   http.Response _json(Object? cuerpo, [int status = 200]) => http.Response(
     cuerpo == null ? '' : jsonEncode(cuerpo),
@@ -117,6 +118,10 @@ class ApiFalsa {
         ]);
       case ('GET', 'correo/firmas/'):
         return _json([]);
+      case ('GET', 'lims/dashboard/'):
+        if (dashboardFalla) return _json({'detail': 'Sin conexión con el servidor.'}, 503);
+        final periodo = r.url.queryParameters['periodo'] ?? '6m';
+        return _json(dashboard(periodo: periodo, conCotizaciones: periodo != 'mes'));
       case ('GET', 'agenda/calendarios/'):
         return _json([
           {'id': 1, 'nombre': 'Laboratorio', 'color': '#2563eb', 'tipo': 'EQUIPO', 'puede_crear': true},

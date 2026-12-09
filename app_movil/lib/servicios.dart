@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/agenda_api.dart';
 import 'api/correo_api.dart';
+import 'api/lims_api.dart';
 import 'api/sesion.dart';
 import 'tema.dart';
 
@@ -21,6 +22,7 @@ class Servicios extends InheritedWidget {
 extension ServiciosDe on BuildContext {
   CorreoApi get correo => Servicios.of(this).correo;
   AgendaApi get agenda => AgendaApi(Servicios.of(this).correo.c);
+  LimsApi get lims => LimsApi(Servicios.of(this).correo.c);
   Sesion get sesion => Servicios.of(this).sesion;
   ControlTema get controlTema => Servicios.of(this).tema;
 }
