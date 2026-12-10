@@ -54,6 +54,46 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
     }
   }
 
+  Future<void> _corregirPrevistas(ProyectoPanel p) async {
+    final ctrl = TextEditingController(text: '${p.muestrasPrevistas}');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Muestras previstas'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('La cotización cuenta ensayos, no muestras. Escribe cuántas muestras traerá realmente el cliente.'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('campo-previstas'),
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Número de muestras'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            key: const Key('guardar-previstas'),
+            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text.trim())),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (n == null || !mounted) return;
+    try {
+      final nuevo = await context.lims.muestrasPrevistas(p.id, n);
+      if (mounted) setState(() => _p = nuevo);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    }
+  }
+
   Future<void> _registrar(ProyectoPanel p) async {
     final creada = await Navigator.push<Recepcion>(
       context,
@@ -158,6 +198,16 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
             hecho: muestrasHechas,
             siguiente: siguiente == 'muestras',
           ),
+          if (p.puedeRegistrarMuestras)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('editar-previstas'),
+                onPressed: () => _corregirPrevistas(p),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: Text('Corregir muestras previstas (${p.muestrasPrevistas})'),
+              ),
+            ),
           _Paso(
             icono: Icons.assignment_rounded,
             titulo: 'Ensayos',

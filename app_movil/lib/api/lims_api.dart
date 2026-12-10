@@ -31,6 +31,10 @@ class LimsApi {
   Future<ProyectoPanel> proyectoPanel(int id) async =>
       ProyectoPanel.json(await c.get('lims/panel/proyectos/$id/') as Map<String, dynamic>);
 
+  /// Corrige las muestras previstas del proyecto (la cotización cuenta ensayos, no muestras).
+  Future<ProyectoPanel> muestrasPrevistas(int id, int n) async =>
+      ProyectoPanel.json(await c.patch('lims/panel/proyectos/$id/', {'muestras_previstas': n}) as Map<String, dynamic>);
+
   Future<PaginaRecepciones> recepciones({String q = '', String? filtro, int? proyectoId, int pagina = 1}) async =>
       PaginaRecepciones.json(
         await c.get(
