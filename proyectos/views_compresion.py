@@ -42,7 +42,9 @@ from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso
 from .calculos_compresion import DatosInsuficientes
 from .edad import HorasRequeridas
 from .forms_compresion import AbrirSesionForm, CerrarSesionForm, DatosClienteProbetaForm, DatosProbetaForm, EquipoForm
-from . import formularios_ensayo, programa, trazabilidad
+from . import formularios_ensayo, medidas_lote, mis_ensayos, programa, trazabilidad
+from .medidas_lote import CAMPOS_MEDIDAS_LOTE, RANGOS_MEDIDAS
+from .medidas_lote import fecha_minima as _fecha_minima, leer_decimal as _leer_decimal
 from .fotos import FotoInvalida, procesar_foto
 from .models import (
     DetalleSolicitudEnsayo, ResultadoEnsayo, Equipo, FotoEnsayo, InformeFinal, MuestraDetalle,
@@ -55,16 +57,6 @@ PERMISO_REGISTRAR = 'ensayos.registrar'
 PERMISO_EQUIPOS_VER = 'equipos.ver'
 PERMISO_EQUIPOS_EDITAR = 'equipos.editar'
 
-# Rangos de captura razonables (mm, g, kN): evitan un 1020 por 102,0.
-RANGOS_MEDIDAS = {
-    'masa_g': (Decimal('100'), Decimal('50000')),
-    'd1': (Decimal('20'), Decimal('400')),
-    'd2': (Decimal('20'), Decimal('400')),
-    'l1': (Decimal('20'), Decimal('800')),
-    'l2': (Decimal('20'), Decimal('800')),
-    'l3': (Decimal('20'), Decimal('800')),
-    'carga_kn': (Decimal('0.1'), Decimal('5000')),
-}
 
 FILTRO_COMPRESION = (
     Q(norma__icontains='C39')
@@ -137,64 +129,17 @@ def _volver(request, defecto):
     return defecto
 
 
-def _fecha_minima(detalle):
-    recepcion = detalle.solicitud.recepcion
-    if recepcion and recepcion.fecha_recepcion:
-        return timezone.localtime(recepcion.fecha_recepcion).date()
-    return None
-
-
 @login_required
 @permiso_requerido(PERMISO_REGISTRAR)
 def mis_ensayos_compresion(request):
-    vista = request.GET.get('vista', 'pendientes')
-    base = _detalles_visibles(request.user)
-    filtro_recepcion = request.GET.get('recepcion', '')
-    if filtro_recepcion.isdigit():
-        base = base.filter(muestra__recepcion_id=int(filtro_recepcion))
-    else:
-        filtro_recepcion = ''
-    terminado = Q(resultado__estado__in=ResultadoEnsayo.ESTADOS_CERRADOS)
-    n_terminados = base.filter(terminado).count()
-    n_pendientes = base.exclude(terminado).count()
-    detalles = (
-        base.select_related('muestra', 'solicitud', 'resultado', 'tecnico_asignado')
-        .annotate(n_fotos=Count('resultado__fotos'))
-    )
-    if vista == 'terminados':
-        detalles = detalles.filter(terminado).order_by('-resultado__terminado_en', '-fecha_entrega_programada', 'muestra__codigo_laboratorio')
-    else:
-        detalles = detalles.exclude(terminado).order_by('fecha_entrega_programada', 'muestra__codigo_laboratorio')
-
-    detalles = list(detalles.select_related('servicio_cotizado__servicio')[:200])
-    puede_revisar = trabajador_tiene_permiso(request.user, 'informes.aprobar')
-    perfil_actual = _perfil(request.user)
-    for d in detalles:
-        e = _ensayo_de(d)
-        d.plantilla = e.plantilla if e else ResultadoEnsayo.plantilla_para(d)
-        d.total_fotos = FotoEnsayo.total_requerido(d.plantilla)
-        # «En curso»: ya hay algo guardado (también por el guardado automático) y falta terminar.
-        d.en_curso = bool(e and not e.terminado and not e.observacion_revision)
-        # Quien aprueba abre un ensayo terminado en la pantalla de revisión (marcar y devolver), salvo el suyo.
-        d.por_revisar = bool(
-            puede_revisar and e and e.estado == ResultadoEnsayo.ESTADO_TERMINADO
-            and not (perfil_actual and e.tecnico_id == perfil_actual.pk))
+    # La lista vive en proyectos/mis_ensayos.py (la app usa la misma).
+    datos = mis_ensayos.listar(request.user, request.GET.get('vista', 'pendientes'), request.GET.get('recepcion', ''))
+    for d in datos['detalles']:
         d.url_abrir = (reverse('proyectos:revisar_ensayo', args=[d.pk]) if d.por_revisar
                        else reverse('proyectos:registrar_compresion', args=[d.pk]))
-        # Pendientes se agrupan por fecha de entrega; los terminados, por el día en que se terminaron.
-        d.fecha_grupo = d.fecha_entrega_programada
-        if vista == 'terminados' and e and e.terminado_en:
-            d.fecha_grupo = timezone.localtime(e.terminado_en).date()
-    en_curso = [d for d in detalles if d.en_curso] if vista != 'terminados' else []
     sesion = SesionEnsayo.abierta_de(_perfil(request.user))
     return render(request, 'proyectos/compresion_lista.html', {
-        'detalles': detalles,
-        'en_curso': en_curso,
-        'n_en_curso': len(en_curso),
-        'n_pendientes': n_pendientes,
-        'n_terminados': n_terminados,
-        'filtro_recepcion': filtro_recepcion,
-        'vista': vista,
+        **datos,
         'hoy': timezone.localdate(),
         'sesion': sesion,
         'form_cerrar': CerrarSesionForm(instance=sesion) if sesion else None,
@@ -632,9 +577,6 @@ def resultados_solicitud(request, solicitud_id):
     })
 
 
-CAMPOS_MEDIDAS_LOTE = ['masa_g', 'd1', 'd2', 'l1', 'l2', 'l3']
-
-
 @login_required
 @permiso_requerido(PERMISO_REGISTRAR)
 def medidas_solicitud(request, solicitud_id):
@@ -666,47 +608,9 @@ def medidas_solicitud(request, solicitud_id):
 def _autoguardar_medidas(request, lineas, etiquetas):
     """«Medir y pesar todas»: guarda en silencio lo ya escrito, probeta por probeta (HU-LIMS-26).
 
-    Lo inválido se salta y se avisa; no se crean resultados vacíos ni se toca lo
-    terminado. Cada corrección de un dato ya guardado queda en la trazabilidad.
+    La regla vive en proyectos/medidas_lote.py (la app usa la misma).
     """
-    omitidos = []
-    referencia = max(lineas, key=lambda d: _fecha_minima(d) or date.min)
-    fecha, error = _leer_fecha(request, referencia)
-    if error:
-        omitidos.append(error)
-        fecha = None
-    solicitudes = {}
-    with transaction.atomic():
-        for d in lineas:
-            if d.ensayo is not None and d.ensayo.terminado:
-                continue
-            valores = {}
-            for campo in CAMPOS_MEDIDAS_LOTE:
-                clave = f'{campo}-{d.pk}'
-                if clave not in request.POST:
-                    continue
-                try:
-                    valores[campo] = _leer_decimal(request.POST.get(clave), etiquetas[campo], RANGOS_MEDIDAS[campo])
-                except ValueError as exc:
-                    omitidos.append(f"{d.muestra.codigo_laboratorio}: {exc}")
-            if not valores:
-                continue
-            ensayo = d.ensayo
-            if ensayo is None:
-                if all(v is None for v in valores.values()):
-                    continue  # nada escrito todavía: no se crea un resultado vacío
-                ensayo = ResultadoEnsayo.objects.create(detalle=d, plantilla=ResultadoEnsayo.PLANTILLA_COMPRESION)
-                d.ensayo = ensayo
-                solicitudes[d.solicitud_id] = d.solicitud
-            antes = trazabilidad.instantanea(ensayo, trazabilidad.CAMPOS_RESULTADO)
-            for campo, valor in valores.items():
-                setattr(ensayo, campo, valor)
-            if fecha:
-                ensayo.fecha_ensayo = fecha
-            ensayo.save(update_fields=[*valores.keys(), 'fecha_ensayo', 'actualizado_en'])
-            trazabilidad.anotar_cambios(ensayo, ensayo, antes, trazabilidad.CAMPOS_RESULTADO, request.user)
-        for solicitud in solicitudes.values():
-            solicitud.sincronizar_estado()
+    omitidos = medidas_lote.autoguardar(request.user, lineas, request.POST)
     return JsonResponse({'ok': True, 'hora': timezone.localtime().strftime('%H:%M'), 'omitidos': omitidos})
 
 
@@ -721,45 +625,8 @@ def _medidas_en_lote(request, lineas, pantalla, titulo, fecha_inicial=None):
     if request.method == 'POST' and request.POST.get('autoguardar') == '1':
         return _autoguardar_medidas(request, lineas, etiquetas)
     if request.method == 'POST':
-        # La fecha no puede ser anterior a la recepción más reciente del lote.
-        referencia = max(lineas, key=lambda d: _fecha_minima(d) or date.min)
-        fecha, error = _leer_fecha(request, referencia)
-        if error:
-            errores.append(error)
-        lecturas = {}
-        for d in lineas:
-            if d.ensayo is not None and d.ensayo.terminado:
-                continue
-            valores = {}
-            for campo in CAMPOS_MEDIDAS_LOTE:
-                try:
-                    valores[campo] = _leer_decimal(request.POST.get(f'{campo}-{d.pk}'), etiquetas[campo],
-                                                   RANGOS_MEDIDAS[campo])
-                except ValueError as exc:
-                    errores.append(f"{d.muestra.codigo_laboratorio}: {exc}")
-            lecturas[d.pk] = valores
+        guardadas, errores = medidas_lote.guardar(request.user, lineas, request.POST)
         if not errores:
-            guardadas = 0
-            solicitudes = {}
-            with transaction.atomic():
-                for d in lineas:
-                    valores = lecturas.get(d.pk)
-                    if valores is None or not any(v is not None for v in valores.values()):
-                        continue
-                    ensayo = d.ensayo or ResultadoEnsayo.objects.create(
-                        detalle=d, plantilla=ResultadoEnsayo.PLANTILLA_COMPRESION,
-                    )
-                    antes = trazabilidad.instantanea(ensayo, trazabilidad.CAMPOS_RESULTADO)
-                    for campo, valor in valores.items():
-                        setattr(ensayo, campo, valor)
-                    if fecha:
-                        ensayo.fecha_ensayo = fecha
-                    ensayo.save(update_fields=[*CAMPOS_MEDIDAS_LOTE, 'fecha_ensayo', 'actualizado_en'])
-                    trazabilidad.anotar_cambios(ensayo, ensayo, antes, trazabilidad.CAMPOS_RESULTADO, request.user)
-                    solicitudes[d.solicitud_id] = d.solicitud
-                    guardadas += 1
-                for solicitud in solicitudes.values():
-                    solicitud.sincronizar_estado()
             messages.success(request, f"Medidas guardadas de {guardadas} probeta{'s' if guardadas != 1 else ''}. "
                                       "Ahora ensaya cada una en la prensa.")
             return redirect(pantalla)
@@ -777,8 +644,7 @@ def _medidas_en_lote(request, lineas, pantalla, titulo, fecha_inicial=None):
                 for c in CAMPOS_MEDIDAS_LOTE
             ],
         })
-    fecha_actual = next((d.ensayo.fecha_ensayo for d in lineas if d.ensayo and d.ensayo.fecha_ensayo), None)
-    fecha_actual = fecha_actual or fecha_inicial or timezone.localdate()
+    fecha_actual = medidas_lote.fecha_actual(lineas, fecha_inicial)
     return render(request, 'proyectos/medidas_solicitud.html', {
         'titulo': titulo,
         'filas': filas,
@@ -830,20 +696,8 @@ HOJA_MAXIMO = 15 * 1024 * 1024
 
 
 def _leer_fecha(request, detalle):
-    """(fecha o None, error o None) de ``fecha_ensayo``."""
-    texto_fecha = (request.POST.get('fecha_ensayo') or '').strip()
-    if not texto_fecha:
-        return None, None
-    try:
-        fecha = date.fromisoformat(texto_fecha)
-    except ValueError:
-        return None, "La fecha de ensayo no es válida."
-    if fecha > timezone.localdate():
-        return None, "La fecha de ensayo no puede ser futura."
-    minima = _fecha_minima(detalle)
-    if minima and fecha < minima:
-        return None, f"La fecha de ensayo no puede ser anterior a la recepción ({minima:%d/%m/%Y})."
-    return fecha, None
+    """(fecha o None, error o None) de ``fecha_ensayo`` (regla en proyectos/medidas_lote.py)."""
+    return medidas_lote.leer_fecha_ensayo(request.POST.get('fecha_ensayo'), detalle)
 
 
 def _leer_hora(request):
@@ -996,23 +850,6 @@ def _medidas_para_formulario(ensayo):
         }
         for campo in ResultadoEnsayo.CAMPOS_MEDIDOS
     ]
-
-
-def _leer_decimal(texto, etiqueta, rango):
-    """Decimal del formulario (acepta coma) o None si está vacío. ValueError si no vale."""
-    texto = (texto or '').strip().replace(',', '.')
-    if not texto:
-        return None
-    try:
-        valor = Decimal(texto)
-    except InvalidOperation:
-        raise ValueError(f"{etiqueta}: «{texto}» no es un número.")
-    if not valor.is_finite():
-        raise ValueError(f"{etiqueta}: «{texto}» no es un número.")
-    minimo, maximo = rango
-    if not (minimo <= valor <= maximo):
-        raise ValueError(f"{etiqueta} debe estar entre {minimo} y {maximo}.")
-    return valor
 
 
 def _aplicar_datos(request, detalle, ensayo, omitidos=None):
@@ -1412,11 +1249,7 @@ def redirigir_compresion(request, resto):
 
 def _hoja_cliente(request, fecha, cliente_id):
     """Las líneas de un cliente en el programa de `fecha` (incluye atrasadas si es hoy)."""
-    hoy = timezone.localdate()
-    del_dia, atrasadas, _ = programa.lineas_del_dia(request.user, fecha, hoy)
-    lineas = [d for d in atrasadas + del_dia if d.solicitud.cotizacion.cliente_id == cliente_id]
-    lineas.sort(key=lambda d: (not d.atrasada, d.muestra.codigo_laboratorio or '', d.pk))
-    return lineas
+    return programa.hoja_cliente(request.user, fecha, cliente_id, timezone.localdate())
 
 
 @login_required
