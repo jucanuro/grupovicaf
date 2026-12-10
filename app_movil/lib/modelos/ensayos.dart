@@ -333,7 +333,6 @@ class FilaAsignar {
   final String nombre, norma, metodo;
   final int cantidad;
   final List<LineaFila> lineas = [];
-  bool abierto = false;
 
   bool get extra => servicioPk != null;
   String get servicio => extra ? 'x$servicioPk' : '$clave';
@@ -374,7 +373,6 @@ class GrupoAsignado {
   final int servicioId;
   final String nombre, norma;
   final List<EdicionLinea> lineas;
-  bool abierto = false;
   bool get cambiado => lineas.any((l) => l.cambiada);
   int get bloqueadas => lineas.where((l) => l.base.bloqueado).length;
   bool get uniforme => lineas.every((l) => l.tecnicoId == lineas.first.tecnicoId && l.entrega == lineas.first.entrega);

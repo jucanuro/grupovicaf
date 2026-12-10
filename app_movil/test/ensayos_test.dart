@@ -94,8 +94,10 @@ void main() {
     await t.tap(find.byKey(const Key('fab-asignar')));
     await t.pumpAndSettle();
     final lista = find.descendant(of: find.byKey(const Key('lista-asignar')), matching: find.byType(Scrollable)).first;
-    expect(find.text('Compresión de probetas', skipOffstage: false), findsOneWidget);
-    expect(find.text('Granulometría', skipOffstage: false), findsOneWidget);
+    expect(find.text('Compresión de probetas', skipOffstage: false), findsNWidgets(2)); // una por fila: 2 en la cotización
+    await t.scrollUntilVisible(find.text('Granulometría'), 300, scrollable: lista);
+    expect(find.text('Granulometría'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('campo-plazo')), -300, scrollable: lista);
 
     // Sin entrega programada no se guarda.
     await t.tap(find.byKey(const Key('guardar-solicitud')));
@@ -108,25 +110,23 @@ void main() {
     await t.pumpAndSettle();
 
     // Cada ensayo trae una fila por unidad cotizada, llena en orden: Compresión 2 filas, Granulometría 1.
-    expect(find.text('Ver 2 filas', skipOffstage: false), findsOneWidget);
-    // «Técnico para todos» llena todas las filas.
+    // Sin cabecera por ensayo: exactamente 2 filas, cada una con su servicio, norma y «k de 2».
+    expect(find.textContaining('en la cotización', skipOffstage: false), findsNothing);
+    expect(find.byKey(const Key('servicio-linea-0-0'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('servicio-linea-0-1'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('servicio-linea-0-2'), skipOffstage: false), findsNothing);
+    expect(find.textContaining('· 2 de 2', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('tecnico-fila-0'), skipOffstage: false), findsNothing);
+    expect(find.byKey(const Key('mas-fila-0')), findsNothing);
+    // «Técnico para todos» se aplica al instante y se ve en cada fila (sin pulsar «Aplicar a todos»).
     await t.tap(find.byKey(const Key('tecnico-todos')));
     await t.pumpAndSettle();
     await t.tap(find.text('Luis Técnico').last);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('aplicar-todos')));
-    await t.pumpAndSettle();
-    // La probeta 2 con otro técnico: se abre el ensayo y se cambia solo esa fila.
-    await t.scrollUntilVisible(find.byKey(const Key('ver-filas-0')), 200, scrollable: lista);
-    await t.drag(lista, const Offset(0, -200));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('ver-filas-0')));
-    await t.pumpAndSettle();
-    // Cada fila dice su servicio cotizado; solo hay tantas filas como la cantidad cotizada (sin «+ Fila» ni ✕).
-    expect(find.byKey(const Key('servicio-linea-0-0')), findsOneWidget);
-    expect(find.byKey(const Key('servicio-linea-0-1')), findsOneWidget);
-    expect(find.byKey(const Key('servicio-linea-0-2')), findsNothing);
-    expect(find.byKey(const Key('mas-fila-0')), findsNothing);
+    for (final k in ['tecnico-0-0', 'tecnico-0-1']) {
+      expect(find.descendant(of: find.byKey(Key(k), skipOffstage: false), matching: find.text('Luis Técnico')), findsOneWidget);
+    }
+    // La probeta 2 con otro técnico: se cambia solo esa fila.
     expect(find.byKey(const Key('quitar-linea-0-0')), findsNothing);
     await t.ensureVisible(find.byKey(const Key('tecnico-0-1')));
     await t.pumpAndSettle();
@@ -134,15 +134,15 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Rosa Jefe').last);
     await t.pumpAndSettle();
-    expect(find.text('Varios técnicos'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('tecnico-0-1')), matching: find.text('Rosa Jefe')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('tecnico-0-0')), matching: find.text('Luis Técnico')), findsOneWidget);
     // Granulometría: su fila llega con la primera muestra; se cambia a la de suelo.
-    await t.scrollUntilVisible(find.byKey(const Key('ver-filas-1')), 200, scrollable: lista);
-    await t.ensureVisible(find.byKey(const Key('ver-filas-1')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('ver-filas-1')));
-    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.byKey(const Key('muestra-1-0')), 200, scrollable: lista);
     await t.ensureVisible(find.byKey(const Key('muestra-1-0')));
     await t.pumpAndSettle();
+    // La fila única de granulometría también tomó el técnico de «para todos».
+    expect(find.textContaining('1 de 1'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('tecnico-1-0')), matching: find.text('Luis Técnico')), findsOneWidget);
     await t.tap(find.byKey(const Key('muestra-1-0')));
     await t.pumpAndSettle();
     await t.tap(find.textContaining('V-M-2026-SU-0001').last);
@@ -174,7 +174,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Contenido de humedad'));
     await t.pumpAndSettle();
-    expect(find.text('Adicional', skipOffstage: false), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Adicional'), 300, scrollable: lista);
+    expect(find.text('Adicional'), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('Ensayo adicional agregado: Contenido de humedad'), 200, scrollable: lista);
     expect(find.textContaining('Ensayo adicional agregado: Contenido de humedad'), findsOneWidget);
     await t.tap(find.byKey(const Key('guardar-solicitud')));
