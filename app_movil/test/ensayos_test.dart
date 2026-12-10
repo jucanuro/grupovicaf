@@ -62,6 +62,20 @@ void main() {
     expect(FilaAsignar(clave: null, servicioPk: 9, nombre: 'H', norma: '', metodo: '').servicio, 'x9');
   });
 
+  test('prellena primero las muestras del tipo del ensayo; sin ninguna de su tipo, todas', () {
+    const ms = [
+      MuestraAsignable(id: 1, codigo: 'A', tipo: 'Probeta', sigla: 'PC'),
+      MuestraAsignable(id: 2, codigo: 'B', tipo: 'Suelo', sigla: 'SU'),
+      MuestraAsignable(id: 3, codigo: 'C', tipo: 'Probeta', sigla: 'PC'),
+    ];
+    final f = FilaAsignar(clave: 1, nombre: 'X', norma: '', metodo: '', cantidad: 3, tiposMuestra: const ['PC']);
+    expect(f.candidatas(ms), [1, 3]);
+    f.llenarEnOrden(3, f.candidatas(ms), null);
+    expect(f.lineas.map((l) => l.muestra), [1, 3, null]); // la de suelo no se prellena; esa fila queda vacía
+    final g = FilaAsignar(clave: 2, nombre: 'Y', norma: '', metodo: '', tiposMuestra: const ['R']);
+    expect(g.candidatas(ms), [1, 2, 3]); // ninguna roca: orden de la recepción
+  });
+
   testWidgets('lista las solicitudes del proyecto por etapa e inicia', (t) async {
     final falsa = await abrir(t);
     expect(find.text('SOL-031-2026-001'), findsOneWidget);
@@ -117,6 +131,8 @@ void main() {
     expect(find.byKey(const Key('servicio-linea-0-2'), skipOffstage: false), findsNothing);
     expect(find.textContaining('· 2 de 2', skipOffstage: false), findsOneWidget);
     expect(find.byKey(const Key('tecnico-fila-0'), skipOffstage: false), findsNothing);
+    // Bajo la muestra de cada fila se ve su tipo y descripción, como en la recepción.
+    expect(t.widget<Text>(find.byKey(const Key('detalle-muestra-0-0'), skipOffstage: false)).data, 'Probeta — P1');
     expect(find.byKey(const Key('mas-fila-0')), findsNothing);
     // «Técnico para todos» se aplica al instante y se ve en cada fila (sin pulsar «Aplicar a todos»).
     await t.tap(find.byKey(const Key('tecnico-todos')));
@@ -136,10 +152,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.descendant(of: find.byKey(const Key('tecnico-0-1')), matching: find.text('Rosa Jefe')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('tecnico-0-0')), matching: find.text('Luis Técnico')), findsOneWidget);
-    // Granulometría: su fila llega con la primera muestra; se cambia a la de suelo.
+    // Granulometría: su fila llega con la muestra de su tipo (suelo), no con la primera de la recepción.
     await t.scrollUntilVisible(find.byKey(const Key('muestra-1-0')), 200, scrollable: lista);
     await t.ensureVisible(find.byKey(const Key('muestra-1-0')));
     await t.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('muestra-1-0')), matching: find.text('V-M-2026-SU-0001')), findsOneWidget);
     // La fila única de granulometría también tomó el técnico de «para todos».
     expect(find.textContaining('1 de 1'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('tecnico-1-0')), matching: find.text('Luis Técnico')), findsOneWidget);

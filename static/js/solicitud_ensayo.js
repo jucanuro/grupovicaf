@@ -141,7 +141,7 @@
                 filas = (d.servicios_pendientes || []).map(function (s) {
                     var cantidad = Math.max(1, parseInt(s.cantidad, 10) || 1);
                     return { id: s.cotizacion_detalle_id, nombre: s.nombre_servicio, norma: s.norma || '', metodo: s.metodo || '',
-                             cantidad: cantidad, lineas: lineasEnOrden(cantidad), tecnico: '', fecha: '' };
+                             cantidad: cantidad, tipos: s.tipos_muestra || [], lineas: lineasEnOrden(cantidad, s.tipos_muestra || []), tecnico: '', fecha: '' };
                 });
                 asignados = agruparAsignados(d.detalles_asignados || []);
                 pintarAsignados();
@@ -163,7 +163,7 @@
         lista.forEach(function (d) {
             var k = d.servicio_cotizado_id;
             if (!grupos[k]) { grupos[k] = { id: k, nombre: d.nombre_servicio, norma: d.norma || '', lineas: [], tecnico: '', fecha: '', quitar: false, dirty: false }; orden.push(k); }
-            grupos[k].lineas.push({ detalle: d.detalle_id, muestra: d.muestra_codigo, tecnico: String(d.tecnico_id || ''), fecha: d.fecha_entrega || '',
+            grupos[k].lineas.push({ detalle: d.detalle_id, muestra: d.muestra_codigo, muestraId: d.muestra_id, tecnico: String(d.tecnico_id || ''), fecha: d.fecha_entrega || '',
                                     bloqueado: !!d.bloqueado, quitar: false, dirty: false });
         });
         return orden.map(function (k) {
@@ -193,7 +193,11 @@
                 cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate' + (l.quitar ? ' line-through' : ''), g.nombre));
                 cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [g.norma, (k + 1) + ' de ' + g.lineas.length].filter(Boolean).join(' · ')));
                 r.appendChild(cs);
-                r.appendChild(el('p', 'text-[11px] font-mono font-black text-blue-700' + (l.quitar ? ' line-through' : ''), l.muestra + (l.bloqueado ? ' · con resultado (no se modifica)' : '')));
+                var cm = el('div', 'min-w-0');
+                cm.appendChild(el('p', 'text-[11px] font-mono font-black text-blue-700' + (l.quitar ? ' line-through' : ''), l.muestra + (l.bloqueado ? ' · con resultado (no se modifica)' : '')));
+                var ma = muestraPorId(l.muestraId);
+                if (ma && detalleMuestra(ma)) { var da = el('p', 'text-[10px] text-slate-500 truncate', detalleMuestra(ma)); da.title = detalleMuestra(ma); cm.appendChild(da); }
+                r.appendChild(cm);
                 var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico); st.disabled = l.bloqueado || l.quitar;
                 st.addEventListener('change', function () { l.tecnico = st.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
                 r.appendChild(st);
@@ -248,15 +252,30 @@
         if (f.lineas.some(lineaParcial)) return true;
         return !!f.extra && !completa(f) && (!!f.servicioPk || f.lineas.some(function (l) { return l.muestra || l.tecnico; }));
     }
+    /* Tipo y descripción de la muestra tal como se registraron en la recepción. */
+    function descripcionMuestra(m) {
+        var d = (m.descripcion || '').trim();
+        return d.toLowerCase() === (m.tipo || '').trim().toLowerCase() ? '' : d;   // sin repetir «Agua — Agua»
+    }
+    function detalleMuestra(m) { return [m.tipo, descripcionMuestra(m)].filter(Boolean).join(' — '); }
+    function etiquetaMuestra(m) { return [m.codigo, detalleMuestra(m)].filter(Boolean).join(' · '); }
     /* Los ensayos de la cotización y los adicionales ya elegidos (un «Añadir ensayo» sin elegir no cuenta). */
     function reales() { return filas.filter(function (f) { return !f.extra || !!f.servicioPk; }); }
 
     /* Filas nuevas llenas en orden con las muestras de la recepción y la entrega programada. */
-    function lineasEnOrden(cantidad, desde) {
+    /* Muestras que se prellenan en un ensayo: primero las de su tipo (`tipos_muestra`, proyectos/tipos_ensayo.py),
+     * en el orden de la recepción; si no hay ninguna de su tipo (o el ensayo no tiene preferencia), todas. Las demás
+     * siguen en el selector para elegirlas a mano. */
+    function muestrasPara(tipos) {
+        if (!tipos || !tipos.length) return muestras;
+        var del = muestras.filter(function (m) { return tipos.indexOf((m.sigla || '').toUpperCase()) >= 0; });
+        return del.length ? del : muestras;
+    }
+    function lineasEnOrden(cantidad, tipos) {
         var fecha = $('fecha_entrega_programada').value || '';
-        var lista = [];
+        var lista = [], cand = muestrasPara(tipos);
         for (var k = 0; k < cantidad; k++) {
-            var m = muestras[(desde || 0) + k];
+            var m = cand[k];   // una muestra no se repite en dos filas del mismo ensayo
             lista.push({ muestra: m ? m.id : '', tecnico: '', fecha: fecha });
         }
         return lista;
@@ -406,14 +425,20 @@
                 cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre || 'Ensayo adicional'));
                 cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (k + 1) + ' de ' + f.lineas.length].filter(Boolean).join(' · ')));
                 r.appendChild(cs);
+                // Muestra: código · tipo — descripción (como se registró en la recepción), para saber qué se asigna.
+                var cm = el('div', 'min-w-0');
                 var sm = el('select', 'se-campo'); sm.style.fontSize = '11px'; sm.style.paddingLeft = sm.style.paddingRight = '.5rem';
                 var o0 = el('option', '', '— Sin muestra —'); o0.value = ''; sm.appendChild(o0);
                 muestras.forEach(function (m) {
-                    var o = el('option', '', m.codigo); o.value = m.id; o.title = [m.tipo, m.idCliente && ('ID cliente ' + m.idCliente), m.descripcion].filter(Boolean).join(' · '); sm.appendChild(o);
+                    var o = el('option', '', etiquetaMuestra(m)); o.value = m.id; o.title = [etiquetaMuestra(m), m.idCliente && ('ID cliente ' + m.idCliente)].filter(Boolean).join(' · '); sm.appendChild(o);
                 });
                 sm.value = l.muestra || '';
                 sm.addEventListener('change', function () { l.muestra = sm.value; pintarLineas(); cambio(); });
-                r.appendChild(sm);
+                cm.appendChild(sm);
+                var me = muestraPorId(l.muestra);
+                // Debajo, la descripción completa (el tipo ya va en el selector); nada si no agrega información.
+                if (me) { sm.title = etiquetaMuestra(me); if (descripcionMuestra(me)) { var dm = el('p', 'mt-0.5 px-1 text-[10px] italic text-slate-500 truncate', descripcionMuestra(me)); dm.title = descripcionMuestra(me); cm.appendChild(dm); } }
+                r.appendChild(cm);
                 var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico);
                 st.addEventListener('change', function () { l.tecnico = st.value; pintarLineas(); cambio(); });
                 r.appendChild(st);
@@ -453,11 +478,12 @@
         });
         refrescarFilas(); cambio();
     });
-    /* «Todas las muestras»: las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo. */
+    /* «Todas las muestras»: las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo
+     * (primero las de su tipo, como el prellenado). */
     $('se-todas-muestras').addEventListener('click', function () {
         filas.forEach(function (f) {
             var usadas = f.lineas.map(function (l) { return String(l.muestra); });
-            var libres = muestras.filter(function (m) { return usadas.indexOf(String(m.id)) < 0; });
+            var libres = muestrasPara(f.tipos).filter(function (m) { return usadas.indexOf(String(m.id)) < 0; });
             f.lineas.forEach(function (l) { if (!l.muestra && libres.length) l.muestra = libres.shift().id; });
         });
         refrescarFilas(); cambio();

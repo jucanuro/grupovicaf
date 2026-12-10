@@ -170,12 +170,22 @@ class MuestraAsignable {
     required this.id,
     required this.codigo,
     required this.tipo,
+    this.sigla = '',
     this.descripcion = '',
     this.codigoCliente = '',
     this.elemento = '',
   });
   final int id;
-  final String codigo, tipo, descripcion, codigoCliente, elemento;
+  final String codigo, tipo, sigla, descripcion, codigoCliente, elemento;
+
+  /// Tipo y descripción tal como se registraron en la recepción («Concreto — Calicata C-6»).
+  String get detalle {
+    final d = descripcion.trim().toLowerCase() == tipo.trim().toLowerCase() ? '' : descripcion.trim(); // sin «Agua — Agua»
+    return [tipo, d].where((x) => x.isNotEmpty).join(' — ');
+  }
+
+  /// «V-M-2026-C-0053 · Concreto — Calicata C-6»: para saber qué se asigna.
+  String get etiqueta => [codigo, detalle].where((x) => x.isNotEmpty).join(' · ');
 }
 
 class Tecnico {
@@ -185,8 +195,11 @@ class Tecnico {
 }
 
 class EnsayoPendiente {
-  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo, {this.cantidad = 1});
+  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo, {this.cantidad = 1, this.tiposMuestra = const []});
   final int id;
+
+  /// Siglas de los tipos de muestra que le corresponden (`proyectos/tipos_ensayo.py`): el prellenado los toma primero.
+  final List<String> tiposMuestra;
 
   /// Unidades en la cotización: «Asignar ensayos» abre una fila por cada una (Decisión Gerente 2026-12-10).
   final int cantidad;
@@ -202,10 +215,12 @@ class LineaAsignada {
     required this.muestra,
     required this.tecnico,
     required this.bloqueado,
+    this.muestraId,
     this.tecnicoId,
     this.fechaEntrega,
   });
   final int detalleId, servicioId;
+  final int? muestraId;
   final int? tecnicoId;
   final String nombre, norma, muestra, tecnico;
   final bool bloqueado;
@@ -258,6 +273,7 @@ class EstadoAsignacion {
             _s(e['norma']),
             _s(e['metodo']),
             cantidad: _i(e['cantidad']) < 1 ? 1 : _i(e['cantidad']),
+            tiposMuestra: [for (final t in (e['tipos_muestra'] as List? ?? const [])) '$t'.toUpperCase()],
           ),
       ],
       asignados: [
@@ -268,6 +284,7 @@ class EstadoAsignacion {
             nombre: _s(a['nombre']),
             norma: _s(a['norma']),
             muestra: _s(a['muestra']),
+            muestraId: a['muestra_id'] == null ? null : _i(a['muestra_id']),
             tecnicoId: a['tecnico_id'] == null ? null : _i(a['tecnico_id']),
             tecnico: _s(a['tecnico']),
             fechaEntrega: _d(a['fecha_entrega']),
@@ -280,6 +297,7 @@ class EstadoAsignacion {
             id: _i(m['id']),
             codigo: _s(m['codigo']),
             tipo: _s(m['tipo']),
+            sigla: _s(m['sigla']).toUpperCase(),
             descripcion: _s(m['descripcion']),
             codigoCliente: _s(m['codigo_cliente']),
             elemento: _s(m['elemento']),
@@ -325,7 +343,21 @@ class FilaAsignar {
     required this.metodo,
     this.servicioPk,
     this.cantidad = 1,
+    this.tiposMuestra = const [],
   });
+
+  /// Siglas de tipo de muestra preferidas para prellenar (vacío = sin preferencia).
+  final List<String> tiposMuestra;
+
+  /// Muestras que se prellenan: primero las de su tipo, en el orden de la recepción; si no hay ninguna, todas
+  /// (como escritorio, `muestrasPara`). Las demás siguen disponibles para elegirlas a mano.
+  List<int> candidatas(List<MuestraAsignable> muestras) {
+    final del = [
+      for (final m in muestras)
+        if (tiposMuestra.contains(m.sigla)) m.id,
+    ];
+    return del.isEmpty ? [for (final m in muestras) m.id] : del;
+  }
 
   /// Id de la línea de la cotización; en un adicional, null (se manda `x<servicioPk>`).
   final int? clave;

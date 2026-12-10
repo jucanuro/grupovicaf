@@ -168,7 +168,13 @@ filas, cada una con su servicio, norma y «k de N», siempre a la vista (no se p
 «Técnico/Entrega para todos» se aplica al elegir (el botón «Aplicar a todos» lo repite);
 las filas sin muestra o sin técnico quedan pendientes y no se guardan (con técnico y sin entrega no deja guardar); no hay «+ Fila» ni
 ✕ por fila: nunca más filas que las cotizadas (otro ensayo = «Añadir ensayo»; un borrador local viejo se recorta a la cantidad y no repite
-adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. El
+adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. La muestra se elige y se muestra como «código · tipo —
+descripción» de la recepción (debajo de la elegida, su descripción si agrega algo; también en lo ya asignado), en escritorio y app.
+**Prellenado por tipo de muestra** (Decisión Gerente 2026-12-10): cada ensayo se llena primero con las muestras de su tipo, en el
+orden de la recepción (`tipos_muestra` en `estado_asignacion`, de `proyectos/tipos_ensayo.py`: el catálogo no relaciona ensayo y tipo,
+así que es un mapeo explícito por código del tarifario: EC→C, ES/EE→S, EA→AG, ER→R y algunos EQ/EDC por código); las de otro tipo no
+se prellenan (esa fila queda vacía) pero siguen en el selector; si no hay ninguna de su tipo, se usan todas como antes. «Todas las
+muestras» sigue la misma regla. Escritorio (`muestrasPara`) y app (`FilaAsignar.candidatas`). El
 servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 

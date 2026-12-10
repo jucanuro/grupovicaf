@@ -59,10 +59,8 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         _filas
           ..clear()
           ..addAll([
-            // Una fila por unidad cotizada, llena en orden con las muestras y la entrega programada.
-            for (final p in e.pendientes)
-              FilaAsignar(clave: p.id, nombre: p.nombre, norma: p.norma, metodo: p.metodo, cantidad: p.cantidad)
-                ..llenarEnOrden(p.cantidad, [for (final m in e.muestras) m.id], e.fechaEntrega),
+            // Una fila por unidad cotizada, llena en orden con las muestras de su tipo (o todas) y la entrega programada.
+            for (final p in e.pendientes) _filaPendiente(p, e),
           ]);
         final porServicio = <int, List<LineaAsignada>>{};
         for (final a in e.asignados) {
@@ -137,16 +135,16 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
       opciones: [
         const Opcion(-1, '— Sin muestra —', Icons.block_rounded),
         for (final m in e.muestras)
-          Opcion(
-            m.id,
-            [m.codigo, m.tipo, if (m.codigoCliente.isNotEmpty) 'ID ${m.codigoCliente}'].join(' · '),
-            Icons.science_rounded,
-          ),
+          Opcion(m.id, [m.etiqueta, if (m.codigoCliente.isNotEmpty) 'ID ${m.codigoCliente}'].join(' · '), Icons.science_rounded),
       ],
       actual: actual ?? -1,
     );
     return m;
   }
+
+  /// Tipo y descripción de la muestra (como en la recepción), o vacío.
+  String _detalleMuestra(int? id) =>
+      id == null ? '' : (_e!.muestras.where((m) => m.id == id).map((m) => m.detalle).firstOrNull ?? '');
 
   String _codigoMuestra(int? id) =>
       id == null ? 'Sin muestra' : (_e!.muestras.where((m) => m.id == id).map((m) => m.codigo).firstOrNull ?? 'Muestra');
@@ -423,12 +421,12 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                     OutlinedButton.icon(
                       key: const Key('todas-muestras-todos'),
                       onPressed: () => setState(() {
-                        // Las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo.
+                        // Las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo (primero las de su tipo).
                         for (final f in _filas) {
                           final usadas = {for (final l in f.lineas) l.muestra};
                           final libres = [
-                            for (final m in e.muestras)
-                              if (!usadas.contains(m.id)) m.id,
+                            for (final id in f.candidatas(e.muestras))
+                              if (!usadas.contains(id)) id,
                           ];
                           for (final l in f.lineas) {
                             if (l.muestra == null && libres.isNotEmpty) l.muestra = libres.removeAt(0);
@@ -520,6 +518,18 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     );
   }
 
+  FilaAsignar _filaPendiente(EnsayoPendiente p, EstadoAsignacion e) {
+    final f = FilaAsignar(
+      clave: p.id,
+      nombre: p.nombre,
+      norma: p.norma,
+      metodo: p.metodo,
+      cantidad: p.cantidad,
+      tiposMuestra: p.tiposMuestra,
+    );
+    return f..llenarEnOrden(p.cantidad, f.candidatas(e.muestras), e.fechaEntrega);
+  }
+
   /// «Para todos»: pone técnico y/o entrega en todas las filas de todos los ensayos.
   void _aplicarTodos({int? tecnico, DateTime? entrega}) {
     if (tecnico != null) _tecTodos = tecnico;
@@ -605,6 +615,18 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   if (m != null) setState(() => l.muestra = m < 0 ? null : m);
                 },
               ),
+              // Tipo y descripción de la muestra elegida, como se registró en la recepción.
+              if (_detalleMuestra(l.muestra).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 4),
+                  child: Text(
+                    _detalleMuestra(l.muestra),
+                    key: Key('detalle-muestra-$i-$k'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+                  ),
+                ),
               _Boton(
                 clave: Key('tecnico-$i-$k'),
                 icono: Icons.person_rounded,
@@ -688,6 +710,16 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           ),
                       ],
                     ),
+                    if (_detalleMuestra(l.base.muestraId).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          _detalleMuestra(l.base.muestraId),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+                        ),
+                      ),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
