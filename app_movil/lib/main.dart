@@ -79,6 +79,10 @@ class _AppVicafState extends State<AppVicaf> {
         builder: (_, _) => MaterialApp(
           title: 'VICAF',
           debugShowCheckedModeBanner: false,
+          // Todo el sistema en español de Perú: selectores de fecha y hora, botones «Aceptar/Cancelar», etc.
+          locale: const Locale('es', 'PE'),
+          supportedLocales: const [Locale('es', 'PE'), Locale('es')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           navigatorKey: _nav,
           scaffoldMessengerKey: _mensajes,
           theme: tema(Brightness.light),
