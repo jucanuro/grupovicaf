@@ -6,6 +6,7 @@ import '../modelos/programa.dart';
 import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
+import 'registro.dart';
 
 const _diasCortos = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
@@ -57,33 +58,14 @@ class _PantallaMisEnsayosState extends State<PantallaMisEnsayos> {
     _cargar();
   }
 
-  void _abrir(FilaMiEnsayo f) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                f.codigo,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 4),
-              Text('${f.ensayo} · ${f.solicitud}', style: TextStyle(color: ctx.col.suave)),
-              const SizedBox(height: 12),
-              const Text(
-                'El registro del ensayo (fotos, formulario y rotura) y la revisión llegan a la app en la siguiente entrega. '
-                'Por ahora ábrelo en escritorio, en «Resultados de ensayo».',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _abrir(FilaMiEnsayo f) async {
+    if (f.estado == 'por_revisar') {
+      // La revisión con marcas, la aprobación y el informe siguen en PC.
+      avisar(context, 'La revisión de ${f.codigo} se hace en escritorio, en «Revisión de resultados».');
+      return;
+    }
+    await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => PantallaRegistro(detalleId: f.id)));
+    if (mounted) _cargar();
   }
 
   @override
