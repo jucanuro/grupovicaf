@@ -6,7 +6,10 @@ muestras, los ensayos, los resultados y los informes. Las cifras salen de `proye
 (avance por muestra, acción más urgente, pestañas y filtro de movimiento): un cambio ahí vale
 para la web y la app. Lista blanca: sin montos, voucher, RUC ni código confidencial.
 """
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -119,6 +122,10 @@ class PanelProyectosView(APIView):
         })
 
 
+class MuestrasPrevistasSerializer(serializers.Serializer):
+    muestras_previstas = serializers.IntegerField(min_value=0, max_value=100000)
+
+
 class PanelProyectoView(APIView):
     @extend_schema(
         tags=[TAG], operation_id='lims_panel_proyecto', summary='Detalle de un proyecto (HU-APP-21)',
@@ -139,4 +146,35 @@ class PanelProyectoView(APIView):
             'descripcion': proyecto.descripcion_proyecto or '',
             'puede_registrar_muestras': trabajador_tiene_permiso(request.user, 'muestras.crear'),
             'puede_ver_muestras': trabajador_tiene_permiso(request.user, 'muestras.ver'),
+            'muestras_previstas': proyecto.numero_muestras or 0,
         })
+
+    @extend_schema(
+        tags=[TAG], operation_id='lims_panel_proyecto_muestras_previstas',
+        summary='Corregir las muestras previstas del proyecto [Decisión Gerente 2026-12-10]',
+        description='Al aprobar la cotización el proyecto prevé la suma de cantidades de sus ítems, que cuentan ensayos y '
+                    'no muestras. Quien recibe (permiso `muestras.crear`) corrige ese número; queda en la bitácora.',
+        request=MuestrasPrevistasSerializer,
+        responses={200: inline_serializer('PanelProyectoActualizado', {
+            'id': serializers.IntegerField(), 'codigo': serializers.CharField(), 'nombre': serializers.CharField(),
+            'cliente': serializers.CharField(), 'cotizacion': serializers.DictField(allow_null=True),
+            'avance': serializers.DictField(), 'muestras_previstas': serializers.IntegerField(),
+        })},
+    )
+    def patch(self, request, pk):
+        _exigir(request.user, 'muestras.crear', 'No tienes permiso para cambiar las muestras previstas.')
+        entrada = MuestrasPrevistasSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        nuevo = entrada.validated_data['muestras_previstas']
+        with transaction.atomic():
+            proyecto = get_object_or_404(Proyecto.objects.select_for_update(of=('self',)), pk=pk)
+            antes = proyecto.numero_muestras or 0
+            if nuevo != antes:
+                proyecto.numero_muestras = nuevo
+                proyecto.save(update_fields=['numero_muestras'])
+                LogEntry.objects.log_action(
+                    user_id=request.user.pk, content_type_id=ContentType.objects.get_for_model(Proyecto).pk,
+                    object_id=proyecto.pk, object_repr=str(proyecto)[:200], action_flag=CHANGE,
+                    change_message=f'App: muestras previstas {antes} → {nuevo}',
+                )
+        return self.get(request, pk)

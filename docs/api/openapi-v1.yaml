@@ -2277,6 +2277,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/PanelProyecto'
           description: ''
+    patch:
+      operationId: lims_panel_proyecto_muestras_previstas
+      description: Al aprobar la cotización el proyecto prevé la suma de cantidades
+        de sus ítems, que cuentan ensayos y no muestras. Quien recibe (permiso `muestras.crear`)
+        corrige ese número; queda en la bitácora.
+      summary: Corregir las muestras previstas del proyecto [Decisión Gerente 2026-12-10]
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Proyectos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMuestrasPrevistasRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyectoActualizado'
+          description: ''
   /api/v1/lims/proyectos/:
     get:
       operationId: lims_proyectos_recepcion
@@ -4084,6 +4112,34 @@ components:
       - cotizacion
       - id
       - nombre
+    PanelProyectoActualizado:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        avance:
+          type: object
+          additionalProperties: {}
+        muestras_previstas:
+          type: integer
+      required:
+      - avance
+      - cliente
+      - codigo
+      - cotizacion
+      - id
+      - muestras_previstas
+      - nombre
     PanelProyectos:
       type: object
       properties:
@@ -4239,6 +4295,13 @@ components:
             maximum: 43200
             minimum: 0
           description: Minutos antes del inicio.
+    PatchedMuestrasPrevistasRequest:
+      type: object
+      properties:
+        muestras_previstas:
+          type: integer
+          maximum: 100000
+          minimum: 0
     Persona:
       type: object
       properties:

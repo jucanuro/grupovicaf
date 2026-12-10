@@ -64,6 +64,20 @@ void main() {
     expect(falsa.pedidos.last.url.queryParameters['periodo'], 'todas');
   });
 
+  testWidgets('corrige las muestras previstas del proyecto', (t) async {
+    final falsa = await abrir(t);
+    await t.tap(find.text('Constructora Cumbe SAC'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('editar-previstas')));
+    await t.tap(find.byKey(const Key('editar-previstas')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('campo-previstas')), '7');
+    await t.tap(find.byKey(const Key('guardar-previstas')));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('PATCH lims/panel/proyectos/31/'));
+    expect(find.text('Corregir muestras previstas (7)'), findsOneWidget);
+  });
+
   testWidgets('el detalle muestra la cadena cotización → proyecto → muestras y registra desde ahí', (t) async {
     final falsa = await abrir(t);
     await t.tap(find.text('Constructora Cumbe SAC'));

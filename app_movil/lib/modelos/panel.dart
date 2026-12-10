@@ -99,12 +99,14 @@ class ProyectoPanel {
     this.descripcion = '',
     this.puedeRegistrarMuestras = false,
     this.puedeVerMuestras = false,
+    this.muestrasPrevistas = 0,
   });
   final int id;
   final String codigo, nombre, cliente, estadoVisible, pestana, descripcion;
   final CotizacionCorta? cotizacion;
   final AvanceProyecto avance;
   final bool puedeRegistrarMuestras, puedeVerMuestras;
+  final int muestrasPrevistas;
 
   factory ProyectoPanel.json(Map<String, dynamic> j) => ProyectoPanel(
     id: _i(j['id']),
@@ -118,6 +120,7 @@ class ProyectoPanel {
     descripcion: (j['descripcion'] as String?) ?? '',
     puedeRegistrarMuestras: j['puede_registrar_muestras'] == true,
     puedeVerMuestras: j['puede_ver_muestras'] == true,
+    muestrasPrevistas: _i(j['muestras_previstas']),
   );
 }
 

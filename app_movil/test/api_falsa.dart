@@ -62,13 +62,17 @@ class ApiFalsa {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
 
+  int previstas = 4;
+
   late final cliente = MockClient((r) async {
     pedidos.add(r);
     final ruta = r.url.path.replaceFirst('/api/v1/', '');
     final pr = RegExp(r'^lims/panel/proyectos/(\d+)/$').firstMatch(ruta);
     if (pr != null) {
       final id = int.parse(pr[1]!);
+      if (r.method == 'PATCH') previstas = (jsonDecode(r.body) as Map<String, dynamic>)['muestras_previstas'] as int;
       return _json({
+        'muestras_previstas': previstas,
         ...(id == 32
             ? proyectoPanel(
                 32,

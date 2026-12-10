@@ -114,6 +114,15 @@ class PanelApi(TestCase):
             self.assertNotIn(prohibido, crudo)
         self.assertEqual(self.como(self.jefe).get(reverse('api:lims_panel_proyecto', args=[99999])).status_code, 404)
 
+    def test_corregir_muestras_previstas(self):
+        url = reverse('api:lims_panel_proyecto', args=[self.proyecto.pk])
+        r = self.como(self.jefe).patch(url, {'muestras_previstas': 5}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['muestras_previstas'], 5)
+        self.proyecto.refresh_from_db()
+        self.assertEqual(self.proyecto.numero_muestras, 5)
+        self.assertEqual(self.como(self.jefe).patch(url, {'muestras_previstas': -1}, format='json').status_code, 400)
+
     def test_recepciones_del_proyecto(self):
         otro = _cot('VCF-OTE-2026-777', self.cliente)
         Proyecto.objects.create(nombre_proyecto='Otro', codigo_proyecto='P-OTRO', cliente=self.cliente, cotizacion=otro)

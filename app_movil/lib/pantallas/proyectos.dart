@@ -150,7 +150,11 @@ class _PanelProyectosState extends State<PanelProyectos> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-          child: Text(_resumenFiltros, key: const Key('resumen-filtros'), style: TextStyle(color: c.suave, fontSize: 12.5)),
+          child: Text(
+            _resumenFiltros,
+            key: const Key('resumen-filtros'),
+            style: TextStyle(color: c.suave, fontSize: 12.5),
+          ),
         ),
         Expanded(child: _cuerpo()),
       ],
@@ -327,7 +331,10 @@ class _HojaFiltrosState extends State<_HojaFiltros> {
     final c = context.col;
     Widget titulo(String t) => Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 8),
-      child: Text(t, style: TextStyle(color: c.suave, fontWeight: FontWeight.w600, fontSize: 13)),
+      child: Text(
+        t,
+        style: TextStyle(color: c.suave, fontWeight: FontWeight.w600, fontSize: 13),
+      ),
     );
     return SafeArea(
       child: SingleChildScrollView(
