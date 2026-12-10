@@ -163,13 +163,12 @@ entrega; al guardar el JS arma los mismos arreglos de siempre (`muestra_id[]`,
 rechaza si la línea ya tiene resultado o falta `ensayos.editar`); las incidencias previas son de
 solo lectura. **Una fila por unidad cotizada** (Decisión Gerente 2026-12-10, escritorio y app): cada ensayo abre tantas filas como su
 `cantidad` en la cotización (6 → 6; `estado_asignacion` la manda), llenas en orden con las muestras de la recepción y la entrega
-programada; cada fila tiene su muestra, técnico y entrega. Cada ensayo es una **cabecera de grupo** (banda gris `.se-grupo` / tarjeta
-de color en la app: servicio, norma, «N filas · N en la cotización», «Técnico/Entrega para las N filas») y debajo exactamente N filas
-«Fila k de N», siempre a la vista (no se pliegan; si difieren, la cabecera dice «Varios»); la cabecera llena al instante sus filas y
+programada; cada fila tiene su muestra, técnico y entrega. **Sin cabecera ni controles por ensayo** (Decisión Gerente 2026-12-10): cada ensayo son exactamente N
+filas, cada una con su servicio, norma y «k de N», siempre a la vista (no se pliegan); lo que vale para todo va solo arriba:
 «Técnico/Entrega para todos» se aplica al elegir (el botón «Aplicar a todos» lo repite);
 las filas sin muestra o sin técnico quedan pendientes y no se guardan (con técnico y sin entrega no deja guardar); no hay «+ Fila» ni
 ✕ por fila: nunca más filas que las cotizadas (otro ensayo = «Añadir ensayo»; un borrador local viejo se recorta a la cantidad y no repite
-adicionales). Lo ya asignado se ve igual (cabecera + filas) y se corrige fila por fila. El
+adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. El
 servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 

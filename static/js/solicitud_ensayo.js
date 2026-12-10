@@ -11,9 +11,9 @@
  * Una fila por unidad cotizada (Decisión Gerente 2026-12-10): cada ensayo abre
  * tantas filas como su cantidad en la cotización (6 → 6), cada una con su muestra,
  * técnico y entrega; se llenan con las muestras en orden y la entrega programada.
- * Cada ensayo es una cabecera de grupo (banda gris con servicio, norma y «Técnico/Entrega
- * para las N filas») y debajo exactamente N filas «Fila k de N»; elegir en la cabecera (o en
- * «para todos») cambia al instante todas las filas, que se ven siempre (no se pliegan).
+ * Sin cabecera por ensayo: exactamente N filas, cada una con su servicio, norma y «k de N».
+ * Lo que vale para todo va arriba («Técnico/Entrega para todos» se aplica al elegir y se ve
+ * en cada fila; «Todas las muestras»). Las filas se ven siempre (no se pliegan).
  * Las filas sin muestra no se guardan. No hay «+ Fila»: para otro ensayo, «Añadir ensayo».
  */
 (function () {
@@ -182,68 +182,29 @@
         bloque.classList.toggle('hidden', !asignados.length);
         var total = asignados.reduce(function (n, g) { return n + g.lineas.length; }, 0);
         $('se-asig-titulo').textContent = 'Ya asignados · ' + total + ' línea' + (total === 1 ? '' : 's');
+        // Igual que lo nuevo: solo las filas, cada una con su servicio; se corrigen fila por fila (lo de todo va arriba).
         asignados.forEach(function (g) {
-            var editables = g.lineas.filter(function (l) { return !l.bloqueado; });
-            var bloqueadas = g.lineas.length - editables.length;
-            var todasQuitar = editables.length > 0 && editables.every(function (l) { return l.quitar; });
-            var caja = el('div', '');
-            var fila = el('div', 'se-grupo px-4 py-3 bg-slate-100 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-end' + (todasQuitar ? ' opacity-50' : ''));
-            fila.style.borderLeft = '4px solid ' + (todasQuitar ? '#f43f5e' : '#10b981');
-            var c1 = el('div', 'min-w-0');
-            c1.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight' + (todasQuitar ? ' line-through' : ''), g.nombre));
-            c1.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', g.norma || 'Sin norma'));
-            fila.appendChild(c1);
-
-            var c2 = el('div', 'min-w-0');
-            c2.appendChild(el('p', 'text-xs font-bold text-slate-700', nFilas(g.lineas.length) + ' asignadas'));
-            if (bloqueadas) c2.appendChild(el('p', 'text-[10px] font-black uppercase text-amber-700 mt-0.5', bloqueadas + ' con resultado (no se modifica)'));
-            fila.appendChild(c2);
-
-            // Cabecera: técnico y entrega para todas las filas editables del ensayo.
-            var sel = el('select', 'se-campo'); opcionesTecnico(sel, g.tecnico === 'varios' ? '' : g.tecnico);
-            if (g.tecnico === 'varios') { var ov = el('option', '', '— Varios técnicos —'); ov.value = 'varios'; sel.insertBefore(ov, sel.firstChild); sel.value = 'varios'; }
-            sel.disabled = !editables.length || todasQuitar;
-            sel.addEventListener('change', function () {
-                if (sel.value === 'varios') return;
-                g.tecnico = sel.value;
-                editables.forEach(function (l) { if (!l.quitar) { l.tecnico = sel.value; l.dirty = true; } });
-                pintarAsignados(); cambioAsig();
+            var caja = el('div', 'border-t-2 border-slate-200 first:border-t-0');
+            g.lineas.forEach(function (l, k) {
+                var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0' + (l.quitar ? ' opacity-50' : ''));
+                r.style.borderLeft = '4px solid ' + (l.quitar ? '#f43f5e' : '#10b981');
+                r.dataset.lineaAsignada = l.detalle;
+                var cs = el('div', 'min-w-0');
+                cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate' + (l.quitar ? ' line-through' : ''), g.nombre));
+                cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [g.norma, (k + 1) + ' de ' + g.lineas.length].filter(Boolean).join(' · ')));
+                r.appendChild(cs);
+                r.appendChild(el('p', 'text-[11px] font-mono font-black text-blue-700' + (l.quitar ? ' line-through' : ''), l.muestra + (l.bloqueado ? ' · con resultado (no se modifica)' : '')));
+                var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico); st.disabled = l.bloqueado || l.quitar;
+                st.addEventListener('change', function () { l.tecnico = st.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
+                r.appendChild(st);
+                var c = el('div', 'flex items-center gap-2');
+                var fl = el('input', 'se-campo min-w-0 flex-1'); fl.type = 'date'; fl.value = l.fecha; fl.disabled = l.bloqueado || l.quitar;
+                fl.addEventListener('change', function () { l.fecha = fl.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
+                c.appendChild(fl);
+                if (!l.bloqueado) c.appendChild(botonPapelera(l.quitar, 'esta línea', function () { l.quitar = !l.quitar; pintarAsignados(); cambioAsig(); }));
+                r.appendChild(c);
+                caja.appendChild(r);
             });
-            var paraA = editables.length === 1 ? 'la fila' : 'las ' + editables.length + ' filas';
-            fila.appendChild(rotulado('Técnico para ' + paraA, sel));
-
-            var c4 = el('div', 'flex items-center gap-2');
-            var fe = el('input', 'se-campo min-w-0 flex-1'); fe.type = 'date'; fe.value = g.fecha; fe.disabled = !editables.length || todasQuitar;
-            fe.addEventListener('change', function () {
-                g.fecha = fe.value;
-                editables.forEach(function (l) { if (!l.quitar && fe.value) { l.fecha = fe.value; l.dirty = true; } });
-                pintarAsignados(); cambioAsig();
-            });
-            c4.appendChild(fe);
-            if (editables.length) c4.appendChild(botonPapelera(todasQuitar, 'estas líneas', function () {
-                editables.forEach(function (l) { l.quitar = !todasQuitar; }); pintarAsignados(); cambioAsig();
-            }));
-            fila.appendChild(rotulado('Entrega para ' + paraA, c4));
-            caja.appendChild(fila);
-
-            var lista = el('div', 'pb-2 bg-white');
-                g.lineas.forEach(function (l, k) {
-                    var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0' + (l.quitar ? ' opacity-50' : ''));
-                    r.dataset.lineaAsignada = l.detalle;
-                    r.appendChild(el('p', 'pl-4 text-[11px] font-bold text-slate-500', 'Fila ' + (k + 1) + ' de ' + g.lineas.length));
-                    r.appendChild(el('p', 'text-[11px] font-mono font-black text-blue-700' + (l.quitar ? ' line-through' : ''), l.muestra + (l.bloqueado ? ' · con resultado' : '')));
-                    var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico); st.disabled = l.bloqueado || l.quitar;
-                    st.addEventListener('change', function () { l.tecnico = st.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
-                    r.appendChild(st);
-                    var c = el('div', 'flex items-center gap-2');
-                    var fl = el('input', 'se-campo min-w-0 flex-1'); fl.type = 'date'; fl.value = l.fecha; fl.disabled = l.bloqueado || l.quitar;
-                    fl.addEventListener('change', function () { l.fecha = fl.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
-                    c.appendChild(fl);
-                    if (!l.bloqueado) c.appendChild(botonPapelera(l.quitar, 'esta línea', function () { l.quitar = !l.quitar; pintarAsignados(); cambioAsig(); }));
-                    r.appendChild(c);
-                    lista.appendChild(r);
-                });
-                caja.appendChild(lista);
             cont.appendChild(caja);
         });
         icono();
@@ -289,20 +250,7 @@
     }
     /* Los ensayos de la cotización y los adicionales ya elegidos (un «Añadir ensayo» sin elegir no cuenta). */
     function reales() { return filas.filter(function (f) { return !f.extra || !!f.servicioPk; }); }
-    /* Control rotulado de la cabecera de un ensayo («Técnico para las 6 filas»): la cabecera es un grupo, no otra fila. */
-    function rotulado(texto, control) {
-        var d = el('div', 'min-w-0');
-        var l = el('p', 'text-[10px] font-black uppercase tracking-wide text-slate-500 mb-1', texto);
-        d.appendChild(l); d.appendChild(control);
-        d._rotulo = l;
-        return d;
-    }
-    function nFilas(n) { return n + ' fila' + (n === 1 ? '' : 's'); }
 
-    function uniforme(f) {
-        var conMuestra = f.lineas.filter(function (l) { return l.muestra; });
-        return conMuestra.every(function (l) { return l.tecnico === conMuestra[0].tecnico && l.fecha === conMuestra[0].fecha; });
-    }
     /* Filas nuevas llenas en orden con las muestras de la recepción y la entrega programada. */
     function lineasEnOrden(cantidad, desde) {
         var fecha = $('fecha_entrega_programada').value || '';
@@ -344,7 +292,7 @@
                 fila.appendChild(tx);
                 var cambiar = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-blue-600'); cambiar.type = 'button'; cambiar.title = 'Cambiar de ensayo'; cambiar.setAttribute('aria-label', 'Cambiar de ensayo');
                 var i1 = document.createElement('i'); i1.setAttribute('data-lucide', 'pencil'); i1.className = 'w-4 h-4'; cambiar.appendChild(i1);
-                cambiar.addEventListener('click', function () { f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); cambio(); });
+                cambiar.addEventListener('click', function () { f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio(); });
                 fila.appendChild(cambiar);
                 fila.appendChild(botonQuitar());
                 c.appendChild(fila);
@@ -382,7 +330,7 @@
                                 b.appendChild(el('span', 'block text-[11px] font-mono text-blue-600', [r.codigo, r.norma, r.metodo].filter(Boolean).join(' · ') + (r.acreditado ? ' · Acreditado' : '')));
                                 b.addEventListener('click', function () {
                                     f.servicioPk = r.id; f.nombre = r.nombre; f.norma = r.norma || ''; f.metodo = r.metodo || '';
-                                    pintar(); estadoFila(tr, f); cambio();
+                                    pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio();
                                 });
                                 panel.appendChild(b);
                             });
@@ -432,72 +380,32 @@
         tr.classList.add(completa(f) ? 'se-fila-lista' : parcial(f) ? 'se-fila-parcial' : 'se-fila-vacia');
     }
 
+    /* Un ensayo = exactamente N filas (N = cantidad cotizada), sin cabecera ni controles por ensayo: lo que vale
+     * para todo se pone arriba («Técnico/Entrega para todos», «Todas las muestras»; Decisión Gerente 2026-12-10).
+     * Solo un ensayo adicional lleva arriba su buscador del catálogo. */
     function crearFila(f) {
-        var caja = el('div', '');
+        var caja = el('div', 'border-t-2 border-slate-200 first:border-t-0');
         caja.dataset.id = f.id;
-        var tr = el('div', 'se-grupo px-4 py-3 bg-slate-100 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-end');
+        var tr = el('div', 'px-4 py-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-center');
         estadoFila(tr, f);
+        if (f.extra) { tr.appendChild(crearBuscador(f, tr)); caja.appendChild(tr); }
 
-        var c1;
-        if (f.extra) {
-            c1 = crearBuscador(f, tr);
-        } else {
-            c1 = el('div', 'min-w-0');
-            c1.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight', f.nombre));
-            var sub = [f.norma, f.metodo].filter(Boolean).join(' · ');
-            c1.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', sub || 'Sin norma'));
-        }
-        tr.appendChild(c1);
-
-        // Cuántas filas tiene (las de la cotización). Las filas se ven siempre: lo que se elige aquí se ve en todas.
-        var c2 = el('div', 'min-w-0');
-        var resumenFilas = el('p', 'text-xs font-bold text-slate-700', '');
-        c2.appendChild(resumenFilas);
-        tr.appendChild(c2);
-
-        // Cabecera del ensayo: «Técnico/Entrega para las N filas» llenan al instante todas sus filas.
-        var sel = el('select', 'se-campo'); sel.title = 'Técnico para todas las filas de este ensayo';
-        sel.addEventListener('change', function () {
-            if (sel.value === 'varios') return;
-            f.tecnico = sel.value; f.lineas.forEach(function (l) { l.tecnico = sel.value; });
-            pintarLineas(); cambio();
-        });
-        var rotTec = rotulado('', sel); tr.appendChild(rotTec);
-        var fe = el('input', 'se-campo'); fe.type = 'date'; fe.title = 'Entrega para todas las filas de este ensayo';
-        fe.addEventListener('change', function () {
-            f.fecha = fe.value; if (fe.value) f.lineas.forEach(function (l) { l.fecha = fe.value; });
-            pintarLineas(); cambio();
-        });
-        var rotFe = rotulado('', fe); tr.appendChild(rotFe);
-        caja.appendChild(tr);
-
-        var detalle = el('div', 'pb-2 bg-white');
+        var detalle = el('div', 'bg-white');
         caja.appendChild(detalle);
-
-        function cabecera() {
-            var conMuestra = f.lineas.filter(function (l) { return l.muestra; }).length;
-            resumenFilas.textContent = nFilas(f.lineas.length) +
-                (f.extra ? '' : ' · ' + (f.cantidad || f.lineas.length) + ' en la cotización') +
-                (conMuestra < f.lineas.length ? ' · ' + (f.lineas.length - conMuestra) + ' sin muestra' : '');
-            var para = f.lineas.length === 1 ? 'la fila' : 'las ' + f.lineas.length + ' filas';
-            rotTec._rotulo.textContent = 'Técnico para ' + para;
-            rotFe._rotulo.textContent = 'Entrega para ' + para;
-            var u = uniforme(f), primera = f.lineas.find(function (l) { return l.muestra; }) || f.lineas[0] || {};
-            opcionesTecnico(sel, u ? primera.tecnico : '', '— Técnico —');
-            if (!u) { var ov = el('option', '', '— Varios —'); ov.value = 'varios'; sel.insertBefore(ov, sel.firstChild); sel.value = 'varios'; }
-            fe.value = u ? (primera.fecha || '') : '';
-            estadoFila(tr, f);
-        }
 
         function pintarLineas() {
             detalle.textContent = '';
-            cabecera();
+            estadoFila(tr, f);
+            if (f.extra && !f.servicioPk) return;   // primero se elige el ensayo
             f.lineas.forEach(function (l, k) {
-                var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0' +
-                            (lineaParcial(l) ? ' bg-amber-50' : ''));
+                var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0 ' +
+                            (lineaLista(l) ? 'se-fila-lista' : lineaParcial(l) ? 'se-fila-parcial bg-amber-50' : 'se-fila-vacia'));
                 r.dataset.linea = k;
-                // Cada fila es una unidad del servicio de la cabecera aplicada a una muestra (Decisión Gerente 2026-12-10).
-                r.appendChild(el('p', 'pl-4 text-[11px] font-bold text-slate-500', 'Fila ' + (k + 1) + ' de ' + f.lineas.length));
+                // Cada fila es una unidad del servicio cotizado aplicada a una muestra.
+                var cs = el('div', 'min-w-0');
+                cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre || 'Ensayo adicional'));
+                cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (k + 1) + ' de ' + f.lineas.length].filter(Boolean).join(' · ')));
+                r.appendChild(cs);
                 var sm = el('select', 'se-campo'); sm.style.fontSize = '11px'; sm.style.paddingLeft = sm.style.paddingRight = '.5rem';
                 var o0 = el('option', '', '— Sin muestra —'); o0.value = ''; sm.appendChild(o0);
                 muestras.forEach(function (m) {
@@ -507,13 +415,11 @@
                 sm.addEventListener('change', function () { l.muestra = sm.value; pintarLineas(); cambio(); });
                 r.appendChild(sm);
                 var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico);
-                st.addEventListener('change', function () { l.tecnico = st.value; cabecera(); cambio(); r.classList.toggle('bg-amber-50', lineaParcial(l)); });
+                st.addEventListener('change', function () { l.tecnico = st.value; pintarLineas(); cambio(); });
                 r.appendChild(st);
-                var c = el('div', 'flex items-center gap-2');
-                var fl = el('input', 'se-campo min-w-0 flex-1'); fl.type = 'date'; fl.value = l.fecha;
-                fl.addEventListener('change', function () { l.fecha = fl.value; cabecera(); cambio(); r.classList.toggle('bg-amber-50', lineaParcial(l)); });
-                c.appendChild(fl);
-                r.appendChild(c);
+                var fl = el('input', 'se-campo'); fl.type = 'date'; fl.value = l.fecha;
+                fl.addEventListener('change', function () { l.fecha = fl.value; pintarLineas(); cambio(); });
+                r.appendChild(fl);
                 detalle.appendChild(r);
             });
             icono();
