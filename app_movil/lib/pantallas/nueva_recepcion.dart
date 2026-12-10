@@ -149,7 +149,7 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
     setState(() => _muestras.insert(i + 1, m.copia()));
   }
 
-  Future<void> _guardar() async {
+  Future<void> _guardar({String motivo = ''}) async {
     final falta = _falta;
     if (falta != null) {
       avisar(context, falta, error: true);
@@ -159,7 +159,7 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
     try {
       final lims = context.lims;
       final r = _agregando
-          ? await lims.agregarMuestras(widget.agregarA!.fila.id, _muestras, clave: _clave)
+          ? await lims.agregarMuestras(widget.agregarA!.fila.id, _muestras, clave: _clave, motivoExceso: motivo)
           : await lims.crearRecepcion(
               proyectoId: _proyecto!.id,
               entrega: _entrega.text.trim(),
@@ -169,15 +169,44 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
               fechaMuestreo: _muestreo,
               muestras: _muestras,
               clave: _clave,
+              motivoExceso: motivo,
             );
       if (mounted) Navigator.pop(context, r);
     } on ApiError catch (e) {
       if (!mounted) return;
+      // Más muestras que las previstas en la cotización: bloquea, o pide autorización con motivo.
+      if (e.status == 409 && e.campo('codigo') != null && e.campo('codigo')!.startsWith('excede')) {
+        setState(() => _guardando = false);
+        await _excede(e);
+        return;
+      }
       final porCampo = e.campos.values.expand((l) => l).join(' ');
       avisar(context, porCampo.isNotEmpty ? porCampo : e.mensaje, error: true);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  Future<void> _excede(ApiError e) async {
+    final autorizable = e.campo('codigo') == 'excede_autorizable';
+    if (!autorizable) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const Key('excede-bloqueado'),
+          icon: const Icon(Icons.block_rounded),
+          title: const Text('Pasa de lo previsto'),
+          content: Text(e.mensaje),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendido'))],
+        ),
+      );
+      return;
+    }
+    final motivo = await showDialog<String>(
+      context: context,
+      builder: (_) => _DialogoExceso(mensaje: e.mensaje),
+    );
+    if (motivo != null && mounted) await _guardar(motivo: motivo);
   }
 
   static String _dia(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -955,6 +984,59 @@ class _DialogoTipoState extends State<_DialogoTipo> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
         FilledButton(key: const Key('tipo-guardar'), onPressed: _creando ? null : _crear, child: const Text('Crear')),
+      ],
+    );
+  }
+}
+
+/// Pide autorizar muestras por encima de las previstas: quien tiene el permiso confirma e indica el motivo.
+class _DialogoExceso extends StatefulWidget {
+  const _DialogoExceso({required this.mensaje});
+  final String mensaje;
+
+  @override
+  State<_DialogoExceso> createState() => _DialogoExcesoState();
+}
+
+class _DialogoExcesoState extends State<_DialogoExceso> {
+  final _motivo = TextEditingController();
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const Key('excede-autorizable'),
+      icon: const Icon(Icons.gpp_maybe_rounded),
+      title: const Text('Autorizar muestras adicionales'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.mensaje),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('motivo-exceso'),
+            controller: _motivo,
+            autofocus: true,
+            maxLength: 500,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Motivo (queda en la bitácora)', counterText: ''),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          key: const Key('autorizar-exceso'),
+          onPressed: _motivo.text.trim().length < 3 ? null : () => Navigator.pop(context, _motivo.text.trim()),
+          child: const Text('Autorizar y guardar'),
+        ),
       ],
     );
   }

@@ -133,4 +133,51 @@ void main() {
     expect(falsa.rutas, contains('POST lims/catalogos/muestras/tipos/'));
     expect(find.text('ID de laboratorio: V-M-2026-RO-0001'), findsOneWidget);
   });
+
+  Future<void> llenarYFinalizar(WidgetTester t) async {
+    await t.tap(find.text('Nueva recepción'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('campo-procedencia')), 'Cantera');
+    await t.enterText(find.byKey(const Key('campo-entrega')), 'Luis');
+    await t.tap(find.byKey(const Key('continuar-muestras')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('agregar-muestra')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tipo-muestra')));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Probeta de concreto').last);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('confirmar-muestra')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('muestras-listo')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('finalizar-recepcion')));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('si pasa de las muestras previstas y no puede autorizar, lo bloquea', (t) async {
+    final falsa = await abrir(t);
+    falsa.excede = 'excede_bloqueado';
+    await llenarYFinalizar(t);
+    expect(find.byKey(const Key('excede-bloqueado')), findsOneWidget);
+    expect(find.textContaining('La cotización prevé 2 muestras'), findsOneWidget);
+    expect(falsa.recepcionesCreadas, isEmpty);
+  });
+
+  testWidgets('si pasa de lo previsto y puede autorizar, pide el motivo y guarda', (t) async {
+    final falsa = await abrir(t);
+    falsa.excede = 'excede_autorizable';
+    await llenarYFinalizar(t);
+    expect(find.byKey(const Key('excede-autorizable')), findsOneWidget);
+    expect(find.byKey(const Key('autorizar-exceso')), findsOneWidget);
+    await t.enterText(find.byKey(const Key('motivo-exceso')), 'Una calicata más');
+    await t.pump();
+    await t.tap(find.byKey(const Key('autorizar-exceso')));
+    await t.pumpAndSettle();
+    expect(falsa.recepcionesCreadas, hasLength(1));
+    final ultimo = jsonDecode(
+      falsa.pedidos.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('lims/recepciones/')).body,
+    ) as Map<String, dynamic>;
+    expect(ultimo['motivo_exceso'], 'Una calicata más');
+  });
 }

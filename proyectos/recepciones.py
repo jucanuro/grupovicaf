@@ -16,6 +16,8 @@ from django.utils import timezone
 
 from .models import MuestraDetalle, Proyecto, RecepcionMuestra, TipoMuestra
 
+PERMISO_EXCEDER = 'muestras.exceder'
+
 
 def proyectos_para_recepcion(query=''):
     """Proyectos abiertos con cotización en los que se puede recibir muestras."""
@@ -76,6 +78,53 @@ def crear_tipo_muestra(nombre, sigla):
     if not creado and tipo.nombre.strip().lower() != nombre.lower():
         raise TipoMuestraInvalido(f'La sigla «{sigla}» ya la usa «{tipo.nombre}». Elige otra sigla para «{nombre}».')
     return tipo, creado
+
+
+class ExcedeMuestras(Exception):
+    """Se pasaría del número de muestras previsto en la cotización [Decisión Gerente 2026-12-10].
+
+    `puede_autorizar`: quien registra tiene el permiso `muestras.exceder`; `requiere_motivo`: lo tiene pero falta el motivo.
+    """
+
+    def __init__(self, previstas, registradas, nuevas, puede_autorizar, requiere_motivo=False):
+        self.previstas, self.registradas, self.nuevas = previstas, registradas, nuevas
+        self.puede_autorizar, self.requiere_motivo = puede_autorizar, requiere_motivo
+        sobran = registradas + nuevas - previstas
+        base = (f'La cotización prevé {previstas} muestras y ya hay {registradas} registradas: '
+                f'con estas {nuevas} serían {sobran} más de lo previsto.')
+        if puede_autorizar:
+            base += ' Tú puedes autorizarlas: confirma e indica el motivo.'
+        else:
+            base += ' Para registrarlas hace falta la autorización de quien tenga el permiso «Autorizar muestras adicionales».'
+        super().__init__(base)
+
+
+def controlar_tope(proyecto, nuevas, user, *, motivo='', exigir_motivo=False):
+    """Una fila de muestra cuenta como una (como el panel). Sin previstas (0) no hay tope.
+
+    Si se pasa: sin permiso → ExcedeMuestras; con permiso se deja pasar y queda en la bitácora (con motivo, si lo hay;
+    `exigir_motivo` lo pide, como hace la app).
+    """
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.contenttypes.models import ContentType
+    from trabajadores.permissions import trabajador_tiene_permiso
+
+    previstas = (proyecto.numero_muestras or 0) if proyecto else 0
+    if not previstas or not nuevas:
+        return
+    registradas = MuestraDetalle.objects.filter(recepcion__cotizacion_id=proyecto.cotizacion_id).count()
+    if registradas + nuevas <= previstas:
+        return
+    puede = trabajador_tiene_permiso(user, PERMISO_EXCEDER)
+    motivo = (motivo or '').strip()
+    if not puede or (exigir_motivo and not motivo):
+        raise ExcedeMuestras(previstas, registradas, nuevas, puede, requiere_motivo=puede)
+    LogEntry.objects.log_action(
+        user_id=user.pk, content_type_id=ContentType.objects.get_for_model(Proyecto).pk,
+        object_id=proyecto.pk, object_repr=str(proyecto)[:200], action_flag=CHANGE,
+        change_message=(f'Muestras adicionales autorizadas: previstas {previstas}, ya registradas {registradas}, '
+                        f'se agregan {nuevas}.' + (f' Motivo: {motivo}' if motivo else '')),
+    )
 
 
 def crear_recepcion(proyecto, user, *, procedencia, responsable_cliente, telefono,
@@ -232,7 +281,9 @@ def enlace_whatsapp(recepcion, telefono_manual, pdf_url):
 
 def guardar_desde_web(proyecto, user, post, recepcion=None):
     """Lo que hacía la vista web al guardar: cabecera (si es nueva) y muestras, en una transacción."""
+    filas = filas_desde_post(post)
     with transaction.atomic():
+        controlar_tope(proyecto, len(filas), user, motivo=post.get('motivo_exceso', ''))
         if recepcion is None:
             recepcion = crear_recepcion(
                 proyecto, user,
@@ -242,7 +293,7 @@ def guardar_desde_web(proyecto, user, post, recepcion=None):
                 fecha_recepcion=fecha_desde_post(post),
                 fecha_muestreo=post.get('fecha_muestreo') or None,
             )
-        creadas = agregar_muestras(recepcion, filas_desde_post(post))
+        creadas = agregar_muestras(recepcion, filas)
     return recepcion, creadas
 
 

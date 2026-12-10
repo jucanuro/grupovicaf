@@ -146,6 +146,7 @@ class PanelProyectoView(APIView):
             'descripcion': proyecto.descripcion_proyecto or '',
             'puede_registrar_muestras': trabajador_tiene_permiso(request.user, 'muestras.crear'),
             'puede_ver_muestras': trabajador_tiene_permiso(request.user, 'muestras.ver'),
+            'puede_autorizar_muestras': trabajador_tiene_permiso(request.user, 'muestras.exceder'),
             'muestras_previstas': proyecto.numero_muestras or 0,
         })
 
@@ -153,7 +154,7 @@ class PanelProyectoView(APIView):
         tags=[TAG], operation_id='lims_panel_proyecto_muestras_previstas',
         summary='Corregir las muestras previstas del proyecto [Decisión Gerente 2026-12-10]',
         description='Al aprobar la cotización el proyecto prevé la suma de cantidades de sus ítems, que cuentan ensayos y '
-                    'no muestras. Quien recibe (permiso `muestras.crear`) corrige ese número; queda en la bitácora.',
+                    'no muestras. Lo corrige quien tiene el permiso `muestras.exceder` (autoriza muestras adicionales); queda en la bitácora.',
         request=MuestrasPrevistasSerializer,
         responses={200: inline_serializer('PanelProyectoActualizado', {
             'id': serializers.IntegerField(), 'codigo': serializers.CharField(), 'nombre': serializers.CharField(),
@@ -162,7 +163,7 @@ class PanelProyectoView(APIView):
         })},
     )
     def patch(self, request, pk):
-        _exigir(request.user, 'muestras.crear', 'No tienes permiso para cambiar las muestras previstas.')
+        _exigir(request.user, 'muestras.exceder', 'Cambiar las muestras previstas requiere el permiso «Autorizar muestras adicionales».')
         entrada = MuestrasPrevistasSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         nuevo = entrada.validated_data['muestras_previstas']

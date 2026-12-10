@@ -2311,8 +2311,8 @@ paths:
     patch:
       operationId: lims_panel_proyecto_muestras_previstas
       description: Al aprobar la cotización el proyecto prevé la suma de cantidades
-        de sus ítems, que cuentan ensayos y no muestras. Quien recibe (permiso `muestras.crear`)
-        corrige ese número; queda en la bitácora.
+        de sus ítems, que cuentan ensayos y no muestras. Lo corrige quien tiene el
+        permiso `muestras.exceder` (autoriza muestras adicionales); queda en la bitácora.
       summary: Corregir las muestras previstas del proyecto [Decisión Gerente 2026-12-10]
       parameters:
       - in: path
@@ -3945,6 +3945,12 @@ components:
           description: Identificador que genera la app (UUID). Si reintenta con la
             misma clave, no se registra dos veces.
           maxLength: 64
+        motivo_exceso:
+          type: string
+          default: ''
+          description: Motivo para pasar de las muestras previstas en la cotización
+            (solo con el permiso muestras.exceder).
+          maxLength: 500
       required:
       - muestras
     NotaCreada:
@@ -4008,6 +4014,12 @@ components:
           description: Identificador que genera la app (UUID). Si reintenta con la
             misma clave, no se registra dos veces.
           maxLength: 64
+        motivo_exceso:
+          type: string
+          default: ''
+          description: Motivo para pasar de las muestras previstas en la cotización
+            (solo con el permiso muestras.exceder).
+          maxLength: 500
         proyecto_id:
           type: integer
         responsable_cliente:

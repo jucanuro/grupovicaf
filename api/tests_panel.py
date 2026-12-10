@@ -33,7 +33,9 @@ class PanelApi(TestCase):
         cls.sin_cot = Proyecto.objects.create(nombre_proyecto='Huérfano', codigo_proyecto='P-HUE', cliente=cls.cliente)
         cls.cerrado = Proyecto.objects.create(nombre_proyecto='Cerrado', codigo_proyecto='P-CER', cliente=cls.cliente,
                                               cotizacion=_cot('VCF-OTE-2026-100', cls.cliente), estado='FINALIZADO')
-        cls.jefe, _ = crear_trabajador('jefe', rol_con_permisos('Jefe', 'proyectos.ver', 'muestras.crear', 'muestras.ver'))
+        cls.jefe, _ = crear_trabajador('jefe', rol_con_permisos('Jefe', 'proyectos.ver', 'muestras.crear', 'muestras.ver',
+                                                                     'muestras.exceder'))
+        cls.recibe, _ = crear_trabajador('recibe', rol_con_permisos('Recibe', 'proyectos.ver', 'muestras.crear', 'muestras.ver'))
         tipo = TipoMuestra.objects.create(nombre='Suelo', sigla='SU')
         r = RecepcionMuestra.objects.create(cotizacion=cls.cot, procedencia='X', responsable_cliente='J', telefono='1',
                                             responsable_recepcion=cls.jefe)
@@ -122,6 +124,9 @@ class PanelApi(TestCase):
         self.proyecto.refresh_from_db()
         self.assertEqual(self.proyecto.numero_muestras, 5)
         self.assertEqual(self.como(self.jefe).patch(url, {'muestras_previstas': -1}, format='json').status_code, 400)
+        # Quien solo recibe no puede subir el número por su cuenta: hace falta «Autorizar muestras adicionales».
+        self.assertEqual(self.como(self.recibe).patch(url, {'muestras_previstas': 50}, format='json').status_code, 403)
+        self.assertFalse(self.como(self.recibe).get(url).json()['puede_autorizar_muestras'])
 
     def test_recepciones_del_proyecto(self):
         otro = _cot('VCF-OTE-2026-777', self.cliente)
