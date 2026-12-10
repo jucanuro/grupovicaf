@@ -543,31 +543,15 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
   }
 
   /// Un ensayo = exactamente N filas (N = cantidad cotizada), sin cabecera ni controles por ensayo: lo que vale para
-  /// todo se pone arriba en «Para todos» [Decisión Gerente 2026-12-10]. Solo un adicional lleva una línea con su
-  /// nombre, «Adicional» y quitar.
+  /// todo se pone arriba en «Para todos» [Decisión Gerente 2026-12-10]. Un adicional es una tarjeta más, con su
+  /// marca «Adicional» y quitar junto al nombre.
   Widget _tarjetaFila(int i, FilaAsignar f) {
-    final c = context.col;
     return Padding(
       key: Key('fila-ensayo-$i'),
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (f.extra)
-            Row(
-              children: [
-                Chip2('Adicional', color: c.alerta),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Quitar',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.close_rounded, size: 19, color: c.error),
-                  onPressed: () => setState(() => _filas.remove(f)),
-                ),
-              ],
-            ),
-          for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l),
-        ],
+        children: [for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l)],
       ),
     );
   }
@@ -588,12 +572,30 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Cada fila es una unidad del servicio cotizado: su nombre, norma y «k de N» (no se agregan ni quitan filas).
-          Text(
-            f.nombre.isEmpty ? 'Ensayo adicional' : f.nombre,
-            key: Key('servicio-linea-$i-$k'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          // Un adicional es una sola tarjeta como las demás: su marca «Adicional» y quitar van junto al nombre.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  f.nombre.isEmpty ? 'Ensayo adicional' : f.nombre,
+                  key: Key('servicio-linea-$i-$k'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (f.extra) ...[
+                Chip2('Adicional', color: c.alerta),
+                IconButton(
+                  key: Key('quitar-adicional-$i'),
+                  tooltip: 'Quitar',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close_rounded, size: 19, color: c.error),
+                  onPressed: () => setState(() => _filas.remove(f)),
+                ),
+              ],
+            ],
           ),
           Text(
             [if (f.norma.isNotEmpty) f.norma, '${k + 1} de ${f.lineas.length}'].join(' · '),

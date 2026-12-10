@@ -250,7 +250,7 @@
     function completa(f) { return listas(f).length > 0 && !f.lineas.some(lineaParcial) && (!f.extra || !!f.servicioPk); }
     function parcial(f) {
         if (f.lineas.some(lineaParcial)) return true;
-        return !!f.extra && !completa(f) && (!!f.servicioPk || f.lineas.some(function (l) { return l.muestra || l.tecnico; }));
+        return !!f.extra && !completa(f) && (!!f.servicioPk || f.lineas.some(function (l) { return l.tecnico; }));   // la muestra prellenada sola no cuenta
     }
     /* Tipo y descripción de la muestra tal como se registraron en la recepción. */
     function descripcionMuestra(m) {
@@ -289,6 +289,18 @@
                  cantidad: 1, lineas: lineasEnOrden(1), tecnico: '', fecha: $('fecha_entrega_programada').value || '' };
     }
 
+    /* Como la app: al elegir un ensayo adicional queda constancia en el panel «Incidencias» (se edita o borra ahí). */
+    function incidenciaAdicional(f) {
+        quitarIncidenciaAdicional(f);
+        f.incidencia = { detalle: 'Ensayo adicional agregado: ' + f.nombre + (f.norma ? ' (' + f.norma + ')' : '') + '.', fecha: ahoraLocal(), cliente: '', responsable: '', autorizada: false };
+        incidencias.push(f.incidencia); incAbierta = -1; pintarIncidencias();
+    }
+    function quitarIncidenciaAdicional(f) {
+        if (!f.incidencia) return;
+        incidencias = incidencias.filter(function (x) { return x !== f.incidencia; });
+        f.incidencia = null; incAbierta = -1; pintarIncidencias();
+    }
+
     function crearBuscador(f, tr) {
         var c = el('div', 'min-w-0 relative');
         var temporizador = null, panelRef = null;
@@ -296,27 +308,23 @@
             c.textContent = '';
             if (panelRef) { panelRef.remove(); panelRef = null; }
             if (f.servicioPk) {
-                var fila = el('div', 'flex items-start gap-2');
+                // Ya elegido: se ve como cualquier fila (servicio y norma), con la marca «Adicional»; las incidencias van
+                // en el panel de la derecha.
+                var fila = el('div', 'flex items-center gap-1');
                 var tx = el('div', 'min-w-0 flex-1');
-                tx.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight', f.nombre));
-                tx.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', [f.norma, f.metodo].filter(Boolean).join(' · ') || 'Sin norma'));
-                tx.appendChild(el('p', 'text-[10px] font-black uppercase text-violet-700 mt-0.5', 'Adicional · fuera de la cotización'));
-                var inc = el('button', 'mt-1 text-[10px] font-black uppercase text-slate-500 underline hover:text-blue-700', 'Registrar incidencia');
-                inc.type = 'button';
-                inc.addEventListener('click', function () {
-                    incidencias.push({ detalle: 'Ensayo adicional agregado: ' + f.nombre + (f.norma ? ' (' + f.norma + ')' : '') + '.', fecha: ahoraLocal(), cliente: '', responsable: '', autorizada: false });
-                    incAbierta = incidencias.length - 1; pintarIncidencias(); cambio();
-                });
-                tx.appendChild(inc);
+                tx.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre));
+                var sub = el('p', 'text-[10px] font-mono text-slate-500', [f.norma, '1 de 1'].filter(Boolean).join(' · ') + ' · ');
+                sub.appendChild(el('span', 'font-sans font-black uppercase text-violet-700', 'Adicional'));
+                tx.appendChild(sub);
                 fila.appendChild(tx);
                 var cambiar = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-blue-600'); cambiar.type = 'button'; cambiar.title = 'Cambiar de ensayo'; cambiar.setAttribute('aria-label', 'Cambiar de ensayo');
                 var i1 = document.createElement('i'); i1.setAttribute('data-lucide', 'pencil'); i1.className = 'w-4 h-4'; cambiar.appendChild(i1);
-                cambiar.addEventListener('click', function () { f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio(); });
+                cambiar.addEventListener('click', function () { quitarIncidenciaAdicional(f); f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio(); });
                 fila.appendChild(cambiar);
                 fila.appendChild(botonQuitar());
                 c.appendChild(fila);
             } else {
-                var caja = el('div', 'flex items-center gap-2');
+                var caja = el('div', 'flex items-center gap-1');
                 var inp = el('input', 'se-campo flex-1'); inp.type = 'search'; inp.placeholder = 'Elige o busca un ensayo…'; inp.autocomplete = 'off';
                 inp.setAttribute('aria-label', 'Buscar ensayo');
                 caja.appendChild(inp); caja.appendChild(botonQuitar());
@@ -349,6 +357,7 @@
                                 b.appendChild(el('span', 'block text-[11px] font-mono text-blue-600', [r.codigo, r.norma, r.metodo].filter(Boolean).join(' · ') + (r.acreditado ? ' · Acreditado' : '')));
                                 b.addEventListener('click', function () {
                                     f.servicioPk = r.id; f.nombre = r.nombre; f.norma = r.norma || ''; f.metodo = r.metodo || '';
+                                    incidenciaAdicional(f);
                                     pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio();
                                 });
                                 panel.appendChild(b);
@@ -372,7 +381,7 @@
         function botonQuitar() {
             var q = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600'); q.type = 'button'; q.title = 'Quitar este ensayo adicional'; q.setAttribute('aria-label', q.title);
             var ic = document.createElement('i'); ic.setAttribute('data-lucide', 'trash-2'); ic.className = 'w-4 h-4'; q.appendChild(ic);
-            q.addEventListener('click', function () { if (panelRef) { panelRef.remove(); panelRef = null; } filas = filas.filter(function (x) { return x !== f; }); pintarFilas(); cambio(); });
+            q.addEventListener('click', function () { if (panelRef) { panelRef.remove(); panelRef = null; } quitarIncidenciaAdicional(f); filas = filas.filter(function (x) { return x !== f; }); pintarFilas(); cambio(); });
             return q;
         }
         pintar();
@@ -405,26 +414,27 @@
     function crearFila(f) {
         var caja = el('div', 'border-t-2 border-slate-200 first:border-t-0');
         caja.dataset.id = f.id;
-        var tr = el('div', 'px-4 py-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-center');
-        estadoFila(tr, f);
-        if (f.extra) { tr.appendChild(crearBuscador(f, tr)); caja.appendChild(tr); }
+        // Un ensayo adicional es una sola fila: el buscador va en la primera columna y muestra, técnico y entrega
+        // ya están listos a la derecha (no hay cabecera aparte).
+        var tr = el('div', '');
+        var buscador = f.extra ? crearBuscador(f, tr) : null;
 
         var detalle = el('div', 'bg-white');
         caja.appendChild(detalle);
 
         function pintarLineas() {
             detalle.textContent = '';
-            estadoFila(tr, f);
-            if (f.extra && !f.servicioPk) return;   // primero se elige el ensayo
             f.lineas.forEach(function (l, k) {
                 var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0 ' +
                             (lineaLista(l) ? 'se-fila-lista' : lineaParcial(l) ? 'se-fila-parcial bg-amber-50' : 'se-fila-vacia'));
                 r.dataset.linea = k;
-                // Cada fila es una unidad del servicio cotizado aplicada a una muestra.
-                var cs = el('div', 'min-w-0');
-                cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre || 'Ensayo adicional'));
-                cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (k + 1) + ' de ' + f.lineas.length].filter(Boolean).join(' · ')));
-                r.appendChild(cs);
+                // Cada fila es una unidad del servicio cotizado aplicada a una muestra (en un adicional, su buscador).
+                if (buscador && k === 0) { r.appendChild(buscador); } else {
+                    var cs = el('div', 'min-w-0');
+                    cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre || 'Ensayo adicional'));
+                    cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (k + 1) + ' de ' + f.lineas.length].filter(Boolean).join(' · ')));
+                    r.appendChild(cs);
+                }
                 // Muestra: código · tipo — descripción (como se registró en la recepción), para saber qué se asigna.
                 var cm = el('div', 'min-w-0');
                 var sm = el('select', 'se-campo'); sm.style.fontSize = '11px'; sm.style.paddingLeft = sm.style.paddingRight = '.5rem';
@@ -514,7 +524,7 @@
         var partes = [];
         if (lineas) partes.push(lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar');
         if (parciales.length) partes.push(parciales.length + ' ensayo' + (parciales.length === 1 ? '' : 's') + ' incompleto' + (parciales.length === 1 ? '' : 's'));
-        var pendientes = filas.reduce(function (n, f) { return n + f.lineas.filter(lineaPendiente).length; }, 0);
+        var pendientes = reales().reduce(function (n, f) { return n + f.lineas.filter(lineaPendiente).length; }, 0);
         if (pendientes) partes.push(pendientes + ' fila' + (pendientes === 1 ? '' : 's') + ' sin técnico (no se guarda' + (pendientes === 1 ? '' : 'n') + ')');
         var cambios = asignados.filter(function (g) { return g.lineas.some(function (l) { return l.dirty || l.quitar; }); }).length;
         if (cambios) partes.push(cambios + ' ensayo' + (cambios === 1 ? '' : 's') + ' asignado' + (cambios === 1 ? '' : 's') + ' con cambios');
