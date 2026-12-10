@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
 from .solicitudes import (
-    ETAPAS_SOLICITUD, ORDEN_ETAPAS_LISTA, estado_asignacion, etapa_solicitud, guardar_solicitud,
+    ETAPAS_SOLICITUD, ORDEN_ETAPAS_LISTA, estado_asignacion, etapa_solicitud, guardar_solicitud, resumen_solicitud,
     puede_ver_solicitud,
 )
 from .recepciones import (
@@ -556,7 +556,8 @@ def gestionar_solicitud_ensayo(request, pk=None):
             else:
                 messages.success(request, f"Solicitud {solicitud.codigo_solicitud} guardada con éxito.")
 
-            return redirect('proyectos:lista_solicitudes')
+            # Al guardar se ve el resumen de lo asignado en la misma pantalla (Decisión Gerente 2026-12-10).
+            return redirect(reverse('proyectos:editar_solicitud', args=[solicitud.pk]) + '?guardado=1')
 
         except Exception as e:
             logger.exception("Error en gestionar_solicitud_ensayo")
@@ -688,6 +689,9 @@ def gestionar_solicitud_ensayo(request, pk=None):
             } for i in (solicitud.incidencias.select_related('representante_laboratorio').all() if solicitud else [])
         ]),
         'cotizacion_inicial_id': cotizacion_activa.pk if cotizacion_activa else '',
+        # Resumen de lo asignado: siempre al editar; tras guardar (?guardado=1) arriba y sin abrir el modal.
+        'resumen': resumen_solicitud(solicitud) if solicitud else None,
+        'recien_guardado': bool(solicitud) and request.GET.get('guardado') == '1',
     }
 
     return render(request, 'proyectos/ensayos_form.html', context)

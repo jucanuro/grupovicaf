@@ -813,3 +813,35 @@ Map<String, dynamic> formularioSesion() => {
   'faltan_tipos': [],
   've_todos': false,
 };
+
+/// Resumen al guardar (proyectos/solicitudes.resumen_solicitud).
+Map<String, dynamic> resumenGuardado() => {
+  'id': 7,
+  'codigo': 'SOL-2026-0007',
+  'estado': 'pendiente',
+  'fecha_solicitud': '2026-12-10',
+  'fecha_entrega': '2026-12-20',
+  'cotizacion': 'VCF-OTE-2026-031',
+  'cliente': 'Constructora Cumbe SAC',
+  'proyecto': {'id': 31, 'codigo': 'P-VCF-OTE-2026-031', 'nombre': 'Obra'},
+  'recepcion': {'id': 3, 'fecha': '2026-12-09', 'procedencia': 'Obra'},
+  'ensayos': [
+    {
+      'nombre': 'Compresión de probetas',
+      'norma': 'ASTM C39',
+      'total': 2,
+      'lineas': [
+        {
+          'muestra': 'V-M-2026-PC-0001',
+          'tipo': 'Probeta',
+          'descripcion': 'P1',
+          'tecnico': 'Luis Técnico',
+          'entrega': '2026-12-20',
+        },
+        {'muestra': 'V-M-2026-PC-0002', 'tipo': 'Probeta', 'descripcion': 'P2', 'tecnico': 'Rosa Jefe', 'entrega': '2026-12-20'},
+      ],
+    },
+  ],
+  'total_lineas': 2,
+  'incidencias': [],
+};

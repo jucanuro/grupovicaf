@@ -174,7 +174,14 @@ descripción» de la recepción (debajo de la elegida, su descripción si agrega
 orden de la recepción (`tipos_muestra` en `estado_asignacion`, de `proyectos/tipos_ensayo.py`: el catálogo no relaciona ensayo y tipo,
 así que es un mapeo explícito por código del tarifario: EC→C, ES/EE→S, EA→AG, ER→R y algunos EQ/EDC por código); las de otro tipo no
 se prellenan (esa fila queda vacía) pero siguen en el selector; si no hay ninguna de su tipo, se usan todas como antes. «Todas las
-muestras» sigue la misma regla. Escritorio (`muestrasPara`) y app (`FilaAsignar.candidatas`). El
+muestras» sigue la misma regla. Escritorio (`muestrasPara`) y app (`FilaAsignar.candidatas`).
+**Resumen al guardar** (Decisión Gerente 2026-12-10): `proyectos/solicitudes.resumen_solicitud` (cotización, proyecto, cliente,
+recepción, cada ensayo con sus filas —muestra con tipo y descripción, técnico, entrega—, incidencias, total de líneas y entrega
+programada). Escritorio: al guardar vuelve a `editar_solicitud?guardado=1`, que lo muestra arriba (`#se-resumen-guardado`, con Ver
+solicitud / PDF / Volver al proyecto) y no abre el modal (`noAbrir`); al editar siempre se ve. App: la API lo devuelve en `resumen` al
+guardar y se abre `PantallaResumenSolicitud` («Ver» abre la solicitud). **La entrega programada (o el plazo en días) es la primera
+fecha**: va en «Entrega para todos» y en cada fila sin fecha o que aún tenía la entrega anterior (`fechaPorDefecto` / `_fechaPorDefecto`;
+al escribir «2» y luego «20» las filas quedan con la de 20 días); lo cambiado a mano en una fila se respeta. El
 servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 

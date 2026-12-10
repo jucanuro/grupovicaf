@@ -120,6 +120,9 @@ void main() {
     expect(falsa.asignaciones, isEmpty);
 
     // Plazo en días → entrega programada; los ensayos la toman como fecha.
+    // Escribir «1» y luego «10»: las filas pasan a la entrega de 10 días (no se quedan con la del primer dígito).
+    await t.enterText(find.byKey(const Key('campo-plazo')), '1');
+    await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('campo-plazo')), '10');
     await t.pumpAndSettle();
 
@@ -173,7 +176,13 @@ void main() {
     expect(lineas.map((l) => (l['muestra_id'], l['servicio'], l['tecnico_id'])), [(1, '11', 5), (2, '11', 6), (3, '12', 5)]);
     expect(cuerpo['fecha_entrega'], isNotNull);
     expect(lineas.first['entrega'], cuerpo['fecha_entrega']);
-    // Al guardar se abre la solicitud.
+    // Al guardar se ve el resumen de lo asignado (como escritorio) y «Ver» abre la solicitud.
+    expect(find.byKey(const Key('resumen-solicitud')), findsOneWidget);
+    expect(find.text('SOL-2026-0007'), findsOneWidget);
+    expect(find.text('V-M-2026-PC-0002'), findsOneWidget);
+    expect(find.text('Probeta — P2'), findsOneWidget);
+    await t.tap(find.byKey(const Key('resumen-ver')));
+    await t.pumpAndSettle();
     expect(find.byKey(const Key('detalle-solicitud')), findsOneWidget);
   });
 

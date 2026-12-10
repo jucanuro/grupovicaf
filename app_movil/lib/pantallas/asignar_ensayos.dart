@@ -86,16 +86,20 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     final dias = int.tryParse(texto.trim());
     if (dias == null || dias < 0) return;
     setState(() {
+      final previa = _entrega;
       _entrega = DateUtils.dateOnly(_fechaSolicitud).add(Duration(days: dias));
-      _fechaPorDefecto();
+      _fechaPorDefecto(previa);
     });
   }
 
-  /// La fecha de cada ensayo arranca en la entrega programada si aún está vacía (como escritorio).
-  void _fechaPorDefecto() {
+  /// La entrega programada es la primera fecha (como escritorio): va en cada fila sin fecha o que aún tenía la
+  /// entrega programada anterior [previa] (al escribir el plazo «2» y luego «20», las filas pasan a la de 20 días);
+  /// lo cambiado a mano en una fila se respeta. «Entrega para todos» la sigue igual.
+  void _fechaPorDefecto([DateTime? previa]) {
+    if (_fechaTodos == null || _fechaTodos == previa) _fechaTodos = _entrega;
     for (final f in _filas) {
       for (final l in f.lineas) {
-        l.entrega ??= _entrega;
+        if (l.entrega == null || l.entrega == previa) l.entrega = _entrega;
       }
     }
   }
@@ -359,9 +363,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   final d = await _dia(_entrega, 'Entrega programada');
                   if (d != null) {
                     setState(() {
+                      final previa = _entrega;
                       _entrega = d;
                       _plazoDesdeEntrega();
-                      _fechaPorDefecto();
+                      _fechaPorDefecto(previa);
                     });
                   }
                 },
@@ -559,17 +564,18 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
   /// Una fila: servicio, norma y «k de N», con su muestra, técnico y entrega, cada una editable por separado.
   Widget _filaLinea(int i, int k, FilaAsignar f, LineaFila l) {
     final c = context.col;
+    final detalle = _detalleMuestra(l.muestra);
     return Container(
       key: Key('linea-$i-$k'),
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
         color: l.parcial ? c.alerta.withValues(alpha: .08) : c.superficie,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: l.parcial ? c.alerta : c.borde),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Cada fila es una unidad del servicio cotizado: su nombre, norma y «k de N» (no se agregan ni quitan filas).
           // Un adicional es una sola tarjeta como las demás: su marca «Adicional» y quitar van junto al nombre.
@@ -582,7 +588,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   key: Key('servicio-linea-$i-$k'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, height: 1.25, color: c.texto),
                 ),
               ),
               if (f.extra) ...[
@@ -591,63 +597,92 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   key: Key('quitar-adicional-$i'),
                   tooltip: 'Quitar',
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.close_rounded, size: 19, color: c.error),
+                  icon: Icon(Icons.close_rounded, size: 20, color: c.error),
                   onPressed: () => setState(() => _filas.remove(f)),
                 ),
               ],
             ],
           ),
+          const SizedBox(height: 2),
           Text(
             [if (f.norma.isNotEmpty) f.norma, '${k + 1} de ${f.lineas.length}'].join(' · '),
             key: Key('numero-linea-$i-$k'),
-            style: TextStyle(fontSize: 11.5, color: c.suave),
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.texto.withValues(alpha: .72)),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _Boton(
-                clave: Key('muestra-$i-$k'),
-                icono: Icons.science_rounded,
-                texto: _codigoMuestra(l.muestra),
-                vacio: l.muestra == null,
-                alPulsar: () async {
-                  final m = await _elegirMuestra(l.muestra);
-                  if (m != null) setState(() => l.muestra = m < 0 ? null : m);
-                },
+          const SizedBox(height: 10),
+          // Muestra: código grande y, debajo, su tipo y descripción de la recepción (todo se toca para cambiarla).
+          InkWell(
+            key: Key('muestra-$i-$k'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () async {
+              final m = await _elegirMuestra(l.muestra);
+              if (m != null) setState(() => l.muestra = m < 0 ? null : m);
+            },
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: l.muestra == null ? c.borde : c.acento, width: 1.4),
               ),
-              // Tipo y descripción de la muestra elegida, como se registró en la recepción.
-              if (_detalleMuestra(l.muestra).isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 4),
-                  child: Text(
-                    _detalleMuestra(l.muestra),
-                    key: Key('detalle-muestra-$i-$k'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+              child: Row(
+                children: [
+                  Icon(Icons.science_rounded, size: 20, color: l.muestra == null ? c.suave : c.acento),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _codigoMuestra(l.muestra),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: l.muestra == null ? c.texto.withValues(alpha: .6) : c.texto,
+                          ),
+                        ),
+                        if (detalle.isNotEmpty)
+                          Text(
+                            detalle,
+                            key: Key('detalle-muestra-$i-$k'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: c.texto.withValues(alpha: .8)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              _Boton(
-                clave: Key('tecnico-$i-$k'),
-                icono: Icons.person_rounded,
-                texto: _nombreTecnico(l.tecnicoId),
-                vacio: l.tecnicoId == null,
-                alPulsar: () async {
-                  final t = await _tecnico(l.tecnicoId);
-                  if (t != null) setState(() => l.tecnicoId = t);
-                },
+                  Icon(Icons.expand_more_rounded, color: c.texto.withValues(alpha: .6)),
+                ],
               ),
-              _Boton(
-                clave: Key('entrega-$i-$k'),
-                icono: Icons.event_rounded,
-                texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
-                vacio: l.entrega == null,
-                alPulsar: () async {
-                  final d = await _dia(l.entrega ?? _entrega, 'Entrega');
-                  if (d != null) setState(() => l.entrega = d);
-                },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _Boton(
+                  clave: Key('tecnico-$i-$k'),
+                  icono: Icons.person_rounded,
+                  texto: _nombreTecnico(l.tecnicoId),
+                  vacio: l.tecnicoId == null,
+                  alPulsar: () async {
+                    final t = await _tecnico(l.tecnicoId);
+                    if (t != null) setState(() => l.tecnicoId = t);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _Boton(
+                  clave: Key('entrega-$i-$k'),
+                  icono: Icons.event_rounded,
+                  texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
+                  vacio: l.entrega == null,
+                  alPulsar: () async {
+                    final d = await _dia(l.entrega ?? _entrega, 'Entrega');
+                    if (d != null) setState(() => l.entrega = d);
+                  },
+                ),
               ),
             ],
           ),
@@ -684,11 +719,11 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                       g.nombre,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c.texto),
                     ),
                     Text(
                       [if (g.norma.isNotEmpty) g.norma, '${k + 1} de ${g.lineas.length}'].join(' · '),
-                      style: TextStyle(fontSize: 11.5, color: c.suave),
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.texto.withValues(alpha: .72)),
                     ),
                     Row(
                       children: [
@@ -696,7 +731,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           child: Text(
                             '${l.base.muestra}${l.base.bloqueado ? ' · con resultado: no se cambia' : ''}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               fontFamily: 'monospace',
                               decoration: l.quitar ? TextDecoration.lineThrough : null,
@@ -719,7 +754,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           _detalleMuestra(l.base.muestraId),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: c.texto.withValues(alpha: .8)),
                         ),
                       ),
                     Wrap(
@@ -805,15 +840,16 @@ class _Boton extends StatelessWidget {
       key: clave,
       onPressed: alPulsar,
       style: OutlinedButton.styleFrom(
-        foregroundColor: vacio ? c.suave : c.texto,
-        side: BorderSide(color: vacio ? c.borde : c.acento),
-        visualDensity: VisualDensity.compact,
+        foregroundColor: vacio ? c.texto.withValues(alpha: .62) : c.texto,
+        side: BorderSide(color: vacio ? c.borde : c.acento, width: vacio ? 1 : 1.4),
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.centerLeft,
+        textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      icon: Icon(icono, size: 17, color: vacio ? c.suave : c.acento),
-      label: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 180),
-        child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
+      icon: Icon(icono, size: 19, color: vacio ? c.suave : c.acento),
+      label: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 }

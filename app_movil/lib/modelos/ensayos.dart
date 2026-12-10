@@ -126,8 +126,12 @@ class Solicitud {
     this.proyectoId,
     this.bloqueadas = 0,
     this.omitidas = 0,
+    this.resumen,
   });
   final FilaSolicitud fila;
+
+  /// Solo al guardar: lo asignado y hecho (como el resumen de escritorio).
+  final ResumenSolicitud? resumen;
   final String elaboradoPor;
   final List<GrupoEnsayo> grupos;
   final List<Incidencia> incidencias;
@@ -160,7 +164,52 @@ class Solicitud {
     puedeAsignar: j['puede_asignar'] == true,
     bloqueadas: _i(j['bloqueadas']),
     omitidas: _i(j['omitidas']),
+    resumen: j['resumen'] is Map<String, dynamic> ? ResumenSolicitud(j['resumen'] as Map<String, dynamic>) : null,
   );
+}
+
+/// Resumen al guardar (`proyectos/solicitudes.resumen_solicitud`, el mismo de escritorio): cotización, proyecto,
+/// cliente, recepción, cada ensayo con sus filas, incidencias, total de líneas y entrega programada.
+class ResumenSolicitud {
+  ResumenSolicitud(this.j);
+  final Map<String, dynamic> j;
+
+  int get id => _i(j['id']);
+  String get codigo => _s(j['codigo']);
+  String get cotizacion => _s(j['cotizacion']);
+  String get cliente => _s(j['cliente']);
+  String get proyectoCodigo => _s((j['proyecto'] as Map<String, dynamic>?)?['codigo']);
+  DateTime? get fechaEntrega => _d(j['fecha_entrega']);
+  DateTime? get fechaRecepcion => _d((j['recepcion'] as Map<String, dynamic>?)?['fecha']);
+  int get totalLineas => _i(j['total_lineas']);
+  List<ResumenEnsayo> get ensayos => [
+    for (final e in (j['ensayos'] as List? ?? const []))
+      ResumenEnsayo(_s(e['nombre']), _s(e['norma']), [
+        for (final l in (e['lineas'] as List? ?? const []))
+          ResumenLinea(_s(l['muestra']), _s(l['tipo']), _s(l['descripcion']), _s(l['tecnico']), _d(l['entrega'])),
+      ]),
+  ];
+  List<Incidencia> get incidencias => [
+    for (final i in (j['incidencias'] as List? ?? const [])) Incidencia.json(i as Map<String, dynamic>),
+  ];
+}
+
+class ResumenEnsayo {
+  const ResumenEnsayo(this.nombre, this.norma, this.lineas);
+  final String nombre, norma;
+  final List<ResumenLinea> lineas;
+}
+
+class ResumenLinea {
+  const ResumenLinea(this.muestra, this.tipo, this.descripcion, this.tecnico, this.entrega);
+  final String muestra, tipo, descripcion, tecnico;
+  final DateTime? entrega;
+
+  /// «Concreto — Calicata C-6» sin repetir el tipo si la descripción es igual.
+  String get detalle {
+    final d = descripcion.trim().toLowerCase() == tipo.trim().toLowerCase() ? '' : descripcion.trim();
+    return [tipo, d].where((x) => x.isNotEmpty).join(' — ');
+  }
 }
 
 // ------------------------------------------------------------------ Asignar ensayos

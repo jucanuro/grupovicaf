@@ -24,7 +24,7 @@ from proyectos.avance import filtrar_por_proyecto
 from proyectos.models import MuestraDetalle, Proyecto, ResultadoEnsayo, SolicitudEnsayo
 from proyectos.solicitudes import (
     ETAPAS_SOLICITUD, ORDEN_ETAPAS_LISTA, SEGUNDOS_PDF, SolicitudInvalida, estado_asignacion, etapa_solicitud,
-    guardar_solicitud, iniciar_solicitud, puede_ver_solicitud, token_pdf,
+    guardar_solicitud, iniciar_solicitud, puede_ver_solicitud, resumen_solicitud, token_pdf,
 )
 from servicios.models import Servicio
 from trabajadores.models import TrabajadorProfile
@@ -280,7 +280,8 @@ class AsignacionView(APIView):
         llave = f'api:ensayos:asignar:{request.user.pk}:{d["clave"]}' if d.get('clave') else None
         if llave and (previo := cache.get(llave)):
             solicitud = SolicitudEnsayo.objects.get(pk=previo['id'])
-            return Response({**_detalle(solicitud, request.user), 'bloqueadas': previo['bloqueadas'],
+            return Response({**_detalle(solicitud, request.user), 'resumen': resumen_solicitud(solicitud),
+                             'bloqueadas': previo['bloqueadas'],
                              'omitidas': previo['omitidas']})
         try:
             solicitud, bloqueadas, omitidas = guardar_solicitud(request.user, _como_formulario(proyecto, d))
@@ -288,7 +289,9 @@ class AsignacionView(APIView):
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         if llave:
             cache.set(llave, {'id': solicitud.pk, 'bloqueadas': bloqueadas, 'omitidas': omitidas}, CLAVE_SEGUNDOS)
-        return Response({**_detalle(solicitud, request.user), 'bloqueadas': bloqueadas, 'omitidas': omitidas})
+        # Resumen de lo asignado (el mismo de escritorio al guardar): la app lo muestra en vez de volver sin más.
+        return Response({**_detalle(solicitud, request.user), 'resumen': resumen_solicitud(solicitud),
+                         'bloqueadas': bloqueadas, 'omitidas': omitidas})
 
 
 def _solicitud_visible(request, pk):
