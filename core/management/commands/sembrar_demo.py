@@ -400,8 +400,14 @@ class Command(BaseCommand):
         users_recepcion = [p.user for p in trab["recepcion"]]
         unidad_kg = next(u for u in catalogos["unidades"] if u.codigo == "KG")
         recepciones = []
+        # Como en la vida real: los proyectos más nuevos aún no tienen recepción (muestras por ingresar)
+        # y otros la tienen a medias, para probar «Registrar muestras» en el panel y en la app.
+        sin_recepcion = proyectos[-6:]
+        a_medias = proyectos[-10:-6]
         for p in proyectos:
-            for _ in range(RNG.randint(1, 2)):
+            if p in sin_recepcion:
+                continue
+            for _ in range(1 if p in a_medias else RNG.randint(1, 2)):
                 fr = datetime.combine(
                     p.fecha_inicio + timedelta(days=RNG.randint(0, 20)),
                     time(hour=RNG.randint(8, 16), minute=RNG.choice([0, 30])),
@@ -433,6 +439,10 @@ class Command(BaseCommand):
         # numero_muestras del proyecto = muestras de su cotización
         for p in proyectos:
             n = MuestraDetalle.objects.filter(recepcion__cotizacion=p.cotizacion).count()
+            if p in sin_recepcion:  # lo previsto en la cotización: 3 a 5 muestras por ingresar
+                n = RNG.randint(3, 5)
+            elif p in a_medias:
+                n += RNG.randint(2, 3)
             Proyecto.objects.filter(pk=p.pk).update(numero_muestras=n)
 
         total_m = MuestraDetalle.objects.filter(
