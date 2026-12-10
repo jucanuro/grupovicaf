@@ -47,13 +47,20 @@ void main() {
     expect(find.text('17%'), findsWidgets);
     expect(find.text('Registrar 3 muestras'), findsOneWidget);
     expect(find.textContaining('Sin cotización'), findsOneWidget); // el proyecto huérfano avisa
-    expect(find.textContaining('Todos · 3'), findsOneWidget);
+    expect(find.text('Hoy · Todos'), findsOneWidget);
+    await t.tap(find.byKey(const Key('abrir-filtros')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Todos · 3'), findsOneWidget); // conteos dentro de la hoja
   });
 
   testWidgets('«Todas las fechas» vuelve a pedir', (t) async {
     final falsa = await abrir(t);
-    await t.tap(find.byKey(const Key('periodo-proyectos')));
+    await t.tap(find.byKey(const Key('abrir-filtros')));
     await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('filtro-todas')));
+    await t.tap(find.byKey(const Key('filtros-aplicar')));
+    await t.pumpAndSettle();
+    expect(find.text('Todas las fechas · Todos'), findsOneWidget);
     expect(falsa.pedidos.last.url.queryParameters['periodo'], 'todas');
   });
 
