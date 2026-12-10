@@ -643,27 +643,15 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                 '${con.length < f.lineas.length ? ' · ${f.lineas.length - con.length} sin muestra' : ''}',
               ),
             ),
-            if (abierto) ...[
+            if (abierto)
               for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l),
-              TextButton.icon(
-                key: Key('mas-fila-$i'),
-                onPressed: () => setState(() {
-                  final usadas = {for (final l in f.lineas) l.muestra};
-                  final libre = _e!.muestras.where((m) => !usadas.contains(m.id)).map((m) => m.id).firstOrNull;
-                  final ultima = f.lineas.isEmpty ? null : f.lineas.last;
-                  f.lineas.add(LineaFila(muestra: libre, tecnicoId: ultima?.tecnicoId, entrega: ultima?.entrega ?? _entrega));
-                }),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Fila'),
-              ),
-            ],
           ],
         ),
       ),
     );
   }
 
-  /// Una fila: «k de N · muestra · técnico · entrega», cada una editable por separado.
+  /// Una fila: servicio cotizado (norma · k de N) con su muestra, técnico y entrega, cada una editable por separado.
   Widget _filaLinea(int i, int k, FilaAsignar f, LineaFila l) {
     final c = context.col;
     return Container(
@@ -678,22 +666,19 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                '${k + 1} de ${f.lineas.length}',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.suave),
-              ),
-              const Spacer(),
-              IconButton(
-                key: Key('quitar-linea-$i-$k'),
-                tooltip: 'Quitar esta fila',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded, size: 17, color: c.suave),
-                onPressed: () => setState(() => f.lineas.removeAt(k)),
-              ),
-            ],
+          // Cada fila es el servicio cotizado aplicado a una muestra; no se agregan ni quitan filas: salen de la cotización.
+          Text(
+            f.nombre.isEmpty ? 'Ensayo adicional' : f.nombre,
+            key: Key('servicio-linea-$i-$k'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
+          Text(
+            [if (f.norma.isNotEmpty) f.norma, '${k + 1} de ${f.lineas.length}'].join(' · '),
+            style: TextStyle(fontSize: 11, color: c.suave),
+          ),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 6,
             runSpacing: 6,

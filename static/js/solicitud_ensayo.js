@@ -12,7 +12,8 @@
  * tantas filas como su cantidad en la cotización (6 → 6), cada una con su muestra,
  * técnico y entrega; se llenan con las muestras en orden y la entrega programada.
  * «Técnico/Entrega para este ensayo» llenan sus filas; las filas sin muestra no se
- * guardan; «+ Fila» agrega otra. Se pliegan si todas tienen el mismo técnico y entrega.
+ * guardan. No hay «+ Fila»: nunca más filas que las cotizadas (para otro ensayo, «Añadir
+ * ensayo»). Cada fila dice su servicio y norma. Se pliegan si todas tienen el mismo técnico y entrega.
  */
 (function () {
     'use strict';
@@ -77,9 +78,12 @@
 
     function aplicarEstado(e) {
         if (!e) return;
+        // Restaurar dos veces no duplica los adicionales, y un «Añadir ensayo» que quedó sin elegir no vuelve.
+        filas = filas.filter(function (x) { return !x.extra; });
         (e.filas || []).forEach(function (g) {
             var f;
             if (g.extra) {
+                if (!g.servicioPk) return;
                 f = nuevaExtra(); f.servicioPk = g.servicioPk || null; f.nombre = g.nombre || ''; f.norma = g.norma || ''; f.metodo = g.metodo || '';
                 filas.push(f);
             } else {
@@ -89,8 +93,14 @@
             f.tecnico = g.tecnico || ''; f.fecha = g.fecha || '';
             if (g.lineas) {
                 f.lineas = g.lineas.map(function (l) { return { muestra: muestraPorId(l.muestra) ? l.muestra : '', tecnico: l.tecnico || '', fecha: l.fecha || '' }; });
-            } else if (g.sel) {   // borrador de antes: varias muestras con un técnico
-                f.lineas = g.sel.filter(function (id) { return muestraPorId(id); }).map(function (id) { return { muestra: id, tecnico: g.tecnico || '', fecha: g.fecha || '' }; });
+                // Las filas salen solo de la cantidad cotizada: un borrador viejo no agrega filas de más.
+                if (!f.extra) {
+                    f.lineas = f.lineas.slice(0, f.cantidad);
+                    while (f.lineas.length < f.cantidad) f.lineas.push({ muestra: '', tecnico: '', fecha: $('fecha_entrega_programada').value || '' });
+                }
+            } else if (g.sel) {   // borrador de antes: varias muestras con un técnico, repartidas en las filas cotizadas
+                var ids = g.sel.filter(function (id) { return muestraPorId(id); });
+                f.lineas.forEach(function (l, k) { l.muestra = ids[k] || ''; l.tecnico = g.tecnico || ''; l.fecha = g.fecha || l.fecha; });
             }
             f.abierto = !uniforme(f);
         });
@@ -282,6 +292,8 @@
         if (f.lineas.some(lineaParcial)) return true;
         return !!f.extra && !completa(f) && (!!f.servicioPk || f.lineas.some(function (l) { return l.muestra || l.tecnico; }));
     }
+    /* Los ensayos de la cotización y los adicionales ya elegidos (un «Añadir ensayo» sin elegir no cuenta). */
+    function reales() { return filas.filter(function (f) { return !f.extra || !!f.servicioPk; }); }
     function uniforme(f) {
         var conMuestra = f.lineas.filter(function (l) { return l.muestra; });
         return conMuestra.every(function (l) { return l.tecnico === conMuestra[0].tecnico && l.fecha === conMuestra[0].fecha; });
@@ -481,7 +493,11 @@
                 var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center' +
                             (lineaParcial(l) ? ' bg-amber-50' : ''));
                 r.dataset.linea = k;
-                r.appendChild(el('p', 'text-[11px] font-bold text-slate-500 xl:text-right', (k + 1) + ' de ' + f.lineas.length));
+                // Cada fila es el servicio cotizado que se aplica a una muestra (Decisión Gerente 2026-12-10).
+                var cs = el('div', 'min-w-0 pl-3 border-l-2 border-slate-200');
+                cs.appendChild(el('p', 'text-xs font-bold text-slate-700 truncate', f.nombre || 'Ensayo adicional'));
+                cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (k + 1) + ' de ' + f.lineas.length].filter(Boolean).join(' · ')));
+                r.appendChild(cs);
                 var sm = el('select', 'se-campo'); sm.style.fontSize = '11px'; sm.style.paddingLeft = sm.style.paddingRight = '.5rem';
                 var o0 = el('option', '', '— Sin muestra —'); o0.value = ''; sm.appendChild(o0);
                 muestras.forEach(function (m) {
@@ -497,23 +513,9 @@
                 var fl = el('input', 'se-campo min-w-0 flex-1'); fl.type = 'date'; fl.value = l.fecha;
                 fl.addEventListener('change', function () { l.fecha = fl.value; cabecera(); cambio(); r.classList.toggle('bg-amber-50', lineaParcial(l)); });
                 c.appendChild(fl);
-                var q = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600'); q.type = 'button'; q.title = 'Quitar esta fila'; q.setAttribute('aria-label', q.title);
-                var ic = document.createElement('i'); ic.setAttribute('data-lucide', 'x'); ic.className = 'w-4 h-4'; q.appendChild(ic);
-                q.addEventListener('click', function () { f.lineas.splice(k, 1); pintarLineas(); cambio(); });
-                c.appendChild(q);
                 r.appendChild(c);
                 detalle.appendChild(r);
             });
-            var mas = el('button', 'ml-4 mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-blue-300 text-[10px] font-black uppercase text-blue-700 hover:bg-blue-50', '+ Fila');
-            mas.type = 'button'; mas.dataset.masFila = f.id;
-            mas.addEventListener('click', function () {
-                var usadas = f.lineas.map(function (l) { return String(l.muestra); });
-                var libre = muestras.find(function (m) { return usadas.indexOf(String(m.id)) < 0; });
-                var ultima = f.lineas[f.lineas.length - 1] || {};
-                f.lineas.push({ muestra: libre ? libre.id : '', tecnico: ultima.tecnico || '', fecha: ultima.fecha || $('fecha_entrega_programada').value || '' });
-                pintarLineas(); cambio();
-            });
-            detalle.appendChild(mas);
             icono();
         }
 
@@ -571,7 +573,7 @@
         var listas = listos;
         var lineas = listas.reduce(function (n, f) { return n + f.lineas.filter(lineaLista).length; }, 0);
         $('se-resumen').textContent = filas.length
-            ? filas.length + ' ensayo' + (filas.length === 1 ? '' : 's') + ' por asignar · ' + listas.length + ' listo' + (listas.length === 1 ? '' : 's') +
+            ? reales().length + ' ensayo' + (reales().length === 1 ? '' : 's') + ' por asignar · ' + listas.length + ' listo' + (listas.length === 1 ? '' : 's') +
               (muestras.length ? ' · ' + muestras.length + ' muestra' + (muestras.length === 1 ? '' : 's') + ' en la recepción' : '')
             : asignados.length ? 'Todos los ensayos están asignados. Puedes corregir técnico o entrega abajo.' : 'Elige una cotización para ver sus ensayos.';
         var partes = [];
