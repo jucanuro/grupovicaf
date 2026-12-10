@@ -106,4 +106,24 @@ void main() {
     expect(await lims.enlacePdf(r.fila.id), contains('/proyectos/recepcion/pdf/'));
     await sesion.salir();
   }, skip: saltar);
+
+  test('panel de proyectos: lista, detalle con su cotización y recepciones del proyecto', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final p = await lims.panel(periodo: 'todas');
+    expect(p.total, greaterThan(0));
+    expect(p.pestanas.map((t) => t.clave), containsAll(['todos', 'muestras', 'ensayo', 'informes', 'completos']));
+    final con = p.filas.firstWhere((f) => !f.avance.sinCotizacion);
+    expect(con.cotizacion, isNotNull);
+    final d = await lims.proyectoPanel(con.id);
+    expect(d.cotizacion!.numero, con.cotizacion!.numero);
+    expect(d.avance.etapas.map((e) => e.clave), ['por_ingresar', 'recibida', 'en_ensayo', 'informe']);
+    final r = await lims.recepciones(proyectoId: con.id);
+    for (final f in r.filas) {
+      expect(f.cotizacion, con.cotizacion!.numero);
+    }
+    await sesion.salir();
+  }, skip: saltar);
 }

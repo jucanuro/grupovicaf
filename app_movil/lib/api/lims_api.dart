@@ -1,5 +1,6 @@
 import '../modelos/dashboard.dart';
 import '../modelos/muestras.dart';
+import '../modelos/panel.dart';
 import 'cliente.dart';
 
 /// Llamadas del LIMS (api/dashboard.py y, después, muestras). Sin reglas propias: todo sale del servidor.
@@ -18,10 +19,25 @@ class LimsApi {
     return Dashboard.json(await c.get('lims/dashboard/', query: query) as Map<String, dynamic>);
   }
 
-  Future<PaginaRecepciones> recepciones({String q = '', String? filtro, int pagina = 1}) async => PaginaRecepciones.json(
-    await c.get('lims/recepciones/', query: {'pagina': '$pagina', if (q.isNotEmpty) 'q': q, 'filtro': ?filtro})
-        as Map<String, dynamic>,
-  );
+  /// Panel de proyectos (como el de escritorio). [periodo]: hoy, todas o rango.
+  Future<PaginaPanel> panel({String q = '', String tab = 'todos', String periodo = 'hoy', int pagina = 1}) async =>
+      PaginaPanel.json(
+        await c.get(
+          'lims/panel/proyectos/',
+          query: {'pagina': '$pagina', 'tab': tab, 'periodo': periodo, if (q.isNotEmpty) 'q': q},
+        ) as Map<String, dynamic>,
+      );
+
+  Future<ProyectoPanel> proyectoPanel(int id) async =>
+      ProyectoPanel.json(await c.get('lims/panel/proyectos/$id/') as Map<String, dynamic>);
+
+  Future<PaginaRecepciones> recepciones({String q = '', String? filtro, int? proyectoId, int pagina = 1}) async =>
+      PaginaRecepciones.json(
+        await c.get(
+          'lims/recepciones/',
+          query: {'pagina': '$pagina', if (q.isNotEmpty) 'q': q, 'filtro': ?filtro, 'proyecto_id': ?proyectoId?.toString()},
+        ) as Map<String, dynamic>,
+      );
 
   Future<Recepcion> recepcion(int id) async => Recepcion.json(await c.get('lims/recepciones/$id/') as Map<String, dynamic>);
 

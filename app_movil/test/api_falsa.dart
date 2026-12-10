@@ -65,6 +65,24 @@ class ApiFalsa {
   late final cliente = MockClient((r) async {
     pedidos.add(r);
     final ruta = r.url.path.replaceFirst('/api/v1/', '');
+    final pr = RegExp(r'^lims/panel/proyectos/(\d+)/$').firstMatch(ruta);
+    if (pr != null) {
+      final id = int.parse(pr[1]!);
+      return _json({
+        ...(id == 32
+            ? proyectoPanel(
+                32,
+                cliente: 'Inmobiliaria Cajamarca SA',
+                pestana: 'informes',
+                accion: 'informe',
+                textoAccion: 'Revisar y emitir informe',
+              )
+            : proyectoPanel(id)),
+        'descripcion': 'Proyecto generado automáticamente desde cotización.',
+        'puede_registrar_muestras': true,
+        'puede_ver_muestras': true,
+      });
+    }
     final rec = RegExp(r'^lims/recepciones/(\d+)/(muestras/|pdf/|whatsapp/)?$').firstMatch(ruta);
     if (rec != null) {
       final id = int.parse(rec[1]!);
@@ -153,6 +171,39 @@ class ApiFalsa {
         if (dashboardFalla) return _json({'detail': 'Sin conexión con el servidor.'}, 503);
         final periodo = r.url.queryParameters['periodo'] ?? '6m';
         return _json(dashboard(periodo: periodo, conCotizaciones: periodo != 'mes'));
+      case ('GET', 'lims/panel/proyectos/'):
+        final q = r.url.queryParameters;
+        final todos = [
+          proyectoPanel(31),
+          proyectoPanel(
+            32,
+            cliente: 'Inmobiliaria Cajamarca SA',
+            pestana: 'informes',
+            accion: 'informe',
+            textoAccion: 'Revisar y emitir informe',
+          ),
+          proyectoPanel(33, cliente: 'Huérfano SAC', conCotizacion: false),
+        ].where((p) => (q['q'] ?? '').isEmpty || (p['cliente'] as String).toLowerCase().contains(q['q']!.toLowerCase())).toList();
+        final tab = q['tab'] ?? 'todos';
+        final vistos = tab == 'todos' ? todos : todos.where((p) => p['pestana'] == tab).toList();
+        return _json({
+          'pagina': 1,
+          'paginas': 1,
+          'por_pagina': 20,
+          'total': vistos.length,
+          'hay_mas': false,
+          'periodo': {'clave': q['periodo'] ?? 'hoy', 'desde': null, 'hasta': null, 'opciones': []},
+          'pestanas': [
+            {'clave': 'todos', 'etiqueta': 'Todos', 'cantidad': todos.length},
+            {'clave': 'muestras', 'etiqueta': 'Muestras', 'cantidad': todos.where((p) => p['pestana'] == 'muestras').length},
+            {
+              'clave': 'informes',
+              'etiqueta': 'Por emitir informe',
+              'cantidad': todos.where((p) => p['pestana'] == 'informes').length,
+            },
+          ],
+          'resultados': vistos,
+        });
       case ('GET', 'lims/recepciones/'):
         final p = int.parse(r.url.queryParameters['pagina'] ?? '1');
         final total = totalRecepciones + recepcionesCreadas.length;

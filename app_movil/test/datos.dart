@@ -20,6 +20,7 @@ Map<String, dynamic> usuario({bool temporal = false}) => {
     'muestras.ver',
     'muestras.crear',
     'muestras.editar',
+    'proyectos.ver',
   ],
 };
 
@@ -329,3 +330,42 @@ List<Map<String, dynamic>> proyectosRecepcion() => [
     'recepciones': 2,
   },
 ];
+
+/// Proyecto del panel como lo manda `lims/panel/proyectos/` (la cotización va primero: de ella nace el proyecto).
+Map<String, dynamic> proyectoPanel(
+  int id, {
+  String cliente = 'Constructora Cumbe SAC',
+  bool conCotizacion = true,
+  String pestana = 'muestras',
+  String accion = 'registrar',
+  String textoAccion = 'Registrar 3 muestras',
+  bool permitido = true,
+}) => {
+  'id': id,
+  'codigo': 'P-VCF-OTE-2026-0$id',
+  'nombre': '$cliente (VCF-OTE-2026-0$id)',
+  'cliente': cliente,
+  'estado': 'PENDIENTE',
+  'estado_visible': 'Pendiente de Inicio',
+  'fecha_inicio': '2026-12-09',
+  'cotizacion': conCotizacion
+      ? {'id': id, 'numero': 'VCF-OTE-2026-0$id', 'estado': 'Aceptada', 'estado_visible': 'Aceptada'}
+      : null,
+  'pestana': pestana,
+  'avance': conCotizacion
+      ? {
+          'sin_cotizacion': false,
+          'porcentaje': 17,
+          'total': 4,
+          'registradas': 1,
+          'completo': false,
+          'etapas': [
+            {'clave': 'por_ingresar', 'etiqueta': 'Por ingresar', 'cantidad': 3, 'permitido': true},
+            {'clave': 'recibida', 'etiqueta': 'Recibidas', 'cantidad': 1, 'permitido': true},
+            {'clave': 'en_ensayo', 'etiqueta': 'En ensayo', 'cantidad': 0, 'permitido': true},
+            {'clave': 'informe', 'etiqueta': 'Con informe', 'cantidad': 0, 'permitido': true},
+          ],
+          'accion': {'tipo': accion, 'texto': textoAccion, 'permitido': permitido, 'en_app': accion == 'registrar'},
+        }
+      : {'sin_cotizacion': true, 'porcentaje': 0, 'total': 0, 'registradas': 0, 'completo': false, 'etapas': [], 'accion': null},
+};

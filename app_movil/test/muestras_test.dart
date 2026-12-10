@@ -24,6 +24,11 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Laboratorio')));
     await t.pumpAndSettle();
+    // Las muestras viven dentro del proyecto: Laboratorio → proyecto → Muestras.
+    await t.tap(find.text('Constructora Cumbe SAC'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('paso-muestras')));
+    await t.pumpAndSettle();
     return falsa;
   }
 
@@ -39,7 +44,7 @@ void main() {
   testWidgets('lista las recepciones de 20 en 20 y carga más', (t) async {
     final falsa = await abrir(t);
     expect(falsa.rutas, contains('GET lims/recepciones/'));
-    expect(find.text('Recepciones'), findsOneWidget);
+    expect(find.text('Muestras · P-VCF-OTE-2026-031'), findsOneWidget);
     expect(find.text('Constructora Cumbe SAC'), findsWidgets);
     final lista = find.descendant(of: find.byKey(const Key('lista-recepciones')), matching: find.byType(Scrollable)).first;
     await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista);
@@ -52,7 +57,7 @@ void main() {
 
   testWidgets('abre una recepción y pide el enlace del PDF', (t) async {
     final falsa = await abrir(t);
-    await t.tap(find.text('Constructora Cumbe SAC').first);
+    await t.tap(find.text('#1'));
     await t.pumpAndSettle();
     expect(find.textContaining('V-M-2026-PC'), findsWidgets);
     expect(find.text('PDF'), findsOneWidget);
@@ -67,10 +72,7 @@ void main() {
     final falsa = await abrir(t);
     await t.tap(find.text('Nueva recepción'));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('elegir-proyecto')));
-    await t.pumpAndSettle();
-    await t.tap(find.textContaining('PRY-2026-01'));
-    await t.pumpAndSettle();
+    expect(find.textContaining('P-VCF-OTE-2026-031'), findsOneWidget); // el proyecto ya viene elegido
     await t.enterText(find.byKey(const Key('campo-entrega')), 'Luis Chávez');
     await t.tap(find.byKey(const Key('agregar-muestra')));
     await t.pumpAndSettle();

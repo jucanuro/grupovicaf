@@ -2204,6 +2204,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/lims/panel/proyectos/:
+    get:
+      operationId: lims_panel_proyectos
+      description: 'Proyectos abiertos con avance por muestra y su acción más urgente,
+        de 20 en 20. `tab`: todos, muestras, ensayo, informes o completos. `periodo`:
+        hoy (por defecto, movimiento del día), todas o rango (con `desde` y `hasta`,
+        AAAA-MM-DD). `q` busca en código, nombre y cliente. Cada proyecto trae su
+        cotización: el proyecto nace de una cotización aprobada.'
+      summary: Panel de proyectos (HU-APP-20)
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+      - in: query
+        name: hasta
+        schema:
+          type: string
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+      - in: query
+        name: periodo
+        schema:
+          type: string
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: tab
+        schema:
+          type: string
+      tags:
+      - LIMS · Proyectos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyectos'
+          description: ''
+  /api/v1/lims/panel/proyectos/{id}/:
+    get:
+      operationId: lims_panel_proyecto
+      description: 'La cadena del proyecto: cotización → muestras → ensayos → informes,
+        con el conteo de cada etapa y la acción más urgente. Sin montos, voucher ni
+        código confidencial.'
+      summary: Detalle de un proyecto (HU-APP-21)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Proyectos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyecto'
+          description: ''
   /api/v1/lims/proyectos/:
     get:
       operationId: lims_proyectos_recepcion
@@ -2251,6 +2324,10 @@ paths:
           type: integer
       - in: query
         name: por_pagina
+        schema:
+          type: integer
+      - in: query
+        name: proyecto_id
         schema:
           type: integer
       - in: query
@@ -3980,6 +4057,63 @@ components:
       - pagina
       - paginas
       - puede_crear
+      - resultados
+      - total
+    PanelProyecto:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        avance:
+          type: object
+          additionalProperties: {}
+      required:
+      - avance
+      - cliente
+      - codigo
+      - cotizacion
+      - id
+      - nombre
+    PanelProyectos:
+      type: object
+      properties:
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        total:
+          type: integer
+        hay_mas:
+          type: boolean
+        periodo:
+          type: object
+          additionalProperties: {}
+        pestanas:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - hay_mas
+      - pagina
+      - paginas
+      - periodo
+      - pestanas
       - resultados
       - total
     Participante:

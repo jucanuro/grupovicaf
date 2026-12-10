@@ -7,7 +7,7 @@ import '../modelos/muestras.dart';
 import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
-import 'laboratorio.dart';
+import 'lista_recepciones.dart';
 import 'nueva_recepcion.dart';
 
 /// Detalle de una recepción con sus muestras, PDF, WhatsApp y «＋ Muestras» (HU-APP-16 y 18).

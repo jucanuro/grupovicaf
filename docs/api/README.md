@@ -169,6 +169,16 @@ Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible p
 - Series: `comercial.por_mes` (una fila por mes del periodo), `laboratorio.ensayos_semana` (12 semanas),
   `clientes.nuevos_por_mes` (12 meses) e `informes.emitidos_por_mes`.
 
+### Panel de proyectos · HU-APP-20 a 22
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `lims/panel/proyectos/?q=&tab=&periodo=hoy\|todas\|rango&desde=&hasta=&pagina=` | `proyectos.ver` | El panel de escritorio (`proyectos/avance.py`): proyectos abiertos de 20 en 20, con su cotización, % de avance, etapas por muestra (por ingresar, recibidas, en ensayo, con informe), acción más urgente y pestaña. `periodo=hoy` por defecto (movimiento del día). |
+| GET | `lims/panel/proyectos/<id>/` | `proyectos.ver` | Lo mismo de un proyecto, con descripción y qué puede hacer el usuario con las muestras. |
+| GET | `lims/recepciones/?proyecto_id=` | `muestras.ver` | Las recepciones de ese proyecto (las de su cotización). |
+
+El proyecto nace de una cotización aprobada y de él cuelgan muestras, ensayos, resultados e informes. Sin montos ni voucher.
+
 ### Muestras (recepciones) · HU-APP-15 a 19
 
 | Método | Ruta | Permiso | Qué hace |
