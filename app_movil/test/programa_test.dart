@@ -118,4 +118,15 @@ void main() {
     expect(find.text('V-M-2026-PC-0003'), findsOneWidget);
     expect(find.text('Terminado'), findsOneWidget);
   });
+
+  testWidgets('la app está en español: el selector de fecha dice «Cancelar» y los meses en español', (t) async {
+    await abrir(t);
+    await t.tap(find.byKey(const Key('abrir-programa')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('elegir-fecha')));
+    await t.pumpAndSettle();
+    expect(find.text('Cancelar'), findsOneWidget);
+    expect(find.textContaining('diciembre'), findsWidgets);
+    expect(find.text('Cancel'), findsNothing);
+  });
 }

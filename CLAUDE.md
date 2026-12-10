@@ -361,7 +361,7 @@ Paridad con el correo de escritorio (Decisión Gerente 2026-12-05, `docs/api/par
 «+ Cotización», contacto) sobre `correo/acciones.py` y `correo/gestion.py`, que también usan las vistas web.
 **App Flutter (`app_movil/`, Android).** Consume esta API sin lógica propia: bandeja de 20 con «Cargar más», filtros,
 selección múltiple, hilo con Seguimiento y Actividad, redactar/responder siempre como borrador, buscar con filtros,
-«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`) y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
+«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`), todo en español de Perú (`locale` es-PE y `GlobalMaterialLocalizations.delegates` en `main.dart`: selectores de fecha y hora, «Aceptar/Cancelar») y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
 correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
 falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
 Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calendarios|personas|actividades/`) sobre
