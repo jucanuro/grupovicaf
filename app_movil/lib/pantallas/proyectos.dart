@@ -78,6 +78,24 @@ class _PanelProyectosState extends State<PanelProyectos> {
     _cargar();
   }
 
+  /// Filtros distintos del estado inicial (Hoy · Todos).
+  int get _filtrosActivos => (_periodo == 'hoy' ? 0 : 1) + (_tab == 'todos' ? 0 : 1);
+
+  String get _resumenFiltros {
+    final t = _pestanas.where((x) => x.clave == _tab);
+    return '${_periodo == 'hoy' ? 'Hoy' : 'Todas las fechas'} · ${t.isEmpty ? 'Todos' : t.first.etiqueta}';
+  }
+
+  Future<void> _abrirFiltros() async {
+    final r = await showModalBottomSheet<(String, String)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _HojaFiltros(periodo: _periodo, tab: _tab, pestanas: _pestanas),
+    );
+    if (r != null && (r.$1 != _periodo || r.$2 != _tab)) _cambiar(periodo: r.$1, tab: r.$2);
+  }
+
   Future<void> _abrir(ProyectoPanel p) async {
     await Navigator.push<void>(
       context,
@@ -105,43 +123,34 @@ class _PanelProyectosState extends State<PanelProyectos> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SearchBar(
-            controller: _buscar,
-            hintText: 'Proyecto, cliente u oferta…',
-            leading: const Icon(Icons.search_rounded),
-            elevation: const WidgetStatePropertyAll(0),
-            onChanged: _alEscribir,
-          ),
-        ),
-        SizedBox(
-          height: 52,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  key: const Key('periodo-proyectos'),
-                  avatar: const Icon(Icons.today_rounded, size: 16),
-                  label: Text(_periodo == 'hoy' ? 'Hoy' : 'Todas las fechas'),
-                  selected: _periodo == 'hoy',
-                  showCheckmark: false,
-                  onSelected: (_) => _cambiar(periodo: _periodo == 'hoy' ? 'todas' : 'hoy'),
+              Expanded(
+                child: SearchBar(
+                  controller: _buscar,
+                  hintText: 'Proyecto, cliente u oferta…',
+                  leading: const Icon(Icons.search_rounded),
+                  elevation: const WidgetStatePropertyAll(0),
+                  onChanged: _alEscribir,
                 ),
               ),
-              for (final t in _pestanas)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text('${t.etiqueta} · ${t.cantidad}'),
-                    selected: _tab == t.clave,
-                    showCheckmark: false,
-                    onSelected: (_) => _cambiar(tab: t.clave),
-                  ),
+              const SizedBox(width: 8),
+              Badge(
+                isLabelVisible: _filtrosActivos > 0,
+                label: Text('$_filtrosActivos'),
+                child: IconButton.filledTonal(
+                  key: const Key('abrir-filtros'),
+                  tooltip: 'Filtros',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: _abrirFiltros,
                 ),
+              ),
             ],
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+          child: Text(_resumenFiltros, key: const Key('resumen-filtros'), style: TextStyle(color: c.suave, fontSize: 12.5)),
         ),
         Expanded(child: _cuerpo()),
       ],
@@ -294,6 +303,97 @@ class TarjetaProyecto extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hoja inferior de filtros: periodo y etapa, con el conteo de cada etapa.
+class _HojaFiltros extends StatefulWidget {
+  const _HojaFiltros({required this.periodo, required this.tab, required this.pestanas});
+  final String periodo, tab;
+  final List<Pestana> pestanas;
+
+  @override
+  State<_HojaFiltros> createState() => _HojaFiltrosState();
+}
+
+class _HojaFiltrosState extends State<_HojaFiltros> {
+  late String _periodo = widget.periodo, _tab = widget.tab;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.col;
+    Widget titulo(String t) => Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Text(t, style: TextStyle(color: c.suave, fontWeight: FontWeight.w600, fontSize: 13)),
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Filtros', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            titulo('PERIODO'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('filtro-hoy'),
+                  avatar: const Icon(Icons.today_rounded, size: 16),
+                  label: const Text('Hoy'),
+                  selected: _periodo == 'hoy',
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _periodo = 'hoy'),
+                ),
+                ChoiceChip(
+                  key: const Key('filtro-todas'),
+                  label: const Text('Todas las fechas'),
+                  selected: _periodo == 'todas',
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _periodo = 'todas'),
+                ),
+              ],
+            ),
+            titulo('ETAPA'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in widget.pestanas)
+                  ChoiceChip(
+                    key: Key('filtro-etapa-${t.clave}'),
+                    label: Text('${t.etiqueta} · ${t.cantidad}'),
+                    selected: _tab == t.clave,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _tab = t.clave),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                TextButton(
+                  key: const Key('filtros-limpiar'),
+                  onPressed: () => setState(() {
+                    _periodo = 'hoy';
+                    _tab = 'todos';
+                  }),
+                  child: const Text('Limpiar'),
+                ),
+                const Spacer(),
+                FilledButton(
+                  key: const Key('filtros-aplicar'),
+                  onPressed: () => Navigator.pop(context, (_periodo, _tab)),
+                  child: const Text('Aplicar'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
