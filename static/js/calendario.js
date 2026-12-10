@@ -1007,6 +1007,14 @@
             inicio = (hoy >= v.currentStart && hoy < v.currentEnd) ? new Date(hoy) : new Date(v.currentStart);
             if (inicio.getDate() === hoy.getDate() && inicio.getMonth() === hoy.getMonth()) {
                 inicio.setMinutes(inicio.getMinutes() < 30 ? 30 : 60, 0, 0);
+                // La grilla va de 06:00 a 22:00 (slotMinTime/slotMaxTime): de madrugada o a última hora la
+                // media hora siguiente quedaba fuera y la actividad se guardaba sin verse. Se propone dentro.
+                const minutos = inicio.getHours() * 60 + inicio.getMinutes();
+                if (inicio.getDate() !== hoy.getDate() || minutos + 60 > 22 * 60) {
+                    inicio = new Date(hoy); inicio.setHours(21, 0, 0, 0);
+                } else if (minutos < 6 * 60) {
+                    inicio.setHours(9, 0, 0, 0);
+                }
             } else {
                 inicio.setHours(9, 0, 0, 0);
             }
