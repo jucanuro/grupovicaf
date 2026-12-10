@@ -26,6 +26,7 @@ from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import trabajador_tiene_permiso, ve_todos_los_ensayos
 
 from .models import DetalleSolicitudEnsayo, IncidenciaSolicitud, MuestraDetalle, RecepcionMuestra, SolicitudEnsayo
+from .tipos_ensayo import siglas_para
 
 GRUPO_ENSAYOS_ADICIONALES = 'Ensayos adicionales (agregados en la solicitud)'
 
@@ -153,6 +154,8 @@ def estado_asignacion(cotizacion):
             'metodo': str(metodo or ''),
             # Cuántas filas abre «Asignar ensayos» (una por unidad cotizada; Decisión Gerente 2026-12-10).
             'cantidad': int(item.cantidad or 1),
+            # Tipos de muestra que le corresponden (siglas): el prellenado los toma primero (proyectos/tipos_ensayo.py).
+            'tipos_muestra': siglas_para(item.servicio.codigo_facturacion if item.servicio else ''),
         })
 
     muestras = list(

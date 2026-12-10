@@ -141,7 +141,7 @@
                 filas = (d.servicios_pendientes || []).map(function (s) {
                     var cantidad = Math.max(1, parseInt(s.cantidad, 10) || 1);
                     return { id: s.cotizacion_detalle_id, nombre: s.nombre_servicio, norma: s.norma || '', metodo: s.metodo || '',
-                             cantidad: cantidad, lineas: lineasEnOrden(cantidad), tecnico: '', fecha: '' };
+                             cantidad: cantidad, tipos: s.tipos_muestra || [], lineas: lineasEnOrden(cantidad, s.tipos_muestra || []), tecnico: '', fecha: '' };
                 });
                 asignados = agruparAsignados(d.detalles_asignados || []);
                 pintarAsignados();
@@ -263,11 +263,19 @@
     function reales() { return filas.filter(function (f) { return !f.extra || !!f.servicioPk; }); }
 
     /* Filas nuevas llenas en orden con las muestras de la recepción y la entrega programada. */
-    function lineasEnOrden(cantidad, desde) {
+    /* Muestras que se prellenan en un ensayo: primero las de su tipo (`tipos_muestra`, proyectos/tipos_ensayo.py),
+     * en el orden de la recepción; si no hay ninguna de su tipo (o el ensayo no tiene preferencia), todas. Las demás
+     * siguen en el selector para elegirlas a mano. */
+    function muestrasPara(tipos) {
+        if (!tipos || !tipos.length) return muestras;
+        var del = muestras.filter(function (m) { return tipos.indexOf((m.sigla || '').toUpperCase()) >= 0; });
+        return del.length ? del : muestras;
+    }
+    function lineasEnOrden(cantidad, tipos) {
         var fecha = $('fecha_entrega_programada').value || '';
-        var lista = [];
+        var lista = [], cand = muestrasPara(tipos);
         for (var k = 0; k < cantidad; k++) {
-            var m = muestras[(desde || 0) + k];
+            var m = cand[k];   // una muestra no se repite en dos filas del mismo ensayo
             lista.push({ muestra: m ? m.id : '', tecnico: '', fecha: fecha });
         }
         return lista;
@@ -470,11 +478,12 @@
         });
         refrescarFilas(); cambio();
     });
-    /* «Todas las muestras»: las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo. */
+    /* «Todas las muestras»: las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo
+     * (primero las de su tipo, como el prellenado). */
     $('se-todas-muestras').addEventListener('click', function () {
         filas.forEach(function (f) {
             var usadas = f.lineas.map(function (l) { return String(l.muestra); });
-            var libres = muestras.filter(function (m) { return usadas.indexOf(String(m.id)) < 0; });
+            var libres = muestrasPara(f.tipos).filter(function (m) { return usadas.indexOf(String(m.id)) < 0; });
             f.lineas.forEach(function (l) { if (!l.muestra && libres.length) l.muestra = libres.shift().id; });
         });
         refrescarFilas(); cambio();

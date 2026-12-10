@@ -59,10 +59,8 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         _filas
           ..clear()
           ..addAll([
-            // Una fila por unidad cotizada, llena en orden con las muestras y la entrega programada.
-            for (final p in e.pendientes)
-              FilaAsignar(clave: p.id, nombre: p.nombre, norma: p.norma, metodo: p.metodo, cantidad: p.cantidad)
-                ..llenarEnOrden(p.cantidad, [for (final m in e.muestras) m.id], e.fechaEntrega),
+            // Una fila por unidad cotizada, llena en orden con las muestras de su tipo (o todas) y la entrega programada.
+            for (final p in e.pendientes) _filaPendiente(p, e),
           ]);
         final porServicio = <int, List<LineaAsignada>>{};
         for (final a in e.asignados) {
@@ -423,12 +421,12 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                     OutlinedButton.icon(
                       key: const Key('todas-muestras-todos'),
                       onPressed: () => setState(() {
-                        // Las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo.
+                        // Las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo (primero las de su tipo).
                         for (final f in _filas) {
                           final usadas = {for (final l in f.lineas) l.muestra};
                           final libres = [
-                            for (final m in e.muestras)
-                              if (!usadas.contains(m.id)) m.id,
+                            for (final id in f.candidatas(e.muestras))
+                              if (!usadas.contains(id)) id,
                           ];
                           for (final l in f.lineas) {
                             if (l.muestra == null && libres.isNotEmpty) l.muestra = libres.removeAt(0);
@@ -518,6 +516,18 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         ),
       ],
     );
+  }
+
+  FilaAsignar _filaPendiente(EnsayoPendiente p, EstadoAsignacion e) {
+    final f = FilaAsignar(
+      clave: p.id,
+      nombre: p.nombre,
+      norma: p.norma,
+      metodo: p.metodo,
+      cantidad: p.cantidad,
+      tiposMuestra: p.tiposMuestra,
+    );
+    return f..llenarEnOrden(p.cantidad, f.candidatas(e.muestras), e.fechaEntrega);
   }
 
   /// «Para todos»: pone técnico y/o entrega en todas las filas de todos los ensayos.

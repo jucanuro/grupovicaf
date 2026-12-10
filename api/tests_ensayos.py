@@ -85,6 +85,8 @@ class AsignarTests(BaseEnsayos):
         self.assertEqual(d['pendientes'][0]['norma'], 'ASTM C39')
         # Una fila por unidad cotizada: la app y escritorio abren 3 filas de compresión y 1 de granulometría.
         self.assertEqual([p['cantidad'] for p in d['pendientes']], [3, 1])
+        # Tipos de muestra preferidos para el prellenado (códigos de prueba sin familia del tarifario: ninguno).
+        self.assertEqual([p['tipos_muestra'] for p in d['pendientes']], [[], []])
         self.assertEqual(len(d['muestras']), 3)
         self.assertIn('Luis Técnico', [t['nombre'] for t in d['tecnicos']])
         self.assertTrue(d['puede_editar'])

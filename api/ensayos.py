@@ -242,7 +242,7 @@ class AsignacionView(APIView):
             } if s else None,
             'pendientes': [{
                 'id': p['cotizacion_detalle_id'], 'nombre': p['nombre_servicio'], 'norma': p['norma'], 'metodo': p['metodo'],
-                'cantidad': p['cantidad'],
+                'cantidad': p['cantidad'], 'tipos_muestra': p['tipos_muestra'],
             } for p in e['servicios_pendientes']],
             'asignados': [{
                 'detalle_id': a['detalle_id'], 'servicio_id': a['servicio_cotizado_id'], 'nombre': a['nombre_servicio'],
