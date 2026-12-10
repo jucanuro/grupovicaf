@@ -64,6 +64,9 @@ class ApiFalsa {
 
   int previstas = 4;
 
+  /// Si no es null, crear una recepción responde 409 (se pasa de lo previsto) hasta que llegue `motivo_exceso`.
+  String? excede;
+
   late final cliente = MockClient((r) async {
     pedidos.add(r);
     final ruta = r.url.path.replaceFirst('/api/v1/', '');
@@ -85,6 +88,7 @@ class ApiFalsa {
         'descripcion': 'Proyecto generado automáticamente desde cotización.',
         'puede_registrar_muestras': true,
         'puede_ver_muestras': true,
+        'puede_autorizar_muestras': true,
       });
     }
     final rec = RegExp(r'^lims/recepciones/(\d+)/(muestras/|pdf/|whatsapp/)?$').firstMatch(ruta);
@@ -222,6 +226,12 @@ class ApiFalsa {
         });
       case ('POST', 'lims/recepciones/'):
         final d = jsonDecode(r.body) as Map<String, dynamic>;
+        if (excede == 'excede_bloqueado' || (excede == 'excede_autorizable' && d['motivo_exceso'] == null)) {
+          return _json({
+            'detail': 'La cotización prevé 2 muestras y ya hay 2 registradas: con estas 1 serían 1 más de lo previsto.',
+            'codigo': excede,
+          }, 409);
+        }
         final nueva = recepcion(900, muestras: (d['muestras'] as List).length)
           ..['responsable_cliente'] = d['responsable_cliente'];
         recepcionesCreadas.insert(0, nueva);

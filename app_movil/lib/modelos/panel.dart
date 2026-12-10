@@ -100,12 +100,13 @@ class ProyectoPanel {
     this.puedeRegistrarMuestras = false,
     this.puedeVerMuestras = false,
     this.muestrasPrevistas = 0,
+    this.puedeAutorizarMuestras = false,
   });
   final int id;
   final String codigo, nombre, cliente, estadoVisible, pestana, descripcion;
   final CotizacionCorta? cotizacion;
   final AvanceProyecto avance;
-  final bool puedeRegistrarMuestras, puedeVerMuestras;
+  final bool puedeRegistrarMuestras, puedeVerMuestras, puedeAutorizarMuestras;
   final int muestrasPrevistas;
 
   factory ProyectoPanel.json(Map<String, dynamic> j) => ProyectoPanel(
@@ -121,6 +122,7 @@ class ProyectoPanel {
     puedeRegistrarMuestras: j['puede_registrar_muestras'] == true,
     puedeVerMuestras: j['puede_ver_muestras'] == true,
     muestrasPrevistas: _i(j['muestras_previstas']),
+    puedeAutorizarMuestras: j['puede_autorizar_muestras'] == true,
   );
 }
 

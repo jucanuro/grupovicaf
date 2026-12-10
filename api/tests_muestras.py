@@ -42,6 +42,8 @@ class BaseMuestras(TestCase):
         cls.unidad = UnidadMedida.objects.create(nombre='Saco', codigo='SACO')
         cls.recep, _ = crear_trabajador('recep', rol_con_permisos('Recepción', 'muestras.ver', 'muestras.crear',
                                                                   'muestras.editar'), 'Raquel Cueva')
+        cls.jefe, _ = crear_trabajador('jefe', rol_con_permisos('Jefe', 'muestras.ver', 'muestras.crear', 'muestras.editar',
+                                                                  'muestras.exceder'))
         cls.lector, _ = crear_trabajador('lector', rol_con_permisos('Lector', 'muestras.ver'))
         cls.sin, _ = crear_trabajador('sin', rol_con_permisos('Sin', 'correo.ver'))
 
@@ -202,6 +204,34 @@ class RegistrarTests(BaseMuestras):
         self.assertIn('ya la usa', r.json()['detail'])
         self.assertEqual(self.como(self.lector).post(self.url('lims_tipo_muestra_crear'),
                                                       {'nombre': 'X1', 'sigla': 'X'}, format='json').status_code, 403)
+
+    def test_tope_de_muestras_de_la_cotizacion(self):
+        """Si la cotización prevé 2, la tercera exige autorización (permiso + motivo) y queda en la bitácora."""
+        from django.contrib.admin.models import LogEntry
+        Proyecto.objects.filter(pk=self.proyecto.pk).update(numero_muestras=2)
+        url = self.url('lims_recepciones')
+        tres = self.cuerpo()
+        tres['muestras'].append({'tipo_muestra_id': self.tipo.pk, 'cantidad': 1, 'masa': '1'})
+        # Quien solo recibe: bloqueado, no se guarda nada.
+        r = self.como(self.recep).post(url, tres, format='json')
+        self.assertEqual((r.status_code, r.json()['codigo']), (409, 'excede_bloqueado'))
+        self.assertEqual((r.json()['previstas'], r.json()['nuevas']), (2, 3))
+        self.assertEqual(RecepcionMuestra.objects.count(), 0)
+        # Con permiso pero sin motivo: pide confirmar.
+        r = self.como(self.jefe).post(url, tres, format='json')
+        self.assertEqual((r.status_code, r.json()['codigo']), (409, 'excede_autorizable'))
+        self.assertEqual(RecepcionMuestra.objects.count(), 0)
+        # Con permiso y motivo: pasa y queda anotado.
+        r = self.como(self.jefe).post(url, {**tres, 'motivo_exceso': 'El cliente trajo una calicata más'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIn('calicata más', LogEntry.objects.latest('id').change_message)
+        # Dentro del tope no pide nada (2 previstas: ya hay 3 registradas, ahora cualquier nueva se pasa).
+        self.assertEqual(self.como(self.recep).post(
+            self.url('lims_recepcion_muestras', r.json()['id']), {'muestras': self.cuerpo()['muestras'][:1]},
+            format='json').status_code, 409)
+
+    def test_sin_previstas_no_hay_tope(self):
+        self.assertEqual(self.como(self.recep).post(self.url('lims_recepciones'), self.cuerpo(), format='json').status_code, 201)
 
     def test_misma_clave_no_duplica(self):
         api = self.como(self.recep)

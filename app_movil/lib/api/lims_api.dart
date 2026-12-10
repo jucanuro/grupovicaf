@@ -55,6 +55,7 @@ class LimsApi {
     DateTime? fechaMuestreo,
     required List<NuevaMuestra> muestras,
     required String clave,
+    String motivoExceso = '',
   }) async => Recepcion.json(
     await c.post('lims/recepciones/', {
       'proyecto_id': proyectoId,
@@ -64,13 +65,20 @@ class LimsApi {
       'fecha_recepcion': fecha.toUtc().toIso8601String(),
       if (fechaMuestreo != null) 'fecha_muestreo': fechaMuestreo.toIso8601String().substring(0, 10),
       'clave': clave,
+      if (motivoExceso.isNotEmpty) 'motivo_exceso': motivoExceso,
       'muestras': [for (final m in muestras) m.json()],
     }) as Map<String, dynamic>,
   );
 
-  Future<Recepcion> agregarMuestras(int id, List<NuevaMuestra> muestras, {required String clave}) async => Recepcion.json(
+  Future<Recepcion> agregarMuestras(
+    int id,
+    List<NuevaMuestra> muestras, {
+    required String clave,
+    String motivoExceso = '',
+  }) async => Recepcion.json(
     await c.post('lims/recepciones/$id/muestras/', {
       'clave': clave,
+      if (motivoExceso.isNotEmpty) 'motivo_exceso': motivoExceso,
       'muestras': [for (final m in muestras) m.json()],
     }) as Map<String, dynamic>,
   );

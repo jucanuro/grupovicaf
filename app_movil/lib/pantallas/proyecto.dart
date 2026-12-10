@@ -198,7 +198,7 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
             hecho: muestrasHechas,
             siguiente: siguiente == 'muestras',
           ),
-          if (p.puedeRegistrarMuestras)
+          if (p.puedeAutorizarMuestras)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(

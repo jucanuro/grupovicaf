@@ -25,7 +25,7 @@ from proyectos.models import (
     DetalleSolicitudEnsayo, MuestraDetalle, Proyecto, RecepcionMuestra, TipoMuestra, UnidadMedida,
 )
 from proyectos.recepciones import (
-    ESTADOS_MUESTRA, SEGUNDOS_PDF, TipoMuestraInvalido, agregar_muestras, crear_recepcion, crear_tipo_muestra,
+    ESTADOS_MUESTRA, ExcedeMuestras, controlar_tope, SEGUNDOS_PDF, TipoMuestraInvalido, agregar_muestras, crear_recepcion, crear_tipo_muestra,
     enlace_whatsapp, estado_de_muestra, estado_de_recepcion, proyectos_para_recepcion, siguiente_numero_codigo,
     token_pdf,
 )
@@ -137,6 +137,9 @@ class MuestrasSerializer(serializers.Serializer):
     clave = serializers.CharField(max_length=64, required=False, allow_blank=True,
                                   help_text='Identificador que genera la app (UUID). Si reintenta con la misma clave, '
                                             'no se registra dos veces.')
+    motivo_exceso = serializers.CharField(max_length=500, required=False, allow_blank=True, default='',
+                                          help_text='Motivo para pasar de las muestras previstas en la cotización '
+                                                    '(solo con el permiso muestras.exceder).')
 
 
 class NuevaRecepcionSerializer(MuestrasSerializer):
@@ -159,6 +162,14 @@ def _filas(validadas):
         'unidad_medida_id': f['unidad_medida_id'].pk if f.get('unidad_medida_id') else None,
         'masa': f['masa'], 'descripcion': f.get('descripcion', ''), 'observaciones': f.get('observaciones', ''),
     } for f in validadas]
+
+
+def _excede(e):
+    """409: se pasa del número de muestras previsto. `codigo` dice si quien registra puede autorizarlo."""
+    return Response({
+        'detail': str(e), 'codigo': 'excede_autorizable' if e.puede_autorizar else 'excede_bloqueado',
+        'previstas': e.previstas, 'registradas': e.registradas, 'nuevas': e.nuevas,
+    }, status=status.HTTP_409_CONFLICT)
 
 
 def _con_clave(request, nombre, clave, hacer):
@@ -252,6 +263,8 @@ class RecepcionesView(APIView):
 
         def hacer():
             with transaction.atomic():
+                controlar_tope(proyecto, len(d['muestras']), request.user, motivo=d.get('motivo_exceso', ''),
+                               exigir_motivo=True)
                 recepcion = crear_recepcion(
                     proyecto, request.user, procedencia=d.get('procedencia', ''),
                     responsable_cliente=d['responsable_cliente'], telefono=d.get('telefono', ''),
@@ -260,7 +273,10 @@ class RecepcionesView(APIView):
                 agregar_muestras(recepcion, _filas(d['muestras']))
             return recepcion.pk
 
-        pk = _con_clave(request, 'crear', d.get('clave'), hacer)
+        try:
+            pk = _con_clave(request, 'crear', d.get('clave'), hacer)
+        except ExcedeMuestras as e:
+            return _excede(e)
         recepcion = get_object_or_404(RecepcionMuestra.objects.select_related('cotizacion__cliente', 'responsable_recepcion'), pk=pk)
         return Response(_datos_recepcion(recepcion, request.user), status=status.HTTP_201_CREATED)
 
@@ -285,13 +301,20 @@ class AgregarMuestrasView(APIView):
         entrada.is_valid(raise_exception=True)
         d = entrada.validated_data
 
+        proyecto = Proyecto.objects.filter(cotizacion_id=recepcion.cotizacion_id).first()
+
         def hacer():
             with transaction.atomic():
                 RecepcionMuestra.objects.select_for_update().filter(pk=recepcion.pk).first()
+                controlar_tope(proyecto, len(d['muestras']), request.user, motivo=d.get('motivo_exceso', ''),
+                               exigir_motivo=True)
                 agregar_muestras(recepcion, _filas(d['muestras']))
             return recepcion.pk
 
-        _con_clave(request, f'agregar:{recepcion.pk}', d.get('clave'), hacer)
+        try:
+            _con_clave(request, f'agregar:{recepcion.pk}', d.get('clave'), hacer)
+        except ExcedeMuestras as e:
+            return _excede(e)
         return Response(_datos_recepcion(recepcion, request.user), status=status.HTTP_201_CREATED)
 
 
