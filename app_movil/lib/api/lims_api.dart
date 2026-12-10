@@ -1,4 +1,5 @@
 import '../modelos/dashboard.dart';
+import '../modelos/ensayos.dart';
 import '../modelos/muestras.dart';
 import '../modelos/panel.dart';
 import 'cliente.dart';
@@ -101,4 +102,75 @@ class LimsApi {
 
   Future<String> enlaceWhatsapp(int id) async =>
       ((await c.post('lims/recepciones/$id/whatsapp/', {})) as Map<String, dynamic>)['url'] as String;
+
+  // ---------------------------------------------------------------- Ensayos (api/ensayos.py)
+
+  Future<SolicitudesProyecto> solicitudesProyecto(int proyectoId) async =>
+      SolicitudesProyecto.json(await c.get('lims/panel/proyectos/$proyectoId/solicitudes/') as Map<String, dynamic>);
+
+  Future<EstadoAsignacion> asignacion(int proyectoId) async =>
+      EstadoAsignacion.json(await c.get('lims/panel/proyectos/$proyectoId/asignacion/') as Map<String, dynamic>);
+
+  /// Guarda la asignación con las mismas reglas de escritorio. [clave] evita guardarla dos veces si se reintenta.
+  Future<Solicitud> asignar(
+    int proyectoId, {
+    required DateTime? fechaSolicitud,
+    required DateTime fechaEntrega,
+    required List<FilaAsignar> filas,
+    required List<GrupoAsignado> grupos,
+    required List<NuevaIncidencia> incidencias,
+    required String clave,
+  }) async {
+    final ediciones = <Map<String, dynamic>>[];
+    final quitar = <int>[];
+    for (final g in grupos.where((g) => g.cambiado)) {
+      for (final l in g.lineas.where((l) => !l.bloqueado)) {
+        if (g.quitar) {
+          quitar.add(l.detalleId);
+          continue;
+        }
+        final tec = g.tecnicoId ?? l.tecnicoId;
+        final fecha = g.entrega ?? l.fechaEntrega;
+        if (tec == null || fecha == null) continue;
+        ediciones.add({'detalle_id': l.detalleId, 'tecnico_id': tec, 'entrega': fechaIso(fecha)});
+      }
+    }
+    return Solicitud.json(
+      await c.post('lims/panel/proyectos/$proyectoId/asignacion/', {
+        'fecha_solicitud': fechaSolicitud == null ? null : fechaIso(fechaSolicitud),
+        'fecha_entrega': fechaIso(fechaEntrega),
+        'lineas': [
+          for (final f in filas.where((f) => f.completa))
+            for (final m in f.muestras)
+              {
+                'muestra_id': m,
+                'servicio': f.servicio,
+                'norma': f.norma,
+                'metodo': f.metodo,
+                'tecnico_id': f.tecnicoId,
+                'entrega': fechaIso(f.entrega!),
+              },
+        ],
+        'ediciones': ediciones,
+        'quitar': quitar,
+        'incidencias': [for (final i in incidencias) i.json()],
+        'clave': clave,
+      }) as Map<String, dynamic>,
+    );
+  }
+
+  Future<Solicitud> solicitud(int id) async => Solicitud.json(await c.get('lims/solicitudes/$id/') as Map<String, dynamic>);
+
+  Future<Solicitud> iniciarSolicitud(int id) async =>
+      Solicitud.json(await c.post('lims/solicitudes/$id/iniciar/', {}) as Map<String, dynamic>);
+
+  /// Enlace firmado (300 s) al PDF de la solicitud (FOR-089).
+  Future<String> enlacePdfSolicitud(int id) async =>
+      ((await c.post('lims/solicitudes/$id/pdf/', {})) as Map<String, dynamic>)['url'] as String;
+
+  Future<List<ServicioCatalogo>> catalogoServicios({String q = ''}) async =>
+      (((await c.get('lims/catalogos/servicios/', query: {if (q.isNotEmpty) 'q': q})) as Map<String, dynamic>)['resultados']
+              as List)
+          .map((e) => ServicioCatalogo.json(e as Map<String, dynamic>))
+          .toList();
 }

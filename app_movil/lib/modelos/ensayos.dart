@@ -1,0 +1,343 @@
+/// Solicitudes de ensayo del proyecto (api/ensayos.py): la app solo pinta lo que manda el servidor.
+library;
+
+int _i(Object? v) => (v as num?)?.toInt() ?? 0;
+String _s(Object? v) => (v as String?) ?? '';
+DateTime? _d(Object? v) => v == null ? null : DateTime.tryParse(v as String);
+
+String fechaIso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String fechaCorta(DateTime? d) =>
+    d == null ? '—' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Una fila de la lista de solicitudes (misma etapa y avance que escritorio).
+class FilaSolicitud {
+  const FilaSolicitud({
+    required this.id,
+    required this.codigo,
+    required this.estado,
+    required this.estadoVisible,
+    required this.etapa,
+    required this.etapaVisible,
+    required this.cliente,
+    required this.cotizacion,
+    required this.ensayos,
+    required this.terminados,
+    required this.avance,
+    required this.puedeIniciar,
+    this.fechaSolicitud,
+    this.fechaEntrega,
+  });
+  final int id, ensayos, terminados, avance;
+  final String codigo, estado, estadoVisible, etapa, etapaVisible, cliente, cotizacion;
+  final bool puedeIniciar;
+  final DateTime? fechaSolicitud, fechaEntrega;
+
+  factory FilaSolicitud.json(Map<String, dynamic> j) => FilaSolicitud(
+    id: _i(j['id']),
+    codigo: _s(j['codigo']),
+    estado: _s(j['estado']),
+    estadoVisible: _s(j['estado_visible']),
+    etapa: _s(j['etapa']),
+    etapaVisible: _s(j['etapa_visible']),
+    cliente: _s(j['cliente']),
+    cotizacion: _s(j['cotizacion']),
+    ensayos: _i(j['ensayos']),
+    terminados: _i(j['terminados']),
+    avance: _i(j['avance']),
+    puedeIniciar: j['puede_iniciar'] == true,
+    fechaSolicitud: _d(j['fecha_solicitud']),
+    fechaEntrega: _d(j['fecha_entrega']),
+  );
+}
+
+class EtapaSolicitudes {
+  const EtapaSolicitudes(this.clave, this.etiqueta, this.cantidad);
+  final String clave, etiqueta;
+  final int cantidad;
+}
+
+class SolicitudesProyecto {
+  const SolicitudesProyecto({
+    required this.etapas,
+    required this.filas,
+    required this.puedeAsignar,
+    required this.muestrasSinEnsayo,
+  });
+  final List<EtapaSolicitudes> etapas;
+  final List<FilaSolicitud> filas;
+  final bool puedeAsignar;
+  final int muestrasSinEnsayo;
+
+  factory SolicitudesProyecto.json(Map<String, dynamic> j) => SolicitudesProyecto(
+    etapas: [
+      for (final e in (j['etapas'] as List? ?? const [])) EtapaSolicitudes(_s(e['clave']), _s(e['etiqueta']), _i(e['cantidad'])),
+    ],
+    filas: [for (final f in (j['resultados'] as List? ?? const [])) FilaSolicitud.json(f as Map<String, dynamic>)],
+    puedeAsignar: j['puede_asignar'] == true,
+    muestrasSinEnsayo: _i(j['muestras_sin_ensayo']),
+  );
+}
+
+class LineaEnsayo {
+  const LineaEnsayo({
+    required this.id,
+    required this.muestra,
+    required this.tipoMuestra,
+    required this.tecnico,
+    required this.terminado,
+    this.resultado,
+    this.fechaEntrega,
+  });
+  final int id;
+  final String muestra, tipoMuestra, tecnico;
+  final String? resultado;
+  final bool terminado;
+  final DateTime? fechaEntrega;
+}
+
+class GrupoEnsayo {
+  const GrupoEnsayo(this.ensayo, this.norma, this.metodo, this.lineas);
+  final String ensayo, norma, metodo;
+  final List<LineaEnsayo> lineas;
+}
+
+class Incidencia {
+  const Incidencia({required this.detalle, this.cliente = '', this.responsable = '', this.autorizada = false, this.fecha});
+  final String detalle, cliente, responsable;
+  final bool autorizada;
+  final DateTime? fecha;
+
+  factory Incidencia.json(Map<String, dynamic> j) => Incidencia(
+    detalle: _s(j['detalle']),
+    cliente: _s(j['cliente']),
+    responsable: _s(j['responsable']),
+    autorizada: j['autorizada'] == true,
+    fecha: _d(j['fecha'])?.toLocal(),
+  );
+}
+
+class Solicitud {
+  const Solicitud({
+    required this.fila,
+    required this.elaboradoPor,
+    required this.grupos,
+    required this.incidencias,
+    required this.puedeAsignar,
+    this.proyectoId,
+    this.bloqueadas = 0,
+    this.omitidas = 0,
+  });
+  final FilaSolicitud fila;
+  final String elaboradoPor;
+  final List<GrupoEnsayo> grupos;
+  final List<Incidencia> incidencias;
+  final bool puedeAsignar;
+  final int? proyectoId;
+
+  /// Al guardar: líneas con resultado que no se cambiaron y filas incompletas que no se registraron.
+  final int bloqueadas, omitidas;
+
+  factory Solicitud.json(Map<String, dynamic> j) => Solicitud(
+    fila: FilaSolicitud.json(j),
+    elaboradoPor: _s(j['elaborado_por']),
+    proyectoId: (j['proyecto'] as Map<String, dynamic>?)?['id'] as int?,
+    grupos: [
+      for (final g in (j['grupos'] as List? ?? const []))
+        GrupoEnsayo(_s(g['ensayo']), _s(g['norma']), _s(g['metodo']), [
+          for (final l in (g['lineas'] as List? ?? const []))
+            LineaEnsayo(
+              id: _i(l['id']),
+              muestra: _s(l['muestra']),
+              tipoMuestra: _s(l['tipo_muestra']),
+              tecnico: _s(l['tecnico']),
+              resultado: l['resultado'] as String?,
+              terminado: l['terminado'] == true,
+              fechaEntrega: _d(l['fecha_entrega']),
+            ),
+        ]),
+    ],
+    incidencias: [for (final i in (j['incidencias'] as List? ?? const [])) Incidencia.json(i as Map<String, dynamic>)],
+    puedeAsignar: j['puede_asignar'] == true,
+    bloqueadas: _i(j['bloqueadas']),
+    omitidas: _i(j['omitidas']),
+  );
+}
+
+// ------------------------------------------------------------------ Asignar ensayos
+
+class MuestraAsignable {
+  const MuestraAsignable({
+    required this.id,
+    required this.codigo,
+    required this.tipo,
+    this.descripcion = '',
+    this.codigoCliente = '',
+    this.elemento = '',
+  });
+  final int id;
+  final String codigo, tipo, descripcion, codigoCliente, elemento;
+}
+
+class Tecnico {
+  const Tecnico(this.id, this.nombre);
+  final int id;
+  final String nombre;
+}
+
+class EnsayoPendiente {
+  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo);
+  final int id;
+  final String nombre, norma, metodo;
+}
+
+class LineaAsignada {
+  const LineaAsignada({
+    required this.detalleId,
+    required this.servicioId,
+    required this.nombre,
+    required this.norma,
+    required this.muestra,
+    required this.tecnico,
+    required this.bloqueado,
+    this.tecnicoId,
+    this.fechaEntrega,
+  });
+  final int detalleId, servicioId;
+  final int? tecnicoId;
+  final String nombre, norma, muestra, tecnico;
+  final bool bloqueado;
+  final DateTime? fechaEntrega;
+}
+
+class EstadoAsignacion {
+  const EstadoAsignacion({
+    required this.proyectoCodigo,
+    required this.cliente,
+    required this.cotizacion,
+    required this.pendientes,
+    required this.asignados,
+    required this.muestras,
+    required this.tecnicos,
+    required this.incidencias,
+    required this.puedeEditar,
+    this.solicitudId,
+    this.solicitudCodigo,
+    this.fechaSolicitud,
+    this.fechaEntrega,
+  });
+  final String proyectoCodigo, cliente, cotizacion;
+  final int? solicitudId;
+  final String? solicitudCodigo;
+  final DateTime? fechaSolicitud, fechaEntrega;
+  final List<EnsayoPendiente> pendientes;
+  final List<LineaAsignada> asignados;
+  final List<MuestraAsignable> muestras;
+  final List<Tecnico> tecnicos;
+  final List<Incidencia> incidencias;
+  final bool puedeEditar;
+
+  factory EstadoAsignacion.json(Map<String, dynamic> j) {
+    final p = j['proyecto'] as Map<String, dynamic>? ?? const {};
+    final s = j['solicitud'] as Map<String, dynamic>?;
+    return EstadoAsignacion(
+      proyectoCodigo: _s(p['codigo']),
+      cliente: _s(p['cliente']),
+      cotizacion: _s(p['cotizacion']),
+      solicitudId: s == null ? null : _i(s['id']),
+      solicitudCodigo: s == null ? null : _s(s['codigo']),
+      fechaSolicitud: s == null ? null : _d(s['fecha_solicitud']),
+      fechaEntrega: s == null ? null : _d(s['fecha_entrega']),
+      pendientes: [
+        for (final e in (j['pendientes'] as List? ?? const []))
+          EnsayoPendiente(_i(e['id']), _s(e['nombre']), _s(e['norma']), _s(e['metodo'])),
+      ],
+      asignados: [
+        for (final a in (j['asignados'] as List? ?? const []))
+          LineaAsignada(
+            detalleId: _i(a['detalle_id']),
+            servicioId: _i(a['servicio_id']),
+            nombre: _s(a['nombre']),
+            norma: _s(a['norma']),
+            muestra: _s(a['muestra']),
+            tecnicoId: a['tecnico_id'] == null ? null : _i(a['tecnico_id']),
+            tecnico: _s(a['tecnico']),
+            fechaEntrega: _d(a['fecha_entrega']),
+            bloqueado: a['bloqueado'] == true,
+          ),
+      ],
+      muestras: [
+        for (final m in (j['muestras'] as List? ?? const []))
+          MuestraAsignable(
+            id: _i(m['id']),
+            codigo: _s(m['codigo']),
+            tipo: _s(m['tipo']),
+            descripcion: _s(m['descripcion']),
+            codigoCliente: _s(m['codigo_cliente']),
+            elemento: _s(m['elemento']),
+          ),
+      ],
+      tecnicos: [for (final t in (j['tecnicos'] as List? ?? const [])) Tecnico(_i(t['id']), _s(t['nombre']))],
+      incidencias: [for (final i in (j['incidencias'] as List? ?? const [])) Incidencia.json(i as Map<String, dynamic>)],
+      puedeEditar: j['puede_editar'] == true,
+    );
+  }
+}
+
+/// Un servicio del catálogo para «Añadir ensayo».
+class ServicioCatalogo {
+  const ServicioCatalogo(this.id, this.nombre, this.codigo, this.norma, this.metodo);
+  final int id;
+  final String nombre, codigo, norma, metodo;
+
+  factory ServicioCatalogo.json(Map<String, dynamic> j) =>
+      ServicioCatalogo(_i(j['id']), _s(j['nombre']), _s(j['codigo']), _s(j['norma']), _s(j['metodo']));
+}
+
+/// Fila de «Asignar ensayos»: un ensayo de la cotización (o adicional del catálogo) con sus muestras, técnico y entrega.
+class FilaAsignar {
+  FilaAsignar({required this.clave, required this.nombre, required this.norma, required this.metodo, this.servicioPk});
+
+  /// Id de la línea de la cotización; en un adicional, null (se manda `x<servicioPk>`).
+  final int? clave;
+  final int? servicioPk;
+  final String nombre, norma, metodo;
+  final Set<int> muestras = {};
+  int? tecnicoId;
+  DateTime? entrega;
+
+  bool get extra => servicioPk != null;
+  String get servicio => extra ? 'x$servicioPk' : '$clave';
+  bool get vacia => muestras.isEmpty && tecnicoId == null;
+  bool get completa => muestras.isNotEmpty && tecnicoId != null && entrega != null;
+  bool get parcial => !vacia && !completa;
+}
+
+/// Lo ya asignado, agrupado por ensayo: se cambia técnico o entrega de todo el grupo, o se quita.
+class GrupoAsignado {
+  GrupoAsignado(this.servicioId, this.nombre, this.norma, this.lineas);
+  final int servicioId;
+  final String nombre, norma;
+  final List<LineaAsignada> lineas;
+  int? tecnicoId;
+  DateTime? entrega;
+  bool quitar = false;
+  bool get cambiado => tecnicoId != null || entrega != null || quitar;
+  int get bloqueadas => lineas.where((l) => l.bloqueado).length;
+}
+
+class NuevaIncidencia {
+  NuevaIncidencia({required this.detalle, this.cliente = '', this.responsableId, this.autorizada = false, DateTime? fecha})
+    : fecha = fecha ?? DateTime.now();
+  String detalle, cliente;
+  int? responsableId;
+  bool autorizada;
+  DateTime fecha;
+
+  Map<String, dynamic> json() => {
+    'detalle': detalle,
+    'cliente': cliente,
+    'responsable_id': responsableId,
+    'autorizada': autorizada,
+    'fecha': fecha.toUtc().toIso8601String(),
+  };
+}

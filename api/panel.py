@@ -30,7 +30,7 @@ POR_PAGINA = 20
 MAX_POR_PAGINA = 50
 
 # Acciones que la app ya resuelve; el resto se muestra pero se hace en escritorio (por ahora).
-ACCIONES_EN_APP = {'registrar'}
+ACCIONES_EN_APP = {'registrar', 'solicitud'}
 
 
 def _exigir(user, codigo, texto):
@@ -147,6 +147,8 @@ class PanelProyectoView(APIView):
             'puede_registrar_muestras': trabajador_tiene_permiso(request.user, 'muestras.crear'),
             'puede_ver_muestras': trabajador_tiene_permiso(request.user, 'muestras.ver'),
             'puede_autorizar_muestras': trabajador_tiene_permiso(request.user, 'muestras.exceder'),
+            'puede_ver_ensayos': trabajador_tiene_permiso(request.user, 'ensayos.ver'),
+            'puede_asignar_ensayos': trabajador_tiene_permiso(request.user, 'ensayos.crear'),
             'muestras_previstas': proyecto.numero_muestras or 0,
         })
 

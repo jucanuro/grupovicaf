@@ -2197,6 +2197,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/catalogos/servicios/:
+    get:
+      operationId: lims_catalogo_servicios
+      description: 'El mismo buscador de la web (`api_buscar_servicios`): nombre,
+        código, norma o método; sin texto, el catálogo en orden alfabético (hasta
+        60).'
+      summary: Catálogo para «Añadir ensayo»
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoServicios'
+          description: ''
   /api/v1/lims/dashboard/:
     get:
       operationId: lims_dashboard
@@ -2335,6 +2358,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PanelProyectoActualizado'
+          description: ''
+  /api/v1/lims/panel/proyectos/{id}/asignacion/:
+    get:
+      operationId: lims_proyecto_asignacion
+      description: 'Como la pantalla de escritorio: la solicitud del proyecto (si
+        ya existe), los ensayos pendientes de la cotización, lo ya asignado (bloqueado
+        si tiene resultado), las muestras, los técnicos y las incidencias.'
+      summary: Lo que hace falta para «Asignar ensayos» (HU-APP-24)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Estado de la asignación.
+    post:
+      operationId: lims_proyecto_asignar
+      description: 'Las mismas reglas que escritorio (`proyectos/solicitudes.py`):
+        crea la solicitud si no existe (SOL-<oferta>-<año>-NNN), una línea por muestra
+        y ensayo, corrige o quita lo asignado sin resultado (ensayos.editar) y agrega
+        incidencias. Devuelve la solicitud y cuántas filas se saltaron.'
+      summary: Guardar la asignación de ensayos (HU-APP-24)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignacionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La solicitud, con `bloqueadas` y `omitidas`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/panel/proyectos/{id}/solicitudes/:
+    get:
+      operationId: lims_proyecto_solicitudes
+      description: 'Las mismas etapas y orden de la lista de escritorio: por registrar
+        → en proceso → por iniciar → terminados. Quien no ve todos los ensayos solo
+        ve las solicitudes donde tiene alguno asignado.'
+      summary: Solicitudes de ensayo del proyecto (HU-APP-23)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudesProyecto'
           description: ''
   /api/v1/lims/proyectos/:
     get:
@@ -2531,6 +2630,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/solicitudes/{id}/:
+    get:
+      operationId: lims_solicitud
+      summary: Detalle de una solicitud de ensayo (HU-APP-25)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Cabecera, líneas por ensayo e incidencias.
+  /api/v1/lims/solicitudes/{id}/iniciar/:
+    post:
+      operationId: lims_solicitud_iniciar
+      description: '▶ de la lista de escritorio: pendiente → en proceso (ensayos.editar).
+        Después el estado lo ponen los resultados; no se finaliza a mano.'
+      summary: Iniciar la solicitud (HU-APP-26)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La solicitud.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/solicitudes/{id}/pdf/:
+    post:
+      operationId: lims_solicitud_pdf
+      description: Enlace firmado de 300 s al mismo PDF de la web; se abre sin sesión.
+      summary: Enlace al PDF de la solicitud (FOR-089)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlacePdfSolicitud'
+          description: ''
 components:
   schemas:
     AccionEnum:
@@ -2733,6 +2896,40 @@ components:
         * `resuelto` - resuelto
         * `cerrado` - cerrado
         * `atendido` - atendido
+    AsignacionRequest:
+      type: object
+      properties:
+        fecha_solicitud:
+          type: string
+          format: date
+          nullable: true
+        fecha_entrega:
+          type: string
+          format: date
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaRequest'
+        ediciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdicionRequest'
+        quitar:
+          type: array
+          items:
+            type: integer
+          maxItems: 2000
+        incidencias:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidenciaRequest'
+        clave:
+          type: string
+          description: 'UUID de la app: si reintenta con la misma clave, no se guarda
+            dos veces.'
+          maxLength: 64
+      required:
+      - fecha_entrega
     AsignarRequest:
       type: object
       properties:
@@ -2977,6 +3174,16 @@ components:
           maxLength: 80
       required:
       - nombre
+    CatalogoServicios:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - resultados
     CatalogosMuestras:
       type: object
       properties:
@@ -3266,6 +3473,20 @@ components:
           default: android
       required:
       - token
+    EdicionRequest:
+      type: object
+      properties:
+        detalle_id:
+          type: integer
+        tecnico_id:
+          type: integer
+        entrega:
+          type: string
+          format: date
+      required:
+      - detalle_id
+      - entrega
+      - tecnico_id
     EnlaceAdjunto:
       type: object
       properties:
@@ -3294,6 +3515,17 @@ components:
       - url
       - url_ver
     EnlacePdf:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expira_en:
+          type: integer
+      required:
+      - expira_en
+      - url
+    EnlacePdfSolicitud:
       type: object
       properties:
         url:
@@ -3729,6 +3961,29 @@ components:
       - requerimientos
       - tareas
       - vinculos
+    IncidenciaRequest:
+      type: object
+      properties:
+        detalle:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        fecha:
+          type: string
+          format: date-time
+          nullable: true
+        cliente:
+          type: string
+          default: ''
+          maxLength: 255
+        responsable_id:
+          type: integer
+          nullable: true
+        autorizada:
+          type: boolean
+          default: false
+      required:
+      - detalle
     ItemCotizacionRequest:
       type: object
       properties:
@@ -3775,6 +4030,35 @@ components:
       required:
       - leido
       - mensajes
+    LineaRequest:
+      type: object
+      properties:
+        muestra_id:
+          type: integer
+        servicio:
+          type: string
+          minLength: 1
+          description: Id de la línea de la cotización, o «x<id del servicio>» para
+            un ensayo adicional del catálogo (ensayos.editar).
+          maxLength: 20
+        norma:
+          type: string
+          default: ''
+          maxLength: 255
+        metodo:
+          type: string
+          default: ''
+          maxLength: 100
+        tecnico_id:
+          type: integer
+        entrega:
+          type: string
+          format: date
+      required:
+      - entrega
+      - muestra_id
+      - servicio
+      - tecnico_id
     LoginRequest:
       type: object
       description: Usuario (o correo de la ficha) y contraseña. Mensaje de error genérico.
@@ -4737,6 +5021,28 @@ components:
           type: string
           format: date-time
           nullable: true
+    SolicitudesProyecto:
+      type: object
+      properties:
+        etapas:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        puede_asignar:
+          type: boolean
+        muestras_sin_ensayo:
+          type: integer
+      required:
+      - etapas
+      - muestras_sin_ensayo
+      - puede_asignar
+      - resultados
     SubirAdjuntoRequest:
       type: object
       properties:
