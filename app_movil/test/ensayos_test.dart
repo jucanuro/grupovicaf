@@ -122,6 +122,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('ver-filas-0')));
     await t.pumpAndSettle();
+    // Cada fila dice su servicio cotizado; solo hay tantas filas como la cantidad cotizada (sin «+ Fila» ni ✕).
+    expect(find.byKey(const Key('servicio-linea-0-0')), findsOneWidget);
+    expect(find.byKey(const Key('servicio-linea-0-1')), findsOneWidget);
+    expect(find.byKey(const Key('servicio-linea-0-2')), findsNothing);
+    expect(find.byKey(const Key('mas-fila-0')), findsNothing);
+    expect(find.byKey(const Key('quitar-linea-0-0')), findsNothing);
     await t.ensureVisible(find.byKey(const Key('tecnico-0-1')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('tecnico-0-1')));
