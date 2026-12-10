@@ -151,6 +151,8 @@ def estado_asignacion(cotizacion):
             'nombre_servicio': item.servicio.nombre if item.servicio else "Servicio Especial",
             'norma': str(norma or ''),
             'metodo': str(metodo or ''),
+            # Cuántas filas abre «Asignar ensayos» (una por unidad cotizada; Decisión Gerente 2026-12-10).
+            'cantidad': int(item.cantidad or 1),
         })
 
     muestras = list(

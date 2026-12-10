@@ -455,8 +455,8 @@ Map<String, dynamic> asignacionProyecto() => {
   },
   'solicitud': null,
   'pendientes': [
-    {'id': 11, 'nombre': 'Compresión de probetas', 'norma': 'ASTM C39', 'metodo': ''},
-    {'id': 12, 'nombre': 'Granulometría', 'norma': 'ASTM D6913', 'metodo': 'A'},
+    {'id': 11, 'nombre': 'Compresión de probetas', 'norma': 'ASTM C39', 'metodo': '', 'cantidad': 2},
+    {'id': 12, 'nombre': 'Granulometría', 'norma': 'ASTM D6913', 'metodo': 'A', 'cantidad': 1},
   ],
   'asignados': [],
   'muestras': [

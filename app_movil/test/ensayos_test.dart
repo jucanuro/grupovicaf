@@ -43,15 +43,22 @@ void main() {
     expect(e.solicitudId, isNull);
   });
 
-  test('una fila de asignar está completa con muestras, técnico y entrega', () {
-    final f = FilaAsignar(clave: 11, nombre: 'C', norma: '', metodo: '');
-    expect(f.vacia, isTrue);
-    f.muestras.add(1);
-    expect(f.parcial, isTrue);
-    f
-      ..tecnicoId = 5
-      ..entrega = DateTime(2099, 1, 1);
+  test('un ensayo abre una fila por unidad cotizada; sin muestra no se guarda', () {
+    final f = FilaAsignar(clave: 11, nombre: 'C', norma: '', metodo: '', cantidad: 3)
+      ..llenarEnOrden(3, [1, 2], DateTime(2099, 1, 1));
+    expect(f.lineas.map((l) => l.muestra), [1, 2, null]);
+    expect(f.vacia, isFalse);
+    expect(f.parcial, isFalse); // con muestra y sin técnico: pendiente, no se guarda ni bloquea
+    expect(f.pendientes, 2);
+    expect(f.completa, isFalse);
+    for (final l in f.lineas) {
+      l.tecnicoId = 5;
+    }
     expect(f.completa, isTrue);
+    expect(f.listas.length, 2); // la tercera, sin muestra, no se guarda
+    expect(f.uniforme, isTrue);
+    f.lineas[1].tecnicoId = 6;
+    expect(f.uniforme, isFalse);
     expect(FilaAsignar(clave: null, servicioPk: 9, nombre: 'H', norma: '', metodo: '').servicio, 'x9');
   });
 
@@ -100,36 +107,39 @@ void main() {
     await t.enterText(find.byKey(const Key('campo-plazo')), '10');
     await t.pumpAndSettle();
 
-    // Compresión: las dos probetas («Solo Probeta»), con «Para todos» el técnico.
-    await t.scrollUntilVisible(find.byKey(const Key('muestras-fila-0')), 200, scrollable: lista);
-    await t.drag(lista, const Offset(0, -200));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('muestras-fila-0')));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Solo Probeta'));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('muestras-listo')));
-    await t.pumpAndSettle();
-    expect(find.text('2 muestras'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('tecnico-todos')), -200, scrollable: lista);
+    // Cada ensayo trae una fila por unidad cotizada, llena en orden: Compresión 2 filas, Granulometría 1.
+    expect(find.text('Ver 2 filas', skipOffstage: false), findsOneWidget);
+    // «Técnico para todos» llena todas las filas.
     await t.tap(find.byKey(const Key('tecnico-todos')));
     await t.pumpAndSettle();
     await t.tap(find.text('Luis Técnico').last);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('aplicar-todos')));
     await t.pumpAndSettle();
-    // Granulometría queda con técnico pero sin muestras: incompleta, no deja guardar.
-    await t.tap(find.byKey(const Key('guardar-solicitud')));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Completa o vacía: Granulometría'), findsOneWidget);
-    await t.scrollUntilVisible(find.byKey(const Key('muestras-fila-1')), 200, scrollable: lista);
+    // La probeta 2 con otro técnico: se abre el ensayo y se cambia solo esa fila.
+    await t.scrollUntilVisible(find.byKey(const Key('ver-filas-0')), 200, scrollable: lista);
     await t.drag(lista, const Offset(0, -200));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('muestras-fila-1')));
+    await t.tap(find.byKey(const Key('ver-filas-0')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Solo Suelo'));
+    await t.ensureVisible(find.byKey(const Key('tecnico-0-1')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('muestras-listo')));
+    await t.tap(find.byKey(const Key('tecnico-0-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rosa Jefe').last);
+    await t.pumpAndSettle();
+    expect(find.text('Varios técnicos'), findsOneWidget);
+    // Granulometría: su fila llega con la primera muestra; se cambia a la de suelo.
+    await t.scrollUntilVisible(find.byKey(const Key('ver-filas-1')), 200, scrollable: lista);
+    await t.ensureVisible(find.byKey(const Key('ver-filas-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('ver-filas-1')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('muestra-1-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('muestra-1-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('V-M-2026-SU-0001').last);
     await t.pumpAndSettle();
     expect(find.text('3 líneas de ensayo por guardar'), findsOneWidget);
 
@@ -137,7 +147,7 @@ void main() {
     await t.pumpAndSettle();
     final cuerpo = falsa.asignaciones.single;
     final lineas = (cuerpo['lineas'] as List).cast<Map<String, dynamic>>();
-    expect(lineas.map((l) => (l['muestra_id'], l['servicio'], l['tecnico_id'])), [(1, '11', 5), (2, '11', 5), (3, '12', 5)]);
+    expect(lineas.map((l) => (l['muestra_id'], l['servicio'], l['tecnico_id'])), [(1, '11', 5), (2, '11', 6), (3, '12', 5)]);
     expect(cuerpo['fecha_entrega'], isNotNull);
     expect(lineas.first['entrega'], cuerpo['fecha_entrega']);
     // Al guardar se abre la solicitud.
@@ -152,7 +162,7 @@ void main() {
     await t.pumpAndSettle();
     final lista = find.descendant(of: find.byKey(const Key('lista-asignar')), matching: find.byType(Scrollable)).first;
     await t.scrollUntilVisible(find.byKey(const Key('anadir-ensayo')), 200, scrollable: lista);
-    await t.drag(lista, const Offset(0, -200));
+    await t.ensureVisible(find.byKey(const Key('anadir-ensayo')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('anadir-ensayo')));
     await t.pumpAndSettle();

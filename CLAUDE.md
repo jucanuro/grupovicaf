@@ -161,7 +161,12 @@ entrega; al guardar el JS arma los mismos arreglos de siempre (`muestra_id[]`,
 `incidencia_*[]`), una línea por muestra. Lo ya asignado se agrupa por ensayo y se corrige en el modal
 (`edit_detalle_id[]`/`edit_tecnico_id[]`/`edit_entrega[]`, `quitar_detalle_id[]`; el servidor lo
 rechaza si la línea ya tiene resultado o falta `ensayos.editar`); las incidencias previas son de
-solo lectura. El borrador local guarda el estado en JSON
+solo lectura. **Una fila por unidad cotizada** (Decisión Gerente 2026-12-10, escritorio y app): cada ensayo abre tantas filas como su
+`cantidad` en la cotización (6 → 6; `estado_asignacion` la manda), llenas en orden con las muestras de la recepción y la entrega
+programada; cada fila tiene su muestra, técnico y entrega. «Técnico/Entrega para este ensayo» llenan sus filas y «para todos» todas;
+las filas sin muestra o sin técnico quedan pendientes y no se guardan (con técnico y sin entrega no deja guardar); «+ Fila» agrega
+otra; se pliegan («Ver N filas») si todas tienen el mismo técnico y entrega. Lo ya asignado también se corrige fila por fila. El
+servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 
 **PDF de la solicitud y lista (HU-LIMS-33).** `proyectos/templates/proyectos/ensayos_pdf.html`

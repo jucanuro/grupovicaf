@@ -125,16 +125,14 @@ class LimsApi {
   }) async {
     final ediciones = <Map<String, dynamic>>[];
     final quitar = <int>[];
-    for (final g in grupos.where((g) => g.cambiado)) {
-      for (final l in g.lineas.where((l) => !l.bloqueado)) {
-        if (g.quitar) {
-          quitar.add(l.detalleId);
+    for (final g in grupos) {
+      for (final l in g.lineas.where((l) => l.cambiada)) {
+        if (l.quitar) {
+          quitar.add(l.base.detalleId);
           continue;
         }
-        final tec = g.tecnicoId ?? l.tecnicoId;
-        final fecha = g.entrega ?? l.fechaEntrega;
-        if (tec == null || fecha == null) continue;
-        ediciones.add({'detalle_id': l.detalleId, 'tecnico_id': tec, 'entrega': fechaIso(fecha)});
+        if (l.tecnicoId == null || l.entrega == null) continue;
+        ediciones.add({'detalle_id': l.base.detalleId, 'tecnico_id': l.tecnicoId, 'entrega': fechaIso(l.entrega!)});
       }
     }
     return Solicitud.json(
@@ -142,15 +140,16 @@ class LimsApi {
         'fecha_solicitud': fechaSolicitud == null ? null : fechaIso(fechaSolicitud),
         'fecha_entrega': fechaIso(fechaEntrega),
         'lineas': [
+          // Una línea por fila: cada fila con su propio técnico y entrega.
           for (final f in filas.where((f) => f.completa))
-            for (final m in f.muestras)
+            for (final l in f.listas)
               {
-                'muestra_id': m,
+                'muestra_id': l.muestra,
                 'servicio': f.servicio,
                 'norma': f.norma,
                 'metodo': f.metodo,
-                'tecnico_id': f.tecnicoId,
-                'entrega': fechaIso(f.entrega!),
+                'tecnico_id': l.tecnicoId,
+                'entrega': fechaIso(l.entrega!),
               },
         ],
         'ediciones': ediciones,

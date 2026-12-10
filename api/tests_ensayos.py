@@ -83,6 +83,8 @@ class AsignarTests(BaseEnsayos):
         self.assertIsNone(d['solicitud'])
         self.assertEqual([p['nombre'] for p in d['pendientes']], ['Compresión de probetas', 'Granulometría'])
         self.assertEqual(d['pendientes'][0]['norma'], 'ASTM C39')
+        # Una fila por unidad cotizada: la app y escritorio abren 3 filas de compresión y 1 de granulometría.
+        self.assertEqual([p['cantidad'] for p in d['pendientes']], [3, 1])
         self.assertEqual(len(d['muestras']), 3)
         self.assertIn('Luis Técnico', [t['nombre'] for t in d['tecnicos']])
         self.assertTrue(d['puede_editar'])
@@ -217,3 +219,15 @@ class VerTests(BaseEnsayos):
         self.assertEqual(d['avance']['accion']['tipo'], 'solicitud')
         self.assertTrue(d['avance']['accion']['en_app'])
         self.assertTrue(d['puede_asignar_ensayos'])
+
+    def test_cada_fila_con_su_tecnico(self):
+        """Una línea por fila, cada una con su propio técnico y entrega (Decisión Gerente 2026-12-10)."""
+        r = self.asignar(lineas=[
+            {'muestra_id': self.muestras[0].pk, 'servicio': str(self.lin_comp.pk), 'tecnico_id': self.perfil_tec.pk, 'entrega': self.entrega(3)},
+            {'muestra_id': self.muestras[1].pk, 'servicio': str(self.lin_comp.pk), 'tecnico_id': self.perfil_otro.pk, 'entrega': self.entrega(5)},
+        ])
+        self.assertEqual(r.status_code, 200, r.content)
+        lineas = SolicitudEnsayo.objects.get().detalles.order_by('muestra_id')
+        self.assertEqual([(d.tecnico_asignado, d.fecha_entrega_programada.isoformat()) for d in lineas],
+                         [(self.perfil_tec, self.entrega(3)), (self.perfil_otro, self.entrega(5))])
+

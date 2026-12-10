@@ -59,19 +59,24 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         _filas
           ..clear()
           ..addAll([
+            // Una fila por unidad cotizada, llena en orden con las muestras y la entrega programada.
             for (final p in e.pendientes)
-              FilaAsignar(clave: p.id, nombre: p.nombre, norma: p.norma, metodo: p.metodo)
-                ..entrega = e.fechaEntrega
-                // Como escritorio: con una sola muestra ya viene elegida.
-                ..muestras.addAll(e.muestras.length == 1 ? [e.muestras.first.id] : const <int>[]),
+              FilaAsignar(clave: p.id, nombre: p.nombre, norma: p.norma, metodo: p.metodo, cantidad: p.cantidad)
+                ..llenarEnOrden(p.cantidad, [for (final m in e.muestras) m.id], e.fechaEntrega),
           ]);
-        final porServicio = <int, GrupoAsignado>{};
+        final porServicio = <int, List<LineaAsignada>>{};
         for (final a in e.asignados) {
-          porServicio.putIfAbsent(a.servicioId, () => GrupoAsignado(a.servicioId, a.nombre, a.norma, [])).lineas.add(a);
+          porServicio.putIfAbsent(a.servicioId, () => []).add(a);
         }
         _grupos
           ..clear()
-          ..addAll(porServicio.values);
+          ..addAll([
+            for (final l in porServicio.values)
+              GrupoAsignado(l.first.servicioId, l.first.nombre, l.first.norma, l)..abierto = false,
+          ]);
+        for (final g in _grupos) {
+          g.abierto = !g.uniforme;
+        }
       });
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e);
@@ -97,7 +102,9 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
   /// La fecha de cada ensayo arranca en la entrega programada si aún está vacía (como escritorio).
   void _fechaPorDefecto() {
     for (final f in _filas) {
-      f.entrega ??= _entrega;
+      for (final l in f.lineas) {
+        l.entrega ??= _entrega;
+      }
     }
   }
 
@@ -128,106 +135,27 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
 
   // ---------------------------------------------------------------- muestras
 
-  Future<void> _elegirMuestras(FilaAsignar f) async {
+  Future<int?> _elegirMuestra(int? actual) async {
     final e = _e!;
-    final sel = {...f.muestras};
-    final tipos = {for (final m in e.muestras) m.tipo.isEmpty ? 'Sin tipo' : m.tipo}.toList();
-    final listo = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * .85,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
-                child: Text(f.nombre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    ActionChip(
-                      key: const Key('muestras-todas'),
-                      label: Text('Todas (${e.muestras.length})'),
-                      onPressed: () => set(() => sel.addAll(e.muestras.map((m) => m.id))),
-                    ),
-                    ActionChip(label: const Text('Ninguna'), onPressed: () => set(sel.clear)),
-                    if (tipos.length > 1)
-                      for (final t in tipos)
-                        ActionChip(
-                          label: Text('Solo $t'),
-                          onPressed: () => set(() {
-                            sel
-                              ..clear()
-                              ..addAll(e.muestras.where((m) => (m.tipo.isEmpty ? 'Sin tipo' : m.tipo) == t).map((m) => m.id));
-                          }),
-                        ),
-                  ],
-                ),
-              ),
-              const Divider(height: 18),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final m in e.muestras)
-                      CheckboxListTile(
-                        key: Key('muestra-${m.id}'),
-                        value: sel.contains(m.id),
-                        onChanged: (v) => set(() => v == true ? sel.add(m.id) : sel.remove(m.id)),
-                        title: Text(
-                          m.codigo,
-                          style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          [
-                            m.tipo,
-                            if (m.codigoCliente.isNotEmpty) 'ID cliente ${m.codigoCliente}',
-                            m.elemento,
-                            m.descripcion,
-                          ].where((x) => x.isNotEmpty).join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: FilledButton(
-                    key: const Key('muestras-listo'),
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text('Listo · ${sel.length} muestra${sel.length == 1 ? '' : 's'}'),
-                  ),
-                ),
-              ),
-            ],
+    final m = await elegirOpcion<int>(
+      context,
+      titulo: 'Muestra',
+      opciones: [
+        const Opcion(-1, '— Sin muestra —', Icons.block_rounded),
+        for (final m in e.muestras)
+          Opcion(
+            m.id,
+            [m.codigo, m.tipo, if (m.codigoCliente.isNotEmpty) 'ID ${m.codigoCliente}'].join(' · '),
+            Icons.science_rounded,
           ),
-        ),
-      ),
+      ],
+      actual: actual ?? -1,
     );
-    if (listo == true && mounted) {
-      setState(() {
-        f.muestras
-          ..clear()
-          ..addAll(sel);
-      });
-    }
+    return m;
   }
 
-  String _textoMuestras(FilaAsignar f) {
-    final total = _e!.muestras.length;
-    if (f.muestras.isEmpty) return 'Elegir muestras';
-    if (f.muestras.length == total) return 'Todas ($total)';
-    return '${f.muestras.length} muestra${f.muestras.length == 1 ? '' : 's'}';
-  }
+  String _codigoMuestra(int? id) =>
+      id == null ? 'Sin muestra' : (_e!.muestras.where((m) => m.id == id).map((m) => m.codigo).firstOrNull ?? 'Muestra');
 
   // ---------------------------------------------------------------- adicionales e incidencias
 
@@ -242,8 +170,8 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     setState(() {
       _filas.add(
         FilaAsignar(clave: null, servicioPk: s.id, nombre: s.nombre, norma: s.norma, metodo: s.metodo)
-          ..entrega = _entrega
-          ..muestras.addAll(_e!.muestras.length == 1 ? [_e!.muestras.first.id] : const <int>[]),
+          ..llenarEnOrden(1, _e!.muestras.length == 1 ? [_e!.muestras.first.id] : const <int>[], _entrega)
+          ..abierto = true,
       );
       // Como escritorio: queda constancia en las incidencias de la solicitud.
       _incidencias.add(
@@ -302,7 +230,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     }
   }
 
-  int get _lineasPorGuardar => _filas.where((f) => f.completa).fold(0, (n, f) => n + f.muestras.length);
+  int get _lineasPorGuardar => _filas.where((f) => f.completa).fold(0, (n, f) => n + f.listas.length);
 
   @override
   Widget build(BuildContext context) {
@@ -366,6 +294,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     if (lineas > 0) partes.add('$lineas línea${lineas == 1 ? '' : 's'} de ensayo por guardar');
     final parciales = _filas.where((f) => f.parcial).length;
     if (parciales > 0) partes.add('$parciales ensayo${parciales == 1 ? '' : 's'} incompleto${parciales == 1 ? '' : 's'}');
+    final pendientes = _filas.fold(0, (n, f) => n + f.pendientes);
+    if (pendientes > 0) {
+      partes.add('$pendientes fila${pendientes == 1 ? '' : 's'} sin técnico (no se guarda${pendientes == 1 ? '' : 'n'})');
+    }
     final cambios = _grupos.where((g) => g.cambiado).length;
     if (cambios > 0) partes.add('$cambios asignado${cambios == 1 ? '' : 's'} con cambios');
     final inc = _incidencias.where((i) => i.detalle.trim().isNotEmpty).length;
@@ -493,8 +425,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                       onPressed: () => setState(() {
                         final d = _fechaTodos ?? _entrega;
                         for (final f in _filas) {
-                          if (_tecTodos != null) f.tecnicoId = _tecTodos;
-                          if (d != null) f.entrega = d;
+                          for (final l in f.lineas) {
+                            if (_tecTodos != null) l.tecnicoId = _tecTodos;
+                            if (d != null) l.entrega = d;
+                          }
                         }
                       }),
                       icon: const Icon(Icons.done_all_rounded, size: 18),
@@ -503,8 +437,16 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                     OutlinedButton.icon(
                       key: const Key('todas-muestras-todos'),
                       onPressed: () => setState(() {
+                        // Las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo.
                         for (final f in _filas) {
-                          f.muestras.addAll(e.muestras.map((m) => m.id));
+                          final usadas = {for (final l in f.lineas) l.muestra};
+                          final libres = [
+                            for (final m in e.muestras)
+                              if (!usadas.contains(m.id)) m.id,
+                          ];
+                          for (final l in f.lineas) {
+                            if (l.muestra == null && libres.isNotEmpty) l.muestra = libres.removeAt(0);
+                          }
                         }
                       }),
                       icon: const Icon(Icons.select_all_rounded, size: 18),
@@ -599,6 +541,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         : f.parcial
         ? Chip2('Incompleto', color: c.error)
         : null;
+    final con = f.lineas.where((l) => l.muestra != null).toList();
+    final u = f.uniforme;
+    final primera = con.isEmpty ? (f.lineas.isEmpty ? null : f.lineas.first) : con.first;
+    final abierto = f.abierto || !u;
     return Card(
       key: Key('fila-ensayo-$i'),
       shape: f.parcial
@@ -608,7 +554,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
             )
           : null,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -620,11 +566,14 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                      if (f.norma.isNotEmpty || f.metodo.isNotEmpty)
-                        Text(
-                          [f.norma, f.metodo].where((x) => x.isNotEmpty).join(' · '),
-                          style: TextStyle(fontSize: 12, color: c.suave),
-                        ),
+                      Text(
+                        [
+                          if (f.norma.isNotEmpty || f.metodo.isNotEmpty)
+                            [f.norma, f.metodo].where((x) => x.isNotEmpty).join(' · '),
+                          if (!f.extra) '${f.cantidad} en la cotización',
+                        ].join(' · '),
+                        style: TextStyle(fontSize: 12, color: c.suave),
+                      ),
                     ],
                   ),
                 ),
@@ -644,54 +593,160 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
               ],
             ),
             const SizedBox(height: 8),
+            // «Técnico / Entrega para este ensayo»: llenan todas sus filas.
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
                 _Boton(
-                  clave: Key('muestras-fila-$i'),
-                  icono: Icons.science_rounded,
-                  texto: _textoMuestras(f),
-                  vacio: f.muestras.isEmpty,
-                  alPulsar: () => _elegirMuestras(f),
-                ),
-                _Boton(
                   clave: Key('tecnico-fila-$i'),
                   icono: Icons.person_rounded,
-                  texto: _nombreTecnico(f.tecnicoId),
-                  vacio: f.tecnicoId == null,
+                  texto: u && primera?.tecnicoId != null
+                      ? _nombreTecnico(primera!.tecnicoId)
+                      : (u ? 'Técnico para este ensayo' : 'Varios técnicos'),
+                  vacio: !(u && primera?.tecnicoId != null),
                   alPulsar: () async {
-                    final t = await _tecnico(f.tecnicoId);
-                    if (t != null) setState(() => f.tecnicoId = t);
+                    final t = await _tecnico(u ? primera?.tecnicoId : null);
+                    if (t != null) {
+                      setState(() {
+                        for (final l in f.lineas) {
+                          l.tecnicoId = t;
+                        }
+                      });
+                    }
                   },
                 ),
                 _Boton(
                   clave: Key('entrega-fila-$i'),
                   icono: Icons.event_rounded,
-                  texto: f.entrega == null ? 'Entrega' : fechaCorta(f.entrega),
-                  vacio: f.entrega == null,
+                  texto: u && primera?.entrega != null ? fechaCorta(primera!.entrega) : (u ? 'Entrega' : 'Varias entregas'),
+                  vacio: !(u && primera?.entrega != null),
                   alPulsar: () async {
-                    final d = await _dia(f.entrega ?? _entrega, 'Entrega de ${f.nombre}');
-                    if (d != null) setState(() => f.entrega = d);
+                    final d = await _dia(primera?.entrega ?? _entrega, 'Entrega de ${f.nombre}');
+                    if (d != null) {
+                      setState(() {
+                        for (final l in f.lineas) {
+                          l.entrega = d;
+                        }
+                      });
+                    }
                   },
                 ),
               ],
             ),
+            TextButton.icon(
+              key: Key('ver-filas-$i'),
+              onPressed: u ? () => setState(() => f.abierto = !f.abierto) : null,
+              icon: Icon(abierto ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+              label: Text(
+                '${abierto ? 'Ocultar' : 'Ver'} ${f.lineas.length} fila${f.lineas.length == 1 ? '' : 's'}'
+                '${con.length < f.lineas.length ? ' · ${f.lineas.length - con.length} sin muestra' : ''}',
+              ),
+            ),
+            if (abierto) ...[
+              for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l),
+              TextButton.icon(
+                key: Key('mas-fila-$i'),
+                onPressed: () => setState(() {
+                  final usadas = {for (final l in f.lineas) l.muestra};
+                  final libre = _e!.muestras.where((m) => !usadas.contains(m.id)).map((m) => m.id).firstOrNull;
+                  final ultima = f.lineas.isEmpty ? null : f.lineas.last;
+                  f.lineas.add(LineaFila(muestra: libre, tecnicoId: ultima?.tecnicoId, entrega: ultima?.entrega ?? _entrega));
+                }),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Fila'),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
+  /// Una fila: «k de N · muestra · técnico · entrega», cada una editable por separado.
+  Widget _filaLinea(int i, int k, FilaAsignar f, LineaFila l) {
+    final c = context.col;
+    return Container(
+      key: Key('linea-$i-$k'),
+      margin: const EdgeInsets.only(bottom: 6, right: 6),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: l.parcial ? c.alerta.withValues(alpha: .08) : c.superficie2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: l.parcial ? c.alerta : c.borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${k + 1} de ${f.lineas.length}',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.suave),
+              ),
+              const Spacer(),
+              IconButton(
+                key: Key('quitar-linea-$i-$k'),
+                tooltip: 'Quitar esta fila',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 17, color: c.suave),
+                onPressed: () => setState(() => f.lineas.removeAt(k)),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _Boton(
+                clave: Key('muestra-$i-$k'),
+                icono: Icons.science_rounded,
+                texto: _codigoMuestra(l.muestra),
+                vacio: l.muestra == null,
+                alPulsar: () async {
+                  final m = await _elegirMuestra(l.muestra);
+                  if (m != null) setState(() => l.muestra = m < 0 ? null : m);
+                },
+              ),
+              _Boton(
+                clave: Key('tecnico-$i-$k'),
+                icono: Icons.person_rounded,
+                texto: _nombreTecnico(l.tecnicoId),
+                vacio: l.tecnicoId == null,
+                alPulsar: () async {
+                  final t = await _tecnico(l.tecnicoId);
+                  if (t != null) setState(() => l.tecnicoId = t);
+                },
+              ),
+              _Boton(
+                clave: Key('entrega-$i-$k'),
+                icono: Icons.event_rounded,
+                texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
+                vacio: l.entrega == null,
+                alPulsar: () async {
+                  final d = await _dia(l.entrega ?? _entrega, 'Entrega');
+                  if (d != null) setState(() => l.entrega = d);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _tarjetaGrupo(GrupoAsignado g, bool puedeEditar) {
     final c = context.col;
-    final tecnicos = {for (final l in g.lineas) l.tecnico}.toList();
-    final fechas = {for (final l in g.lineas) fechaCorta(l.fechaEntrega)}.toList();
-    final editable = puedeEditar && g.bloqueadas < g.lineas.length;
+    final editables = g.lineas.where((l) => !l.base.bloqueado).toList();
+    final todasQuitar = editables.isNotEmpty && editables.every((l) => l.quitar);
+    final u = g.uniforme;
+    final primera = g.lineas.first;
+    final abierto = g.abierto || !u;
+    final editable = puedeEditar && editables.isNotEmpty;
     return Card(
       key: Key('grupo-${g.servicioId}'),
       child: Opacity(
-        opacity: g.quitar ? .55 : 1,
+        opacity: todasQuitar ? .55 : 1,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
           child: Column(
@@ -702,25 +757,19 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   Expanded(
                     child: Text(
                       g.nombre,
-                      style: TextStyle(fontWeight: FontWeight.w700, decoration: g.quitar ? TextDecoration.lineThrough : null),
+                      style: TextStyle(fontWeight: FontWeight.w700, decoration: todasQuitar ? TextDecoration.lineThrough : null),
                     ),
                   ),
-                  Chip2('${g.lineas.length} muestra${g.lineas.length == 1 ? '' : 's'}', color: c.acento),
+                  Chip2('${g.lineas.length} fila${g.lineas.length == 1 ? '' : 's'}', color: c.acento),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
                 [
-                  g.tecnicoId != null ? _nombreTecnico(g.tecnicoId) : (tecnicos.length == 1 ? tecnicos.first : 'Varios técnicos'),
-                  'Entrega ${g.entrega != null ? fechaCorta(g.entrega) : (fechas.length == 1 ? fechas.first : 'varias')}',
+                  u ? _nombreTecnico(primera.tecnicoId) : 'Varios técnicos',
+                  'Entrega ${u ? fechaCorta(primera.entrega) : 'varias'}',
                 ].join(' · '),
-                style: TextStyle(fontSize: 12.5, color: g.cambiado && !g.quitar ? c.acento : c.suave),
-              ),
-              Text(
-                g.lineas.map((l) => l.muestra).join(', '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: c.suave, fontFamily: 'monospace'),
+                style: TextStyle(fontSize: 12.5, color: g.cambiado ? c.acento : c.suave),
               ),
               if (g.bloqueadas > 0)
                 Padding(
@@ -731,36 +780,130 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                     icono: Icons.lock_outline_rounded,
                   ),
                 ),
-              if (editable)
-                Wrap(
-                  spacing: 2,
-                  children: [
+              Wrap(
+                spacing: 2,
+                children: [
+                  if (editable && !todasQuitar) ...[
                     TextButton(
-                      onPressed: g.quitar
-                          ? null
-                          : () async {
-                              final t = await _tecnico(g.tecnicoId);
-                              if (t != null) setState(() => g.tecnicoId = t);
-                            },
+                      onPressed: () async {
+                        final t = await _tecnico(u ? primera.tecnicoId : null);
+                        if (t != null) {
+                          setState(() {
+                            for (final l in editables) {
+                              l.tecnicoId = t;
+                            }
+                          });
+                        }
+                      },
                       child: const Text('Técnico'),
                     ),
                     TextButton(
-                      onPressed: g.quitar
-                          ? null
-                          : () async {
-                              final d = await _dia(g.entrega ?? g.lineas.first.fechaEntrega, 'Entrega de ${g.nombre}');
-                              if (d != null) setState(() => g.entrega = d);
-                            },
+                      onPressed: () async {
+                        final d = await _dia(primera.entrega, 'Entrega de ${g.nombre}');
+                        if (d != null) {
+                          setState(() {
+                            for (final l in editables) {
+                              l.entrega = d;
+                            }
+                          });
+                        }
+                      },
                       child: const Text('Entrega'),
                     ),
+                  ],
+                  if (editable)
                     TextButton(
                       key: Key('quitar-grupo-${g.servicioId}'),
-                      style: TextButton.styleFrom(foregroundColor: g.quitar ? c.acento : c.error),
-                      onPressed: () => setState(() => g.quitar = !g.quitar),
-                      child: Text(g.quitar ? 'Deshacer' : 'Quitar'),
+                      style: TextButton.styleFrom(foregroundColor: todasQuitar ? c.acento : c.error),
+                      onPressed: () => setState(() {
+                        for (final l in editables) {
+                          l.quitar = !todasQuitar;
+                        }
+                      }),
+                      child: Text(todasQuitar ? 'Deshacer' : 'Quitar'),
                     ),
-                  ],
-                ),
+                  TextButton(
+                    key: Key('ver-asignado-${g.servicioId}'),
+                    onPressed: u ? () => setState(() => g.abierto = !g.abierto) : null,
+                    child: Text('${abierto ? 'Ocultar' : 'Ver'} filas'),
+                  ),
+                ],
+              ),
+              if (abierto)
+                for (final (k, l) in g.lineas.indexed)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6, right: 6),
+                    padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+                    decoration: BoxDecoration(
+                      color: c.superficie2,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.borde),
+                    ),
+                    child: Opacity(
+                      opacity: l.quitar ? .5 : 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${k + 1} de ${g.lineas.length} · ${l.base.muestra}${l.base.bloqueado ? ' · con resultado' : ''}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    fontFamily: 'monospace',
+                                    decoration: l.quitar ? TextDecoration.lineThrough : null,
+                                  ),
+                                ),
+                              ),
+                              if (editable && !l.base.bloqueado)
+                                IconButton(
+                                  tooltip: l.quitar ? 'Deshacer' : 'Quitar esta línea',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    l.quitar ? Icons.undo_rounded : Icons.delete_outline_rounded,
+                                    size: 17,
+                                    color: c.error,
+                                  ),
+                                  onPressed: () => setState(() => l.quitar = !l.quitar),
+                                ),
+                            ],
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _Boton(
+                                clave: Key('asig-tecnico-${l.base.detalleId}'),
+                                icono: Icons.person_rounded,
+                                texto: _nombreTecnico(l.tecnicoId),
+                                vacio: l.tecnicoId == null,
+                                alPulsar: !editable || l.base.bloqueado || l.quitar
+                                    ? () {}
+                                    : () async {
+                                        final t = await _tecnico(l.tecnicoId);
+                                        if (t != null) setState(() => l.tecnicoId = t);
+                                      },
+                              ),
+                              _Boton(
+                                clave: Key('asig-entrega-${l.base.detalleId}'),
+                                icono: Icons.event_rounded,
+                                texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
+                                vacio: l.entrega == null,
+                                alPulsar: !editable || l.base.bloqueado || l.quitar
+                                    ? () {}
+                                    : () async {
+                                        final d = await _dia(l.entrega, 'Entrega');
+                                        if (d != null) setState(() => l.entrega = d);
+                                      },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
             ],
           ),
         ),

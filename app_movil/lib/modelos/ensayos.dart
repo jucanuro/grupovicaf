@@ -185,8 +185,11 @@ class Tecnico {
 }
 
 class EnsayoPendiente {
-  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo);
+  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo, {this.cantidad = 1});
   final int id;
+
+  /// Unidades en la cotización: «Asignar ensayos» abre una fila por cada una (Decisión Gerente 2026-12-10).
+  final int cantidad;
   final String nombre, norma, metodo;
 }
 
@@ -249,7 +252,13 @@ class EstadoAsignacion {
       fechaEntrega: s == null ? null : _d(s['fecha_entrega']),
       pendientes: [
         for (final e in (j['pendientes'] as List? ?? const []))
-          EnsayoPendiente(_i(e['id']), _s(e['nombre']), _s(e['norma']), _s(e['metodo'])),
+          EnsayoPendiente(
+            _i(e['id']),
+            _s(e['nombre']),
+            _s(e['norma']),
+            _s(e['metodo']),
+            cantidad: _i(e['cantidad']) < 1 ? 1 : _i(e['cantidad']),
+          ),
       ],
       asignados: [
         for (final a in (j['asignados'] as List? ?? const []))
@@ -293,36 +302,82 @@ class ServicioCatalogo {
       ServicioCatalogo(_i(j['id']), _s(j['nombre']), _s(j['codigo']), _s(j['norma']), _s(j['metodo']));
 }
 
-/// Fila de «Asignar ensayos»: un ensayo de la cotización (o adicional del catálogo) con sus muestras, técnico y entrega.
+/// Una fila de un ensayo: una unidad de la cotización con su muestra, técnico y entrega. Sin muestra no se guarda.
+class LineaFila {
+  LineaFila({this.muestra, this.tecnicoId, this.entrega});
+  int? muestra;
+  int? tecnicoId;
+  DateTime? entrega;
+  bool get lista => muestra != null && tecnicoId != null && entrega != null;
+
+  /// Con muestra y técnico pero sin entrega: no deja guardar. Sin técnico la fila queda pendiente (no se guarda).
+  bool get parcial => muestra != null && tecnicoId != null && entrega == null;
+  bool get pendiente => muestra != null && tecnicoId == null;
+}
+
+/// Un ensayo de «Asignar ensayos» (de la cotización o adicional del catálogo) con una fila por unidad cotizada:
+/// 6 en la cotización = 6 filas, cada una con su muestra, técnico y entrega [Decisión Gerente 2026-12-10].
 class FilaAsignar {
-  FilaAsignar({required this.clave, required this.nombre, required this.norma, required this.metodo, this.servicioPk});
+  FilaAsignar({
+    required this.clave,
+    required this.nombre,
+    required this.norma,
+    required this.metodo,
+    this.servicioPk,
+    this.cantidad = 1,
+  });
 
   /// Id de la línea de la cotización; en un adicional, null (se manda `x<servicioPk>`).
   final int? clave;
   final int? servicioPk;
   final String nombre, norma, metodo;
-  final Set<int> muestras = {};
-  int? tecnicoId;
-  DateTime? entrega;
+  final int cantidad;
+  final List<LineaFila> lineas = [];
+  bool abierto = false;
 
   bool get extra => servicioPk != null;
   String get servicio => extra ? 'x$servicioPk' : '$clave';
-  bool get vacia => muestras.isEmpty && tecnicoId == null;
-  bool get completa => muestras.isNotEmpty && tecnicoId != null && entrega != null;
-  bool get parcial => !vacia && !completa;
+  Iterable<LineaFila> get listas => lineas.where((l) => l.lista);
+  bool get vacia => !lineas.any((l) => l.muestra != null || l.tecnicoId != null);
+  bool get completa => listas.isNotEmpty && !lineas.any((l) => l.parcial);
+  int get pendientes => lineas.where((l) => l.pendiente).length;
+  bool get parcial => lineas.any((l) => l.parcial);
+
+  /// Todas las filas con muestra tienen el mismo técnico y entrega (se muestran plegadas).
+  bool get uniforme {
+    final con = lineas.where((l) => l.muestra != null).toList();
+    return con.every((l) => l.tecnicoId == con.first.tecnicoId && l.entrega == con.first.entrega);
+  }
+
+  /// Llena [n] filas en orden con las [muestras] de la recepción y la [entrega] programada.
+  void llenarEnOrden(int n, List<int> muestras, DateTime? entrega) {
+    lineas
+      ..clear()
+      ..addAll([for (var k = 0; k < n; k++) LineaFila(muestra: k < muestras.length ? muestras[k] : null, entrega: entrega)]);
+  }
 }
 
-/// Lo ya asignado, agrupado por ensayo: se cambia técnico o entrega de todo el grupo, o se quita.
-class GrupoAsignado {
-  GrupoAsignado(this.servicioId, this.nombre, this.norma, this.lineas);
-  final int servicioId;
-  final String nombre, norma;
-  final List<LineaAsignada> lineas;
+/// Una línea ya guardada que se puede corregir (técnico, entrega) o quitar, si no tiene resultado.
+class EdicionLinea {
+  EdicionLinea(this.base) : tecnicoId = base.tecnicoId, entrega = base.fechaEntrega;
+  final LineaAsignada base;
   int? tecnicoId;
   DateTime? entrega;
   bool quitar = false;
-  bool get cambiado => tecnicoId != null || entrega != null || quitar;
-  int get bloqueadas => lineas.where((l) => l.bloqueado).length;
+  bool get cambiada => !base.bloqueado && (quitar || tecnicoId != base.tecnicoId || entrega != base.fechaEntrega);
+}
+
+/// Lo ya asignado, agrupado por ensayo y visto fila por fila.
+class GrupoAsignado {
+  GrupoAsignado(this.servicioId, this.nombre, this.norma, List<LineaAsignada> lineas)
+    : lineas = [for (final l in lineas) EdicionLinea(l)];
+  final int servicioId;
+  final String nombre, norma;
+  final List<EdicionLinea> lineas;
+  bool abierto = false;
+  bool get cambiado => lineas.any((l) => l.cambiada);
+  int get bloqueadas => lineas.where((l) => l.base.bloqueado).length;
+  bool get uniforme => lineas.every((l) => l.tecnicoId == lineas.first.tecnicoId && l.entrega == lineas.first.entrega);
 }
 
 class NuevaIncidencia {
