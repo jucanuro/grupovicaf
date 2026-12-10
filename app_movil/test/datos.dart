@@ -365,7 +365,131 @@ Map<String, dynamic> proyectoPanel(
             {'clave': 'en_ensayo', 'etiqueta': 'En ensayo', 'cantidad': 0, 'permitido': true},
             {'clave': 'informe', 'etiqueta': 'Con informe', 'cantidad': 0, 'permitido': true},
           ],
-          'accion': {'tipo': accion, 'texto': textoAccion, 'permitido': permitido, 'en_app': accion == 'registrar'},
+          'accion': {
+            'tipo': accion,
+            'texto': textoAccion,
+            'permitido': permitido,
+            'en_app': accion == 'registrar' || accion == 'solicitud',
+          },
         }
       : {'sin_cotizacion': true, 'porcentaje': 0, 'total': 0, 'registradas': 0, 'completo': false, 'etapas': [], 'accion': null},
+};
+
+// ---------------------------------------------------------------- Ensayos (api/ensayos.py)
+
+Map<String, dynamic> filaSolicitud({bool iniciada = false}) => {
+  'id': 50,
+  'codigo': 'SOL-031-2026-001',
+  'estado': iniciada ? 'proceso' : 'pendiente',
+  'estado_visible': iniciada ? 'En proceso' : 'Pendiente',
+  'etapa': iniciada ? 'registrar' : 'iniciar',
+  'etapa_visible': iniciada ? 'Por registrar' : 'Por iniciar',
+  'cliente': 'Constructora Cumbe SAC',
+  'cotizacion': 'VCF-OTE-2026-031',
+  'fecha_solicitud': '2026-12-09',
+  'fecha_entrega': '2099-12-20',
+  'ensayos': 3,
+  'terminados': 0,
+  'avance': 0,
+  'puede_iniciar': !iniciada,
+};
+
+Map<String, dynamic> solicitudesProyecto({bool iniciada = false}) => {
+  'etapas': [
+    {'clave': 'iniciar', 'etiqueta': 'Por iniciar', 'cantidad': iniciada ? 0 : 1},
+    {'clave': 'registrar', 'etiqueta': 'Por registrar', 'cantidad': iniciada ? 1 : 0},
+    {'clave': 'proceso', 'etiqueta': 'En proceso', 'cantidad': 0},
+    {'clave': 'terminados', 'etiqueta': 'Terminados', 'cantidad': 0},
+  ],
+  'resultados': [filaSolicitud(iniciada: iniciada)],
+  'puede_asignar': true,
+  'muestras_sin_ensayo': 2,
+};
+
+Map<String, dynamic> solicitudDetalle({bool iniciada = false}) => {
+  ...filaSolicitud(iniciada: iniciada),
+  'proyecto': {'id': 31, 'codigo': 'P-VCF-OTE-2026-031'},
+  'elaborado_por': 'Rosa Jefe',
+  'grupos': [
+    {
+      'ensayo': 'Compresión de probetas',
+      'norma': 'ASTM C39',
+      'metodo': '',
+      'lineas': [
+        for (final (i, c) in ['V-M-2026-PC-0001', 'V-M-2026-PC-0002', 'V-M-2026-PC-0003'].indexed)
+          {
+            'id': 70 + i,
+            'muestra': c,
+            'tipo_muestra': 'Probeta',
+            'tecnico': 'Luis Técnico',
+            'fecha_entrega': '2099-12-18',
+            'resultado': null,
+            'terminado': false,
+          },
+      ],
+    },
+  ],
+  'incidencias': [
+    {
+      'detalle': 'Probeta 2 con fisura',
+      'fecha': '2026-12-09T10:00:00-05:00',
+      'cliente': 'Juan',
+      'responsable': '',
+      'autorizada': true,
+    },
+  ],
+  'puede_asignar': true,
+  'bloqueadas': 0,
+  'omitidas': 0,
+};
+
+Map<String, dynamic> asignacionProyecto() => {
+  'proyecto': {
+    'id': 31,
+    'codigo': 'P-VCF-OTE-2026-031',
+    'nombre': 'Losa',
+    'cliente': 'Constructora Cumbe SAC',
+    'cotizacion': 'VCF-OTE-2026-031',
+  },
+  'solicitud': null,
+  'pendientes': [
+    {'id': 11, 'nombre': 'Compresión de probetas', 'norma': 'ASTM C39', 'metodo': ''},
+    {'id': 12, 'nombre': 'Granulometría', 'norma': 'ASTM D6913', 'metodo': 'A'},
+  ],
+  'asignados': [],
+  'muestras': [
+    {
+      'id': 1,
+      'codigo': 'V-M-2026-PC-0001',
+      'descripcion': 'P1',
+      'tipo': 'Probeta',
+      'sigla': 'PC',
+      'codigo_cliente': '',
+      'elemento': '',
+    },
+    {
+      'id': 2,
+      'codigo': 'V-M-2026-PC-0002',
+      'descripcion': 'P2',
+      'tipo': 'Probeta',
+      'sigla': 'PC',
+      'codigo_cliente': '',
+      'elemento': '',
+    },
+    {
+      'id': 3,
+      'codigo': 'V-M-2026-SU-0001',
+      'descripcion': 'Calicata',
+      'tipo': 'Suelo',
+      'sigla': 'SU',
+      'codigo_cliente': '',
+      'elemento': '',
+    },
+  ],
+  'tecnicos': [
+    {'id': 5, 'nombre': 'Luis Técnico'},
+    {'id': 6, 'nombre': 'Rosa Jefe'},
+  ],
+  'incidencias': [],
+  'puede_editar': true,
 };

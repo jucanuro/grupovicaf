@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, muestras, panel, views
+from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, views
 
 app_name = 'api'
 
@@ -60,6 +60,13 @@ urlpatterns = [
     path('lims/recepciones/<int:pk>/whatsapp/', muestras.WhatsappRecepcionView.as_view(), name='lims_recepcion_whatsapp'),
     path('lims/panel/proyectos/', panel.PanelProyectosView.as_view(), name='lims_panel_proyectos'),
     path('lims/panel/proyectos/<int:pk>/', panel.PanelProyectoView.as_view(), name='lims_panel_proyecto'),
+    path('lims/panel/proyectos/<int:pk>/solicitudes/', ensayos.SolicitudesProyectoView.as_view(),
+         name='lims_proyecto_solicitudes'),
+    path('lims/panel/proyectos/<int:pk>/asignacion/', ensayos.AsignacionView.as_view(), name='lims_proyecto_asignacion'),
+    path('lims/solicitudes/<int:pk>/', ensayos.SolicitudView.as_view(), name='lims_solicitud'),
+    path('lims/solicitudes/<int:pk>/iniciar/', ensayos.IniciarSolicitudView.as_view(), name='lims_solicitud_iniciar'),
+    path('lims/solicitudes/<int:pk>/pdf/', ensayos.PdfSolicitudView.as_view(), name='lims_solicitud_pdf'),
+    path('lims/catalogos/servicios/', ensayos.CatalogoServiciosView.as_view(), name='lims_catalogo_servicios'),
     path('lims/proyectos/', muestras.ProyectosRecepcionView.as_view(), name='lims_proyectos_recepcion'),
     path('lims/catalogos/muestras/', muestras.CatalogosMuestrasView.as_view(), name='lims_catalogos_muestras'),
     path('lims/catalogos/muestras/tipos/', muestras.TiposMuestraView.as_view(), name='lims_tipo_muestra_crear'),

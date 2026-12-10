@@ -64,6 +64,10 @@ class ApiFalsa {
 
   int previstas = 4;
 
+  /// Cuerpos enviados a «Asignar ensayos».
+  final asignaciones = <Map<String, dynamic>>[];
+  bool solicitudIniciada = false;
+
   /// Si no es null, crear una recepción responde 409 (se pasa de lo previsto) hasta que llegue `motivo_exceso`.
   String? excede;
 
@@ -89,7 +93,33 @@ class ApiFalsa {
         'puede_registrar_muestras': true,
         'puede_ver_muestras': true,
         'puede_autorizar_muestras': true,
+        'puede_ver_ensayos': true,
+        'puede_asignar_ensayos': true,
       });
+    }
+    final ens = RegExp(r'^lims/panel/proyectos/(\d+)/(solicitudes|asignacion)/$').firstMatch(ruta);
+    if (ens != null) {
+      switch ((r.method, ens[2])) {
+        case ('GET', 'solicitudes'):
+          return _json(solicitudesProyecto(iniciada: solicitudIniciada));
+        case ('GET', 'asignacion'):
+          return _json(asignacionProyecto());
+        case ('POST', 'asignacion'):
+          asignaciones.add(jsonDecode(r.body) as Map<String, dynamic>);
+          return _json(solicitudDetalle());
+      }
+    }
+    final sol = RegExp(r'^lims/solicitudes/(\d+)/(iniciar/|pdf/)?$').firstMatch(ruta);
+    if (sol != null) {
+      switch ((r.method, sol[2])) {
+        case ('GET', null):
+          return _json(solicitudDetalle(iniciada: solicitudIniciada));
+        case ('POST', 'iniciar/'):
+          solicitudIniciada = true;
+          return _json(solicitudDetalle(iniciada: true));
+        case ('POST', 'pdf/'):
+          return _json({'url': 'https://laboratorio.example/proyectos/ensayo/pdf/T/', 'expira_en': 300});
+      }
     }
     final rec = RegExp(r'^lims/recepciones/(\d+)/(muestras/|pdf/|whatsapp/)?$').firstMatch(ruta);
     if (rec != null) {
@@ -247,6 +277,19 @@ class ApiFalsa {
           'prefijo': 'V-M-2026-${(d['sigla'] as String).toUpperCase()}-',
           'siguiente': 1,
         }, 201);
+      case ('GET', 'lims/catalogos/servicios/'):
+        return _json({
+          'resultados': [
+            {
+              'id': 9,
+              'nombre': 'Contenido de humedad',
+              'codigo': 'SU-9',
+              'norma': 'ASTM D2216',
+              'metodo': '',
+              'acreditado': true,
+            },
+          ],
+        });
       case ('GET', 'lims/catalogos/muestras/'):
         return _json(catalogosMuestras());
       case ('GET', 'agenda/calendarios/'):

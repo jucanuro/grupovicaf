@@ -10,6 +10,7 @@ import 'lista_recepciones.dart';
 import 'nueva_recepcion.dart';
 import 'proyectos.dart';
 import 'recepcion.dart';
+import 'solicitudes.dart';
 
 /// Detalle de un proyecto (HU-APP-21): la cadena cotización → proyecto → muestras → ensayos → informes con el
 /// conteo de cada etapa y la acción más urgente. Las muestras se activan desde aquí, como en escritorio.
@@ -120,6 +121,16 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
     if (mounted) _cargar();
   }
 
+  Future<void> _ensayos(ProyectoPanel p) async {
+    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => ListaSolicitudes(proyecto: p)));
+    if (mounted) _cargar();
+  }
+
+  Future<void> _asignar(ProyectoPanel p) async {
+    await asignarEnsayosDe(context, p.id);
+    if (mounted) _cargar();
+  }
+
   Future<void> _muestras(ProyectoPanel p) async {
     await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => ListaRecepciones(proyecto: p)));
     if (mounted) _cargar();
@@ -212,7 +223,10 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
             icono: Icons.assignment_rounded,
             titulo: 'Ensayos',
             detalle: '$enEnsayo muestras en ensayo',
-            texto: 'Asignar ensayos, programa del día y resultados: paso siguiente de la app (hoy en escritorio).',
+            texto:
+                'Solicitud de ensayo: asignar, iniciar y ver el avance. Resultados y programa del día, en escritorio por ahora.',
+            alPulsar: p.puedeVerEnsayos ? () => _ensayos(p) : null,
+            clave: const Key('paso-ensayos'),
             hecho: av.total > 0 && conInforme == av.total,
             siguiente: siguiente == 'ensayos',
           ),
@@ -238,6 +252,14 @@ class _PantallaProyectoState extends State<PantallaProyecto> {
         texto: a.texto,
         icono: Icons.add_rounded,
         alPulsar: () => _registrar(p),
+      );
+    }
+    if (a.tipo == 'solicitud' && a.permitido) {
+      return BotonDegradado(
+        key: const Key('accion-asignar'),
+        texto: a.texto,
+        icono: Icons.playlist_add_rounded,
+        alPulsar: () => _asignar(p),
       );
     }
     return Card(

@@ -23,6 +23,7 @@ urlpatterns = [
     path('recepcion/<int:recepcion_id>/muestras/', views.lista_muestras_recepcion, name='lista_muestras_recepcion'),
     path('recepcion/<int:recepcion_id>/pdf/', views.generar_pdf_recepcion, name='generar_pdf_recepcion'),
     path('recepcion/pdf/<str:token>/', views.pdf_recepcion_firmado, name='pdf_recepcion_firmado'),
+    path('ensayo/pdf/<str:token>/', views.pdf_solicitud_firmado, name='pdf_solicitud_firmado'),
     path('recepcion/<int:recepcion_id>/whatsapp/', views.generar_y_enviar_whatsapp, name='enviar_recepcion_whatsapp'),
 
     # --- SOLICITUDES DE ENSAYO ---
