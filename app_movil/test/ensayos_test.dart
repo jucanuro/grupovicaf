@@ -193,6 +193,9 @@ void main() {
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Adicional'), 300, scrollable: lista);
     expect(find.text('Adicional'), findsOneWidget);
+    // Una sola tarjeta lista: ensayo, muestra, técnico y entrega a la vez (sin bloque aparte).
+    expect(find.byKey(const Key('tecnico-2-0')), findsOneWidget);
+    expect(find.byKey(const Key('entrega-2-0')), findsOneWidget);
     await t.scrollUntilVisible(find.textContaining('Ensayo adicional agregado: Contenido de humedad'), 200, scrollable: lista);
     expect(find.textContaining('Ensayo adicional agregado: Contenido de humedad'), findsOneWidget);
     await t.tap(find.byKey(const Key('guardar-solicitud')));

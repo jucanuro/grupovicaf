@@ -207,7 +207,10 @@ campo `hoja_calculo` y su descarga solo sirven a ensayos viejos.
 **Ensayos extra en la solicitud (HU-LIMS-48).** En el modal «Asignar ensayos», «Añadir ensayo» agrega filas (`f.extra`, ids `x<n>`) con un
 buscador del catálogo (`api_buscar_servicios`, `/proyectos/api/servicios/?q=`). Al guardar, el JS manda `servicio_id[] = 'x<Servicio.pk>'`; el servidor
 (`_detalle_adicional`) usa la línea de la cotización si el servicio ya estaba o crea una en el grupo «Ensayos adicionales (agregados en la solicitud)» con
-precio 0 (la oferta queda a la vista para ponerle precio) y requiere `ensayos.editar`. Las filas extra entran también en el borrador local.
+precio 0 (la oferta queda a la vista para ponerle precio) y requiere `ensayos.editar`. Las filas extra entran también en el borrador local. Un ensayo añadido es **una sola fila** desde el inicio: el buscador en la primera columna
+y muestra, técnico y entrega ya listos a la derecha; al elegirlo la misma fila muestra nombre, norma y «Adicional» (lápiz = cambiar,
+papelera = quitar). No lleva «Registrar incidencia»: al elegirlo se agrega sola la incidencia «Ensayo adicional agregado: …» en el
+panel de la derecha (como la app) y se quita si se cambia o quita el ensayo. Sin elegir el ensayo no cuenta en el resumen.
 
 **Envío inteligente del informe (HU-LIMS-47).** «Enviar al cliente» (en `revision_compresion` y en Informes) abre `/proyectos/informe/<id>/enviar/`:
 correo o WhatsApp. El correo (`proyectos/envio_informe.py`) busca en las bandejas del usuario el pedido del cliente (por su correo y por el código de
