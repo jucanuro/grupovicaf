@@ -2258,6 +2258,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/lims/mis-ensayos/:
+    get:
+      operationId: lims_mis_ensayos
+      description: 'Como «Resultados de ensayo» (`/proyectos/resultados/`): `vista`
+        pendientes (por fecha de entrega) o terminados (por día en que se terminaron,
+        más recientes primero), hasta 200; `recepcion` filtra. Cada fila trae su estado
+        como la web (Por revisar, Aprobado, Terminado, Devuelta, En curso · Continuar,
+        Atrasado, Pendiente) y la sesión abierta del usuario.'
+      summary: 'Mis ensayos: pendientes y terminados (HU-APP-30)'
+      parameters:
+      - in: query
+        name: recepcion
+        schema:
+          type: integer
+      - in: query
+        name: vista
+        schema:
+          type: string
+          enum:
+          - pendientes
+          - terminados
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Lista de Mis ensayos.
   /api/v1/lims/panel/proyectos/:
     get:
       operationId: lims_panel_proyectos
@@ -2435,6 +2463,115 @@ paths:
               schema:
                 $ref: '#/components/schemas/SolicitudesProyecto'
           description: ''
+  /api/v1/lims/programa/:
+    get:
+      operationId: lims_programa_dia
+      description: 'Como `/proyectos/programa/`: una hoja por cliente con las probetas
+        de compresión que tocan ese día (hoy suma las atrasadas), con probetas, rotas,
+        atrasadas y las pendientes sin fecha. `fecha` AAAA-MM-DD; sin ella, hoy.'
+      summary: Programa de ensayos del día (HU-APP-30)
+      parameters:
+      - in: query
+        name: fecha
+        schema:
+          type: string
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Programa del día.
+  /api/v1/lims/programa/{fecha}/clientes/{cliente_id}/:
+    get:
+      operationId: lims_programa_cliente
+      description: 'Como `/proyectos/programa/<fecha>/cliente/<id>/`: las probetas
+        (atrasadas primero) con código, ID cliente, elemento, f''c, moldeo, edad,
+        solicitud, técnico y estado; la sesión de cada técnico y, para quien ve todos
+        los ensayos, la revisión por solicitud. 404 si no tiene probetas tuyas ese
+        día.'
+      summary: Hoja del día de un cliente (HU-APP-31)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Hoja del cliente.
+  /api/v1/lims/programa/{fecha}/clientes/{cliente_id}/medidas/:
+    get:
+      operationId: lims_programa_medidas
+      description: Masa (g), D1-D2 y L1-L3 (mm) de las probetas no terminadas de la
+        hoja del día, con la fecha de ensayo.
+      summary: «Medir y pesar todas» de la hoja (HU-APP-32)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Filas y fecha.
+    post:
+      operationId: lims_programa_medidas_guardar
+      description: 'La misma regla de escritorio (`proyectos/medidas_lote.py`): rangos,
+        fecha no futura ni anterior a la recepción, sin resultados vacíos, lo terminado
+        no se toca y cada corrección queda en la trazabilidad.'
+      summary: Guardar medidas (autoguardado o «Guardar»)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedidasRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedidasGuardadas'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
   /api/v1/lims/proyectos/:
     get:
       operationId: lims_proyectos_recepcion
@@ -4101,6 +4238,49 @@ components:
           minLength: 1
       required:
       - refresh
+    MedidasGuardadas:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        hora:
+          type: string
+        guardadas:
+          type: integer
+        omitidos:
+          type: array
+          items:
+            type: string
+        errores:
+          type: array
+          items:
+            type: string
+      required:
+      - errores
+      - guardadas
+      - hora
+      - ok
+      - omitidos
+    MedidasRequest:
+      type: object
+      properties:
+        autoguardar:
+          type: boolean
+          default: false
+          description: 'true: guarda en silencio lo válido y avisa lo omitido (al
+            salir de cada campo); false: «Guardar medidas», valida todo o nada.'
+        fecha_ensayo:
+          type: string
+          default: ''
+        valores:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+              nullable: true
+          description: '{detalle_id: {masa_g, d1, d2, l1, l2, l3}} como texto (acepta
+            coma decimal).'
     Mensaje:
       type: object
       properties:

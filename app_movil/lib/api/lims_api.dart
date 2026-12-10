@@ -2,6 +2,7 @@ import '../modelos/dashboard.dart';
 import '../modelos/ensayos.dart';
 import '../modelos/muestras.dart';
 import '../modelos/panel.dart';
+import '../modelos/programa.dart';
 import 'cliente.dart';
 
 /// Llamadas del LIMS (api/dashboard.py y, después, muestras). Sin reglas propias: todo sale del servidor.
@@ -173,4 +174,34 @@ class LimsApi {
               as List)
           .map((e) => ServicioCatalogo.json(e as Map<String, dynamic>))
           .toList();
+
+  // ---------------------------------------------------------------- Programa del día (api/programa.py)
+
+  Future<ProgramaDia> programaDia({DateTime? fecha}) async => ProgramaDia.json(
+    await c.get('lims/programa/', query: {if (fecha != null) 'fecha': fechaIso(fecha)}) as Map<String, dynamic>,
+  );
+
+  Future<HojaCliente> hojaCliente(DateTime fecha, int clienteId) async =>
+      HojaCliente.json(await c.get('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/') as Map<String, dynamic>);
+
+  Future<Medidas> medidas(DateTime fecha, int clienteId) async =>
+      Medidas.json(await c.get('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/medidas/') as Map<String, dynamic>);
+
+  /// [autoguardar]: guarda en silencio lo válido (al salir de cada campo); si no, «Guardar medidas» (todo o nada).
+  Future<ResultadoMedidas> guardarMedidas(
+    DateTime fecha,
+    int clienteId, {
+    required bool autoguardar,
+    required DateTime fechaEnsayo,
+    required Map<int, Map<String, String>> valores,
+  }) async => ResultadoMedidas.json(
+    await c.post('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/medidas/', {
+      'autoguardar': autoguardar,
+      'fecha_ensayo': fechaIso(fechaEnsayo),
+      'valores': {for (final e in valores.entries) '${e.key}': e.value},
+    }) as Map<String, dynamic>,
+  );
+
+  Future<MisEnsayos> misEnsayos({String vista = 'pendientes'}) async =>
+      MisEnsayos.json(await c.get('lims/mis-ensayos/', query: {'vista': vista}) as Map<String, dynamic>);
 }

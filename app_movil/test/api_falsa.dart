@@ -66,6 +66,7 @@ class ApiFalsa {
 
   /// Cuerpos enviados a «Asignar ensayos».
   final asignaciones = <Map<String, dynamic>>[];
+  final medidasEnviadas = <Map<String, dynamic>>[];
   bool solicitudIniciada = false;
 
   /// Si no es null, crear una recepción responde 409 (se pasa de lo previsto) hasta que llegue `motivo_exceso`.
@@ -108,6 +109,28 @@ class ApiFalsa {
           asignaciones.add(jsonDecode(r.body) as Map<String, dynamic>);
           return _json(solicitudDetalle());
       }
+    }
+    final prog = RegExp(r'^lims/programa/(\d{4}-\d{2}-\d{2})/clientes/(\d+)/(medidas/)?$').firstMatch(ruta);
+    if (prog != null) {
+      if (prog[3] == null) return _json(hojaCliente());
+      if (r.method == 'GET') return _json(medidasHoja());
+      final d = jsonDecode(r.body) as Map<String, dynamic>;
+      medidasEnviadas.add(d);
+      if (d['autoguardar'] == true) {
+        return _json({'ok': true, 'hora': '10:32', 'guardadas': 0, 'omitidos': <String>[], 'errores': <String>[]});
+      }
+      final masa = ((d['valores'] as Map)['81'] as Map?)?['masa_g'] as String? ?? '';
+      if (masa == '10') {
+        return _json({
+          'ok': false,
+          'hora': '10:33',
+          'guardadas': 0,
+          'omitidos': <String>[],
+          'errores': ['V-M-2026-PC-0001: Masa (g) debe estar entre 100 y 50000.'],
+          'detail': 'V-M-2026-PC-0001: Masa (g) debe estar entre 100 y 50000.',
+        }, 400);
+      }
+      return _json({'ok': true, 'hora': '10:33', 'guardadas': 2, 'omitidos': <String>[], 'errores': <String>[]});
     }
     final sol = RegExp(r'^lims/solicitudes/(\d+)/(iniciar/|pdf/)?$').firstMatch(ruta);
     if (sol != null) {
@@ -277,6 +300,15 @@ class ApiFalsa {
           'prefijo': 'V-M-2026-${(d['sigla'] as String).toUpperCase()}-',
           'siguiente': 1,
         }, 201);
+      case ('GET', 'lims/programa/'):
+        final f = r.url.queryParameters['fecha'];
+        return _json(
+          f == null || f == '2026-12-10'
+              ? programaDia()
+              : {...programaDia(fecha: f, hoy: false), 'grupos': [], 'total': 0, 'rotas': 0, 'atrasadas': 0},
+        );
+      case ('GET', 'lims/mis-ensayos/'):
+        return _json(misEnsayos(vista: r.url.queryParameters['vista'] ?? 'pendientes'));
       case ('GET', 'lims/catalogos/servicios/'):
         return _json({
           'resultados': [

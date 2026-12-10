@@ -162,3 +162,12 @@ def agrupar_por_cliente(lineas, ve_nombre):
         g['porcentaje'] = round(g['rotas'] * 100 / g['total']) if g['total'] else 0
         g['solicitudes'] = list(g['solicitudes'].values())
     return list(grupos.values())
+
+
+def hoja_cliente(user, fecha, cliente_id, hoy):
+    """La hoja de un cliente en el programa de `fecha` (incluye atrasadas si es hoy), atrasadas primero."""
+    del_dia, atrasadas, _ = lineas_del_dia(user, fecha, hoy)
+    lineas = [d for d in atrasadas + del_dia if d.solicitud.cotizacion.cliente_id == cliente_id]
+    lineas.sort(key=lambda d: (not d.atrasada, d.muestra.codigo_laboratorio or '', d.pk))
+    return lineas
+

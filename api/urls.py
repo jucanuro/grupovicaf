@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, views
+from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, programa, views
 
 app_name = 'api'
 
@@ -67,6 +67,12 @@ urlpatterns = [
     path('lims/solicitudes/<int:pk>/iniciar/', ensayos.IniciarSolicitudView.as_view(), name='lims_solicitud_iniciar'),
     path('lims/solicitudes/<int:pk>/pdf/', ensayos.PdfSolicitudView.as_view(), name='lims_solicitud_pdf'),
     path('lims/catalogos/servicios/', ensayos.CatalogoServiciosView.as_view(), name='lims_catalogo_servicios'),
+    path('lims/programa/', programa.ProgramaDiaView.as_view(), name='lims_programa_dia'),
+    path('lims/programa/<str:fecha>/clientes/<int:cliente_id>/', programa.HojaClienteView.as_view(),
+         name='lims_programa_cliente'),
+    path('lims/programa/<str:fecha>/clientes/<int:cliente_id>/medidas/', programa.MedidasView.as_view(),
+         name='lims_programa_medidas'),
+    path('lims/mis-ensayos/', programa.MisEnsayosView.as_view(), name='lims_mis_ensayos'),
     path('lims/proyectos/', muestras.ProyectosRecepcionView.as_view(), name='lims_proyectos_recepcion'),
     path('lims/catalogos/muestras/', muestras.CatalogosMuestrasView.as_view(), name='lims_catalogos_muestras'),
     path('lims/catalogos/muestras/tipos/', muestras.TiposMuestraView.as_view(), name='lims_tipo_muestra_crear'),
