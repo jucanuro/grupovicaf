@@ -117,6 +117,8 @@ void main() {
     expect(find.byKey(const Key('servicio-linea-0-2'), skipOffstage: false), findsNothing);
     expect(find.textContaining('· 2 de 2', skipOffstage: false), findsOneWidget);
     expect(find.byKey(const Key('tecnico-fila-0'), skipOffstage: false), findsNothing);
+    // Bajo la muestra de cada fila se ve su tipo y descripción, como en la recepción.
+    expect(t.widget<Text>(find.byKey(const Key('detalle-muestra-0-0'), skipOffstage: false)).data, 'Probeta — P1');
     expect(find.byKey(const Key('mas-fila-0')), findsNothing);
     // «Técnico para todos» se aplica al instante y se ve en cada fila (sin pulsar «Aplicar a todos»).
     await t.tap(find.byKey(const Key('tecnico-todos')));

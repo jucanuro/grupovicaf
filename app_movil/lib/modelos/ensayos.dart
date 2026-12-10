@@ -176,6 +176,15 @@ class MuestraAsignable {
   });
   final int id;
   final String codigo, tipo, descripcion, codigoCliente, elemento;
+
+  /// Tipo y descripción tal como se registraron en la recepción («Concreto — Calicata C-6»).
+  String get detalle {
+    final d = descripcion.trim().toLowerCase() == tipo.trim().toLowerCase() ? '' : descripcion.trim(); // sin «Agua — Agua»
+    return [tipo, d].where((x) => x.isNotEmpty).join(' — ');
+  }
+
+  /// «V-M-2026-C-0053 · Concreto — Calicata C-6»: para saber qué se asigna.
+  String get etiqueta => [codigo, detalle].where((x) => x.isNotEmpty).join(' · ');
 }
 
 class Tecnico {
@@ -202,10 +211,12 @@ class LineaAsignada {
     required this.muestra,
     required this.tecnico,
     required this.bloqueado,
+    this.muestraId,
     this.tecnicoId,
     this.fechaEntrega,
   });
   final int detalleId, servicioId;
+  final int? muestraId;
   final int? tecnicoId;
   final String nombre, norma, muestra, tecnico;
   final bool bloqueado;
@@ -268,6 +279,7 @@ class EstadoAsignacion {
             nombre: _s(a['nombre']),
             norma: _s(a['norma']),
             muestra: _s(a['muestra']),
+            muestraId: a['muestra_id'] == null ? null : _i(a['muestra_id']),
             tecnicoId: a['tecnico_id'] == null ? null : _i(a['tecnico_id']),
             tecnico: _s(a['tecnico']),
             fechaEntrega: _d(a['fecha_entrega']),

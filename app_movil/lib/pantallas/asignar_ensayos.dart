@@ -137,16 +137,16 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
       opciones: [
         const Opcion(-1, '— Sin muestra —', Icons.block_rounded),
         for (final m in e.muestras)
-          Opcion(
-            m.id,
-            [m.codigo, m.tipo, if (m.codigoCliente.isNotEmpty) 'ID ${m.codigoCliente}'].join(' · '),
-            Icons.science_rounded,
-          ),
+          Opcion(m.id, [m.etiqueta, if (m.codigoCliente.isNotEmpty) 'ID ${m.codigoCliente}'].join(' · '), Icons.science_rounded),
       ],
       actual: actual ?? -1,
     );
     return m;
   }
+
+  /// Tipo y descripción de la muestra (como en la recepción), o vacío.
+  String _detalleMuestra(int? id) =>
+      id == null ? '' : (_e!.muestras.where((m) => m.id == id).map((m) => m.detalle).firstOrNull ?? '');
 
   String _codigoMuestra(int? id) =>
       id == null ? 'Sin muestra' : (_e!.muestras.where((m) => m.id == id).map((m) => m.codigo).firstOrNull ?? 'Muestra');
@@ -605,6 +605,18 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   if (m != null) setState(() => l.muestra = m < 0 ? null : m);
                 },
               ),
+              // Tipo y descripción de la muestra elegida, como se registró en la recepción.
+              if (_detalleMuestra(l.muestra).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 4),
+                  child: Text(
+                    _detalleMuestra(l.muestra),
+                    key: Key('detalle-muestra-$i-$k'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+                  ),
+                ),
               _Boton(
                 clave: Key('tecnico-$i-$k'),
                 icono: Icons.person_rounded,
@@ -688,6 +700,16 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           ),
                       ],
                     ),
+                    if (_detalleMuestra(l.base.muestraId).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          _detalleMuestra(l.base.muestraId),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.suave),
+                        ),
+                      ),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,

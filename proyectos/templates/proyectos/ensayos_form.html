@@ -15,6 +15,10 @@
     .se-fila-lista { border-left: 4px solid #10b981; }
     .se-fila-parcial { border-left: 4px solid #f59e0b; }
     .se-fila-vacia { border-left: 4px solid #e2e8f0; }
+    /* La muestra lleva código · tipo — descripción: su columna es más ancha que la del ensayo. */
+    @media (min-width: 1280px) {
+        #se-cabecera, #se-filas [data-linea], #se-asig-filas [data-linea-asignada] { grid-template-columns: minmax(0,1.8fr) minmax(0,1.8fr) minmax(0,1.2fr) 180px; }
+    }
     #solicitud-form .ts-wrapper .ts-control { border-radius: .75rem; padding: .5rem .75rem; font-size: .8rem; font-weight: 700; }
 </style>
 

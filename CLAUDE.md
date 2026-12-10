@@ -168,7 +168,8 @@ filas, cada una con su servicio, norma y «k de N», siempre a la vista (no se p
 «Técnico/Entrega para todos» se aplica al elegir (el botón «Aplicar a todos» lo repite);
 las filas sin muestra o sin técnico quedan pendientes y no se guardan (con técnico y sin entrega no deja guardar); no hay «+ Fila» ni
 ✕ por fila: nunca más filas que las cotizadas (otro ensayo = «Añadir ensayo»; un borrador local viejo se recorta a la cantidad y no repite
-adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. El
+adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. La muestra se elige y se muestra como «código · tipo —
+descripción» de la recepción (debajo de la elegida, su descripción si agrega algo; también en lo ya asignado), en escritorio y app. El
 servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 
