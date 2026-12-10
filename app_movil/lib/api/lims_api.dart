@@ -52,6 +52,7 @@ class LimsApi {
     required String telefono,
     required String procedencia,
     required DateTime fecha,
+    DateTime? fechaMuestreo,
     required List<NuevaMuestra> muestras,
     required String clave,
   }) async => Recepcion.json(
@@ -61,6 +62,7 @@ class LimsApi {
       'telefono': telefono,
       'procedencia': procedencia,
       'fecha_recepcion': fecha.toUtc().toIso8601String(),
+      if (fechaMuestreo != null) 'fecha_muestreo': fechaMuestreo.toIso8601String().substring(0, 10),
       'clave': clave,
       'muestras': [for (final m in muestras) m.json()],
     }) as Map<String, dynamic>,
@@ -72,6 +74,10 @@ class LimsApi {
       'muestras': [for (final m in muestras) m.json()],
     }) as Map<String, dynamic>,
   );
+
+  /// «Nuevo tipo» de muestra (nombre y sigla de 1 a 5 letras), como en la web.
+  Future<Opcion2> crearTipoMuestra(String nombre, String sigla) async =>
+      Opcion2.tipo(await c.post('lims/catalogos/muestras/tipos/', {'nombre': nombre, 'sigla': sigla}) as Map<String, dynamic>);
 
   Future<List<ProyectoRecepcion>> proyectos({String q = ''}) async =>
       ((await c.get('lims/proyectos/', query: {if (q.isNotEmpty) 'q': q})) as List)

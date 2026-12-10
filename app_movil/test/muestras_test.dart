@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vicaf/api/cliente.dart';
@@ -68,24 +70,67 @@ void main() {
     expect(falsa.rutas.any((r) => r.startsWith('POST lims/recepciones/') && r.endsWith('/pdf/')), isTrue);
   });
 
-  testWidgets('registra una recepción nueva con una muestra', (t) async {
+  testWidgets('registra una recepción como en escritorio: Control → Muestras con ID de laboratorio', (t) async {
     final falsa = await abrir(t);
     await t.tap(find.text('Nueva recepción'));
     await t.pumpAndSettle();
-    expect(find.textContaining('P-VCF-OTE-2026-031'), findsOneWidget); // el proyecto ya viene elegido
+    expect(find.textContaining('P-VCF-OTE-2026-031'), findsWidgets); // el proyecto ya viene elegido
+    expect(find.byKey(const Key('razon-social')), findsOneWidget);
+    // Procedencia y responsable de entrega son obligatorios: sin ellos no pasa a Muestras.
+    await t.tap(find.byKey(const Key('continuar-muestras')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('agregar-muestra')), findsNothing);
+    await t.enterText(find.byKey(const Key('campo-procedencia')), 'Cantera La Gloria');
     await t.enterText(find.byKey(const Key('campo-entrega')), 'Luis Chávez');
+    await t.tap(find.byKey(const Key('continuar-muestras')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('agregar-muestra')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('tipo-muestra')));
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Probeta de concreto').last);
     await t.pumpAndSettle();
+    expect(find.text('ID de laboratorio: V-M-2026-PC-0085'), findsOneWidget);
     await t.enterText(find.byKey(const Key('campo-descripcion')), 'fc 210');
-    await t.tap(find.byKey(const Key('confirmar-muestra')));
+    await t.tap(find.byKey(const Key('confirmar-muestra'))); // «Agregar a la lista» y sigue en la misma pantalla
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('Guardar recepción'));
+    expect(find.text('ID de laboratorio: V-M-2026-PC-0086'), findsOneWidget); // la siguiente
+    await t.tap(find.byKey(const Key('muestras-listo')));
+    await t.pumpAndSettle();
+    expect(find.text('V-M-2026-PC-0085'), findsOneWidget);
+    await t.tap(find.byTooltip('Duplicar'));
+    await t.pumpAndSettle();
+    expect(find.text('V-M-2026-PC-0086'), findsOneWidget); // las copias reciben el número que sigue
+    await t.tap(find.byKey(const Key('finalizar-recepcion')));
     await t.pumpAndSettle();
     expect(falsa.recepcionesCreadas, hasLength(1));
     expect(falsa.rutas, contains('POST lims/recepciones/'));
+    final cuerpo = jsonDecode(
+      falsa.pedidos.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('lims/recepciones/')).body,
+    ) as Map<String, dynamic>;
+    expect(cuerpo['procedencia'], 'Cantera La Gloria');
+    expect((cuerpo['muestras'] as List), hasLength(2));
+  });
+
+  testWidgets('crea un tipo de muestra nuevo desde el registro', (t) async {
+    final falsa = await abrir(t);
+    await t.tap(find.text('Nueva recepción'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('campo-procedencia')), 'Obra');
+    await t.enterText(find.byKey(const Key('campo-entrega')), 'Luis');
+    await t.tap(find.byKey(const Key('continuar-muestras')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('agregar-muestra')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tipo-muestra')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('+ Nuevo tipo'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('tipo-nombre')), 'Roca');
+    await t.enterText(find.byKey(const Key('tipo-sigla')), 'ro');
+    await t.tap(find.byKey(const Key('tipo-guardar')));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('POST lims/catalogos/muestras/tipos/'));
+    expect(find.text('ID de laboratorio: V-M-2026-RO-0001'), findsOneWidget);
   });
 }

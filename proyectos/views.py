@@ -26,7 +26,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
-from .recepciones import enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion
+from .recepciones import (
+    TipoMuestraInvalido, crear_tipo_muestra, enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion,
+    siguiente_numero_codigo,
+)
 from .tasks import procesar_informe_final
 from .avance import (
     calcular_avance, con_movimiento, contar_pestanas, filtrar_por_proyecto, filtro_fechas_panel, pestana_de,
@@ -125,50 +128,22 @@ def lista_proyectos_pendientes(request):
 @permiso_requerido('muestras.crear')
 def crear_tipo_muestra_ajax(request):
     try:
-        nombre = request.POST.get('nombre', '').strip()
-        sigla = request.POST.get('sigla', '').upper().strip()
-
-        if not nombre or len(nombre) < 2 or len(nombre) > 100:
-            return JsonResponse({'status': 'error', 'message': 'Nombre debe tener entre 2 y 100 caracteres.'}, status=400)
-
-        if not sigla or len(sigla) < 1 or len(sigla) > 5:
-            return JsonResponse({'status': 'error', 'message': 'La sigla debe tener entre 1 y 5 caracteres.'}, status=400)
-
-        if re.search(r'[<>]', nombre) or re.search(r'[<>]', sigla):
-            logger.warning(f"Intento de XSS en crear_tipo_muestra_ajax por usuario {request.user.username}")
-            return JsonResponse({'status': 'error', 'message': 'Caracteres no permitidos detectados.'}, status=400)
-
-        tipo, created = TipoMuestra.objects.get_or_create(
-            sigla=sigla,
-            defaults={'nombre': nombre}
-        )
-
-        if not created and tipo.nombre.strip().lower() != nombre.lower():
-            return JsonResponse({
-                'status': 'error',
-                'message': f'La sigla «{sigla}» ya la usa «{tipo.nombre}». Elige otra sigla para «{nombre}».',
-            }, status=400)
-
-        if created:
-            logger.info(f"Tipo de muestra creado exitosamente: {nombre} ({sigla}) por usuario {request.user.username}")
-        else:
-            logger.info(f"Tipo de muestra existente utilizado: {nombre} ({sigla}) por usuario {request.user.username}")
-
-        return JsonResponse({
-            'status': 'success',
-            'id': tipo.pk,
-            'nombre': tipo.nombre,
-            'sigla': tipo.sigla,
-            'nuevo': created,
-            'siguiente': _siguiente_numero_codigo_lab(timezone.now().year, tipo.sigla),
-        })
-
-    except IntegrityError:
-        return JsonResponse({'status': 'error', 'message': f'La sigla "{sigla}" ya está registrada con otro nombre.'}, status=400)
-
+        tipo, created = crear_tipo_muestra(request.POST.get('nombre', ''), request.POST.get('sigla', ''))
+    except TipoMuestraInvalido as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
     except Exception as e:
         logger.error(f"Error al crear tipo de muestra por usuario {request.user.username}: {str(e)}")
         return JsonResponse({'status': 'error', 'message': 'Error interno del servidor.'}, status=500)
+    if created:
+        logger.info(f"Tipo de muestra creado: {tipo.nombre} ({tipo.sigla}) por usuario {request.user.username}")
+    return JsonResponse({
+        'status': 'success',
+        'id': tipo.pk,
+        'nombre': tipo.nombre,
+        'sigla': tipo.sigla,
+        'nuevo': created,
+        'siguiente': siguiente_numero_codigo(timezone.now().year, tipo.sigla),
+    })
 
 
 _ORDEN_ELEGIR_PROYECTO = {
@@ -235,15 +210,7 @@ def _seleccionar_proyecto_recepcion(request):
     })
 
 
-def _siguiente_numero_codigo_lab(anio, sigla):
-    """Número que tendrá la próxima muestra de esta sigla (solo para mostrarlo, no reserva)."""
-    from core.models import Correlativo, _ultimo_numero
-    prefijo = f"V-M-{anio}-{sigla.upper()}-"
-    correlativo = Correlativo.objects.filter(clave=prefijo).first()
-    if correlativo is not None:
-        return correlativo.ultimo + 1
-    codigos = MuestraDetalle.objects.filter(codigo_laboratorio__startswith=prefijo).values_list('codigo_laboratorio', flat=True)
-    return _ultimo_numero(codigos) + 1
+_siguiente_numero_codigo_lab = siguiente_numero_codigo  # compartido con la app (proyectos/recepciones.py)
 
 
 @login_required

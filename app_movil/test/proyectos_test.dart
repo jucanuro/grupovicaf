@@ -98,8 +98,9 @@ void main() {
     await t.scrollUntilVisible(find.byKey(const Key('accion-registrar')), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.byKey(const Key('accion-registrar')));
     await t.pumpAndSettle();
-    expect(find.text('Nueva recepción'), findsOneWidget);
-    expect(find.textContaining('P-VCF-OTE-2026-031'), findsOneWidget);
+    expect(find.text('Recepción'), findsOneWidget);
+    expect(find.textContaining('P-VCF-OTE-2026-031'), findsWidgets);
+    expect(find.byKey(const Key('razon-social')), findsOneWidget);
   });
 
   testWidgets('una acción que aún se hace en escritorio se explica, sin botón', (t) async {

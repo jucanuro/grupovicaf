@@ -228,6 +228,15 @@ class ApiFalsa {
         return _json(nueva, 201);
       case ('GET', 'lims/proyectos/'):
         return _json(proyectosRecepcion());
+      case ('POST', 'lims/catalogos/muestras/tipos/'):
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        return _json({
+          'id': 9,
+          'nombre': d['nombre'],
+          'sigla': (d['sigla'] as String).toUpperCase(),
+          'prefijo': 'V-M-2026-${(d['sigla'] as String).toUpperCase()}-',
+          'siguiente': 1,
+        }, 201);
       case ('GET', 'lims/catalogos/muestras/'):
         return _json(catalogosMuestras());
       case ('GET', 'agenda/calendarios/'):

@@ -2154,6 +2154,8 @@ paths:
   /api/v1/lims/catalogos/muestras/:
     get:
       operationId: lims_catalogos_muestras
+      description: Cada tipo trae `prefijo` y `siguiente` para mostrar el ID de laboratorio
+        antes de guardar.
       summary: Tipos de muestra y unidades
       tags:
       - LIMS · Muestras
@@ -2166,6 +2168,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/CatalogosMuestras'
           description: ''
+  /api/v1/lims/catalogos/muestras/tipos/:
+    post:
+      operationId: lims_tipo_muestra_crear
+      description: 'El botón «Nuevo tipo» de la web: nombre y sigla (1 a 5 letras).
+        Si la sigla ya existe con el mismo nombre, devuelve ese tipo.'
+      summary: Nuevo tipo de muestra
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevoTipoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TipoMuestraNuevo'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
   /api/v1/lims/dashboard/:
     get:
       operationId: lims_dashboard
@@ -3981,7 +4012,7 @@ components:
           type: integer
         responsable_cliente:
           type: string
-          minLength: 1
+          minLength: 2
           maxLength: 255
         telefono:
           type: string
@@ -3989,7 +4020,7 @@ components:
           maxLength: 20
         procedencia:
           type: string
-          default: ''
+          minLength: 2
           maxLength: 255
         fecha_recepcion:
           type: string
@@ -4001,8 +4032,23 @@ components:
           nullable: true
       required:
       - muestras
+      - procedencia
       - proyecto_id
       - responsable_cliente
+    NuevoTipoRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sigla:
+          type: string
+          minLength: 1
+          maxLength: 5
+      required:
+      - nombre
+      - sigla
     OriginalCitado:
       type: object
       properties:
@@ -4747,6 +4793,25 @@ components:
           maximum: 720
           minimum: 0
           default: 24
+    TipoMuestraNuevo:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        sigla:
+          type: string
+        prefijo:
+          type: string
+        siguiente:
+          type: integer
+      required:
+      - id
+      - nombre
+      - prefijo
+      - sigla
+      - siguiente
     TipoVencimientoEnum:
       enum:
       - correo
