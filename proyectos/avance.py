@@ -17,8 +17,12 @@ Etapas de una muestra (RN-09), en el orden del flujo:
 Todo se calcula con un número fijo de consultas por página, sin importar
 cuántos proyectos o muestras haya.
 """
+from collections import Counter
+
 from django.db.models import Count, Exists, OuterRef
 from django.urls import reverse
+
+from servicios.models import CotizacionDetalle
 
 from trabajadores.permissions import trabajador_tiene_permiso
 
@@ -64,7 +68,7 @@ def _plural(n, singular, plural):
     return f'{n} {singular if n == 1 else plural}'
 
 
-def _accion_urgente(proyecto_id, conteo, informes_pendientes, total, permisos):
+def _accion_urgente(proyecto_id, conteo, informes_pendientes, total, permisos, por_asignar=0):
     """RN-11: la acción más urgente, en este orden de prioridad."""
     if total == 0:
         return {
@@ -88,10 +92,13 @@ def _accion_urgente(proyecto_id, conteo, informes_pendientes, total, permisos):
             'permiso': permisos['informes.aprobar'],
             'url': reverse('proyectos:revision_compresion', args=[solicitud_id]),
         }
-    if conteo['recibida']:
+    if conteo['recibida'] or por_asignar:
+        # Mientras haya muestras sin ensayo o unidades cotizadas sin asignar (se asignan en distintos días;
+        # Decisión Gerente 2026-12-10), lo urgente es asignar.
         return {
             'tipo': 'solicitud',
-            'texto': f"Asignar ensayos a {_plural(conteo['recibida'], 'muestra', 'muestras')}",
+            'texto': (f"Asignar ensayos a {_plural(conteo['recibida'], 'muestra', 'muestras')}" if conteo['recibida']
+                      else f"Asignar {_plural(por_asignar, 'ensayo que falta', 'ensayos que faltan')}"),
             'permiso': permisos['ensayos.crear'],
             'url': f"{reverse('proyectos:crear_solicitud')}?proyecto={proyecto_id}",
         }
@@ -135,6 +142,16 @@ def calcular_avance(proyectos, user):
             clave = 'recibida'
         por_cotizacion[fila['recepcion__cotizacion_id']][clave] += fila['n']
 
+    # Unidades cotizadas que aún no tienen línea de ensayo, por cotización (como proyectos.models.unidades_por_asignar).
+    lineas = Counter(
+        DetalleSolicitudEnsayo.objects.filter(solicitud__cotizacion_id__in=cotizaciones)
+        .values_list('servicio_cotizado_id', flat=True)
+    )
+    por_asignar = {}
+    for cotizacion_id, item_id, cantidad in CotizacionDetalle.objects.filter(
+            grupo__cotizacion_id__in=cotizaciones).values_list('grupo__cotizacion_id', 'id', 'cantidad'):
+        por_asignar[cotizacion_id] = por_asignar.get(cotizacion_id, 0) + max(0, int(cantidad or 1) - lineas[item_id])
+
     # Solicitudes con todos los ensayos terminados que aún esperan su informe.
     informes_pendientes = {}
     for cotizacion_id, solicitud_id in (
@@ -166,7 +183,7 @@ def calcular_avance(proyectos, user):
             for clave, etiqueta, permiso in ETAPAS
         ]
         accion = _accion_urgente(proyecto.id, conteo, informes_pendientes.get(proyecto.cotizacion_id),
-                                 total, permisos)
+                                 total, permisos, por_asignar.get(proyecto.cotizacion_id, 0))
         proyecto.avance = {
             'sin_cotizacion': False,
             'porcentaje': porcentaje,

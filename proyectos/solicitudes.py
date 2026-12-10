@@ -25,7 +25,9 @@ from servicios.models import Cotizacion, CotizacionDetalle, CotizacionGrupo, Ser
 from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import trabajador_tiene_permiso, ve_todos_los_ensayos
 
-from .models import DetalleSolicitudEnsayo, IncidenciaSolicitud, MuestraDetalle, Proyecto, RecepcionMuestra, SolicitudEnsayo
+from .models import (
+    DetalleSolicitudEnsayo, IncidenciaSolicitud, MuestraDetalle, Proyecto, RecepcionMuestra, SolicitudEnsayo, lineas_por_unidad,
+)
 from .tipos_ensayo import siglas_para
 
 GRUPO_ENSAYOS_ADICIONALES = 'Ensayos adicionales (agregados en la solicitud)'
@@ -105,7 +107,8 @@ def estado_asignacion(cotizacion):
     solicitud_existente = solicitud_de(cotizacion.pk)
 
     detalles_asignados = []
-    servicios_registrados_ids = set()
+    # Por línea de la cotización: cuántas filas ya se guardaron y con qué muestras (en todas sus solicitudes).
+    hechas = lineas_por_unidad(cotizacion.pk)
 
     if solicitud_existente:
         detalles_qs = solicitud_existente.detalles.select_related(
@@ -118,13 +121,12 @@ def estado_asignacion(cotizacion):
             solicitud_existente.detalles.filter(resultado__isnull=False).values_list('id', flat=True)
         )
         for d in detalles_qs:
-            servicios_registrados_ids.add(d.servicio_cotizado_id)
-
             detalles_asignados.append({
                 'detalle_id': d.id,
                 'muestra_id': d.muestra_id,
                 'muestra_codigo': d.muestra.codigo_laboratorio if d.muestra else '',
                 'servicio_cotizado_id': d.servicio_cotizado_id,
+                'cotizadas': int(d.servicio_cotizado.cantidad or 1) if d.servicio_cotizado_id else 1,
                 'nombre_servicio': d.servicio_cotizado.servicio.nombre if d.servicio_cotizado and d.servicio_cotizado.servicio else "Servicio",
                 'norma': d.norma or '',
                 'metodo': d.metodo or '',
@@ -136,13 +138,17 @@ def estado_asignacion(cotizacion):
 
     detalles_cotizacion = CotizacionDetalle.objects.filter(
         grupo__cotizacion=cotizacion
-    ).exclude(
-        id__in=servicios_registrados_ids
     ).select_related('servicio').order_by('id')
 
     servicios_pendientes = []
 
     for item in detalles_cotizacion:
+        # Un ensayo sigue pendiente mientras le falten unidades de la cotización (6 cotizadas y 1 guardada → 5 filas
+        # más); solo deja de estarlo cuando ya tiene todas (Decisión Gerente 2026-12-10).
+        cotizadas = int(item.cantidad or 1)
+        faltan = cotizadas - hechas.get(item.id, (0, []))[0]
+        if faltan <= 0:
+            continue
         norma = item.norma_manual or (item.servicio.norma if item.servicio else "")
         metodo = item.metodo_manual or (item.servicio.metodo if item.servicio else "")
 
@@ -152,8 +158,11 @@ def estado_asignacion(cotizacion):
             'nombre_servicio': item.servicio.nombre if item.servicio else "Servicio Especial",
             'norma': str(norma or ''),
             'metodo': str(metodo or ''),
-            # Cuántas filas abre «Asignar ensayos» (una por unidad cotizada; Decisión Gerente 2026-12-10).
-            'cantidad': int(item.cantidad or 1),
+            # Cuántas filas abre «Asignar ensayos»: una por unidad cotizada que aún falta (Decisión Gerente 2026-12-10).
+            'cantidad': faltan,
+            'cotizadas': cotizadas,
+            # Muestras que ya tienen este ensayo: el prellenado no las repite.
+            'muestras_asignadas': hechas.get(item.id, (0, []))[1],
             # Tipos de muestra que le corresponden (siglas): el prellenado los toma primero (proyectos/tipos_ensayo.py).
             'tipos_muestra': siglas_para(item.servicio.codigo_facturacion if item.servicio else ''),
         })
@@ -458,6 +467,8 @@ def guardar_solicitud(user, datos, solicitud=None):
         if incidencias_list:
             IncidenciaSolicitud.objects.bulk_create(incidencias_list)
 
+    # Unidades asignadas otro día: si ya estaba finalizada y se agregan líneas, vuelve a «en proceso».
+    solicitud.sincronizar_estado()
     return solicitud, bloqueadas, omitidas
 
 
@@ -548,5 +559,7 @@ def resumen_solicitud(solicitud):
         } if rec else None,
         'ensayos': ensayos,
         'total_lineas': sum(e['total'] for e in ensayos),
+        # Unidades de la cotización que aún faltan asignar (se pueden asignar otro día).
+        'por_asignar': solicitud.unidades_por_asignar(),
         'incidencias': incidencias,
     }

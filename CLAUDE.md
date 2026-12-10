@@ -181,7 +181,14 @@ programada). Escritorio: al guardar vuelve a `editar_solicitud?guardado=1`, que 
 solicitud / PDF / Volver al proyecto) y no abre el modal (`noAbrir`); al editar siempre se ve. App: la API lo devuelve en `resumen` al
 guardar y se abre `PantallaResumenSolicitud` («Ver» abre la solicitud). **La entrega programada (o el plazo en días) es la primera
 fecha**: va en «Entrega para todos» y en cada fila sin fecha o que aún tenía la entrega anterior (`fechaPorDefecto` / `_fechaPorDefecto`;
-al escribir «2» y luego «20» las filas quedan con la de 20 días); lo cambiado a mano en una fila se respeta. El
+al escribir «2» y luego «20» las filas quedan con la de 20 días); lo cambiado a mano en una fila se respeta.
+**Unidades en distintos días** (Decisión Gerente 2026-12-10): un ensayo sigue pendiente mientras le falten unidades
+(`cantidad` cotizada − líneas guardadas en todas las solicitudes de la cotización: `proyectos.models.lineas_por_unidad` /
+`unidades_por_asignar`); «Asignar ensayos» abre solo las filas que faltan, numeradas sobre lo cotizado («2 de 6 … 6 de 6»), sin
+prellenar las muestras que ya tienen ese ensayo (`muestras_asignadas`). Lo guardado sigue su flujo (iniciar, resultados, programa,
+revisión) y lo nuevo se agrega a la misma solicitud. `sincronizar_estado` no pasa a «finalizado» con unidades por asignar y
+`guardar_solicitud` lo vuelve a llamar (una finalizada vuelve a «en proceso» si se agregan líneas). El panel mantiene «Asignar…»
+mientras falten unidades («Asignar N ensayos que faltan» si no quedan muestras sin ensayo). El resumen al guardar avisa cuántas faltan. El
 servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 

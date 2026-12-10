@@ -182,6 +182,9 @@ class ResumenSolicitud {
   DateTime? get fechaEntrega => _d(j['fecha_entrega']);
   DateTime? get fechaRecepcion => _d((j['recepcion'] as Map<String, dynamic>?)?['fecha']);
   int get totalLineas => _i(j['total_lineas']);
+
+  /// Unidades de la cotización que aún faltan asignar (se asignan otro día).
+  int get porAsignar => _i(j['por_asignar']);
   List<ResumenEnsayo> get ensayos => [
     for (final e in (j['ensayos'] as List? ?? const []))
       ResumenEnsayo(_s(e['nombre']), _s(e['norma']), [
@@ -244,8 +247,21 @@ class Tecnico {
 }
 
 class EnsayoPendiente {
-  const EnsayoPendiente(this.id, this.nombre, this.norma, this.metodo, {this.cantidad = 1, this.tiposMuestra = const []});
+  const EnsayoPendiente(
+    this.id,
+    this.nombre,
+    this.norma,
+    this.metodo, {
+    this.cantidad = 1,
+    this.cotizadas = 0,
+    this.tiposMuestra = const [],
+    this.muestrasAsignadas = const [],
+  });
   final int id;
+
+  /// Unidades en la cotización (las que faltan son [cantidad]) y muestras que ya tienen este ensayo guardado.
+  final int cotizadas;
+  final List<int> muestrasAsignadas;
 
   /// Siglas de los tipos de muestra que le corresponden (`proyectos/tipos_ensayo.py`): el prellenado los toma primero.
   final List<String> tiposMuestra;
@@ -267,8 +283,9 @@ class LineaAsignada {
     this.muestraId,
     this.tecnicoId,
     this.fechaEntrega,
+    this.cotizadas = 0,
   });
-  final int detalleId, servicioId;
+  final int detalleId, servicioId, cotizadas;
   final int? muestraId;
   final int? tecnicoId;
   final String nombre, norma, muestra, tecnico;
@@ -323,6 +340,8 @@ class EstadoAsignacion {
             _s(e['metodo']),
             cantidad: _i(e['cantidad']) < 1 ? 1 : _i(e['cantidad']),
             tiposMuestra: [for (final t in (e['tipos_muestra'] as List? ?? const [])) '$t'.toUpperCase()],
+            cotizadas: _i(e['cotizadas']),
+            muestrasAsignadas: [for (final x in (e['muestras_asignadas'] as List? ?? const [])) _i(x)],
           ),
       ],
       asignados: [
@@ -334,6 +353,7 @@ class EstadoAsignacion {
             norma: _s(a['norma']),
             muestra: _s(a['muestra']),
             muestraId: a['muestra_id'] == null ? null : _i(a['muestra_id']),
+            cotizadas: _i(a['cotizadas']),
             tecnicoId: a['tecnico_id'] == null ? null : _i(a['tecnico_id']),
             tecnico: _s(a['tecnico']),
             fechaEntrega: _d(a['fecha_entrega']),
@@ -392,20 +412,33 @@ class FilaAsignar {
     required this.metodo,
     this.servicioPk,
     this.cantidad = 1,
+    int cotizadas = 0,
     this.tiposMuestra = const [],
-  });
+    this.excluir = const [],
+  }) : cotizadas = cotizadas < cantidad ? cantidad : cotizadas;
 
   /// Siglas de tipo de muestra preferidas para prellenar (vacío = sin preferencia).
   final List<String> tiposMuestra;
 
+  /// Unidades en la cotización; si ya hay guardadas, las filas son las que faltan y se numeran «2 de 6 … 6 de 6».
+  final int cotizadas;
+  int get desde => cotizadas - lineas.length;
+
+  /// Muestras que ya tienen este ensayo guardado: no se prellenan otra vez.
+  final List<int> excluir;
+
   /// Muestras que se prellenan: primero las de su tipo, en el orden de la recepción; si no hay ninguna, todas
   /// (como escritorio, `muestrasPara`). Las demás siguen disponibles para elegirlas a mano.
   List<int> candidatas(List<MuestraAsignable> muestras) {
-    final del = [
+    final libres = [
       for (final m in muestras)
+        if (!excluir.contains(m.id)) m,
+    ];
+    final del = [
+      for (final m in libres)
         if (tiposMuestra.contains(m.sigla)) m.id,
     ];
-    return del.isEmpty ? [for (final m in muestras) m.id] : del;
+    return del.isEmpty ? [for (final m in libres) m.id] : del;
   }
 
   /// Id de la línea de la cotización; en un adicional, null (se manda `x<servicioPk>`).
@@ -450,8 +483,12 @@ class EdicionLinea {
 /// Lo ya asignado, agrupado por ensayo y visto fila por fila.
 class GrupoAsignado {
   GrupoAsignado(this.servicioId, this.nombre, this.norma, List<LineaAsignada> lineas)
-    : lineas = [for (final l in lineas) EdicionLinea(l)];
+    : lineas = [for (final l in lineas) EdicionLinea(l)],
+      cotizadas = lineas.isEmpty ? 0 : lineas.first.cotizadas;
   final int servicioId;
+
+  /// Unidades en la cotización (las guardadas se numeran «1 de 6»).
+  final int cotizadas;
   final String nombre, norma;
   final List<EdicionLinea> lineas;
   bool get cambiado => lineas.any((l) => l.cambiada);

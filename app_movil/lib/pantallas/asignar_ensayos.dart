@@ -530,7 +530,9 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
       norma: p.norma,
       metodo: p.metodo,
       cantidad: p.cantidad,
+      cotizadas: p.cotizadas,
       tiposMuestra: p.tiposMuestra,
+      excluir: p.muestrasAsignadas,
     );
     return f..llenarEnOrden(p.cantidad, f.candidatas(e.muestras), e.fechaEntrega);
   }
@@ -605,7 +607,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
           ),
           const SizedBox(height: 2),
           Text(
-            [if (f.norma.isNotEmpty) f.norma, '${k + 1} de ${f.lineas.length}'].join(' · '),
+            [if (f.norma.isNotEmpty) f.norma, '${f.desde + k + 1} de ${f.cotizadas}'].join(' · '),
             key: Key('numero-linea-$i-$k'),
             style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.texto.withValues(alpha: .72)),
           ),
@@ -722,7 +724,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                       style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: c.texto),
                     ),
                     Text(
-                      [if (g.norma.isNotEmpty) g.norma, '${k + 1} de ${g.lineas.length}'].join(' · '),
+                      [
+                        if (g.norma.isNotEmpty) g.norma,
+                        '${k + 1} de ${g.cotizadas > g.lineas.length ? g.cotizadas : g.lineas.length}',
+                      ].join(' · '),
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.texto.withValues(alpha: .72)),
                     ),
                     Row(
