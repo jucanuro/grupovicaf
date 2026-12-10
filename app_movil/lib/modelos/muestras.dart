@@ -137,9 +137,24 @@ class Recepcion {
 }
 
 class Opcion2 {
-  const Opcion2(this.id, this.texto, {this.detalle = ''});
+  const Opcion2(this.id, this.texto, {this.detalle = '', this.prefijo = '', this.siguiente = 1});
   final int id;
   final String texto, detalle;
+
+  /// Solo en tipos de muestra: prefijo del ID de laboratorio (V-M-AAAA-SIGLA-) y el número que sigue.
+  final String prefijo;
+  final int siguiente;
+
+  /// ID de laboratorio que tendrá la muestra número [n] (1 = la próxima) de este tipo.
+  String idLaboratorio(int n) => '$prefijo${(siguiente + n - 1).toString().padLeft(4, '0')}';
+
+  factory Opcion2.tipo(Map<String, dynamic> j) => Opcion2(
+    _i(j['id']),
+    '${j['nombre']}',
+    detalle: '${j['sigla']}',
+    prefijo: (j['prefijo'] as String?) ?? '',
+    siguiente: j['siguiente'] == null ? 1 : _i(j['siguiente']),
+  );
 }
 
 class CatalogosMuestras {
@@ -147,7 +162,7 @@ class CatalogosMuestras {
   final List<Opcion2> tipos, unidades;
 
   factory CatalogosMuestras.json(Map<String, dynamic> j) => CatalogosMuestras(
-    (j['tipos'] as List).map((e) => Opcion2(_i(e['id']), '${e['nombre']}', detalle: '${e['sigla']}')).toList(),
+    (j['tipos'] as List).map((e) => Opcion2.tipo(e as Map<String, dynamic>)).toList(),
     (j['unidades'] as List).map((e) => Opcion2(_i(e['id']), '${e['codigo']}', detalle: '${e['nombre']}')).toList(),
   );
 }
@@ -188,6 +203,15 @@ class NuevaMuestra {
   Opcion2? unidad;
   int cantidad;
   String masa, descripcion, observaciones;
+
+  NuevaMuestra copia() => NuevaMuestra(
+    tipo: tipo,
+    unidad: unidad,
+    cantidad: cantidad,
+    masa: masa,
+    descripcion: descripcion,
+    observaciones: observaciones,
+  );
 
   Map<String, dynamic> json() => {
     'tipo_muestra_id': tipo.id,

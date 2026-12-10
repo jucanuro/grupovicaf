@@ -25,8 +25,9 @@ from proyectos.models import (
     DetalleSolicitudEnsayo, MuestraDetalle, Proyecto, RecepcionMuestra, TipoMuestra, UnidadMedida,
 )
 from proyectos.recepciones import (
-    ESTADOS_MUESTRA, SEGUNDOS_PDF, agregar_muestras, crear_recepcion, enlace_whatsapp, estado_de_muestra,
-    estado_de_recepcion, proyectos_para_recepcion, token_pdf,
+    ESTADOS_MUESTRA, SEGUNDOS_PDF, TipoMuestraInvalido, agregar_muestras, crear_recepcion, crear_tipo_muestra,
+    enlace_whatsapp, estado_de_muestra, estado_de_recepcion, proyectos_para_recepcion, siguiente_numero_codigo,
+    token_pdf,
 )
 from trabajadores.permissions import trabajador_tiene_permiso
 
@@ -140,10 +141,14 @@ class MuestrasSerializer(serializers.Serializer):
 
 class NuevaRecepcionSerializer(MuestrasSerializer):
     proyecto_id = serializers.IntegerField()
-    responsable_cliente = serializers.CharField(max_length=255, error_messages={
-        'blank': 'Escribe quién entrega las muestras.', 'required': 'Escribe quién entrega las muestras.'})
+    # Como en el formulario de escritorio: procedencia y responsable de entrega son obligatorios (mínimo 2 letras).
+    responsable_cliente = serializers.CharField(max_length=255, min_length=2, error_messages={
+        'blank': 'Escribe quién entrega las muestras.', 'required': 'Escribe quién entrega las muestras.',
+        'min_length': 'Responsable de entrega debe tener al menos 2 caracteres.'})
     telefono = serializers.CharField(max_length=20, allow_blank=True, required=False, default='')
-    procedencia = serializers.CharField(max_length=255, allow_blank=True, required=False, default='')
+    procedencia = serializers.CharField(max_length=255, min_length=2, error_messages={
+        'blank': 'Escribe la procedencia o la obra.', 'required': 'Escribe la procedencia o la obra.',
+        'min_length': 'Procedencia debe tener al menos 2 caracteres.'})
     fecha_recepcion = serializers.DateTimeField(required=False, allow_null=True)
     fecha_muestreo = serializers.DateField(required=False, allow_null=True)
 
@@ -310,18 +315,52 @@ class ProyectosRecepcionView(APIView):
         } for p in filas])
 
 
+def _tipo(t, anio):
+    return {
+        'id': t.pk, 'nombre': t.nombre, 'sigla': t.sigla,
+        # El ID de laboratorio que tendrá la próxima muestra (V-M-AAAA-SIGLA-NNNN); no reserva el número.
+        'prefijo': f'V-M-{anio}-{t.sigla.upper()}-', 'siguiente': siguiente_numero_codigo(anio, t.sigla),
+    }
+
+
 class CatalogosMuestrasView(APIView):
     @extend_schema(tags=[TAG], operation_id='lims_catalogos_muestras', summary='Tipos de muestra y unidades',
+                   description='Cada tipo trae `prefijo` y `siguiente` para mostrar el ID de laboratorio antes de guardar.',
                    responses={200: inline_serializer('CatalogosMuestras', {
                        'tipos': serializers.ListField(child=serializers.DictField()),
                        'unidades': serializers.ListField(child=serializers.DictField())})})
     def get(self, request):
         _exigir(request.user, 'muestras.ver', 'No tienes permiso para ver recepciones de muestras.')
+        anio = timezone.now().year
         return Response({
-            'tipos': [{'id': t.pk, 'nombre': t.nombre, 'sigla': t.sigla} for t in TipoMuestra.objects.order_by('nombre')],
+            'tipos': [_tipo(t, anio) for t in TipoMuestra.objects.order_by('nombre')],
             'unidades': [{'id': u.pk, 'codigo': u.codigo, 'nombre': u.nombre}
                          for u in UnidadMedida.objects.filter(activo=True).order_by('codigo')],
         })
+
+
+class NuevoTipoSerializer(serializers.Serializer):
+    nombre = serializers.CharField(max_length=100)
+    sigla = serializers.CharField(max_length=5)
+
+
+class TiposMuestraView(APIView):
+    @extend_schema(tags=[TAG], operation_id='lims_tipo_muestra_crear', summary='Nuevo tipo de muestra',
+                   description='El botón «Nuevo tipo» de la web: nombre y sigla (1 a 5 letras). Si la sigla ya existe con el '
+                               'mismo nombre, devuelve ese tipo.',
+                   request=NuevoTipoSerializer, responses={201: inline_serializer('TipoMuestraNuevo', {
+                       'id': serializers.IntegerField(), 'nombre': serializers.CharField(), 'sigla': serializers.CharField(),
+                       'prefijo': serializers.CharField(), 'siguiente': serializers.IntegerField()}),
+                       400: ERROR_400})
+    def post(self, request):
+        _exigir(request.user, 'muestras.crear', 'No tienes permiso para crear tipos de muestra.')
+        entrada = NuevoTipoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            tipo, _ = crear_tipo_muestra(entrada.validated_data['nombre'], entrada.validated_data['sigla'])
+        except TipoMuestraInvalido as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(_tipo(tipo, timezone.now().year), status=status.HTTP_201_CREATED)
 
 
 class PdfRecepcionView(APIView):

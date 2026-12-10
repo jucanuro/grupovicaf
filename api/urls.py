@@ -62,6 +62,7 @@ urlpatterns = [
     path('lims/panel/proyectos/<int:pk>/', panel.PanelProyectoView.as_view(), name='lims_panel_proyecto'),
     path('lims/proyectos/', muestras.ProyectosRecepcionView.as_view(), name='lims_proyectos_recepcion'),
     path('lims/catalogos/muestras/', muestras.CatalogosMuestrasView.as_view(), name='lims_catalogos_muestras'),
+    path('lims/catalogos/muestras/tipos/', muestras.TiposMuestraView.as_view(), name='lims_tipo_muestra_crear'),
     path('dispositivos/', dispositivos.DispositivosView.as_view(), name='dispositivos'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../api/cliente.dart';
+import '../api/lims_api.dart';
 import '../modelos/muestras.dart';
 import '../servicios.dart';
 import '../tema.dart';
@@ -27,10 +28,12 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
   final _clave = const Uuid().v4(); // la misma en cada reintento: el servidor no la registra dos veces
   ProyectoRecepcion? _proyecto;
   DateTime _fecha = DateTime.now();
+  DateTime? _muestreo;
   CatalogosMuestras? _catalogos;
   final _muestras = <NuevaMuestra>[];
   bool _guardando = false;
   String? _error;
+  late int _paso = widget.agregarA != null ? 1 : 0; // 0 Control · 1 Muestras, como en escritorio
 
   bool get _agregando => widget.agregarA != null;
 
@@ -63,11 +66,31 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
     super.dispose();
   }
 
-  String? get _falta {
-    if (!_agregando && _proyecto == null) return 'Elige el proyecto.';
-    if (!_agregando && _entrega.text.trim().isEmpty) return 'Escribe quién entrega las muestras.';
-    if (_muestras.isEmpty) return 'Agrega al menos una muestra.';
+  /// Lo que falta en «Control» (mismas reglas que escritorio: procedencia y responsable, mínimo 2 letras).
+  String? get _faltaControl {
+    if (_agregando) return null;
+    if (_proyecto == null) return 'Elige el proyecto.';
+    if (_procedencia.text.trim().length < 2) return 'Escribe la procedencia o la obra.';
+    if (_entrega.text.trim().length < 2) return 'Escribe quién entrega las muestras.';
     return null;
+  }
+
+  String? get _falta => _faltaControl ?? (_muestras.isEmpty ? 'Agrega al menos una muestra.' : null);
+
+  /// ID de laboratorio de cada muestra aún sin guardar: V-M-AAAA-SIGLA-NNNN, igual que lo asigna el servidor.
+  List<String> get _codigos {
+    final usados = <int, int>{};
+    return [for (final m in _muestras) m.tipo.idLaboratorio(usados[m.tipo.id] = (usados[m.tipo.id] ?? 0) + 1)];
+  }
+
+  /// ID que tendría una muestra nueva (o la que se edita) de [tipo].
+  String _codigoPara(Opcion2 tipo, {NuevaMuestra? editando}) {
+    var antes = 0;
+    for (final m in _muestras) {
+      if (m == editando) break;
+      if (m.tipo.id == tipo.id) antes++;
+    }
+    return tipo.idLaboratorio(antes + 1);
   }
 
   Future<void> _elegirProyecto() async {
@@ -85,26 +108,45 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
     if (d != null) setState(() => _fecha = d);
   }
 
-  Future<void> _muestra({NuevaMuestra? editar}) async {
+  Future<void> _elegirMuestreo() async {
+    final ahora = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _muestreo ?? ahora,
+      firstDate: ahora.subtract(const Duration(days: 365 * 2)),
+      lastDate: ahora,
+    );
+    if (d != null) setState(() => _muestreo = d);
+  }
+
+  Future<void> _muestra({NuevaMuestra? editar, NuevaMuestra? copiar}) async {
     final cat = _catalogos;
     if (cat == null) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _HojaMuestra(
-        catalogos: cat,
-        numero: editar == null ? _muestras.length + 1 : _muestras.indexOf(editar) + 1,
-        inicial: editar,
-        alAgregar: (m) => setState(() {
-          if (editar == null) {
-            _muestras.add(m);
-          } else {
-            _muestras[_muestras.indexOf(editar)] = m;
-          }
-        }),
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _PaginaMuestra(
+          catalogos: cat,
+          inicial: editar ?? copiar,
+          editando: editar != null,
+          codigoPara: (t) => _codigoPara(t, editando: editar),
+          enLista: () => _muestras.length,
+          alGuardar: (m) => setState(() {
+            if (editar == null) {
+              _muestras.add(m);
+            } else {
+              _muestras[_muestras.indexOf(editar)] = m;
+            }
+          }),
+        ),
       ),
     );
+  }
+
+  void _duplicar(NuevaMuestra m) {
+    final i = _muestras.indexOf(m);
+    setState(() => _muestras.insert(i + 1, m.copia()));
   }
 
   Future<void> _guardar() async {
@@ -124,6 +166,7 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
               telefono: _telefono.text.trim(),
               procedencia: _procedencia.text.trim(),
               fecha: _fecha,
+              fechaMuestreo: _muestreo,
               muestras: _muestras,
               clave: _clave,
             );
@@ -137,133 +180,378 @@ class _PantallaNuevaRecepcionState extends State<PantallaNuevaRecepcion> {
     }
   }
 
+  static String _dia(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
   @override
   Widget build(BuildContext context) {
-    final c = context.col;
-    final titulo = _agregando ? 'Agregar muestras' : 'Nueva recepción';
+    final titulo = _agregando ? 'Agregar muestras' : 'Recepción';
     return Scaffold(
-      appBar: AppBar(leading: const CloseButton(), title: Text(titulo)),
+      appBar: AppBar(
+        leading: const CloseButton(),
+        title: Text(titulo),
+        actions: [
+          if (_proyecto != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(child: Chip2(_proyecto!.codigo, color: context.col.acento)),
+            ),
+        ],
+      ),
       body: _error != null
           ? Vacio(icono: Icons.error_outline_rounded, titulo: _error!)
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+          : Column(
               children: [
-                if (_agregando)
-                  Card(
-                    child: ListTile(
-                      leading: IconoTonal(Icons.inventory_2_rounded, tamano: 38),
-                      title: Text('Recepción #${widget.agregarA!.fila.id}'),
-                      subtitle: Text(
-                        '${widget.agregarA!.fila.cliente} · ${widget.agregarA!.muestras.length} muestras ya registradas',
-                      ),
-                    ),
-                  )
-                else
-                  Seccion(
-                    icono: Icons.assignment_rounded,
-                    titulo: 'Datos',
-                    child: Column(
-                      children: [
-                        ListTile(
-                          key: const Key('elegir-proyecto'),
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(_proyecto == null ? 'Elige el proyecto' : '${_proyecto!.codigo} · ${_proyecto!.cliente}'),
-                          subtitle: Text(
-                            _proyecto == null ? 'Abiertos y con cotización' : '${_proyecto!.nombre} · ${_proyecto!.cotizacion}',
-                          ),
-                          trailing: widget.proyecto == null ? const Icon(Icons.chevron_right_rounded) : null,
-                          onTap: widget.proyecto == null ? _elegirProyecto : null,
-                        ),
-                        const SizedBox(height: 6),
-                        TextField(
-                          key: const Key('campo-entrega'),
-                          controller: _entrega,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(labelText: 'Quién entrega'),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _telefono,
-                          keyboardType: TextInputType.phone,
-                          maxLength: 20,
-                          decoration: const InputDecoration(labelText: 'Teléfono de quien entrega', counterText: ''),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: _procedencia,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(labelText: 'Procedencia (obra, cantera…)'),
-                        ),
-                        const SizedBox(height: 6),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.schedule_rounded),
-                          title: const Text('Fecha y hora de recepción'),
-                          subtitle: Text(
-                            '${_fecha.day.toString().padLeft(2, '0')}/${_fecha.month.toString().padLeft(2, '0')}/${_fecha.year} '
-                            '${_fecha.hour.toString().padLeft(2, '0')}:${_fecha.minute.toString().padLeft(2, '0')}',
-                          ),
-                          onTap: _elegirFecha,
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                Seccion(
-                  icono: Icons.science_rounded,
-                  titulo: 'Muestras',
-                  contador: _muestras.length,
-                  accion: TextButton.icon(
-                    key: const Key('agregar-muestra'),
-                    onPressed: _catalogos == null ? null : () => _muestra(),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Agregar'),
-                  ),
-                  child: _muestras.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Text('Todavía no agregas muestras.', style: TextStyle(color: c.suave)),
-                        )
-                      : Column(
-                          children: [
-                            for (final (i, m) in _muestras.indexed)
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(radius: 15, child: Text('${i + 1}', style: const TextStyle(fontSize: 12))),
-                                title: Text('${m.tipo.texto} · ${m.cantidad}${m.unidad == null ? '' : ' ${m.unidad!.texto}'}'),
-                                subtitle: Text(
-                                  [
-                                    '${m.masa.isEmpty ? '0' : m.masa} kg',
-                                    if (m.descripcion.isNotEmpty) m.descripcion,
-                                  ].join(' · '),
-                                ),
-                                trailing: IconButton(
-                                  tooltip: 'Quitar',
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () => setState(() => _muestras.removeAt(i)),
-                                ),
-                                onTap: () => _muestra(editar: m),
-                              ),
-                          ],
-                        ),
-                ),
+                if (!_agregando) _Pasos(paso: _paso, alElegir: (p) => _irA(p)),
+                Expanded(child: _paso == 0 ? _control() : _lista()),
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: BotonDegradado(
-            texto: _guardando
-                ? 'Guardando…'
-                : _agregando
-                ? 'Agregar ${_muestras.length} muestra${_muestras.length == 1 ? '' : 's'}'
-                : 'Guardar recepción (${_muestras.length} muestra${_muestras.length == 1 ? '' : 's'})',
-            icono: Icons.save_rounded,
-            cargando: _guardando,
-            alPulsar: _guardando || _falta != null ? null : _guardar,
+          child: _paso == 0
+              ? BotonDegradado(
+                  key: const Key('continuar-muestras'),
+                  texto: 'Continuar a muestras',
+                  icono: Icons.arrow_forward_rounded,
+                  alPulsar: () => _irA(1),
+                )
+              : Row(
+                  children: [
+                    if (!_agregando) ...[
+                      IconButton.outlined(
+                        key: const Key('volver-control'),
+                        tooltip: 'Volver a control',
+                        onPressed: () => setState(() => _paso = 0),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: BotonDegradado(
+                        key: const Key('finalizar-recepcion'),
+                        texto: _guardando
+                            ? 'Guardando…'
+                            : _agregando
+                            ? 'Agregar ${_muestras.length} muestra${_muestras.length == 1 ? '' : 's'}'
+                            : 'Finalizar registro (${_muestras.length})',
+                        icono: Icons.save_rounded,
+                        cargando: _guardando,
+                        alPulsar: _guardando || _falta != null ? null : _guardar,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  void _irA(int paso) {
+    if (paso == 1) {
+      final falta = _faltaControl;
+      if (falta != null) {
+        avisar(context, falta, error: true);
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _paso = paso);
+  }
+
+  /// 01 · Control: datos de la recepción (FOR-022).
+  Widget _control() {
+    final c = context.col;
+    final u = context.sesion.usuario;
+    final quien = (u?.nombreCompleto.isNotEmpty ?? false) ? u!.nombreCompleto : (u?.username ?? '');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      children: [
+        Seccion(
+          icono: Icons.assignment_rounded,
+          titulo: 'Control',
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('elegir-proyecto'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(_proyecto == null ? 'Elige el proyecto' : '${_proyecto!.codigo} · ${_proyecto!.nombre}'),
+                subtitle: Text(_proyecto == null ? 'Abiertos y con cotización' : _proyecto!.cotizacion),
+                trailing: widget.proyecto == null ? const Icon(Icons.chevron_right_rounded) : null,
+                onTap: widget.proyecto == null ? _elegirProyecto : null,
+              ),
+              if (_proyecto != null) ...[
+                const SizedBox(height: 6),
+                InputDecorator(
+                  decoration: const InputDecoration(labelText: 'Razón social'),
+                  child: Text(_proyecto!.cliente, key: const Key('razon-social')),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('campo-procedencia'),
+                controller: _procedencia,
+                maxLength: 255,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Procedencia / obra *',
+                  hintText: 'Ej: Cantera La Gloria',
+                  counterText: '',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('campo-entrega'),
+                controller: _entrega,
+                maxLength: 255,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Responsable de entrega *', counterText: ''),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('campo-telefono'),
+                controller: _telefono,
+                keyboardType: TextInputType.phone,
+                maxLength: 20,
+                decoration: const InputDecoration(labelText: 'Teléfono', counterText: ''),
+              ),
+            ],
           ),
         ),
+        const SizedBox(height: 10),
+        Seccion(
+          icono: Icons.event_rounded,
+          titulo: 'Fechas y registro',
+          child: Column(
+            children: [
+              ListTile(
+                key: const Key('fecha-recepcion'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_rounded),
+                title: const Text('Fecha y hora de arribo'),
+                subtitle: Text(
+                  '${_dia(_fecha)} ${_fecha.hour.toString().padLeft(2, '0')}:${_fecha.minute.toString().padLeft(2, '0')}',
+                ),
+                onTap: _elegirFecha,
+              ),
+              ListTile(
+                key: const Key('fecha-muestreo'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.science_outlined),
+                title: const Text('Fecha de muestreo (campo)'),
+                subtitle: Text(_muestreo == null ? 'Sin fecha' : _dia(_muestreo!)),
+                trailing: _muestreo == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Quitar',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(() => _muestreo = null),
+                      ),
+                onTap: _elegirMuestreo,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Responsable del registro'),
+                subtitle: Text(quien),
+                trailing: Chip2('Autenticado', color: c.ok),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 02 · Muestras: detalle y tabla.
+  Widget _lista() {
+    final c = context.col;
+    final codigos = _codigos;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      children: [
+        if (_agregando)
+          Card(
+            child: ListTile(
+              leading: IconoTonal(Icons.inventory_2_rounded, tamano: 38),
+              title: Text('Recepción #${widget.agregarA!.fila.id}'),
+              subtitle: Text('${widget.agregarA!.fila.cliente} · ${widget.agregarA!.muestras.length} muestras ya registradas'),
+            ),
+          ),
+        Seccion(
+          icono: Icons.science_rounded,
+          titulo: 'Muestras',
+          contador: _muestras.length,
+          accion: FilledButton.icon(
+            key: const Key('agregar-muestra'),
+            onPressed: _catalogos == null ? null : () => _muestra(),
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+            label: const Text('Registrar'),
+          ),
+          child: _muestras.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Column(
+                    children: [
+                      Icon(Icons.inventory_2_outlined, size: 40, color: c.suave),
+                      const SizedBox(height: 8),
+                      const Text('Todavía no registraste muestras', style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        'Pulsa «Registrar muestras» para agregarlas una tras otra.',
+                        style: TextStyle(color: c.suave, fontSize: 12.5),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final (i, m) in _muestras.indexed)
+                      Container(
+                        key: Key('muestra-$i'),
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: c.borde),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    codigos[i],
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 12,
+                                      color: c.acento,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${i + 1}. ${m.tipo.texto} · ${m.cantidad}${m.unidad == null ? '' : ' ${m.unidad!.texto}'} · ${m.masa.isEmpty ? '0' : m.masa} kg',
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  if (m.descripcion.isNotEmpty)
+                                    Text(m.descripcion, style: TextStyle(color: c.suave, fontSize: 13)),
+                                  if (m.observaciones.isNotEmpty)
+                                    Text(
+                                      m.observaciones,
+                                      style: TextStyle(color: c.suave, fontSize: 12.5, fontStyle: FontStyle.italic),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Editar',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.edit_rounded, size: 19),
+                              onPressed: () => _muestra(editar: m),
+                            ),
+                            IconButton(
+                              tooltip: 'Duplicar',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.copy_rounded, size: 19),
+                              onPressed: () => _duplicar(m),
+                            ),
+                            IconButton(
+                              key: Key('quitar-$i'),
+                              tooltip: 'Quitar',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                              onPressed: () => setState(() => _muestras.removeAt(i)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: c.alerta.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline_rounded, size: 18, color: c.alerta),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'El ID de laboratorio (V-M-año-SIGLA-NNNN) se confirma al guardar; rotula la muestra con ese código.',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pasos 01 Control y 02 Muestras, como en escritorio.
+class _Pasos extends StatelessWidget {
+  const _Pasos({required this.paso, required this.alElegir});
+  final int paso;
+  final ValueChanged<int> alElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.col;
+    Widget uno(int n, String t, String sub) => Expanded(
+      child: InkWell(
+        key: Key('paso-$n'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => alElegir(n),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: paso == n ? c.acento : c.borde, width: paso == n ? 1.5 : 1),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 12,
+                backgroundColor: paso == n ? c.acento : c.borde,
+                child: Text(
+                  '0${n + 1}',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: paso == n ? Colors.white : c.suave),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    Text(
+                      sub,
+                      style: TextStyle(color: c.suave, fontSize: 11),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Row(
+        children: [uno(0, 'Control', 'Datos de recepción'), const SizedBox(width: 8), uno(1, 'Muestras', 'Detalle y tabla')],
       ),
     );
   }
@@ -343,31 +631,44 @@ class _ElegirProyectoState extends State<_ElegirProyecto> {
 }
 
 /// Hoja para agregar o corregir una muestra (los mismos campos del modal de la web).
-class _HojaMuestra extends StatefulWidget {
-  const _HojaMuestra({required this.catalogos, required this.numero, required this.alAgregar, this.inicial});
+/// Registrar muestras a pantalla completa (como el modal de escritorio): el tipo, la unidad y la cantidad
+/// quedan listos para la siguiente muestra y se muestra el ID de laboratorio que le tocará.
+class _PaginaMuestra extends StatefulWidget {
+  const _PaginaMuestra({
+    required this.catalogos,
+    required this.codigoPara,
+    required this.enLista,
+    required this.alGuardar,
+    this.inicial,
+    this.editando = false,
+  });
   final CatalogosMuestras catalogos;
-  final int numero;
   final NuevaMuestra? inicial;
-  final ValueChanged<NuevaMuestra> alAgregar;
+  final bool editando;
+  final String Function(Opcion2 tipo) codigoPara;
+  final int Function() enLista;
+  final ValueChanged<NuevaMuestra> alGuardar;
 
   @override
-  State<_HojaMuestra> createState() => _HojaMuestraState();
+  State<_PaginaMuestra> createState() => _PaginaMuestraState();
 }
 
-class _HojaMuestraState extends State<_HojaMuestra> {
-  late Opcion2? _tipo = widget.inicial?.tipo;
-  late Opcion2? _unidad = widget.inicial?.unidad;
+class _PaginaMuestraState extends State<_PaginaMuestra> {
+  late Opcion2? _tipo = widget.inicial?.tipo ?? (widget.catalogos.tipos.isEmpty ? null : widget.catalogos.tipos.first);
+  late Opcion2? _unidad =
+      widget.inicial?.unidad ?? widget.catalogos.unidades.where((u) => u.texto.toUpperCase() == 'UND').firstOrNull;
   late final _cantidad = TextEditingController(text: '${widget.inicial?.cantidad ?? 1}');
   late final _masa = TextEditingController(text: widget.inicial?.masa ?? '');
   late final _descripcion = TextEditingController(text: widget.inicial?.descripcion ?? '');
   late final _observaciones = TextEditingController(text: widget.inicial?.observaciones ?? '');
-  late int _numero = widget.numero;
+  final _foco = FocusNode();
 
   @override
   void dispose() {
     for (final c in [_cantidad, _masa, _descripcion, _observaciones]) {
       c.dispose();
     }
+    _foco.dispose();
     super.dispose();
   }
 
@@ -380,13 +681,13 @@ class _HojaMuestraState extends State<_HojaMuestra> {
     return null;
   }
 
-  bool _agregar() {
+  bool _guardar() {
     final error = _error;
     if (error != null) {
       avisar(context, error, error: true);
       return false;
     }
-    widget.alAgregar(
+    widget.alGuardar(
       NuevaMuestra(
         tipo: _tipo!,
         unidad: _unidad,
@@ -399,40 +700,106 @@ class _HojaMuestraState extends State<_HojaMuestra> {
     return true;
   }
 
-  Future<void> _elegir(String titulo, List<Opcion2> lista, ValueChanged<Opcion2> alElegir, Opcion2? actual) async {
+  Future<void> _elegirTipo() async {
+    final cat = widget.catalogos;
+    const nuevo = Opcion2(-1, '+ Nuevo tipo');
     final o = await elegirOpcion<Opcion2>(
       context,
-      titulo: titulo,
+      titulo: 'Tipo de muestra',
       opciones: [
-        for (final x in lista) Opcion(x, x.detalle.isEmpty ? x.texto : '${x.texto} (${x.detalle})', Icons.label_outline_rounded),
+        for (final x in cat.tipos) Opcion(x, '${x.texto} (${x.detalle})', Icons.label_outline_rounded),
+        const Opcion(nuevo, '+ Nuevo tipo', Icons.add_circle_outline_rounded),
       ],
-      actual: actual,
+      actual: _tipo,
     );
-    if (o != null) setState(() => alElegir(o));
+    if (o == null || !mounted) return;
+    if (o.id != -1) {
+      setState(() => _tipo = o);
+      return;
+    }
+    final creado = await _crearTipo();
+    if (creado != null && mounted) {
+      setState(() {
+        if (!cat.tipos.any((t) => t.id == creado.id)) {
+          cat.tipos
+            ..add(creado)
+            ..sort((a, b) => a.texto.toLowerCase().compareTo(b.texto.toLowerCase()));
+        }
+        _tipo = cat.tipos.firstWhere((t) => t.id == creado.id);
+      });
+    }
+  }
+
+  Future<Opcion2?> _crearTipo() => showDialog<Opcion2>(
+    context: context,
+    builder: (_) => _DialogoTipo(lims: context.lims),
+  );
+
+  Future<void> _elegirUnidad() async {
+    final o = await elegirOpcion<Opcion2>(
+      context,
+      titulo: 'Unidad',
+      opciones: [for (final x in widget.catalogos.unidades) Opcion(x, '${x.texto} (${x.detalle})', Icons.straighten_rounded)],
+      actual: _unidad,
+    );
+    if (o != null) setState(() => _unidad = o);
   }
 
   @override
   Widget build(BuildContext context) {
-    final cat = widget.catalogos;
-    final editando = widget.inicial != null;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18, 0, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
+    final c = context.col;
+    final editando = widget.editando;
+    final enLista = widget.enLista();
+    return Scaffold(
+      appBar: AppBar(
+        leading: const CloseButton(),
+        title: Text(editando ? 'Editar muestra' : 'Registrar muestras'),
+        actions: [
+          if (!editando)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Center(child: Chip2('$enLista en la lista', color: c.acento)),
+            ),
+          TextButton(
+            key: const Key('muestras-listo'),
+            onPressed: () {
+              if (editando) {
+                if (_guardar()) Navigator.pop(context);
+              } else {
+                Navigator.pop(context);
+              }
+            },
+            child: Text(editando ? 'Guardar' : 'Listo'),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              editando ? 'Muestra $_numero' : 'Agregar muestra $_numero',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 4),
+              child: Text(
+                'TIPO DE MUESTRA',
+                style: TextStyle(color: c.suave, fontSize: 11.5, fontWeight: FontWeight.w700),
+              ),
             ),
-            const SizedBox(height: 12),
             OutlinedButton(
               key: const Key('tipo-muestra'),
-              onPressed: () => _elegir('Tipo de muestra', cat.tipos, (o) => _tipo = o, _tipo),
+              onPressed: _elegirTipo,
               child: Text(_tipo == null ? 'Tipo de muestra' : '${_tipo!.texto} (${_tipo!.detalle})'),
             ),
-            const SizedBox(height: 10),
+            if (_tipo != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(
+                  'ID de laboratorio: ${widget.codigoPara(_tipo!)}',
+                  key: const Key('id-laboratorio'),
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, color: c.acento, fontWeight: FontWeight.w700),
+                ),
+              ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -446,7 +813,8 @@ class _HojaMuestraState extends State<_HojaMuestra> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => _elegir('Unidad', cat.unidades, (o) => _unidad = o, _unidad),
+                    key: const Key('unidad-muestra'),
+                    onPressed: _elegirUnidad,
                     child: Text(_unidad?.texto ?? 'Unidad'),
                   ),
                 ),
@@ -461,54 +829,133 @@ class _HojaMuestraState extends State<_HojaMuestra> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               key: const Key('campo-descripcion'),
               controller: _descripcion,
+              focusNode: _foco,
               maxLength: 255,
-              decoration: const InputDecoration(labelText: 'Descripción', counterText: ''),
+              minLines: 3,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Descripción',
+                hintText: 'Ej.: Calicata C-01, 1.50 m de profundidad',
+                counterText: '',
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
+              key: const Key('campo-observaciones'),
               controller: _observaciones,
-              decoration: const InputDecoration(labelText: 'Observaciones (opcional)'),
+              minLines: 2,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Observaciones', hintText: 'Opcional'),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                if (!editando) ...[
-                  Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: () {
-                        if (!_agregar()) return;
-                        setState(() {
-                          _numero++;
-                          _cantidad.text = '1';
-                          _masa.clear();
-                          _descripcion.clear();
-                          _observaciones.clear();
-                        });
-                        avisar(context, 'Muestra agregada');
-                      },
-                      child: const Text('Agregar y otra'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('confirmar-muestra'),
-                    onPressed: () {
-                      if (_agregar()) Navigator.pop(context);
-                    },
-                    child: Text(editando ? 'Listo' : 'Agregar'),
-                  ),
-                ),
-              ],
-            ),
+            const SizedBox(height: 16),
+            if (!editando) ...[
+              FilledButton.icon(
+                key: const Key('confirmar-muestra'),
+                onPressed: () {
+                  if (!_guardar()) return;
+                  // El tipo, la unidad y la cantidad se conservan para la siguiente (igual que escritorio).
+                  setState(() {
+                    _masa.clear();
+                    _descripcion.clear();
+                    _observaciones.clear();
+                  });
+                  _foco.requestFocus();
+                  avisar(context, 'Muestra agregada a la lista');
+                },
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Agregar a la lista'),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'El tipo, la unidad y la cantidad se conservan para la siguiente.',
+                style: TextStyle(color: c.suave, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// «Nuevo tipo» de muestra: nombre y sigla de 1 a 5 letras, con el aviso del servidor si la sigla ya existe.
+class _DialogoTipo extends StatefulWidget {
+  const _DialogoTipo({required this.lims});
+  final LimsApi lims;
+
+  @override
+  State<_DialogoTipo> createState() => _DialogoTipoState();
+}
+
+class _DialogoTipoState extends State<_DialogoTipo> {
+  final _nombre = TextEditingController();
+  final _sigla = TextEditingController();
+  String? _error;
+  bool _creando = false;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _sigla.dispose();
+    super.dispose();
+  }
+
+  Future<void> _crear() async {
+    setState(() {
+      _error = null;
+      _creando = true;
+    });
+    try {
+      final t = await widget.lims.crearTipoMuestra(_nombre.text.trim(), _sigla.text.trim());
+      if (mounted) Navigator.pop(context, t);
+    } on ApiError catch (e) {
+      final campos = e.campos.values.expand((l) => l).join(' ');
+      if (mounted) {
+        setState(() {
+          _error = campos.isNotEmpty ? campos : e.mensaje;
+          _creando = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nuevo tipo de muestra'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('tipo-nombre'),
+            controller: _nombre,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Nombre'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('tipo-sigla'),
+            controller: _sigla,
+            maxLength: 5,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Sigla (1 a 5 letras)', counterText: ''),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: TextStyle(color: context.col.error)),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(key: const Key('tipo-guardar'), onPressed: _creando ? null : _crear, child: const Text('Crear')),
+      ],
     );
   }
 }

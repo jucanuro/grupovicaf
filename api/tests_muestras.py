@@ -152,6 +152,8 @@ class VerTests(BaseMuestras):
     def test_catalogos_y_proyectos(self):
         d = self.como(self.recep).get(self.url('lims_catalogos_muestras')).json()
         self.assertEqual(d['tipos'][0]['sigla'], 'SU')
+        self.assertEqual(d['tipos'][0]['prefijo'], f'V-M-{timezone.now().year}-SU-')  # el ID de laboratorio por adelantado
+        self.assertGreaterEqual(d['tipos'][0]['siguiente'], 1)
         proyectos = self.como(self.recep).get(self.url('lims_proyectos_recepcion')).json()
         self.assertEqual([p['codigo'] for p in proyectos], ['PRY-041'])  # el finalizado no sale
         self.assertEqual(self.como(self.lector).get(self.url('lims_proyectos_recepcion')).status_code, 403)
@@ -177,6 +179,8 @@ class RegistrarTests(BaseMuestras):
         self.assertIn('muestras', r.json())
         r = api.post(self.url('lims_recepciones'), self.cuerpo(responsable_cliente=''), format='json')
         self.assertEqual(r.json()['responsable_cliente'], ['Escribe quién entrega las muestras.'])
+        r = api.post(self.url('lims_recepciones'), self.cuerpo(procedencia=''), format='json')
+        self.assertEqual(r.json()['procedencia'], ['Escribe la procedencia o la obra.'])
         malo = self.cuerpo()
         malo['muestras'][0]['cantidad'] = 0
         self.assertEqual(api.post(self.url('lims_recepciones'), malo, format='json').status_code, 400)
@@ -185,6 +189,19 @@ class RegistrarTests(BaseMuestras):
         self.assertEqual(RecepcionMuestra.objects.count(), 0)
         self.assertEqual(self.como(self.lector).post(self.url('lims_recepciones'), self.cuerpo(), format='json').status_code,
                          403)
+
+    def test_nuevo_tipo_de_muestra_como_la_web(self):
+        api = self.como(self.recep)
+        r = api.post(self.url('lims_tipo_muestra_crear'), {'nombre': 'Roca', 'sigla': 'ro'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((r.json()['sigla'], r.json()['siguiente']), ('RO', 1))
+        self.assertTrue(TipoMuestra.objects.filter(sigla='RO', nombre='Roca').exists())
+        # la misma sigla con otro nombre se rechaza con el aviso de la web
+        r = api.post(self.url('lims_tipo_muestra_crear'), {'nombre': 'Otra cosa', 'sigla': 'RO'}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('ya la usa', r.json()['detail'])
+        self.assertEqual(self.como(self.lector).post(self.url('lims_tipo_muestra_crear'),
+                                                      {'nombre': 'X1', 'sigla': 'X'}, format='json').status_code, 403)
 
     def test_misma_clave_no_duplica(self):
         api = self.como(self.recep)

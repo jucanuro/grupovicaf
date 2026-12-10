@@ -309,8 +309,8 @@ Map<String, dynamic> filaRecepcion(
 
 Map<String, dynamic> catalogosMuestras() => {
   'tipos': [
-    {'id': 1, 'nombre': 'Probeta de concreto', 'sigla': 'PC'},
-    {'id': 2, 'nombre': 'Suelo', 'sigla': 'SU'},
+    {'id': 1, 'nombre': 'Probeta de concreto', 'sigla': 'PC', 'prefijo': 'V-M-2026-PC-', 'siguiente': 85},
+    {'id': 2, 'nombre': 'Suelo', 'sigla': 'SU', 'prefijo': 'V-M-2026-SU-', 'siguiente': 1},
   ],
   'unidades': [
     {'id': 1, 'codigo': 'UND', 'nombre': 'Unidad'},

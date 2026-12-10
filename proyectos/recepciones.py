@@ -10,11 +10,11 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 
-from .models import MuestraDetalle, Proyecto, RecepcionMuestra
+from .models import MuestraDetalle, Proyecto, RecepcionMuestra, TipoMuestra
 
 
 def proyectos_para_recepcion(query=''):
@@ -42,6 +42,40 @@ def proyectos_para_recepcion(query=''):
             | Q(cotizacion__numero_oferta__icontains=query)
         )
     return proyectos
+
+
+def siguiente_numero_codigo(anio, sigla):
+    """Número que tendrá la próxima muestra de esta sigla (solo para mostrarlo, no reserva)."""
+    from core.models import Correlativo, _ultimo_numero
+    prefijo = f"V-M-{anio}-{sigla.upper()}-"
+    correlativo = Correlativo.objects.filter(clave=prefijo).first()
+    if correlativo is not None:
+        return correlativo.ultimo + 1
+    codigos = MuestraDetalle.objects.filter(codigo_laboratorio__startswith=prefijo).values_list('codigo_laboratorio', flat=True)
+    return _ultimo_numero(codigos) + 1
+
+
+class TipoMuestraInvalido(ValueError):
+    """El mensaje se muestra tal cual a quien registra."""
+
+
+def crear_tipo_muestra(nombre, sigla):
+    """(tipo, creado): las mismas reglas del botón «Nuevo tipo» de la web."""
+    nombre = (nombre or '').strip()
+    sigla = (sigla or '').upper().strip()
+    if not nombre or len(nombre) < 2 or len(nombre) > 100:
+        raise TipoMuestraInvalido('Nombre debe tener entre 2 y 100 caracteres.')
+    if not sigla or len(sigla) > 5:
+        raise TipoMuestraInvalido('La sigla debe tener entre 1 y 5 caracteres.')
+    if re.search(r'[<>]', nombre) or re.search(r'[<>]', sigla):
+        raise TipoMuestraInvalido('Caracteres no permitidos detectados.')
+    try:
+        tipo, creado = TipoMuestra.objects.get_or_create(sigla=sigla, defaults={'nombre': nombre})
+    except IntegrityError:
+        raise TipoMuestraInvalido(f'La sigla "{sigla}" ya está registrada con otro nombre.')
+    if not creado and tipo.nombre.strip().lower() != nombre.lower():
+        raise TipoMuestraInvalido(f'La sigla «{sigla}» ya la usa «{tipo.nombre}». Elige otra sigla para «{nombre}».')
+    return tipo, creado
 
 
 def crear_recepcion(proyecto, user, *, procedencia, responsable_cliente, telefono,
