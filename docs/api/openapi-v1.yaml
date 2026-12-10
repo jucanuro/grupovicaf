@@ -2258,6 +2258,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/lims/fotos/{id}/:
+    get:
+      operationId: lims_foto
+      description: 'La misma regla de `foto_compresion`: quien revisa ve todas; el
+        técnico, las de sus líneas.'
+      summary: La imagen de una foto del ensayo
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: JPEG.
   /api/v1/lims/mis-ensayos/:
     get:
       operationId: lims_mis_ensayos
@@ -2761,6 +2780,175 @@ paths:
               schema:
                 $ref: '#/components/schemas/EnlaceWhatsapp'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/resultados/{id}/:
+    get:
+      operationId: lims_registro
+      description: 'Lo que muestra `/proyectos/resultados/<id>/` en escritorio: datos
+        del cliente, FOR-009, cálculos del servidor, verificación del diámetro, faltantes
+        para terminar, las 6 fotos, la sesión y la trazabilidad. El técnico solo ve
+        sus líneas (404).'
+      summary: Registro de una probeta / ensayo (HU-APP-33)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Estado del registro.
+    post:
+      operationId: lims_registro_guardar
+      description: 'Formulario con los mismos nombres de escritorio (`fecha_ensayo`,
+        `masa_g`, `d1`…`carga_kn`, `carga_unidad`, `carga_original`, `tipo_fractura`,
+        `tipos_defecto`, `defectos`, `verif_*`, `video_grabado`, `observaciones`,
+        `muestra-*`, `ubicacion_proyecto`, `dato_<clave>`, `resumen`) y `accion`:
+        autoguardar (tolerante: salta lo inválido y lo avisa en `omitidos`), guardar
+        o terminar. Lo atiende `views_compresion._registrar`, la misma función de
+        la pantalla.'
+      summary: Guardar, autoguardar o terminar (HU-APP-34/36)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Resultado y el registro actualizado.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/resultados/{id}/fotos/{tipo}/:
+    post:
+      operationId: lims_registro_foto
+      description: Multipart con `foto` (JPEG/PNG). El servidor la recorta a la proporción
+        fija del tipo y la achica, como escritorio (`subir_foto_compresion`); si ya
+        había una, la reemplaza y queda en la trazabilidad.
+      summary: Subir una de las 6 fotos (HU-APP-35)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: tipo
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                foto:
+                  type: string
+                  format: binary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: '`faltan` para terminar y el registro.'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/sesion/:
+    get:
+      operationId: lims_sesion
+      description: '`tecnico` (solo quien ve todos los ensayos) abre a nombre del
+        técnico asignado, como escritorio. Trae los equipos con calibración vigente
+        por campo, la comprobación funcional y los tipos sin equipo.'
+      summary: 'Sesión de ensayo: la abierta o lo necesario para abrirla (HU-APP-37)'
+      parameters:
+      - in: query
+        name: tecnico
+        schema:
+          type: integer
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Sesión.
+  /api/v1/lims/sesion/abrir/:
+    post:
+      operationId: lims_sesion_abrir
+      description: 'Mismo formulario que escritorio (`AbrirSesionForm`): fecha (no
+        futura), temperatura_inicial, humedad_inicial, los 8 equipos/accesorios, neopreno_usos
+        y comp_<clave> = 1/0. Si un equipo no pasa la comprobación o su calibración
+        venció, no se abre. `?tecnico=` abre a nombre del técnico.'
+      summary: Abrir la sesión de ensayo (HU-APP-37)
+      parameters:
+      - in: query
+        name: tecnico
+        schema:
+          type: integer
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La sesión abierta.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/sesion/cerrar/:
+    post:
+      operationId: lims_sesion_cerrar
+      description: Condiciones finales `temperatura_final` y `humedad_final` (`CerrarSesionForm`);
+        `tecnico` para cerrar la del técnico a cuyo nombre se registró.
+      summary: Cerrar la sesión de ensayo (HU-APP-37)
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Mensaje.
         '400':
           content:
             application/json:

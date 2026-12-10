@@ -684,3 +684,118 @@ Map<String, dynamic> misEnsayos({String vista = 'pendientes'}) => {
   'sesion': null,
   'puede_abrir_sesion': true,
 };
+
+// ---------------------------------------------------------------- Registro de la probeta (api/registro.py)
+
+Map<String, dynamic> registroProbeta({bool sesion = false, bool terminado = false, Map<String, dynamic>? marcas}) => {
+  'id': 81,
+  'codigo': 'V-M-2026-PC-0001',
+  'solicitud': 'SOL-031-2026-001',
+  'ensayo_nombre': 'Compresión de probetas',
+  'norma': 'ASTM C39',
+  'tecnico': 'Luis Técnico',
+  'a_nombre_de': null,
+  'a_nombre_de_id': null,
+  'codigo_cliente_oficial': 'CLI-0099',
+  'plantilla': 'compresion',
+  'es_compresion': true,
+  'estado': terminado ? 'terminado' : 'borrador',
+  'terminado': terminado,
+  'solo_lectura': terminado,
+  'observacion_revision': marcas == null ? '' : 'Revisa la masa',
+  'marcas_revision': marcas ?? {},
+  'fecha_minima': '2026-11-10',
+  'hoy': '2026-12-10',
+  'hoja': {'recepcion': '10/11/2026', 'testigo': 1},
+  'muestra': {
+    'codigo_cliente': 'P-1',
+    'elemento_estructural': 'Losa',
+    'fc_diseno': '210.00',
+    'fecha_fabricacion': '2026-11-11',
+    'hora_moldeo': null,
+    'edad_ensayo_dias': 28,
+    'ubicacion_proyecto': '',
+  },
+  'valores': {
+    'fecha_ensayo': '2026-12-09',
+    'hora_ensayo': null,
+    'masa_g': '3914.00',
+    'd1': '102.12',
+    'd2': '101.82',
+    'l1': null,
+    'l2': null,
+    'l3': null,
+    'carga_kn': null,
+    'carga_unidad': 'kN',
+    'carga_original': null,
+    'tipo_fractura': null,
+    'tipos_defecto': [],
+    'defectos': '',
+    'verif_perpendicularidad': null,
+    'verif_planitud': null,
+    'video_grabado': false,
+    'observaciones': '',
+    'resumen': '',
+  },
+  'campos_formulario': [],
+  'instrucciones_formulario': '',
+  'resultado': null,
+  'error_calculo': 'Faltan medidas o la carga máxima.',
+  'verificacion_diametro': {'diferencia': '0.29', 'cumple': true},
+  'aviso_edad': '',
+  'faltan': ['L1', 'L2', 'L3', 'Carga máxima (kN)', 'el tipo de fractura'],
+  'fotos': [
+    for (final (t, e, a, h) in [
+      ('antes', 'Antes del ensayo', 4, 7),
+      ('antes_pizarra', 'Antes del ensayo, con pizarra', 4, 7),
+      ('durante', 'Durante el ensayo', 4, 7),
+      ('carga', 'Durante el ensayo: lectura del equipo', 18, 7),
+      ('despues', 'Después del ensayo', 4, 7),
+      ('despues_pizarra', 'Después del ensayo, con pizarra', 4, 7),
+    ])
+      {'tipo': t, 'etiqueta': e, 'ancho': a, 'alto': h, 'foto_id': null, 'version': null},
+  ],
+  'sesion': sesion
+      ? {
+          'id': 5,
+          'fecha': '2026-12-09',
+          'resumen': 'Sesión del 09/12/2026 · 22.5 °C · 51 % HR al inicio.',
+          'datos': {'equipos': []},
+          'terminadas': 0,
+        }
+      : null,
+  'sesion_ensayo': null,
+  'opciones': {
+    'unidades_carga': ['kN', 'kgf', 'lbf'],
+    'fracturas': [1, 2, 3, 4, 5, 6],
+    'tipos_defecto': [
+      {'clave': 'a', 'etiqueta': 'Espécimen mal moldeado'},
+      {'clave': 'e', 'etiqueta': 'Otros'},
+    ],
+    'fc_unidades': [],
+  },
+  'cambios': [],
+};
+
+Map<String, dynamic> formularioSesion() => {
+  'tecnico': 'Luis Técnico',
+  'propia': true,
+  'sesion': null,
+  'hoy': '2026-12-10',
+  'equipos': [
+    {
+      'campo': 'prensa',
+      'tipo': 'prensa',
+      'etiqueta': 'Prensa',
+      'opciones': [
+        {'id': 1, 'texto': 'PR-01 · Prensa'},
+      ],
+      'inicial': 1,
+    },
+  ],
+  'comprobacion': [
+    {'campo': 'comp_prensa_fugas', 'equipo': 'Prensa', 'pregunta': 'Se evidencia fugas de aceite en la máquina.'},
+  ],
+  'faltan_tipos': [],
+  've_todos': false,
+};

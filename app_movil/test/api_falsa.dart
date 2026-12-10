@@ -67,6 +67,10 @@ class ApiFalsa {
   /// Cuerpos enviados a «Asignar ensayos».
   final asignaciones = <Map<String, dynamic>>[];
   final medidasEnviadas = <Map<String, dynamic>>[];
+  final formulariosRegistro = <Map<String, String>>[];
+  final formulariosSesion = <Map<String, String>>[];
+  final fotosSubidas = <String>[];
+  bool sesionAbierta = false;
   bool solicitudIniciada = false;
 
   /// Si no es null, crear una recepción responde 409 (se pasa de lo previsto) hasta que llegue `motivo_exceso`.
@@ -131,6 +135,40 @@ class ApiFalsa {
         }, 400);
       }
       return _json({'ok': true, 'hora': '10:33', 'guardadas': 2, 'omitidos': <String>[], 'errores': <String>[]});
+    }
+    final reg = RegExp(r'^lims/resultados/(\d+)/(fotos/([a-z_]+)/)?$').firstMatch(ruta);
+    if (reg != null) {
+      if (r.method == 'GET') return _json(registroProbeta(sesion: sesionAbierta));
+      if (reg[2] != null) {
+        fotosSubidas.add(reg[3]!);
+        return _json({'ok': true, 'faltan': <String>[], 'registro': registroProbeta(sesion: sesionAbierta)});
+      }
+      final campos = Uri.splitQueryString(r.body);
+      formulariosRegistro.add({'_cuerpo': r.body, ...campos});
+      final accion = campos['accion'];
+      if (accion == 'autoguardar') {
+        return _json({'ok': true, 'hora': '09:15', 'omitidos': <String>[], 'registro': registroProbeta(sesion: sesionAbierta)});
+      }
+      if (accion == 'terminar' && !sesionAbierta) {
+        return _json({
+          'detail': 'Abre primero tu sesión de ensayo (condiciones ambientales y equipos).',
+          'errores': ['Abre primero tu sesión de ensayo (condiciones ambientales y equipos).'],
+        }, 400);
+      }
+      return _json({
+        'ok': true,
+        'mensaje': accion == 'terminar' ? 'V-M-2026-PC-0001 terminada (1 de 3 de la solicitud).' : '',
+        'terminado': accion == 'terminar',
+        'registro': registroProbeta(sesion: sesionAbierta, terminado: accion == 'terminar'),
+      });
+    }
+    switch ((r.method, ruta)) {
+      case ('GET', 'lims/sesion/'):
+        return _json(formularioSesion());
+      case ('POST', 'lims/sesion/abrir/'):
+        formulariosSesion.add(Uri.splitQueryString(r.body));
+        sesionAbierta = true;
+        return _json({'ok': true, 'resumen': 'Sesión abierta', 'datos': {}});
     }
     final sol = RegExp(r'^lims/solicitudes/(\d+)/(iniciar/|pdf/)?$').firstMatch(ruta);
     if (sol != null) {

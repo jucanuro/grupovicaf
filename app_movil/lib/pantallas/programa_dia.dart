@@ -7,6 +7,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'medidas.dart';
+import 'registro.dart';
 
 const _meses = [
   'enero',
@@ -389,33 +390,9 @@ class _PantallaHojaClienteState extends State<PantallaHojaCliente> {
     if (mounted) _cargar();
   }
 
-  void _registroEnEscritorio(LineaHoja l) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l.codigo,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 4),
-              Text('${l.estadoTexto} · ${l.solicitud}', style: TextStyle(color: ctx.col.suave)),
-              const SizedBox(height: 12),
-              const Text(
-                'El registro de la probeta (sesión, fotos en prensa, carga y rotura) llega a la app en la siguiente entrega. '
-                'Por ahora ábrelo en escritorio desde el programa del día.',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _abrirRegistro(LineaHoja l) async {
+    await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => PantallaRegistro(detalleId: l.id)));
+    if (mounted) _cargar();
   }
 
   @override
@@ -556,7 +533,7 @@ class _PantallaHojaClienteState extends State<PantallaHojaCliente> {
           ),
         ),
         for (final (i, l) in h.lineas.indexed)
-          _TarjetaProbeta(i + 1, l, puedeRegistrar: h.puedeRegistrar, alPulsar: () => _registroEnEscritorio(l)),
+          _TarjetaProbeta(i + 1, l, puedeRegistrar: h.puedeRegistrar, alPulsar: () => _abrirRegistro(l)),
         if (h.veTodos && h.revision.isNotEmpty)
           Seccion(
             icono: Icons.fact_check_rounded,

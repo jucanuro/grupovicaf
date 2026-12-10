@@ -144,6 +144,46 @@ class ApiCliente {
     return r;
   });
 
+  /// Formulario `application/x-www-form-urlencoded` con los mismos nombres de la pantalla de escritorio
+  /// (el registro de la probeta lo atiende la misma función de la web). Un valor `List` repite el campo.
+  Future<dynamic> postFormulario(String ruta, Map<String, Object?> campos) => _enviar(() {
+    final r = http.Request('POST', uri(ruta));
+    r.headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=utf-8';
+    final partes = <String>[];
+    void poner(String k, Object v) => partes.add('${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent('$v')}');
+    for (final e in campos.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      if (v is Iterable) {
+        for (final x in v) {
+          poner(e.key, x as Object);
+        }
+      } else {
+        poner(e.key, v);
+      }
+    }
+    r.body = partes.join('&');
+    return r;
+  });
+
+  /// Sube una foto (multipart, campo `foto`, como la pantalla de escritorio).
+  Future<dynamic> subirFoto(String ruta, List<int> bytes, {String nombre = 'foto.jpg'}) => _enviar(() {
+    final r = http.MultipartRequest('POST', uri(ruta));
+    r.files.add(http.MultipartFile.fromBytes('foto', bytes, filename: nombre));
+    return r;
+  });
+
+  /// Bytes de una imagen protegida (fotos del ensayo).
+  Future<List<int>> bytes(String ruta) async {
+    _access ??= await almacen.leer(_kAccess);
+    var respuesta = await _mandar(_conToken(http.Request('GET', uri(ruta))));
+    if (respuesta.statusCode == 401 && await _renovar()) {
+      respuesta = await _mandar(_conToken(http.Request('GET', uri(ruta))));
+    }
+    if (respuesta.statusCode != 200) throw ApiError(respuesta.statusCode, 'No se pudo abrir la foto.');
+    return respuesta.bodyBytes;
+  }
+
   /// Sin token (login y refresh).
   Future<dynamic> postPublico(String ruta, Object cuerpo) async {
     final r = _json('POST', ruta, cuerpo);

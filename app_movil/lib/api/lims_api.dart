@@ -3,6 +3,7 @@ import '../modelos/ensayos.dart';
 import '../modelos/muestras.dart';
 import '../modelos/panel.dart';
 import '../modelos/programa.dart';
+import '../modelos/registro.dart';
 import 'cliente.dart';
 
 /// Llamadas del LIMS (api/dashboard.py y, después, muestras). Sin reglas propias: todo sale del servidor.
@@ -204,4 +205,30 @@ class LimsApi {
 
   Future<MisEnsayos> misEnsayos({String vista = 'pendientes'}) async =>
       MisEnsayos.json(await c.get('lims/mis-ensayos/', query: {'vista': vista}) as Map<String, dynamic>);
+
+  // ---------------------------------------------------------------- Registro de la probeta (api/registro.py)
+
+  Future<RegistroProbeta> registro(int detalleId) async =>
+      RegistroProbeta(await c.get('lims/resultados/$detalleId/') as Map<String, dynamic>);
+
+  /// [accion]: autoguardar, guardar o terminar. [campos] usa los mismos nombres del formulario de escritorio.
+  Future<GuardadoRegistro> guardarRegistro(int detalleId, String accion, Map<String, Object?> campos) async =>
+      GuardadoRegistro.json(
+        await c.postFormulario('lims/resultados/$detalleId/', {...campos, 'accion': accion}) as Map<String, dynamic>,
+      );
+
+  Future<GuardadoRegistro> subirFotoEnsayo(int detalleId, String tipo, List<int> bytes) async =>
+      GuardadoRegistro.json(await c.subirFoto('lims/resultados/$detalleId/fotos/$tipo/', bytes) as Map<String, dynamic>);
+
+  Future<List<int>> fotoEnsayo(int fotoId) => c.bytes('lims/fotos/$fotoId/');
+
+  Future<FormularioSesion> sesionEnsayo({int? tecnico}) async => FormularioSesion.json(
+    await c.get('lims/sesion/', query: {if (tecnico != null) 'tecnico': '$tecnico'}) as Map<String, dynamic>,
+  );
+
+  Future<void> abrirSesion(Map<String, Object?> campos, {int? tecnico}) =>
+      c.postFormulario('lims/sesion/abrir/${tecnico == null ? '' : '?tecnico=$tecnico'}', campos);
+
+  Future<String> cerrarSesion(Map<String, Object?> campos) async =>
+      ((await c.postFormulario('lims/sesion/cerrar/', campos)) as Map<String, dynamic>)['mensaje'] as String? ?? '';
 }
