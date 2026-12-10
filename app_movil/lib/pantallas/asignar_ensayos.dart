@@ -70,13 +70,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
         }
         _grupos
           ..clear()
-          ..addAll([
-            for (final l in porServicio.values)
-              GrupoAsignado(l.first.servicioId, l.first.nombre, l.first.norma, l)..abierto = false,
-          ]);
-        for (final g in _grupos) {
-          g.abierto = !g.uniforme;
-        }
+          ..addAll([for (final l in porServicio.values) GrupoAsignado(l.first.servicioId, l.first.nombre, l.first.norma, l)]);
       });
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e);
@@ -170,8 +164,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     setState(() {
       _filas.add(
         FilaAsignar(clave: null, servicioPk: s.id, nombre: s.nombre, norma: s.norma, metodo: s.metodo)
-          ..llenarEnOrden(1, _e!.muestras.length == 1 ? [_e!.muestras.first.id] : const <int>[], _entrega)
-          ..abierto = true,
+          ..llenarEnOrden(1, _e!.muestras.length == 1 ? [_e!.muestras.first.id] : const <int>[], _entrega),
       );
       // Como escritorio: queda constancia en las incidencias de la solicitud.
       _incidencias.add(
@@ -396,7 +389,8 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                         vacio: _tecTodos == null,
                         alPulsar: () async {
                           final t = await _tecnico(_tecTodos);
-                          if (t != null) setState(() => _tecTodos = t);
+                          // Como escritorio: elegir aplica al instante y se ve en todas las filas.
+                          if (t != null) setState(() => _aplicarTodos(tecnico: t));
                         },
                       ),
                     ),
@@ -409,7 +403,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                         vacio: _fechaTodos == null && _entrega == null,
                         alPulsar: () async {
                           final d = await _dia(_fechaTodos ?? _entrega, 'Entrega para todos');
-                          if (d != null) setState(() => _fechaTodos = d);
+                          if (d != null) setState(() => _aplicarTodos(entrega: d));
                         },
                       ),
                     ),
@@ -422,15 +416,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                   children: [
                     FilledButton.tonalIcon(
                       key: const Key('aplicar-todos'),
-                      onPressed: () => setState(() {
-                        final d = _fechaTodos ?? _entrega;
-                        for (final f in _filas) {
-                          for (final l in f.lineas) {
-                            if (_tecTodos != null) l.tecnicoId = _tecTodos;
-                            if (d != null) l.entrega = d;
-                          }
-                        }
-                      }),
+                      onPressed: () => setState(() => _aplicarTodos(tecnico: _tecTodos, entrega: _fechaTodos ?? _entrega)),
                       icon: const Icon(Icons.done_all_rounded, size: 18),
                       label: const Text('Aplicar a todos'),
                     ),
@@ -534,6 +520,20 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     );
   }
 
+  /// «Para todos»: pone técnico y/o entrega en todas las filas de todos los ensayos.
+  void _aplicarTodos({int? tecnico, DateTime? entrega}) {
+    if (tecnico != null) _tecTodos = tecnico;
+    if (entrega != null) _fechaTodos = entrega;
+    for (final f in _filas) {
+      for (final l in f.lineas) {
+        if (tecnico != null) l.tecnicoId = tecnico;
+        if (entrega != null) l.entrega = entrega;
+      }
+    }
+  }
+
+  /// Un ensayo: cabecera de grupo (servicio, norma, «N filas · N en la cotización», técnico y entrega para las N
+  /// filas) y debajo exactamente N filas «Fila k de N», siempre a la vista [Decisión Gerente 2026-12-10].
   Widget _tarjetaFila(int i, FilaAsignar f) {
     final c = context.col;
     final estado = f.completa
@@ -544,8 +544,10 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     final con = f.lineas.where((l) => l.muestra != null).toList();
     final u = f.uniforme;
     final primera = con.isEmpty ? (f.lineas.isEmpty ? null : f.lineas.first) : con.first;
-    final abierto = f.abierto || !u;
+    final n = f.lineas.length;
+    final para = n == 1 ? 'la fila' : 'las $n filas';
     return Card(
+      clipBehavior: Clip.antiAlias,
       key: Key('fila-ensayo-$i'),
       shape: f.parcial
           ? RoundedRectangleBorder(
@@ -553,105 +555,117 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
               side: BorderSide(color: c.error),
             )
           : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            key: Key('cabecera-ensayo-$i'),
+            color: c.acentoSuave,
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                      Text(
-                        [
-                          if (f.norma.isNotEmpty || f.metodo.isNotEmpty)
-                            [f.norma, f.metodo].where((x) => x.isNotEmpty).join(' · '),
-                          if (!f.extra) '${f.cantidad} en la cotización',
-                        ].join(' · '),
-                        style: TextStyle(fontSize: 12, color: c.suave),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                          Text(
+                            [
+                              if (f.norma.isNotEmpty || f.metodo.isNotEmpty)
+                                [f.norma, f.metodo].where((x) => x.isNotEmpty).join(' · '),
+                            ].join(' · '),
+                            style: TextStyle(fontSize: 12, color: c.suave),
+                          ),
+                          Text(
+                            '${n == 1 ? '1 fila' : '$n filas'}${f.extra ? '' : ' · ${f.cantidad} en la cotización'}'
+                            '${con.length < n ? ' · ${n - con.length} sin muestra' : ''}',
+                            key: Key('resumen-filas-$i'),
+                            style: TextStyle(fontSize: 12, color: c.suave),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    if (f.extra)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Chip2('Adicional', color: c.alerta),
+                      ),
+                    if (estado != null) Padding(padding: const EdgeInsets.only(left: 6), child: estado),
+                    if (f.extra)
+                      IconButton(
+                        tooltip: 'Quitar',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.close_rounded, size: 19, color: c.error),
+                        onPressed: () => setState(() => _filas.remove(f)),
+                      ),
+                  ],
                 ),
-                if (f.extra)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Chip2('Adicional', color: c.alerta),
-                  ),
-                if (estado != null) Padding(padding: const EdgeInsets.only(left: 6), child: estado),
-                if (f.extra)
-                  IconButton(
-                    tooltip: 'Quitar',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 19, color: c.error),
-                    onPressed: () => setState(() => _filas.remove(f)),
-                  ),
+                const SizedBox(height: 8),
+                // «Técnico / Entrega para las N filas»: llenan al instante todas sus filas, que se ven debajo.
+                Text(
+                  'Técnico y entrega para $para',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .4, color: c.suave),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _Boton(
+                      clave: Key('tecnico-fila-$i'),
+                      icono: Icons.person_rounded,
+                      texto: u && primera?.tecnicoId != null
+                          ? _nombreTecnico(primera!.tecnicoId)
+                          : (u ? 'Técnico para $para' : 'Varios técnicos'),
+                      vacio: !(u && primera?.tecnicoId != null),
+                      alPulsar: () async {
+                        final t = await _tecnico(u ? primera?.tecnicoId : null);
+                        if (t != null) {
+                          setState(() {
+                            for (final l in f.lineas) {
+                              l.tecnicoId = t;
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    _Boton(
+                      clave: Key('entrega-fila-$i'),
+                      icono: Icons.event_rounded,
+                      texto: u && primera?.entrega != null
+                          ? fechaCorta(primera!.entrega)
+                          : (u ? 'Entrega para $para' : 'Varias entregas'),
+                      vacio: !(u && primera?.entrega != null),
+                      alPulsar: () async {
+                        final d = await _dia(primera?.entrega ?? _entrega, 'Entrega de ${f.nombre}');
+                        if (d != null) {
+                          setState(() {
+                            for (final l in f.lineas) {
+                              l.entrega = d;
+                            }
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            // «Técnico / Entrega para este ensayo»: llenan todas sus filas.
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                _Boton(
-                  clave: Key('tecnico-fila-$i'),
-                  icono: Icons.person_rounded,
-                  texto: u && primera?.tecnicoId != null
-                      ? _nombreTecnico(primera!.tecnicoId)
-                      : (u ? 'Técnico para este ensayo' : 'Varios técnicos'),
-                  vacio: !(u && primera?.tecnicoId != null),
-                  alPulsar: () async {
-                    final t = await _tecnico(u ? primera?.tecnicoId : null);
-                    if (t != null) {
-                      setState(() {
-                        for (final l in f.lineas) {
-                          l.tecnicoId = t;
-                        }
-                      });
-                    }
-                  },
-                ),
-                _Boton(
-                  clave: Key('entrega-fila-$i'),
-                  icono: Icons.event_rounded,
-                  texto: u && primera?.entrega != null ? fechaCorta(primera!.entrega) : (u ? 'Entrega' : 'Varias entregas'),
-                  vacio: !(u && primera?.entrega != null),
-                  alPulsar: () async {
-                    final d = await _dia(primera?.entrega ?? _entrega, 'Entrega de ${f.nombre}');
-                    if (d != null) {
-                      setState(() {
-                        for (final l in f.lineas) {
-                          l.entrega = d;
-                        }
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
-            TextButton.icon(
-              key: Key('ver-filas-$i'),
-              onPressed: u ? () => setState(() => f.abierto = !f.abierto) : null,
-              icon: Icon(abierto ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
-              label: Text(
-                '${abierto ? 'Ocultar' : 'Ver'} ${f.lineas.length} fila${f.lineas.length == 1 ? '' : 's'}'
-                '${con.length < f.lineas.length ? ' · ${f.lineas.length - con.length} sin muestra' : ''}',
-              ),
-            ),
-            if (abierto)
-              for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 2, 4),
+            child: Column(children: [for (final (k, l) in f.lineas.indexed) _filaLinea(i, k, f, l)]),
+          ),
+        ],
       ),
     );
   }
 
-  /// Una fila: servicio cotizado (norma · k de N) con su muestra, técnico y entrega, cada una editable por separado.
+  /// Una fila «k de N» del ensayo: su muestra, técnico y entrega, cada una editable por separado.
   Widget _filaLinea(int i, int k, FilaAsignar f, LineaFila l) {
     final c = context.col;
     return Container(
@@ -666,17 +680,11 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Cada fila es el servicio cotizado aplicado a una muestra; no se agregan ni quitan filas: salen de la cotización.
+          // El servicio va en la cabecera del grupo; la fila solo dice cuál es de las N (no se agregan ni quitan).
           Text(
-            f.nombre.isEmpty ? 'Ensayo adicional' : f.nombre,
-            key: Key('servicio-linea-$i-$k'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-          Text(
-            [if (f.norma.isNotEmpty) f.norma, '${k + 1} de ${f.lineas.length}'].join(' · '),
-            style: TextStyle(fontSize: 11, color: c.suave),
+            'Fila ${k + 1} de ${f.lineas.length}',
+            key: Key('numero-linea-$i-$k'),
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.suave),
           ),
           const SizedBox(height: 4),
           Wrap(
@@ -726,7 +734,6 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
     final todasQuitar = editables.isNotEmpty && editables.every((l) => l.quitar);
     final u = g.uniforme;
     final primera = g.lineas.first;
-    final abierto = g.abierto || !u;
     final editable = puedeEditar && editables.isNotEmpty;
     return Card(
       key: Key('grupo-${g.servicioId}'),
@@ -780,7 +787,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           });
                         }
                       },
-                      child: const Text('Técnico'),
+                      child: Text(editables.length == 1 ? 'Técnico' : 'Técnico para las ${editables.length}'),
                     ),
                     TextButton(
                       onPressed: () async {
@@ -793,7 +800,7 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                           });
                         }
                       },
-                      child: const Text('Entrega'),
+                      child: Text(editables.length == 1 ? 'Entrega' : 'Entrega para las ${editables.length}'),
                     ),
                   ],
                   if (editable)
@@ -807,88 +814,83 @@ class _PantallaAsignarEnsayosState extends State<PantallaAsignarEnsayos> {
                       }),
                       child: Text(todasQuitar ? 'Deshacer' : 'Quitar'),
                     ),
-                  TextButton(
-                    key: Key('ver-asignado-${g.servicioId}'),
-                    onPressed: u ? () => setState(() => g.abierto = !g.abierto) : null,
-                    child: Text('${abierto ? 'Ocultar' : 'Ver'} filas'),
-                  ),
                 ],
               ),
-              if (abierto)
-                for (final (k, l) in g.lineas.indexed)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6, right: 6),
-                    padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-                    decoration: BoxDecoration(
-                      color: c.superficie2,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.borde),
-                    ),
-                    child: Opacity(
-                      opacity: l.quitar ? .5 : 1,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${k + 1} de ${g.lineas.length} · ${l.base.muestra}${l.base.bloqueado ? ' · con resultado' : ''}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: 'monospace',
-                                    decoration: l.quitar ? TextDecoration.lineThrough : null,
-                                  ),
+              // Las filas se ven siempre: lo que se cambia arriba se ve en todas.
+              for (final (k, l) in g.lineas.indexed)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6, right: 6),
+                  padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+                  decoration: BoxDecoration(
+                    color: c.superficie2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.borde),
+                  ),
+                  child: Opacity(
+                    opacity: l.quitar ? .5 : 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Fila ${k + 1} de ${g.lineas.length} · ${l.base.muestra}${l.base.bloqueado ? ' · con resultado' : ''}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  fontFamily: 'monospace',
+                                  decoration: l.quitar ? TextDecoration.lineThrough : null,
                                 ),
                               ),
-                              if (editable && !l.base.bloqueado)
-                                IconButton(
-                                  tooltip: l.quitar ? 'Deshacer' : 'Quitar esta línea',
-                                  visualDensity: VisualDensity.compact,
-                                  icon: Icon(
-                                    l.quitar ? Icons.undo_rounded : Icons.delete_outline_rounded,
-                                    size: 17,
-                                    color: c.error,
-                                  ),
-                                  onPressed: () => setState(() => l.quitar = !l.quitar),
+                            ),
+                            if (editable && !l.base.bloqueado)
+                              IconButton(
+                                tooltip: l.quitar ? 'Deshacer' : 'Quitar esta línea',
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  l.quitar ? Icons.undo_rounded : Icons.delete_outline_rounded,
+                                  size: 17,
+                                  color: c.error,
                                 ),
-                            ],
-                          ),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _Boton(
-                                clave: Key('asig-tecnico-${l.base.detalleId}'),
-                                icono: Icons.person_rounded,
-                                texto: _nombreTecnico(l.tecnicoId),
-                                vacio: l.tecnicoId == null,
-                                alPulsar: !editable || l.base.bloqueado || l.quitar
-                                    ? () {}
-                                    : () async {
-                                        final t = await _tecnico(l.tecnicoId);
-                                        if (t != null) setState(() => l.tecnicoId = t);
-                                      },
+                                onPressed: () => setState(() => l.quitar = !l.quitar),
                               ),
-                              _Boton(
-                                clave: Key('asig-entrega-${l.base.detalleId}'),
-                                icono: Icons.event_rounded,
-                                texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
-                                vacio: l.entrega == null,
-                                alPulsar: !editable || l.base.bloqueado || l.quitar
-                                    ? () {}
-                                    : () async {
-                                        final d = await _dia(l.entrega, 'Entrega');
-                                        if (d != null) setState(() => l.entrega = d);
-                                      },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _Boton(
+                              clave: Key('asig-tecnico-${l.base.detalleId}'),
+                              icono: Icons.person_rounded,
+                              texto: _nombreTecnico(l.tecnicoId),
+                              vacio: l.tecnicoId == null,
+                              alPulsar: !editable || l.base.bloqueado || l.quitar
+                                  ? () {}
+                                  : () async {
+                                      final t = await _tecnico(l.tecnicoId);
+                                      if (t != null) setState(() => l.tecnicoId = t);
+                                    },
+                            ),
+                            _Boton(
+                              clave: Key('asig-entrega-${l.base.detalleId}'),
+                              icono: Icons.event_rounded,
+                              texto: l.entrega == null ? 'Entrega' : fechaCorta(l.entrega),
+                              vacio: l.entrega == null,
+                              alPulsar: !editable || l.base.bloqueado || l.quitar
+                                  ? () {}
+                                  : () async {
+                                      final d = await _dia(l.entrega, 'Entrega');
+                                      if (d != null) setState(() => l.entrega = d);
+                                    },
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
+                ),
             ],
           ),
         ),
