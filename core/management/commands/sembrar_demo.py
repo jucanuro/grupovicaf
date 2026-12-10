@@ -31,6 +31,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from clientes.models import Cliente
@@ -400,7 +401,16 @@ class Command(BaseCommand):
         users_recepcion = [p.user for p in trab["recepcion"]]
         unidad_kg = next(u for u in catalogos["unidades"] if u.codigo == "KG")
         recepciones = []
-        for p in proyectos:
+        # Como en escritorio (servicios.views aprobar_cotizacion): al aprobar la
+        # cotización nace el proyecto y desde el panel se registran sus muestras.
+        # 1 de cada 5 proyectos queda recién aprobado (sin recepción) y otro 1 de
+        # cada 5 con muestras aún por ingresar, para que el panel tenga la etapa
+        # «Registrar muestras».
+        sin_recepcion = set(range(0, len(proyectos), 5))
+        parciales = set(range(2, len(proyectos), 5))
+        for idx, p in enumerate(proyectos):
+            if idx in sin_recepcion:
+                continue
             for _ in range(RNG.randint(1, 2)):
                 fr = datetime.combine(
                     p.fecha_inicio + timedelta(days=RNG.randint(0, 20)),
@@ -430,9 +440,21 @@ class Command(BaseCommand):
                     )
                 recepciones.append(rec)
 
-        # numero_muestras del proyecto = muestras de su cotización
-        for p in proyectos:
+        # numero_muestras del proyecto = muestras que espera su cotización.
+        for idx, p in enumerate(proyectos):
+            if idx in sin_recepcion:
+                # Recién aprobado: misma regla que la aprobación en escritorio.
+                n = CotizacionDetalle.objects.filter(
+                    grupo__cotizacion=p.cotizacion
+                ).aggregate(total=Sum("cantidad"))["total"] or 0
+                Proyecto.objects.filter(pk=p.pk).update(
+                    numero_muestras=n, estado="PENDIENTE",
+                    fecha_inicio=timezone.localdate(),
+                )
+                continue
             n = MuestraDetalle.objects.filter(recepcion__cotizacion=p.cotizacion).count()
+            if idx in parciales:
+                n += RNG.randint(1, 3)
             Proyecto.objects.filter(pk=p.pk).update(numero_muestras=n)
 
         total_m = MuestraDetalle.objects.filter(
