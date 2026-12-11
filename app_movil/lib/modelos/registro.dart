@@ -186,3 +186,76 @@ class FormularioSesion {
     faltanTipos: [for (final t in (j['faltan_tipos'] as List? ?? const [])) '$t'],
   );
 }
+
+// ---------------------------------------------------------------- Resultados de la solicitud
+
+/// «Resultados de la solicitud» de escritorio (`lims/solicitudes/<id>/resultados/`): pasos, avance, líneas con su
+/// estado y fotos, sesiones de ensayo y datos del cliente que faltan. La app solo lo pinta.
+class ResultadosSolicitud {
+  ResultadosSolicitud(this.j);
+  final Map<String, dynamic> j;
+
+  int get id => _i(j['id']);
+  String get codigo => _s(j['codigo']);
+  String get estado => _s(j['estado']);
+  int get terminadas => _i(j['terminadas']);
+  int get total => _i(j['total']);
+  int get porcentaje => _i(j['porcentaje']);
+  int get ocultas => _i(j['ocultas']);
+  bool get puedeRegistrar => j['puede_registrar'] == true;
+  bool get hayCompresionPendiente => j['hay_compresion_pendiente'] == true;
+  List<String> get faltanDatosCliente => [for (final x in (j['faltan_datos_cliente'] as List? ?? const [])) '$x'];
+  List<PasoSolicitud> get pasos => [
+    for (final p in (j['pasos'] as List? ?? const []))
+      PasoSolicitud(_i(p['n']), _s(p['titulo']), _s(p['detalle']), p['hecho'] == true, p['actual'] == true),
+  ];
+  List<SesionTecnico> get sesiones => [
+    for (final s in (j['sesiones'] as List? ?? const []))
+      SesionTecnico(_i(s['tecnico_id']), _s(s['tecnico']), s['propia'] == true, SesionRegistro.json(s['sesion'])),
+  ];
+  List<LineaResultado> get lineas => [
+    for (final l in (j['lineas'] as List? ?? const [])) LineaResultado(l as Map<String, dynamic>),
+  ];
+}
+
+class PasoSolicitud {
+  const PasoSolicitud(this.n, this.titulo, this.detalle, this.hecho, this.actual);
+  final int n;
+  final String titulo, detalle;
+  final bool hecho, actual;
+}
+
+class SesionTecnico {
+  const SesionTecnico(this.tecnicoId, this.tecnico, this.propia, this.sesion);
+  final int tecnicoId;
+  final String tecnico;
+  final bool propia;
+  final SesionRegistro? sesion;
+}
+
+class LineaResultado {
+  LineaResultado(this.j);
+  final Map<String, dynamic> j;
+  int get id => _i(j['id']);
+  String get codigo => _s(j['codigo']);
+  String get tipoMuestra => _s(j['tipo_muestra']);
+  String get descripcion => _s(j['descripcion']);
+  String get ensayo => _s(j['ensayo']);
+  String get norma => _s(j['norma']);
+  String get tecnico => _s(j['tecnico']);
+  String get estado => _s(j['estado']);
+  String get color => _s(j['color']);
+  String get grupo => _s(j['grupo']);
+  String get grupoTexto => _s(j['grupo_texto']);
+  int get fotos => _i(j['fotos']);
+  int get fotosTotal => _i(j['fotos_total']);
+  bool get empezado => j['empezado'] == true;
+  bool get terminado => j['terminado'] == true;
+  bool get compresion => _s(j['plantilla']) == 'compresion';
+
+  /// «Concreto — Calicata C-6», sin repetir el tipo si la descripción es igual.
+  String get detalleMuestra {
+    final d = descripcion.trim().toLowerCase() == tipoMuestra.trim().toLowerCase() ? '' : descripcion.trim();
+    return [tipoMuestra, d].where((x) => x.isNotEmpty).join(' — ');
+  }
+}

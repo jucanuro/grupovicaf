@@ -345,3 +345,59 @@ class CerrarSesionView(APIView):
         if errores:
             return Response({'detail': ' '.join(errores)}, status=400)
         return Response({'ok': True, 'mensaje': ' '.join(avisos)})
+
+
+class ResultadosSolicitudView(APIView):
+    """«Resultados de la solicitud» de escritorio (`/proyectos/resultados/solicitud/<id>/`) en JSON."""
+
+    @extend_schema(
+        tags=[TAG], operation_id='lims_solicitud_resultados', summary='Resultados de la solicitud (pasos, líneas, sesión)',
+        description='Lo mismo que la pantalla de escritorio (`views_compresion.datos_resultados_solicitud`): los 4 pasos, '
+                    'avance, cada línea con su estado y fotos (abre su registro en `lims/resultados/<id>/`), las sesiones '
+                    'de ensayo de los técnicos y los datos del cliente que faltan. 403 si no tienes líneas en ella.',
+        responses={200: OpenApiResponse(description='Pasos, líneas y sesiones.')},
+    )
+    def get(self, request, pk):
+        _exigir(request.user, 'ensayos.ver', 'No tienes permiso para ver ensayos.')
+        solicitud = vc.get_object_or_404(vc.SolicitudEnsayo.objects.select_related('cotizacion__cliente'), pk=pk)
+        d = vc.datos_resultados_solicitud(request.user, solicitud)
+        if d is None:
+            raise PermissionDenied('No tienes asignado ningún ensayo de esta solicitud.')
+        propio = vc._perfil(request.user)
+        lineas = []
+        for x in d['detalles']:
+            e = x.ensayo
+            m = x.muestra
+            lineas.append({
+                'id': x.pk,
+                'codigo': m.codigo_laboratorio if m else '',
+                'tipo_muestra': m.tipo_muestra.nombre if m and m.tipo_muestra_id else '',
+                'descripcion': (m.descripcion or '') if m else '',
+                'ensayo': x.descripcion_ensayo, 'norma': x.norma or '',
+                'tecnico': x.tecnico_asignado.nombre_completo if x.tecnico_asignado_id else '',
+                'a_nombre': x.a_nombre,
+                'plantilla': x.plantilla,
+                'fotos': x.n_fotos, 'fotos_total': x.total_fotos,
+                'estado': x.estado_texto, 'color': x.estado_color,
+                'grupo': x.grupo, 'grupo_texto': x.grupo_texto,
+                'empezado': e is not None, 'terminado': bool(e and e.terminado),
+            })
+        return Response({
+            'id': solicitud.pk, 'codigo': solicitud.codigo_solicitud, 'estado': solicitud.estado,
+            'cliente': solicitud.cotizacion.cliente.razon_social if solicitud.cotizacion_id else '',
+            'cotizacion': solicitud.cotizacion.numero_oferta if solicitud.cotizacion_id else '',
+            'pasos': [{'n': p['n'], 'titulo': p['titulo'], 'detalle': p['detalle'], 'hecho': bool(p['hecho']),
+                       'actual': p['actual']} for p in d['pasos']],
+            'paso_actual': d['paso_actual'],
+            'terminadas': d['terminadas'], 'aprobadas': d['aprobadas'], 'total': d['total'], 'porcentaje': d['porcentaje'],
+            'ocultas': d['ocultas'],
+            'puede_registrar': d['puede_registrar'], 'puede_iniciar': d['puede_iniciar'],
+            'hay_compresion_pendiente': d['hay_compresion_pendiente'],
+            'faltan_datos_cliente': d['faltan_datos_cliente'],
+            'resumen_grupos': d['resumen_grupos'],
+            'sesiones': [{
+                'tecnico_id': s['tecnico'].pk, 'tecnico': s['tecnico'].nombre_completo,
+                'propia': s['tecnico'] == propio, 'sesion': _sesion_json(s['sesion']),
+            } for s in d['sesiones']],
+            'lineas': lineas,
+        })

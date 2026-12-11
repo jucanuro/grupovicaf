@@ -8,6 +8,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'asignar_ensayos.dart';
+import 'resultados_solicitud.dart';
 import 'resumen_solicitud.dart';
 
 /// Color de cada etapa de la solicitud, como los botones de la lista de escritorio.
@@ -449,64 +450,63 @@ class _PantallaSolicitudState extends State<PantallaSolicitud> {
             ),
           ),
         ),
+        // Iniciada: los resultados como escritorio (pasos, sesión, medir y pesar, cada ensayo abre su registro).
         if (f.estado != 'pendiente')
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-            child: Text(
-              'El registro de resultados (fotos y FOR-009) sigue en escritorio por ahora: es el siguiente paso de la app.',
-              style: TextStyle(fontSize: 12, color: c.suave),
-            ),
+            padding: const EdgeInsets.only(top: 8),
+            child: SeccionResultados(key: ValueKey('resultados-${f.id}-${f.estado}'), solicitudId: f.id, alCambiar: _cargar),
           ),
-        for (final g in s.grupos)
-          Seccion(
-            icono: Icons.science_rounded,
-            titulo: g.ensayo,
-            contador: g.lineas.length,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (g.norma.isNotEmpty || g.metodo.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      [g.norma, g.metodo].where((x) => x.isNotEmpty).join(' · '),
-                      style: TextStyle(fontSize: 12, color: c.suave),
+        if (f.estado == 'pendiente')
+          for (final g in s.grupos)
+            Seccion(
+              icono: Icons.science_rounded,
+              titulo: g.ensayo,
+              contador: g.lineas.length,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (g.norma.isNotEmpty || g.metodo.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        [g.norma, g.metodo].where((x) => x.isNotEmpty).join(' · '),
+                        style: TextStyle(fontSize: 12, color: c.suave),
+                      ),
                     ),
-                  ),
-                for (final l in g.lineas)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Icon(
-                          l.terminado
-                              ? Icons.check_circle_rounded
-                              : (l.resultado != null ? Icons.timelapse_rounded : Icons.circle_outlined),
-                          size: 18,
-                          color: l.terminado ? c.ok : (l.resultado != null ? c.alerta : c.suave),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l.muestra,
-                                style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 12.5),
-                              ),
-                              Text(
-                                [l.tecnico, 'Entrega ${fechaCorta(l.fechaEntrega)}'].where((x) => x.isNotEmpty).join(' · '),
-                                style: TextStyle(fontSize: 11.5, color: c.suave),
-                              ),
-                            ],
+                  for (final l in g.lineas)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            l.terminado
+                                ? Icons.check_circle_rounded
+                                : (l.resultado != null ? Icons.timelapse_rounded : Icons.circle_outlined),
+                            size: 18,
+                            color: l.terminado ? c.ok : (l.resultado != null ? c.alerta : c.suave),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l.muestra,
+                                  style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 12.5),
+                                ),
+                                Text(
+                                  [l.tecnico, 'Entrega ${fechaCorta(l.fechaEntrega)}'].where((x) => x.isNotEmpty).join(' · '),
+                                  style: TextStyle(fontSize: 11.5, color: c.suave),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
         if (s.incidencias.isNotEmpty)
           Seccion(
             icono: Icons.report_problem_rounded,

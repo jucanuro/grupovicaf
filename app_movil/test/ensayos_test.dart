@@ -101,6 +101,36 @@ void main() {
     expect(find.byKey(const Key('iniciar-50')), findsNothing);
   });
 
+  testWidgets('la solicitud iniciada registra resultados como escritorio: pasos, sesión, medir y cada ensayo', (t) async {
+    final falsa = await abrir(t);
+    await t.tap(find.byKey(const Key('iniciar-50')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('SOL-031-2026-001'));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('GET lims/solicitudes/50/resultados/'));
+    expect(find.text('Registrar resultados'), findsOneWidget);
+    expect(find.textContaining('sigue en escritorio'), findsNothing);
+    final lista = find.descendant(of: find.byKey(const Key('detalle-solicitud')), matching: find.byType(Scrollable)).first;
+    await t.scrollUntilVisible(find.byKey(const Key('registrar-81')), 300, scrollable: lista);
+    expect(find.text('Fotos 3 de 6'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('registrar-81')), matching: find.text('Continuar')), findsOneWidget);
+    // Cada ensayo abre su registro (el mismo de Programa del día).
+    await t.ensureVisible(find.byKey(const Key('registrar-81')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('registrar-81')));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('GET lims/resultados/81/'));
+    await t.tap(find.byWidgetPredicate((w) => w is BackButton || w is CloseButton).first);
+    await t.pumpAndSettle();
+    // «Medir y pesar todas primero» de la solicitud.
+    await t.scrollUntilVisible(find.byKey(const Key('medir-todas-solicitud')), -300, scrollable: lista);
+    await t.ensureVisible(find.byKey(const Key('medir-todas-solicitud')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('medir-todas-solicitud')));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('GET lims/solicitudes/50/medidas/'));
+  });
+
   testWidgets('abre la solicitud con sus líneas, incidencias y PDF', (t) async {
     final falsa = await abrir(t);
     await t.tap(find.text('SOL-031-2026-001'));

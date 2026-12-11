@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/cliente.dart';
+import '../api/lims_api.dart' show rutaMedidasPrograma;
 import '../modelos/ensayos.dart' show fechaCorta;
 import '../modelos/programa.dart';
 import '../servicios.dart';
@@ -384,7 +385,7 @@ class _PantallaHojaClienteState extends State<PantallaHojaCliente> {
       context,
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => PantallaMedidas(fecha: widget.fecha, clienteId: widget.clienteId),
+        builder: (_) => PantallaMedidas(ruta: rutaMedidasPrograma(widget.fecha, widget.clienteId)),
       ),
     );
     if (mounted) _cargar();

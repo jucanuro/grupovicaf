@@ -170,6 +170,13 @@ class ApiFalsa {
         sesionAbierta = true;
         return _json({'ok': true, 'resumen': 'Sesión abierta', 'datos': {}});
     }
+    final solRes = RegExp(r'^lims/solicitudes/(\d+)/(resultados/|medidas/)$').firstMatch(ruta);
+    if (solRes != null) {
+      if (solRes[2] == 'resultados/') return _json(resultadosSolicitud());
+      if (r.method == 'GET') return _json(medidasHoja());
+      medidasEnviadas.add(jsonDecode(r.body) as Map<String, dynamic>);
+      return _json({'ok': true, 'hora': '10:32', 'guardadas': 0, 'omitidos': <String>[], 'errores': <String>[]});
+    }
     final sol = RegExp(r'^lims/solicitudes/(\d+)/(iniciar/|pdf/)?$').firstMatch(ruta);
     if (sol != null) {
       switch ((r.method, sol[2])) {
