@@ -117,11 +117,26 @@ def preparar_cuerpo(*, html='', texto=''):
 
 
 @transaction.atomic
+def _sin_nul(valor):
+    """Quita los NUL (0x00) de textos, listas y diccionarios."""
+    if isinstance(valor, str):
+        return valor.replace('\x00', '')
+    if isinstance(valor, (list, tuple)):
+        return type(valor)(_sin_nul(v) for v in valor)
+    if isinstance(valor, dict):
+        return {k: _sin_nul(v) for k, v in valor.items()}
+    return valor
+
+
 def crear_mensaje(cuenta, tipo_carpeta, *, de, de_nombre='', para=(), cc=(), cco=(), asunto='',
                   html='', texto='', fecha=None, leido=False, message_id='', in_reply_to='',
                   references='', estado=Mensaje.RECIBIDO, creado_por=None, adjuntos=(), eml=None,
                   hilo=None, carpeta_obj=None, sin_verificar=False):
     """Crea un Mensaje completo. `adjuntos`: [(nombre, mime, bytes, content_id, incrustado)]."""
+    # PostgreSQL no admite NUL (0x00) en textos ni en JSON: algunos correos viejos lo traen.
+    de, de_nombre, asunto, message_id, in_reply_to, references, para, cc, cco, html, texto = (
+        _sin_nul(v) for v in (de, de_nombre, asunto, message_id, in_reply_to, references, para, cc, cco, html, texto))
+    adjuntos = [(_sin_nul(n), _sin_nul(m), c, _sin_nul(cid), i) for n, m, c, cid, i in adjuntos]
     fecha = fecha or timezone.now()
     limpio, plano, previa = preparar_cuerpo(html=html, texto=texto)
     hilo = hilo or hilo_para(cuenta, asunto=asunto, fecha=fecha, in_reply_to=in_reply_to, references=references)
