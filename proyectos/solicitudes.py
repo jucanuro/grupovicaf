@@ -25,7 +25,7 @@ from servicios.models import Cotizacion, CotizacionDetalle, CotizacionGrupo, Ser
 from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import trabajador_tiene_permiso, ve_todos_los_ensayos
 
-from .models import DetalleSolicitudEnsayo, IncidenciaSolicitud, MuestraDetalle, RecepcionMuestra, SolicitudEnsayo
+from .models import DetalleSolicitudEnsayo, IncidenciaSolicitud, MuestraDetalle, Proyecto, RecepcionMuestra, SolicitudEnsayo
 from .tipos_ensayo import siglas_para
 
 GRUPO_ENSAYOS_ADICIONALES = 'Ensayos adicionales (agregados en la solicitud)'
@@ -493,3 +493,60 @@ def leer_token_pdf(token):
     except signing.BadSignature:  # incluye SignatureExpired
         return None
     return datos.get('s'), datos.get('u')
+
+
+def resumen_solicitud(solicitud):
+    """Lo asignado y hecho en una solicitud, para mostrarlo al guardar (escritorio y app; solo lectura).
+
+    Cotización, proyecto, cliente y recepción; cada ensayo con sus filas (muestra con tipo y descripción, técnico,
+    entrega); las incidencias; total de líneas y la entrega programada."""
+    cot = solicitud.cotizacion
+    proyecto = Proyecto.objects.filter(cotizacion=cot).only('id', 'codigo_proyecto', 'nombre_proyecto').first() if cot else None
+    rec = solicitud.recepcion
+    ensayos, por_clave = [], {}
+    detalles = solicitud.detalles.select_related(
+        'muestra__tipo_muestra', 'tecnico_asignado', 'servicio_cotizado__servicio'
+    ).order_by('servicio_cotizado_id', 'id')
+    for d in detalles:
+        clave = d.servicio_cotizado_id or d.descripcion_ensayo
+        if clave not in por_clave:
+            nombre = (d.servicio_cotizado.servicio.nombre if d.servicio_cotizado_id and d.servicio_cotizado.servicio_id
+                      else d.descripcion_ensayo)
+            por_clave[clave] = {'nombre': nombre, 'norma': d.norma or '', 'lineas': []}
+            ensayos.append(por_clave[clave])
+        m = d.muestra
+        por_clave[clave]['lineas'].append({
+            'muestra': m.codigo_laboratorio if m else '',
+            'tipo': m.tipo_muestra.nombre if m and m.tipo_muestra_id else '',
+            'descripcion': (m.descripcion or '') if m else '',
+            'tecnico': d.tecnico_asignado.nombre_completo if d.tecnico_asignado_id else 'Sin asignar',
+            'entrega': d.fecha_entrega_programada.isoformat() if d.fecha_entrega_programada else None,
+            'entrega_texto': d.fecha_entrega_programada.strftime('%d/%m/%Y') if d.fecha_entrega_programada else '',
+        })
+    for e in ensayos:
+        e['total'] = len(e['lineas'])
+    incidencias = [{
+        'detalle': i.detalle_incidencia,
+        'fecha': timezone.localtime(i.fecha_ocurrencia).isoformat() if i.fecha_ocurrencia else None,
+        'fecha_texto': timezone.localtime(i.fecha_ocurrencia).strftime('%d/%m/%Y %H:%M') if i.fecha_ocurrencia else '',
+        'responsable': i.representante_laboratorio.nombre_completo if i.representante_laboratorio_id else '',
+        'cliente': i.representante_cliente or '',
+        'autorizada': i.esta_autorizada,
+    } for i in solicitud.incidencias.select_related('representante_laboratorio').order_by('fecha_ocurrencia', 'id')]
+    return {
+        'id': solicitud.pk,
+        'codigo': solicitud.codigo_solicitud,
+        'estado': solicitud.estado,
+        'fecha_solicitud': solicitud.fecha_solicitud.isoformat() if solicitud.fecha_solicitud else None,
+        'fecha_entrega': solicitud.fecha_entrega_programada.isoformat() if solicitud.fecha_entrega_programada else None,
+        'cotizacion': cot.numero_oferta if cot else '',
+        'cliente': cot.cliente.razon_social if cot and cot.cliente_id else '',
+        'proyecto': {'id': proyecto.pk, 'codigo': proyecto.codigo_proyecto, 'nombre': proyecto.nombre_proyecto} if proyecto else None,
+        'recepcion': {
+            'id': rec.pk, 'fecha': timezone.localtime(rec.fecha_recepcion).date().isoformat() if rec.fecha_recepcion else None,
+            'procedencia': rec.procedencia or '',
+        } if rec else None,
+        'ensayos': ensayos,
+        'total_lineas': sum(e['total'] for e in ensayos),
+        'incidencias': incidencias,
+    }

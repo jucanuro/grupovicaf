@@ -500,13 +500,19 @@
     });
 
     /* La fecha de cada ensayo arranca en la entrega programada si aún está vacía. */
+    /* La entrega programada (o el plazo en días) es la primera fecha: va en «Entrega para todos» y en cada fila sin fecha
+     * o que aún tenía la entrega programada anterior; lo que se cambió a mano en una fila se respeta. */
+    var entregaPrevia = '';
     function fechaPorDefecto() {
         var d = $('fecha_entrega_programada').value;
         if (!d) return;
-        var cambiado = false;
+        var previa = entregaPrevia, cambiado = false;
+        entregaPrevia = d;
+        var ft = $('se-fecha-todos');
+        if (ft && (!ft.value || ft.value === previa)) ft.value = d;
         filas.forEach(function (f) {
-            if (!f.fecha) { f.fecha = d; cambiado = true; }
-            f.lineas.forEach(function (l) { if (!l.fecha) { l.fecha = d; cambiado = true; } });
+            if (!f.fecha || f.fecha === previa) { f.fecha = d; cambiado = true; }
+            f.lineas.forEach(function (l) { if (!l.fecha || l.fecha === previa) { l.fecha = d; cambiado = true; } });
         });
         if (cambiado) { refrescarFilas(); }
     }
@@ -542,10 +548,11 @@
         var cont = $('se-pagina-lista');
         cont.textContent = '';
         var visibles = filas.filter(function (f) { return completa(f) || parcial(f); });
-        $('se-pagina-vacio').classList.toggle('hidden', visibles.length > 0);
+        $('se-pagina-vacio').classList.toggle('hidden', visibles.length > 0 || asignados.length > 0);
         $('se-abrir').disabled = !filas.length && !muestras.length && !asignados.length;
         $('se-pagina-resumen').textContent = !$('id_cotizacion').value ? 'Elige una cotización para asignar sus ensayos.'
-            : (lineas ? lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar' : 'Aún no asignaste ensayos') +
+            : (lineas ? lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar'
+                      : asignados.length ? 'Sin cambios por guardar' + (filas.length ? ' · quedan ensayos por asignar' : ' · todo asignado') : 'Aún no asignaste ensayos') +
               (inc ? ' · ' + inc + ' incidencia' + (inc === 1 ? '' : 's') : '');
         visibles.forEach(function (f) {
             var ok = completa(f);
@@ -739,7 +746,7 @@
                 onChange: alElegir,
             });
         } else { sel.addEventListener('change', function () { alElegir(sel.value); }); }
-        if (sel.value && !sinOpciones) { sel.dataset.anterior = sel.value; cargarCotizacion(sel.value).then(function () { fechaPorDefecto(); cambio(); abrirModal(); }); }
+        if (sel.value && !sinOpciones) { sel.dataset.anterior = sel.value; cargarCotizacion(sel.value).then(function () { fechaPorDefecto(); cambio(); if (!cfg.noAbrir) abrirModal(); }); }
         icono();
     }
 

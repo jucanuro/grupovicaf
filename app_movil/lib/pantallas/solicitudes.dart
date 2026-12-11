@@ -8,6 +8,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'asignar_ensayos.dart';
+import 'resumen_solicitud.dart';
 
 /// Color de cada etapa de la solicitud, como los botones de la lista de escritorio.
 Color colorEtapaSolicitud(Colores c, String etapa) => switch (etapa) {
@@ -25,13 +26,28 @@ Future<bool> asignarEnsayosDe(BuildContext context, int proyectoId) async {
     MaterialPageRoute(fullscreenDialog: true, builder: (_) => PantallaAsignarEnsayos(proyectoId: proyectoId)),
   );
   if (s == null || !context.mounted) return false;
-  await Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => PantallaSolicitud(id: s.fila.id, inicial: s),
-    ),
-  );
+  // Como escritorio: al guardar se ve el resumen de lo asignado; «Ver» abre la solicitud.
+  final ver = await mostrarResumen(context, s);
+  if (ver && context.mounted) {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PantallaSolicitud(id: s.fila.id, inicial: s),
+      ),
+    );
+  }
   return true;
+}
+
+/// Muestra el resumen de lo guardado (si el servidor lo mandó). true si se pide ver la solicitud.
+Future<bool> mostrarResumen(BuildContext context, Solicitud s) async {
+  final r = s.resumen;
+  if (r == null) return true;
+  final ver = await Navigator.push<bool>(
+    context,
+    MaterialPageRoute(fullscreenDialog: true, builder: (_) => PantallaResumenSolicitud(resumen: r)),
+  );
+  return ver ?? false;
 }
 
 /// Solicitudes de ensayo del proyecto (HU-APP-23): las mismas etapas que la lista de escritorio — por registrar,
@@ -419,7 +435,10 @@ class _PantallaSolicitudState extends State<PantallaSolicitud> {
                               builder: (_) => PantallaAsignarEnsayos(proyectoId: s.proyectoId!),
                             ),
                           );
-                          if (n != null && mounted) setState(() => _s = n);
+                          if (n != null && mounted) {
+                            setState(() => _s = n);
+                            await mostrarResumen(context, n);
+                          }
                         },
                         icon: const Icon(Icons.edit_note_rounded),
                         label: const Text('Asignar / corregir'),

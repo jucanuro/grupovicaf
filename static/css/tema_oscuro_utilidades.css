@@ -209,6 +209,7 @@ html.dark .ring-white:not(.tema-claro *) { --tw-ring-color: rgb(31 43 63); }
 html.dark .ring-slate-50:not(.tema-claro *) { --tw-ring-color: rgb(26 37 56); }
 html.dark .ring-slate-200:not(.tema-claro *) { --tw-ring-color: rgb(39 53 75); }
 html.dark .ring-slate-900\/5:not(.tema-claro *) { --tw-ring-color: rgb(15 23 42 / 0.05); }
+html.dark .ring-emerald-100:not(.tema-claro *) { --tw-ring-color: rgb(209 250 229); }
 html.dark .ring-emerald-200:not(.tema-claro *) { --tw-ring-color: rgb(167 243 208); }
 html.dark .ring-blue-100:not(.tema-claro *) { --tw-ring-color: rgb(219 234 254); }
 html.dark .ring-rose-100:not(.tema-claro *) { --tw-ring-color: rgb(255 228 230); }

@@ -111,7 +111,7 @@ class ApiFalsa {
           return _json(asignacionProyecto());
         case ('POST', 'asignacion'):
           asignaciones.add(jsonDecode(r.body) as Map<String, dynamic>);
-          return _json(solicitudDetalle());
+          return _json({...solicitudDetalle(), 'resumen': resumenGuardado()});
       }
     }
     final prog = RegExp(r'^lims/programa/(\d{4}-\d{2}-\d{2})/clientes/(\d+)/(medidas/)?$').firstMatch(ruta);

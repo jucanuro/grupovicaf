@@ -104,6 +104,12 @@ class AsignarTests(BaseEnsayos):
         self.assertEqual(d['grupos'][0]['ensayo'], 'Compresión de probetas')
         self.assertEqual(len(d['grupos'][0]['lineas']), 3)
         self.assertEqual((d['bloqueadas'], d['omitidas']), (0, 0))
+        # Resumen al guardar (el mismo de escritorio): ensayos con sus filas, incidencias y total.
+        res = d['resumen']
+        self.assertEqual((res['codigo'], res['total_lineas'], len(res['incidencias'])), (s.codigo_solicitud, 3, 1))
+        self.assertEqual(res['ensayos'][0]['nombre'], 'Compresión de probetas')
+        self.assertEqual(res['ensayos'][0]['lineas'][0]['tipo'], 'Probeta')
+        self.assertNotIn('CONF-77', str(res))
         inc = IncidenciaSolicitud.objects.get()
         self.assertTrue(inc.esta_autorizada)
         self.assertEqual(inc.autorizado_por, self.perfil_jefe)

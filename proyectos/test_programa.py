@@ -318,9 +318,17 @@ class SolicitudVariasProbetasTests(AvanceMixin, TestCase):
             'norma[]': ['ASTM C39'] * 3, 'metodo[]': [''] * 3,
             'tecnico_id[]': [self.perfil.pk] * 3, 'entrega_detalle[]': [hoy] * 3,
         }
-        self.client.post(reverse('proyectos:crear_solicitud'), datos)
+        r = self.client.post(reverse('proyectos:crear_solicitud'), datos)
         solicitud = SolicitudEnsayo.objects.get(cotizacion=proyecto.cot_)
         self.assertEqual(solicitud.detalles.count(), 3)
+        # Al guardar se vuelve a la misma pantalla con el resumen de lo asignado (y sin abrir el modal).
+        self.assertRedirects(r, reverse('proyectos:editar_solicitud', args=[solicitud.pk]) + '?guardado=1',
+                             fetch_redirect_response=False)
+        html = self.client.get(r['Location']).content.decode()
+        self.assertIn('id="se-resumen-guardado"', html)
+        self.assertIn(f'Solicitud {solicitud.codigo_solicitud} guardada', html)
+        self.assertIn(muestras[2].codigo_laboratorio, html)
+        self.assertIn('noAbrir: true', html)
         # Volver a guardar (las filas existentes llegan como ocultas) no duplica.
         self.client.post(reverse('proyectos:editar_solicitud', args=[solicitud.pk]), datos)
         self.assertEqual(solicitud.detalles.count(), 3)
