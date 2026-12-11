@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+ body{font-family:'Plus Jakarta Sans',sans-serif;background:#eef2f7}
+ .mono{font-family:'JetBrains Mono',monospace}
+ .card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+</style></head>
+<body class="text-slate-800">
+<div class="w-[1600px] h-[1000px] flex flex-col">
+ <!-- Barra -->
+ <header class="bg-slate-900 text-white px-6 py-3 flex items-center gap-4">
+  <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-black">R</div>
+  <div class="min-w-0">
+   <p class="text-[15px] font-extrabold">Resultados · SOL-001-2026-001</p>
+   <p class="text-xs text-slate-300">ACR CONSTRUCCIONES Y SERVICIOS · VCF-OTE-2026-001 · Entrega 30/12/2026</p>
+  </div>
+  <div class="ml-auto flex items-center gap-3">
+   <span class="text-xs text-slate-300">Incertidumbre en el informe: <b class="text-white">no</b></span>
+   <button class="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">El cliente la pide</button>
+   <button class="w-9 h-9 rounded-lg border border-white/20">✕</button>
+  </div>
+ </header>
+
+ <!-- Pasos en horizontal + avance -->
+ <section class="px-6 pt-5">
+  <div class="card px-5 py-4 flex items-center gap-4">
+   <div class="flex items-center gap-3 flex-1">
+    <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold">✓</span><div><p class="text-sm font-bold">Iniciar</p><p class="text-xs text-slate-500">En proceso</p></div></div>
+    <div class="flex-1 h-[3px] bg-emerald-400 rounded"></div>
+    <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold ring-4 ring-blue-100">2</span><div><p class="text-sm font-bold text-blue-700">Registrar resultados</p><p class="text-xs text-slate-500">0 de 6 terminados</p></div></div>
+    <div class="flex-1 h-[3px] bg-slate-200 rounded"></div>
+    <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold">3</span><div><p class="text-sm font-bold text-slate-600">Revisión</p><p class="text-xs text-slate-500">0 de 6 aprobados</p></div></div>
+    <div class="flex-1 h-[3px] bg-slate-200 rounded"></div>
+    <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold">4</span><div><p class="text-sm font-bold text-slate-600">Informe</p><p class="text-xs text-slate-500">Por emitir</p></div></div>
+   </div>
+   <div class="w-[260px] pl-5 border-l border-slate-200">
+    <div class="flex items-baseline justify-between"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Avance</p><p class="text-lg font-extrabold">0 <span class="text-sm text-slate-500 font-semibold">de 6</span></p></div>
+    <div class="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full w-[4%] bg-blue-600"></div></div>
+   </div>
+  </div>
+ </section>
+
+ <!-- Cuerpo: principal + lateral -->
+ <section class="px-6 py-5 grid grid-cols-[minmax(0,1fr)_380px] gap-5 flex-1 min-h-0">
+  <!-- Principal -->
+  <div class="card flex flex-col min-h-0">
+   <div class="px-5 py-4 border-b border-slate-100 flex items-center gap-3">
+    <div>
+     <p class="text-base font-extrabold">Ensayos de la solicitud</p>
+     <p class="text-xs text-slate-500">Registra cada ensayo con sus datos y fotos. Al terminar el último, pasa solo a revisión.</p>
+    </div>
+    <div class="ml-auto flex items-center gap-2">
+     <span class="px-3 py-1.5 rounded-full bg-blue-600 text-white text-xs font-bold">Por registrar · 6</span>
+     <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">En proceso · 0</span>
+     <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Terminados · 0</span>
+     <button class="ml-2 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">📏 Medir y pesar todas primero</button>
+    </div>
+   </div>
+   <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-2.5 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 border-b border-slate-100">
+    <span>Muestra</span><span>Ensayo · norma</span><span>Técnico</span><span>Fotos</span><span>Estado</span><span></span>
+   </div>
+   <div class="divide-y divide-slate-100 overflow-hidden">
+    <!-- filas -->
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-C-0077</p><p class="text-xs text-slate-600">Concreto — Calicata C-4</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 1 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">0 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"><div class="h-full w-0 bg-emerald-500 rounded-full"></div></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Sin empezar</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Registrar</button>
+    </div>
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center bg-amber-50/40">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-AG-0085</p><p class="text-xs text-slate-600">Agregado — Calicata C-1</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 2 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">3 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"><div class="h-full w-1/2 bg-emerald-500 rounded-full"></div></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">En curso</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Continuar</button>
+    </div>
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-AGU-0052</p><p class="text-xs text-slate-600">Agua — Calicata C-2</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 3 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">0 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Sin empezar</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Registrar</button>
+    </div>
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-AS-0077</p><p class="text-xs text-slate-600">Asfalto — Calicata C-3</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 4 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">0 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Sin empezar</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Registrar</button>
+    </div>
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-R-0080</p><p class="text-xs text-slate-600">Roca — Calicata C-5</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 5 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">0 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Sin empezar</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Registrar</button>
+    </div>
+    <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1fr)_120px_110px_130px] gap-4 px-5 py-3.5 items-center">
+     <div><p class="mono font-bold text-blue-700 text-[13px]">V-M-2026-S-0066</p><p class="text-xs text-slate-600">Suelo — Calicata C-6</p></div>
+     <div><p class="text-sm font-semibold truncate">Resistencia a la compresión de probetas</p><p class="text-xs text-slate-500 mono">ASTM C39/C39M-24 · 6 de 6</p></div>
+     <p class="text-sm">Ana Torres Bautista</p>
+     <div><p class="text-xs font-semibold text-slate-600">0 de 6</p><div class="mt-1 h-1.5 rounded-full bg-slate-100"></div></div>
+     <span class="justify-self-start px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Sin empezar</span>
+     <button class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow">✎ Registrar</button>
+    </div>
+   </div>
+  </div>
+
+  <!-- Lateral -->
+  <aside class="flex flex-col gap-4 min-h-0">
+   <div class="card p-4">
+    <div class="flex items-center gap-2"><span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">🌡</span><p class="font-extrabold">Sesión de ensayo</p></div>
+    <p class="text-xs text-slate-500 mt-1">Temperatura, humedad, equipos y comprobación del día. Sin sesión abierta no se termina una probeta.</p>
+    <div class="mt-3 flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+     <div class="flex-1"><p class="text-sm font-bold">Ana Torres Bautista</p><p class="text-xs font-semibold text-amber-700">Sin sesión abierta</p></div>
+     <button class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold">▶ Abrir sesión</button>
+    </div>
+   </div>
+   <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+    <p class="text-sm font-extrabold text-amber-900">Faltan datos del cliente (FOR-004)</p>
+    <p class="text-xs text-amber-800 mt-1">f'c y fecha de moldeo: sin ellos no se calcula la edad ni el % de f'c. Pídelos o cópialos al registrar.</p>
+    <div class="mt-2 flex flex-wrap gap-1.5">
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">C-0077</span>
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">AG-0085</span>
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">AGU-0052</span>
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">AS-0077</span>
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">R-0080</span>
+     <span class="mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-900">S-0066</span>
+    </div>
+   </div>
+   <div class="card p-4">
+    <div class="flex items-center"><p class="font-extrabold">Notas del informe</p><span class="ml-auto text-xs font-bold text-blue-700">Editar ▾</span></div>
+    <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+     <div class="p-2 rounded-lg bg-slate-50"><p class="text-slate-500">Muestreo VICAF</p><p class="font-bold">No</p></div>
+     <div class="p-2 rounded-lg bg-slate-50"><p class="text-slate-500">Curado</p><p class="font-bold">Automático</p></div>
+     <div class="p-2 rounded-lg bg-slate-50"><p class="text-slate-500">Unidad del f'c</p><p class="font-bold">kg/cm²</p></div>
+     <div class="p-2 rounded-lg bg-slate-50"><p class="text-slate-500">Contramuestra</p><p class="font-bold">Sí</p></div>
+    </div>
+   </div>
+  </aside>
+ </section>
+</div>
+</body></html>
