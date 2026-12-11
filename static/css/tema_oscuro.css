@@ -310,6 +310,33 @@ html.dark .v-aviso--ok { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; b
 html.dark .v-aviso--error { background: rgba(239, 68, 68, 0.12); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
 html.dark .v-error { color: #f87171; }
 html.dark .rs-completo { background: var(--tema-lienzo); }
+html.dark .rs-chip--gris { background: var(--tema-elevada); color: var(--tema-texto-2); }
+html.dark .rs-chip--ambar { background: rgba(245, 158, 11, .16); color: #fcd34d; }
+html.dark .rs-chip--verde { background: rgba(16, 185, 129, .16); color: #6ee7b7; }
+html.dark .rs-chip--azul { background: rgba(59, 130, 246, .18); color: #93c5fd; }
+html.dark .rs-chip--rojo { background: rgba(239, 68, 68, .16); color: #fca5a5; }
+html.dark [data-resultados-solicitud] .rs-cabecera { background: var(--tema-superficie); border-color: var(--tema-borde); }
+html.dark [data-resultados-solicitud] .rs-paso__n { background: var(--tema-elevada); color: var(--tema-texto-2); }
+html.dark [data-resultados-solicitud] .rs-paso[data-hecho] .rs-paso__n { background: #16a34a; color: #fff; }
+html.dark [data-resultados-solicitud] .rs-paso[data-actual] .rs-paso__n { background: #2563eb; color: #fff; box-shadow: 0 0 0 4px rgba(59, 130, 246, .3); }
+html.dark [data-resultados-solicitud] .rs-paso__t, html.dark [data-resultados-solicitud] .rs-avance-cifra b,
+html.dark [data-resultados-solicitud] .rs-tabla__titulo, html.dark [data-resultados-solicitud] .rs-ensayo,
+html.dark [data-resultados-solicitud] .rs-lat-titulo, html.dark [data-resultados-solicitud] .rs-notas__resumen dd { color: var(--tema-texto); }
+html.dark [data-resultados-solicitud] .rs-paso[data-actual] .rs-paso__t, html.dark [data-resultados-solicitud] .rs-codigo,
+html.dark [data-resultados-solicitud] .rs-editar { color: var(--tema-acento); }
+html.dark [data-resultados-solicitud] .rs-paso__d, html.dark [data-resultados-solicitud] .rs-sub, html.dark [data-resultados-solicitud] .rs-etq,
+html.dark [data-resultados-solicitud] .rs-fotos p, html.dark [data-resultados-solicitud] .rs-notas__resumen dt { color: var(--tema-texto-3); }
+html.dark [data-resultados-solicitud] .rs-tecnico { color: var(--tema-texto-2); }
+html.dark [data-resultados-solicitud] .rs-paso::after, html.dark [data-resultados-solicitud] .rs-avance { background: var(--tema-elevada); }
+html.dark [data-resultados-solicitud] .rs-avance-caja, html.dark [data-resultados-solicitud] .rs-tabla__cab,
+html.dark [data-resultados-solicitud] .rs-fila { border-color: var(--tema-borde-suave); }
+html.dark [data-resultados-solicitud] .rs-fila--titulos, html.dark [data-resultados-solicitud] .rs-notas__resumen div { background: var(--tema-elevada); color: var(--tema-texto-3); }
+html.dark [data-resultados-solicitud] .rs-fila[data-grupo="proceso"] { background: rgba(245, 158, 11, .08); }
+html.dark [data-resultados-solicitud] .rs-filtro { background: var(--tema-elevada); color: var(--tema-texto-2); }
+html.dark [data-resultados-solicitud] .rs-filtro[aria-pressed="true"] { background: #2563eb; color: #fff; }
+html.dark [data-resultados-solicitud] .rs-aviso-cliente { background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .35); color: #fcd34d; }
+html.dark [data-resultados-solicitud] .rs-aviso-cliente summary { color: #fcd34d; }
+html.dark [data-resultados-solicitud] .rs-etiquetas span { background: var(--tema-elevada); border-color: rgba(245, 158, 11, .35); color: #fcd34d; }
 
 /* Editor del informe: la hoja A4 (.tema-claro) sigue blanca como en Word. */
 html.dark .tema-claro { color: #0f172a; color-scheme: light; }

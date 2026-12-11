@@ -178,6 +178,23 @@ test('estirar o mover un evento lo guarda y ofrece deshacer', async ({ page }) =
     await expect(evento(page, EV.equipo)).toContainText('10:00 – 11:00');
 });
 
+test('de madrugada o de noche, «Crear actividad» propone una hora que se ve en la grilla', async ({ page }) => {
+    // La grilla va de 06:00 a 22:00: a las 00:30 proponía 01:00 y la actividad se guardaba sin verse.
+    await page.clock.setFixedTime(new Date('2026-12-10T00:30:00-05:00'));
+    await abrirCalendario(page, USUARIOS.agenda);
+    await page.locator('#btnNuevaActividad').click();
+    await expect(page.locator('#fi_hora')).toHaveValue('09:00');
+    await expect(page.locator('#ff_hora')).toHaveValue('10:00');
+    await page.keyboard.press('Escape');
+
+    await page.clock.setFixedTime(new Date('2026-12-10T21:40:00-05:00'));
+    await page.reload();
+    await expect(page.locator('#fullcalendar .fc-timegrid')).toBeVisible();
+    await page.locator('#btnNuevaActividad').click();
+    await expect(page.locator('#fi_hora')).toHaveValue('21:00');
+    await expect(page.locator('#ff_hora')).toHaveValue('22:00');
+});
+
 test('la hora se elige de una lista y el fin conserva la duración', async ({ page }) => {
     await abrirCalendario(page, USUARIOS.agenda);
     await page.locator('#btnNuevaActividad').click();

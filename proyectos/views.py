@@ -26,6 +26,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso, ve_todos_los_ensayos
+from .solicitudes import (
+    ETAPAS_SOLICITUD, ORDEN_ETAPAS_LISTA, estado_asignacion, etapa_solicitud, guardar_solicitud, resumen_solicitud,
+    puede_ver_solicitud,
+)
+from .recepciones import (
+    TipoMuestraInvalido, crear_tipo_muestra, enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion,
+    siguiente_numero_codigo,
+)
 from .tasks import procesar_informe_final
 from .avance import (
     calcular_avance, con_movimiento, contar_pestanas, filtrar_por_proyecto, filtro_fechas_panel, pestana_de,
@@ -40,6 +48,7 @@ from .models import (
     UnidadMedida,
     SolicitudEnsayo,
     DetalleSolicitudEnsayo,
+    unidades_por_asignar,
     IncidenciaSolicitud,
     InformeFinal,
     ResultadoEnsayo,
@@ -124,50 +133,22 @@ def lista_proyectos_pendientes(request):
 @permiso_requerido('muestras.crear')
 def crear_tipo_muestra_ajax(request):
     try:
-        nombre = request.POST.get('nombre', '').strip()
-        sigla = request.POST.get('sigla', '').upper().strip()
-
-        if not nombre or len(nombre) < 2 or len(nombre) > 100:
-            return JsonResponse({'status': 'error', 'message': 'Nombre debe tener entre 2 y 100 caracteres.'}, status=400)
-
-        if not sigla or len(sigla) < 1 or len(sigla) > 5:
-            return JsonResponse({'status': 'error', 'message': 'La sigla debe tener entre 1 y 5 caracteres.'}, status=400)
-
-        if re.search(r'[<>]', nombre) or re.search(r'[<>]', sigla):
-            logger.warning(f"Intento de XSS en crear_tipo_muestra_ajax por usuario {request.user.username}")
-            return JsonResponse({'status': 'error', 'message': 'Caracteres no permitidos detectados.'}, status=400)
-
-        tipo, created = TipoMuestra.objects.get_or_create(
-            sigla=sigla,
-            defaults={'nombre': nombre}
-        )
-
-        if not created and tipo.nombre.strip().lower() != nombre.lower():
-            return JsonResponse({
-                'status': 'error',
-                'message': f'La sigla «{sigla}» ya la usa «{tipo.nombre}». Elige otra sigla para «{nombre}».',
-            }, status=400)
-
-        if created:
-            logger.info(f"Tipo de muestra creado exitosamente: {nombre} ({sigla}) por usuario {request.user.username}")
-        else:
-            logger.info(f"Tipo de muestra existente utilizado: {nombre} ({sigla}) por usuario {request.user.username}")
-
-        return JsonResponse({
-            'status': 'success',
-            'id': tipo.pk,
-            'nombre': tipo.nombre,
-            'sigla': tipo.sigla,
-            'nuevo': created,
-            'siguiente': _siguiente_numero_codigo_lab(timezone.now().year, tipo.sigla),
-        })
-
-    except IntegrityError:
-        return JsonResponse({'status': 'error', 'message': f'La sigla "{sigla}" ya está registrada con otro nombre.'}, status=400)
-
+        tipo, created = crear_tipo_muestra(request.POST.get('nombre', ''), request.POST.get('sigla', ''))
+    except TipoMuestraInvalido as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
     except Exception as e:
         logger.error(f"Error al crear tipo de muestra por usuario {request.user.username}: {str(e)}")
         return JsonResponse({'status': 'error', 'message': 'Error interno del servidor.'}, status=500)
+    if created:
+        logger.info(f"Tipo de muestra creado: {tipo.nombre} ({tipo.sigla}) por usuario {request.user.username}")
+    return JsonResponse({
+        'status': 'success',
+        'id': tipo.pk,
+        'nombre': tipo.nombre,
+        'sigla': tipo.sigla,
+        'nuevo': created,
+        'siguiente': siguiente_numero_codigo(timezone.now().year, tipo.sigla),
+    })
 
 
 _ORDEN_ELEGIR_PROYECTO = {
@@ -199,28 +180,8 @@ def _seleccionar_proyecto_recepcion(request):
     Pantalla completa: tabla ordenable (más recientes primero) agrupada por
     fecha de creación, con el avance de muestras ya recibidas por proyecto.
     """
-    proyectos = (
-        Proyecto.objects.filter(cotizacion__isnull=False)
-        .exclude(estado__in=['FINALIZADO', 'CANCELADO'])
-        .select_related('cliente', 'cotizacion')
-        .only(
-            'id', 'codigo_proyecto', 'nombre_proyecto', 'estado', 'creado_en',
-            'fecha_entrega_estimada', 'cliente__razon_social', 'cotizacion__numero_oferta',
-        )
-        .annotate(
-            total_muestras=Count('cotizacion__recepciones__muestras', distinct=True),
-            total_recepciones=Count('cotizacion__recepciones', distinct=True),
-            ultima_recepcion=Max('cotizacion__recepciones__fecha_recepcion'),
-        )
-    )
     query = (request.GET.get('q') or '').strip()
-    if query:
-        proyectos = proyectos.filter(
-            Q(nombre_proyecto__icontains=query)
-            | Q(codigo_proyecto__icontains=query)
-            | Q(cliente__razon_social__icontains=query)
-            | Q(cotizacion__numero_oferta__icontains=query)
-        )
+    proyectos = proyectos_para_recepcion(query)
     orden = request.GET.get('orden')
     if orden not in _ORDEN_ELEGIR_PROYECTO:
         orden = 'recientes'
@@ -254,15 +215,7 @@ def _seleccionar_proyecto_recepcion(request):
     })
 
 
-def _siguiente_numero_codigo_lab(anio, sigla):
-    """Número que tendrá la próxima muestra de esta sigla (solo para mostrarlo, no reserva)."""
-    from core.models import Correlativo, _ultimo_numero
-    prefijo = f"V-M-{anio}-{sigla.upper()}-"
-    correlativo = Correlativo.objects.filter(clave=prefijo).first()
-    if correlativo is not None:
-        return correlativo.ultimo + 1
-    codigos = MuestraDetalle.objects.filter(codigo_laboratorio__startswith=prefijo).values_list('codigo_laboratorio', flat=True)
-    return _ultimo_numero(codigos) + 1
+_siguiente_numero_codigo_lab = siguiente_numero_codigo  # compartido con la app (proyectos/recepciones.py)
 
 
 @login_required
@@ -302,77 +255,14 @@ def gestionar_recepcion_muestra(request, proyecto_id=None, pk=None):
 
     if request.method == 'POST':
         try:
-            with transaction.atomic():
-                if not is_editing:
-                    fecha_str = request.POST.get('fecha_recepcion')
-                    hora_str = request.POST.get('hora_recepcion') or "00:00"
-
-                    if fecha_str:
-                        fecha_final = datetime.strptime(f"{fecha_str} {hora_str}", "%Y-%m-%d %H:%M")
-                        fecha_final = timezone.make_aware(fecha_final, timezone.get_current_timezone())
-                    else:
-                        fecha_final = timezone.now()
-
-                    recepcion = RecepcionMuestra.objects.create(
-                        cotizacion=proyecto.cotizacion,
-                        procedencia=request.POST.get('procedencia', '').upper(),
-                        responsable_cliente=request.POST.get('responsable_entrega', '').upper(),
-                        telefono=request.POST.get('telefono_entrega', ''),
-                        fecha_recepcion=fecha_final,
-                        fecha_muestreo=request.POST.get('fecha_muestreo') or None,
-                        responsable_recepcion=request.user,
-                    )
-
-                tipos_ids = request.POST.getlist('tipo_muestra_id[]')
-                cantidades = request.POST.getlist('cantidad[]')
-                unidades_ids = request.POST.getlist('unidad_medida_id[]')
-                masas = request.POST.getlist('masa[]')
-                descripciones = request.POST.getlist('descripcion[]')
-                observaciones_list = request.POST.getlist('observaciones[]')
-
-                muestras_a_crear = []
-
-                for i in range(len(tipos_ids)):
-                    if tipos_ids[i]:
-                        try:
-                            cant_val = int(float(cantidades[i])) if i < len(cantidades) and cantidades[i] else 1
-                        except ValueError:
-                            cant_val = 1
-
-                        try:
-                            masa_val = Decimal(str(masas[i])) if i < len(masas) and masas[i] else Decimal('0.00')
-                        except (InvalidOperation, ValueError):
-                            masa_val = Decimal('0.00')
-
-                        unidad_medida_id = None
-
-                        if i < len(unidades_ids) and unidades_ids[i]:
-                            unidad_medida_id = unidades_ids[i]
-
-                        muestra = MuestraDetalle(
-                            recepcion=recepcion,
-                            tipo_muestra_id=tipos_ids[i],
-                            nro_item=recepcion.muestras.count() + i + 1,
-                            descripcion=descripciones[i][:255] if i < len(descripciones) else '',
-                            masa_aprox=masa_val,
-                            cantidad=cant_val,
-                            unidad_medida_id=unidad_medida_id,
-                            observaciones=observaciones_list[i] if i < len(observaciones_list) else ''
-                        )
-
-                        muestras_a_crear.append(muestra)
-
-                for m in muestras_a_crear:
-                    m.save()
-
-                action_text = "agregadas" if is_editing else "registradas"
-
-                messages.success(
-                    request,
-                    f"¡Éxito! {len(muestras_a_crear)} muestras {action_text} a la recepción #{recepcion.id}."
-                )
-
-                return redirect('proyectos:lista_muestras_recepcion', recepcion_id=recepcion.id)
+            # El guardado vive en proyectos/recepciones.py (compartido con la app).
+            recepcion, muestras_a_crear = guardar_desde_web(proyecto, request.user, request.POST, recepcion)
+            action_text = "agregadas" if is_editing else "registradas"
+            messages.success(
+                request,
+                f"¡Éxito! {len(muestras_a_crear)} muestras {action_text} a la recepción #{recepcion.id}."
+            )
+            return redirect('proyectos:lista_muestras_recepcion', recepcion_id=recepcion.id)
 
         except Exception as e:
             logger.exception("Error al guardar la recepción de muestras")
@@ -496,9 +386,7 @@ class RecepcionMuestraListView(HeaderSearchMixin, LoginRequiredMixin, ListView):
         return context
 
 
-@login_required
-@permiso_requerido('muestras.ver')
-def generar_pdf_recepcion(request, recepcion_id):
+def _pdf_recepcion(recepcion_id, user, base_url):
     recepcion = get_object_or_404(
         RecepcionMuestra.objects.select_related(
             'cotizacion__cliente',
@@ -514,17 +402,35 @@ def generar_pdf_recepcion(request, recepcion_id):
         'muestras': recepcion.muestras.all(),
         'proyecto': proyecto,
         'cliente': recepcion.cotizacion.cliente,
-        'user': request.user,
+        'user': user,
     }
 
     html_string = render_to_string('proyectos/muestras_pdf.html', context)
-    html = HTML(string=html_string, base_url=request.build_absolute_uri('/'))
-    pdf_file = html.write_pdf()
+    pdf_file = HTML(string=html_string, base_url=base_url).write_pdf()
 
     response = HttpResponse(pdf_file, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="Cargo_Recepcion_{recepcion.id}.pdf"'
-
     return response
+
+
+@login_required
+@permiso_requerido('muestras.ver')
+def generar_pdf_recepcion(request, recepcion_id):
+    return _pdf_recepcion(recepcion_id, request.user, request.build_absolute_uri('/'))
+
+
+def pdf_recepcion_firmado(request, token):
+    """PDF de la recepción para la app: enlace firmado de 300 s (api/muestras.py), sin sesión web."""
+    from django.contrib.auth.models import User
+    from .recepciones import leer_token_pdf
+    datos = leer_token_pdf(token)
+    if datos is None:
+        raise Http404
+    recepcion_id, user_id = datos
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is None or not trabajador_tiene_permiso(user, 'muestras.ver'):
+        raise Http404
+    return _pdf_recepcion(recepcion_id, user, request.build_absolute_uri('/'))
 
 
 def limpiar_numero_whatsapp(numero: str) -> str:
@@ -548,48 +454,14 @@ def generar_y_enviar_whatsapp(request, recepcion_id):
         if request.method != 'POST':
             return JsonResponse({'ok': False, 'message': 'Método no permitido.'}, status=405)
 
-        if hasattr(recepcion, 'cotizacion') and recepcion.cotizacion:
-            cliente = recepcion.cotizacion.cliente
-        else:
-            cliente = getattr(recepcion, 'cliente', None)
-
-        telefono_manual = request.POST.get('telefono', '').strip()
-
-        if len(telefono_manual) > 20:
-            return JsonResponse({'ok': False, 'message': 'Número de teléfono no puede exceder 20 caracteres.'}, status=400)
-
+        telefono_manual = request.POST.get('telefono', '')
         if re.search(r'[<>]', telefono_manual):
             logger.warning(f"Intento de XSS en generar_y_enviar_whatsapp por usuario {request.user.username}")
-            return JsonResponse({'ok': False, 'message': 'Caracteres no permitidos detectados.'}, status=400)
-
-        telefono_cliente = ""
-
-        if cliente:
-            telefono_cliente = (
-                getattr(cliente, 'telefono', '') or
-                getattr(cliente, 'telefono_contacto', '') or
-                getattr(cliente, 'celular_contacto', '') or
-                ''
-            )
-
-        telefono_destino = limpiar_numero_whatsapp(telefono_manual or telefono_cliente)
-
-        if not telefono_destino:
-            return JsonResponse({'ok': False, 'message': 'No se encontró un número válido de WhatsApp.'}, status=400)
-
-        if len(telefono_destino) < 9:
-            return JsonResponse({'ok': False, 'message': 'Número de teléfono inválido.'}, status=400)
-
-        pdf_url = request.build_absolute_uri(
-            f"/proyectos/recepcion/{recepcion.id}/pdf/"
-        )
-
-        mensaje = (
-            f"Estimado cliente, le compartimos el Cargo de Recepción de Muestras N° {recepcion.id:05d}.\n\n"
-            f"Puede verlo o descargarlo aquí:\n{pdf_url}"
-        )
-
-        whatsapp_url = f"https://wa.me/{telefono_destino}?text={quote(mensaje)}"
+        pdf_url = request.build_absolute_uri(f"/proyectos/recepcion/{recepcion.id}/pdf/")
+        # Mismo texto y validaciones que la app (proyectos/recepciones.py).
+        whatsapp_url, error = enlace_whatsapp(recepcion, telefono_manual, pdf_url)
+        if error:
+            return JsonResponse({'ok': False, 'message': error}, status=400)
 
         logger.info(f"WhatsApp generado para recepción {recepcion.id} por usuario {request.user.username}")
 
@@ -603,7 +475,6 @@ def generar_y_enviar_whatsapp(request, recepcion_id):
         return JsonResponse({'ok': False, 'message': 'Error interno del servidor.'}, status=500)
 
 
-GRUPO_ENSAYOS_ADICIONALES = 'Ensayos adicionales (agregados en la solicitud)'
 
 
 @login_required
@@ -625,34 +496,6 @@ def api_buscar_servicios(request):
     ]})
 
 
-def _detalle_adicional(cotizacion, servicio_pk, cache):
-    """Línea de la cotización para un ensayo que el cliente no tenía cotizado.
-
-    Si el servicio ya está en la oferta se usa esa línea. Si no, se agrega a un grupo «Ensayos
-    adicionales» con precio 0: queda a la vista en la cotización para que se le ponga precio después,
-    y la solicitud puede apuntar a una línea como cualquier otro ensayo.
-    """
-    if servicio_pk in cache:
-        return cache[servicio_pk]
-    servicio = Servicio.objects.filter(pk=servicio_pk).select_related('norma', 'metodo').first()
-    detalle = None
-    if servicio is not None:
-        detalle = CotizacionDetalle.objects.filter(grupo__cotizacion=cotizacion, servicio=servicio).first()
-        if detalle is None:
-            grupo = CotizacionGrupo.objects.filter(cotizacion=cotizacion, nombre_grupo=GRUPO_ENSAYOS_ADICIONALES).first()
-            if grupo is None:
-                orden = (CotizacionGrupo.objects.filter(cotizacion=cotizacion).aggregate(m=Max('orden'))['m'] or 0) + 1
-                grupo = CotizacionGrupo.objects.create(
-                    cotizacion=cotizacion, nombre_grupo=GRUPO_ENSAYOS_ADICIONALES, orden=orden)
-            detalle = CotizacionDetalle.objects.create(
-                grupo=grupo, servicio=servicio,
-                descripcion_especifica='Ensayo adicional agregado al registrar la solicitud de ensayo (sin precio en la oferta).',
-                unidad_medida=servicio.unidad_base or 'Ensayo', cantidad=1, precio_unitario=Decimal('0.00'),
-            )
-    cache[servicio_pk] = detalle
-    return detalle
-
-
 @login_required
 @permiso_requerido('ensayos.ver')
 def api_obtener_detalles_cotizacion(request, cotizacion_id):
@@ -667,89 +510,15 @@ def api_obtener_detalles_cotizacion(request, cotizacion_id):
             return JsonResponse({'error': 'ID de cotización inválido.'}, status=400)
 
         cotizacion = get_object_or_404(Cotizacion, pk=cotizacion_id)
-
-        recepcion = RecepcionMuestra.objects.filter(
-            cotizacion=cotizacion
-        ).order_by('-id').first()
-
-        solicitud_existente = None
-
-        if recepcion:
-            solicitud_existente = SolicitudEnsayo.objects.filter(
-                recepcion=recepcion
-            ).select_related('cotizacion', 'recepcion').first()
-
-        detalles_asignados = []
-        servicios_registrados_ids = set()
-
-        if solicitud_existente:
-            detalles_qs = solicitud_existente.detalles.select_related(
-                'muestra',
-                'servicio_cotizado__servicio',
-                'tecnico_asignado'
-            ).order_by('id')
-
-            ids_con_resultado = set(
-                solicitud_existente.detalles.filter(resultado__isnull=False).values_list('id', flat=True)
-            )
-            for d in detalles_qs:
-                servicios_registrados_ids.add(d.servicio_cotizado_id)
-
-                detalles_asignados.append({
-                    'detalle_id': d.id,
-                    'muestra_id': d.muestra_id,
-                    'muestra_codigo': d.muestra.codigo_laboratorio if d.muestra else '',
-                    'servicio_cotizado_id': d.servicio_cotizado_id,
-                    'nombre_servicio': d.servicio_cotizado.servicio.nombre if d.servicio_cotizado and d.servicio_cotizado.servicio else "Servicio",
-                    'norma': d.norma or '',
-                    'metodo': d.metodo or '',
-                    'tecnico_id': d.tecnico_asignado_id or '',
-                    'tecnico_nombre': d.tecnico_asignado.nombre_completo if d.tecnico_asignado else '-- Sin Asignar --',
-                    'fecha_entrega': d.fecha_entrega_programada.strftime('%Y-%m-%d') if d.fecha_entrega_programada else '',
-                    'bloqueado': d.id in ids_con_resultado,
-                })
-
-        detalles_cotizacion = CotizacionDetalle.objects.filter(
-            grupo__cotizacion=cotizacion
-        ).exclude(
-            id__in=servicios_registrados_ids
-        ).select_related('servicio').order_by('id')
-
-        servicios_pendientes = []
-
-        for item in detalles_cotizacion:
-            norma = item.norma_manual or (item.servicio.norma if item.servicio else "")
-            metodo = item.metodo_manual or (item.servicio.metodo if item.servicio else "")
-
-            servicios_pendientes.append({
-                'cotizacion_detalle_id': item.id,
-                'servicio_id': item.servicio.id if item.servicio else None,
-                'nombre_servicio': item.servicio.nombre if item.servicio else "Servicio Especial",
-                'norma': str(norma or ''),
-                'metodo': str(metodo or ''),
-            })
-
-        muestras = list(
-            MuestraDetalle.objects.filter(
-                recepcion__cotizacion=cotizacion
-            ).order_by('codigo_laboratorio').values(
-                'id', 'codigo_laboratorio', 'descripcion',
-                'tipo_muestra__nombre', 'tipo_muestra__sigla',
-                'codigo_cliente', 'elemento_estructural',
-            )[:500]
-        )
+        # La regla vive en proyectos/solicitudes.py (la app usa la misma).
+        datos = estado_asignacion(cotizacion)
+        datos.pop('solicitud')
 
         logger.info(
             f"Estado actual de cotización {cotizacion_id} consultado por usuario {request.user.username}"
         )
 
-        return JsonResponse({
-            'solicitud_existente_id': solicitud_existente.id if solicitud_existente else None,
-            'detalles_asignados': detalles_asignados,
-            'servicios_pendientes': servicios_pendientes,
-            'muestras': muestras,
-            'bloquear_cotizacion': len(servicios_pendientes) == 0 and len(detalles_asignados) > 0,
-        })
+        return JsonResponse(datos)
 
     except Exception as e:
         logger.error(
@@ -772,273 +541,8 @@ def gestionar_solicitud_ensayo(request, pk=None):
 
     if request.method == 'POST':
         try:
-            perfil_trabajador = TrabajadorProfile.objects.filter(user=request.user).first()
-
-            if not perfil_trabajador:
-                messages.error(
-                    request,
-                    "Tu usuario no tiene un perfil de trabajador asociado. Contacta al administrador antes de registrar ensayos."
-                )
-                return redirect(request.path)
-
-            cotizacion_id = request.POST.get('cotizacion')
-            fecha_solicitud_raw = request.POST.get('fecha_solicitud')
-            fecha_entrega_cabecera_raw = request.POST.get('fecha_entrega_programada')
-
-            if not cotizacion_id:
-                raise Exception("Debe seleccionar una Cotización.")
-
-            fecha_solicitud = (
-                datetime.strptime(fecha_solicitud_raw, "%Y-%m-%d").date()
-                if fecha_solicitud_raw else timezone.now().date()
-            )
-
-            if not fecha_entrega_cabecera_raw:
-                raise Exception("Debe indicar la fecha de entrega programada.")
-
-            fecha_entrega_cabecera = datetime.strptime(
-                fecha_entrega_cabecera_raw, "%Y-%m-%d"
-            ).date()
-
-            recepcion = RecepcionMuestra.objects.filter(
-                cotizacion_id=cotizacion_id
-            ).order_by('-id').first()
-
-            if not recepcion:
-                raise Exception("No existe una Recepción para esta Cotización.")
-
-            with transaction.atomic():
-                if not solicitud:
-                    solicitud = SolicitudEnsayo.objects.filter(recepcion=recepcion).first()
-
-                if solicitud:
-                    solicitud.cotizacion_id = cotizacion_id
-                    solicitud.recepcion = recepcion
-                    solicitud.fecha_solicitud = fecha_solicitud
-                    solicitud.fecha_entrega_programada = fecha_entrega_cabecera
-
-                    if not solicitud.elaborado_por_id:
-                        solicitud.elaborado_por = perfil_trabajador
-
-                    solicitud.save()
-                else:
-                    cotizacion = get_object_or_404(Cotizacion, pk=cotizacion_id)
-                    year_part = str(timezone.now().year)
-                    cot_num = cotizacion.numero_oferta.split('-')[-1] if cotizacion.numero_oferta else '000'
-                    prefix_sol = f'SOL-{cot_num}-{year_part}'
-
-                    next_order_num = siguiente_correlativo(
-                        prefix_sol,
-                        SolicitudEnsayo.objects.filter(
-                            codigo_solicitud__startswith=f'{prefix_sol}-'
-                        ).values_list('codigo_solicitud', flat=True),
-                    )
-
-                    codigo_solicitud = f'{prefix_sol}-{str(next_order_num).zfill(3)}'
-
-                    solicitud = SolicitudEnsayo.objects.create(
-                        codigo_solicitud=codigo_solicitud,
-                        recepcion=recepcion,
-                        cotizacion_id=cotizacion_id,
-                        fecha_solicitud=fecha_solicitud,
-                        fecha_entrega_programada=fecha_entrega_cabecera,
-                        elaborado_por=perfil_trabajador,
-                        estado='pendiente'
-                    )
-
-                # Correcciones de lo ya asignado (HU-LIMS-32): técnico y entrega, o quitar la línea.
-                # Solo mientras la línea no tenga resultado: después hay trazabilidad (ISO 17025).
-                bloqueadas = 0
-                if trabajador_tiene_permiso(request.user, 'ensayos.editar'):
-                    ids_quitar = [i for i in request.POST.getlist('quitar_detalle_id[]') if i.strip().isdigit()]
-                    if ids_quitar:
-                        bloqueadas += solicitud.detalles.filter(pk__in=ids_quitar, resultado__isnull=False).count()
-                        solicitud.detalles.filter(pk__in=ids_quitar, resultado__isnull=True).delete()
-                    ed_ids = request.POST.getlist('edit_detalle_id[]')
-                    ed_tecs = request.POST.getlist('edit_tecnico_id[]')
-                    ed_fechas = request.POST.getlist('edit_entrega[]')
-                    for k, did in enumerate(ed_ids):
-                        if not did.strip().isdigit() or k >= len(ed_tecs) or k >= len(ed_fechas):
-                            continue
-                        linea = solicitud.detalles.filter(pk=did).first()
-                        if not linea:
-                            continue
-                        if DetalleSolicitudEnsayo.objects.filter(pk=linea.pk, resultado__isnull=False).exists():
-                            bloqueadas += 1
-                            continue
-                        try:
-                            nueva_fecha = datetime.strptime(ed_fechas[k], "%Y-%m-%d").date()
-                        except ValueError:
-                            continue
-                        if not ed_tecs[k].strip().isdigit():
-                            continue
-                        linea.tecnico_asignado_id = int(ed_tecs[k])
-                        linea.fecha_entrega_programada = nueva_fecha
-                        linea.save(update_fields=['tecnico_asignado', 'fecha_entrega_programada'])
-
-                muestras_ids = request.POST.getlist('muestra_id[]')
-                servicios_ids = request.POST.getlist('servicio_id[]')
-                normas = request.POST.getlist('norma[]')
-                metodos = request.POST.getlist('metodo[]')
-                tecnicos_ids = request.POST.getlist('tecnico_id[]')
-                entregas_det = request.POST.getlist('entrega_detalle[]')
-
-                ids_serv = [s for s in servicios_ids if s.strip().isdigit()]  # «x<pk>» = ensayo adicional
-                serv_map = {
-                    str(c.id): c
-                    for c in CotizacionDetalle.objects.filter(
-                        id__in=ids_serv,
-                        grupo__cotizacion_id=cotizacion_id
-                    ).select_related('servicio')
-                }
-
-                muestras_validas = set(
-                    MuestraDetalle.objects.filter(
-                        recepcion__cotizacion_id=cotizacion_id
-                    ).values_list('id', flat=True)
-                )
-
-                # Una línea por muestra y ensayo: 10 probetas con el mismo ensayo
-                # (compresión) son 10 líneas, no una.
-                lineas_ya_guardadas = set(
-                    solicitud.detalles.values_list('muestra_id', 'servicio_cotizado_id')
-                )
-
-                ensayos_list = []
-                omitidas = 0
-                cotizacion_obj = get_object_or_404(Cotizacion, pk=cotizacion_id)
-                extras_cache = {}
-
-                total_filas = max(
-                    len(muestras_ids),
-                    len(servicios_ids),
-                    len(tecnicos_ids),
-                    len(entregas_det)
-                )
-
-                for i in range(total_filas):
-                    m_id = muestras_ids[i].strip() if i < len(muestras_ids) and muestras_ids[i] else ""
-                    s_id = servicios_ids[i].strip() if i < len(servicios_ids) and servicios_ids[i] else ""
-                    tecnico_id = tecnicos_ids[i].strip() if i < len(tecnicos_ids) and tecnicos_ids[i] else ""
-                    fecha_entrega_det = entregas_det[i].strip() if i < len(entregas_det) and entregas_det[i] else ""
-
-                    if not m_id and not s_id and not tecnico_id and not fecha_entrega_det:
-                        continue
-
-                    if not (m_id and s_id and tecnico_id and fecha_entrega_det):
-                        omitidas += 1
-                        continue
-
-                    es_extra = s_id.lower().startswith('x')
-                    try:
-                        m_id_int = int(m_id)
-                        s_id_int = int(s_id[1:] if es_extra else s_id)
-                    except ValueError:
-                        omitidas += 1
-                        continue
-
-                    if m_id_int not in muestras_validas:
-                        omitidas += 1
-                        continue
-
-                    if es_extra:
-                        # Ensayo que no venía en la cotización (HU-LIMS-48): se busca o crea su línea.
-                        if not trabajador_tiene_permiso(request.user, 'ensayos.editar'):
-                            omitidas += 1
-                            continue
-                        cot_det = _detalle_adicional(cotizacion_obj, s_id_int, extras_cache)
-                        if not cot_det:
-                            omitidas += 1
-                            continue
-                        s_id_int = cot_det.pk
-                        s_id = str(cot_det.pk)
-                        serv_map[s_id] = cot_det
-                    else:
-                        cot_det = serv_map.get(s_id)
-
-                    if (m_id_int, s_id_int) in lineas_ya_guardadas:
-                        continue
-
-                    if not cot_det:
-                        omitidas += 1
-                        continue
-
-                    try:
-                        fecha_entrega_det_obj = datetime.strptime(fecha_entrega_det, "%Y-%m-%d").date()
-                    except ValueError:
-                        omitidas += 1
-                        continue
-
-                    norma_val = normas[i].strip() if i < len(normas) and normas[i] else ""
-                    metodo_val = metodos[i].strip() if i < len(metodos) and metodos[i] else ""
-
-                    ensayos_list.append(
-                        DetalleSolicitudEnsayo(
-                            solicitud=solicitud,
-                            muestra_id=m_id_int,
-                            servicio_cotizado_id=s_id_int,
-                            descripcion_ensayo=cot_det.servicio.nombre if cot_det.servicio else "Ensayo",
-                            norma=norma_val,
-                            metodo=metodo_val,
-                            tecnico_asignado_id=tecnico_id,
-                            fecha_entrega_programada=fecha_entrega_det_obj
-                        )
-                    )
-
-                    lineas_ya_guardadas.add((m_id_int, s_id_int))
-
-                if ensayos_list:
-                    DetalleSolicitudEnsayo.objects.bulk_create(ensayos_list)
-
-                inc_detalles = request.POST.getlist('incidencia_detalle[]')
-                inc_fechas = request.POST.getlist('incidencia_fecha[]')
-                inc_clientes = request.POST.getlist('incidencia_cliente[]')
-                inc_responsables = request.POST.getlist('incidencia_responsable_id[]')
-                inc_autorizados = request.POST.getlist('incidencia_autorizado[]')
-
-                incidencias_existentes = set(
-                    solicitud.incidencias.values_list('detalle_incidencia', 'representante_cliente')
-                )
-
-                incidencias_list = []
-
-                for j in range(len(inc_detalles)):
-                    texto = inc_detalles[j].strip() if j < len(inc_detalles) and inc_detalles[j] else ""
-
-                    if not texto:
-                        continue
-
-                    is_auth = j < len(inc_autorizados) and inc_autorizados[j].lower() == 'true'
-                    responsable_id = inc_responsables[j].strip() if j < len(inc_responsables) and inc_responsables[j] else None
-                    representante_cliente = inc_clientes[j] if j < len(inc_clientes) else ""
-
-                    try:
-                        fecha_ocurrencia = datetime.strptime(inc_fechas[j], "%Y-%m-%dT%H:%M") if j < len(inc_fechas) and inc_fechas[j] else timezone.now()
-                    except ValueError:
-                        fecha_ocurrencia = timezone.now()
-
-                    key_inc = (texto, representante_cliente)
-
-                    if key_inc in incidencias_existentes:
-                        continue
-
-                    nueva_inc = IncidenciaSolicitud(
-                        solicitud=solicitud,
-                        detalle_incidencia=texto,
-                        fecha_ocurrencia=fecha_ocurrencia,
-                        representante_cliente=representante_cliente,
-                        representante_laboratorio_id=responsable_id,
-                        esta_autorizada=is_auth
-                    )
-
-                    if is_auth:
-                        nueva_inc.autorizado_por = perfil_trabajador
-                        nueva_inc.fecha_autorizacion = timezone.now()
-
-                    incidencias_list.append(nueva_inc)
-
-                if incidencias_list:
-                    IncidenciaSolicitud.objects.bulk_create(incidencias_list)
+            # El guardado vive en proyectos/solicitudes.py (compartido con la app).
+            solicitud, bloqueadas, omitidas = guardar_solicitud(request.user, request.POST, solicitud)
 
             if bloqueadas:
                 messages.warning(
@@ -1053,7 +557,8 @@ def gestionar_solicitud_ensayo(request, pk=None):
             else:
                 messages.success(request, f"Solicitud {solicitud.codigo_solicitud} guardada con éxito.")
 
-            return redirect('proyectos:lista_solicitudes')
+            # Al guardar se ve el resumen de lo asignado en la misma pantalla (Decisión Gerente 2026-12-10).
+            return redirect(reverse('proyectos:editar_solicitud', args=[solicitud.pk]) + '?guardado=1')
 
         except Exception as e:
             logger.exception("Error en gestionar_solicitud_ensayo")
@@ -1099,10 +604,6 @@ def gestionar_solicitud_ensayo(request, pk=None):
     )
 
     for cot in cotizaciones_qs:
-        total_servicios = CotizacionDetalle.objects.filter(
-            grupo__cotizacion=cot
-        ).count()
-
         recepcion = RecepcionMuestra.objects.filter(
             cotizacion=cot
         ).order_by('-id').first()
@@ -1114,14 +615,8 @@ def gestionar_solicitud_ensayo(request, pk=None):
                 recepcion=recepcion
             ).first()
 
-        servicios_registrados = 0
-
-        if solicitud_existente:
-            servicios_registrados = solicitud_existente.detalles.values(
-                'servicio_cotizado_id'
-            ).distinct().count()
-
-        if not solicitud_existente or servicios_registrados < total_servicios:
+        # Sigue disponible mientras a algún ensayo le falten unidades de la cotización (como estado_asignacion).
+        if not solicitud_existente or unidades_por_asignar(cot.pk):
             cotizaciones_disponibles_ids.append(cot.id)
 
     if solicitud and solicitud.cotizacion_id and solicitud.cotizacion_id not in cotizaciones_disponibles_ids:
@@ -1185,6 +680,9 @@ def gestionar_solicitud_ensayo(request, pk=None):
             } for i in (solicitud.incidencias.select_related('representante_laboratorio').all() if solicitud else [])
         ]),
         'cotizacion_inicial_id': cotizacion_activa.pk if cotizacion_activa else '',
+        # Resumen de lo asignado: siempre al editar; tras guardar (?guardado=1) arriba y sin abrir el modal.
+        'resumen': resumen_solicitud(solicitud) if solicitud else None,
+        'recien_guardado': bool(solicitud) and request.GET.get('guardado') == '1',
     }
 
     return render(request, 'proyectos/ensayos_form.html', context)
@@ -1238,24 +736,7 @@ def cambiar_estado_solicitud(request, pk, nuevo_estado):
     return redirect('proyectos:lista_solicitudes')
 
 
-ETAPAS_SOLICITUD = [
-    ('iniciar', 'Por iniciar'),
-    ('registrar', 'Por registrar'),
-    ('proceso', 'En proceso'),
-    ('terminados', 'Terminados'),
-]
-# Orden de la lista: primero lo que falta registrar y lo que está en proceso, luego lo por iniciar.
-ORDEN_ETAPAS_LISTA = {'registrar': 0, 'proceso': 1, 'iniciar': 2, 'terminados': 3}
-
-
-def _etapa_solicitud(s):
-    """Etapa según lo registrado: por iniciar, por registrar (en marcha y sin ningún ensayo
-    registrado, o sea terminado), en proceso (al menos uno registrado) o terminados."""
-    if s.estado == 'finalizado':
-        return 'terminados'
-    if s.estado == 'pendiente':
-        return 'iniciar'
-    return 'proceso' if s.n_terminados else 'registrar'
+_etapa_solicitud = etapa_solicitud
 
 
 @login_required
@@ -1322,19 +803,36 @@ def lista_solicitudes(request):
     })
 
 
-def _puede_ver_solicitud(user, solicitud):
-    return ve_todos_los_ensayos(user) or solicitud.detalles.filter(tecnico_asignado__user=user).exists()
+_puede_ver_solicitud = puede_ver_solicitud
 
 
 @login_required
 @permiso_requerido('ensayos.ver')
 def generar_pdf_ensayo(request, solicitud_id):
+    return _pdf_solicitud(solicitud_id, request.user, request.build_absolute_uri())
+
+
+def pdf_solicitud_firmado(request, token):
+    """PDF de la solicitud para la app: enlace firmado de 300 s (api/ensayos.py), sin sesión web."""
+    from django.contrib.auth.models import User
+    from .solicitudes import leer_token_pdf
+    datos = leer_token_pdf(token)
+    if datos is None:
+        raise Http404
+    solicitud_id, user_id = datos
+    user = User.objects.filter(pk=user_id, is_active=True).first()
+    if user is None or not trabajador_tiene_permiso(user, 'ensayos.ver'):
+        raise Http404
+    return _pdf_solicitud(solicitud_id, user, request.build_absolute_uri('/'))
+
+
+def _pdf_solicitud(solicitud_id, user, base_url):
     solicitud = get_object_or_404(
         SolicitudEnsayo.objects.select_related('cotizacion__cliente'),
         id=solicitud_id
     )
 
-    if not _puede_ver_solicitud(request.user, solicitud):
+    if not _puede_ver_solicitud(user, solicitud):
         return HttpResponseForbidden("No tienes asignado ningún ensayo de esta solicitud.")
 
     proyecto = Proyecto.objects.filter(cotizacion=solicitud.cotizacion).first()
@@ -1366,12 +864,12 @@ def generar_pdf_ensayo(request, solicitud_id):
         'logo_data': logo_data,
         'normas': ' · '.join(normas),
         'tecnicos': tecnicos,
-        'user': request.user,
+        'user': user,
     }
 
     html_string = render_to_string('proyectos/ensayos_pdf.html', context)
 
-    html = HTML(string=html_string, base_url=request.build_absolute_uri())
+    html = HTML(string=html_string, base_url=base_url)
     pdf_file = html.write_pdf()
 
     response = HttpResponse(pdf_file, content_type='application/pdf')

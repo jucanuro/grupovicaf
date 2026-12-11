@@ -337,9 +337,13 @@ class BotonDegradado extends StatelessWidget {
                           )
                         : Icon(icono, color: Colors.white, size: 20),
                     const SizedBox(width: 10),
-                    Text(
-                      texto,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                    Flexible(
+                      child: Text(
+                        texto,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
                     ),
                   ],
                 ),

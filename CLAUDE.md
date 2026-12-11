@@ -161,7 +161,35 @@ entrega; al guardar el JS arma los mismos arreglos de siempre (`muestra_id[]`,
 `incidencia_*[]`), una línea por muestra. Lo ya asignado se agrupa por ensayo y se corrige en el modal
 (`edit_detalle_id[]`/`edit_tecnico_id[]`/`edit_entrega[]`, `quitar_detalle_id[]`; el servidor lo
 rechaza si la línea ya tiene resultado o falta `ensayos.editar`); las incidencias previas son de
-solo lectura. El borrador local guarda el estado en JSON
+solo lectura. **Una fila por unidad cotizada** (Decisión Gerente 2026-12-10, escritorio y app): cada ensayo abre tantas filas como su
+`cantidad` en la cotización (6 → 6; `estado_asignacion` la manda), llenas en orden con las muestras de la recepción y la entrega
+programada; cada fila tiene su muestra, técnico y entrega. **Sin cabecera ni controles por ensayo** (Decisión Gerente 2026-12-10): cada ensayo son exactamente N
+filas, cada una con su servicio, norma y «k de N», siempre a la vista (no se pliegan); lo que vale para todo va solo arriba:
+«Técnico/Entrega para todos» se aplica al elegir (el botón «Aplicar a todos» lo repite);
+las filas sin muestra o sin técnico quedan pendientes y no se guardan (con técnico y sin entrega no deja guardar); no hay «+ Fila» ni
+✕ por fila: nunca más filas que las cotizadas (otro ensayo = «Añadir ensayo»; un borrador local viejo se recorta a la cantidad y no repite
+adicionales). Lo ya asignado se ve igual (solo filas) y se corrige fila por fila. La muestra se elige y se muestra como «código · tipo —
+descripción» de la recepción (debajo de la elegida, su descripción si agrega algo; también en lo ya asignado), en escritorio y app.
+**Prellenado por tipo de muestra** (Decisión Gerente 2026-12-10): cada ensayo se llena primero con las muestras de su tipo, en el
+orden de la recepción (`tipos_muestra` en `estado_asignacion`, de `proyectos/tipos_ensayo.py`: el catálogo no relaciona ensayo y tipo,
+así que es un mapeo explícito por código del tarifario: EC→C, ES/EE→S, EA→AG, ER→R y algunos EQ/EDC por código); las de otro tipo no
+se prellenan (esa fila queda vacía) pero siguen en el selector; si no hay ninguna de su tipo, se usan todas como antes. «Todas las
+muestras» sigue la misma regla. Escritorio (`muestrasPara`) y app (`FilaAsignar.candidatas`).
+**Resumen al guardar** (Decisión Gerente 2026-12-10): `proyectos/solicitudes.resumen_solicitud` (cotización, proyecto, cliente,
+recepción, cada ensayo con sus filas —muestra con tipo y descripción, técnico, entrega—, incidencias, total de líneas y entrega
+programada). Escritorio: al guardar vuelve a `editar_solicitud?guardado=1`, que lo muestra arriba (`#se-resumen-guardado`, con Ver
+solicitud / PDF / Volver al proyecto) y no abre el modal (`noAbrir`); al editar siempre se ve. App: la API lo devuelve en `resumen` al
+guardar y se abre `PantallaResumenSolicitud` («Ver» abre la solicitud). **La entrega programada (o el plazo en días) es la primera
+fecha**: va en «Entrega para todos» y en cada fila sin fecha o que aún tenía la entrega anterior (`fechaPorDefecto` / `_fechaPorDefecto`;
+al escribir «2» y luego «20» las filas quedan con la de 20 días); lo cambiado a mano en una fila se respeta.
+**Unidades en distintos días** (Decisión Gerente 2026-12-10): un ensayo sigue pendiente mientras le falten unidades
+(`cantidad` cotizada − líneas guardadas en todas las solicitudes de la cotización: `proyectos.models.lineas_por_unidad` /
+`unidades_por_asignar`); «Asignar ensayos» abre solo las filas que faltan, numeradas sobre lo cotizado («2 de 6 … 6 de 6»), sin
+prellenar las muestras que ya tienen ese ensayo (`muestras_asignadas`). Lo guardado sigue su flujo (iniciar, resultados, programa,
+revisión) y lo nuevo se agrega a la misma solicitud. `sincronizar_estado` no pasa a «finalizado» con unidades por asignar y
+`guardar_solicitud` lo vuelve a llamar (una finalizada vuelve a «en proceso» si se agregan líneas). El panel mantiene «Asignar…»
+mientras falten unidades («Asignar N ensayos que faltan» si no quedan muestras sin ensayo). El resumen al guardar avisa cuántas faltan. El
+servidor no cambió: ya guardaba una línea por muestra con su técnico y entrega. El borrador local guarda el estado en JSON
 (`#estado_borrador`) y `SolicitudEnsayo.restaurarBorrador()` lo repone.
 
 **PDF de la solicitud y lista (HU-LIMS-33).** `proyectos/templates/proyectos/ensayos_pdf.html`
@@ -169,7 +197,10 @@ sigue el formato VCF-LAB-FOR-089 v03 (A4 horizontal, WeasyPrint): datos generale
 muestra/ensayo, reporte de incidencias de la solicitud, modo de supervisión, técnicos y firmas.
 `lista_solicitudes` ordena pendiente → proceso → finalizado y cada fila lleva un botón
 principal por estado (`accion-estado--iniciar` / `--registrar`). En `/proyectos/resultados/solicitud/<id>/`
-los pasos van en columna izquierda (`.rs-pasos`) y el contenido en `.rs-principal`.
+(diseño aprobado 2026-12-11) los pasos van en horizontal arriba con el avance (`.rs-cabecera`), «Ensayos de la solicitud» es una tabla
+a casi todo el ancho (`.rs-tabla`, filtros Por registrar/En proceso/Terminados, fotos N de 6, Registrar) y a la derecha `.rs-lateral`
+(sesión de ensayo, datos del cliente que faltan como etiquetas, notas del informe en resumen con «Editar»); el CSS va bajo
+`[data-resultados-solicitud]` en `ensayos.css` (no toca programa ni medidas) y su modo oscuro en `tema_oscuro.css`.
 
 **Registro único de resultados (HU-LIMS-36).** Todo ensayo se registra en `compresion_registro.html`
 (`/proyectos/resultados/<detalle>/`): 6 fotos fijas (2 antes, 2 durante, 2 después; `FotoEnsayo.TIPOS_COMPRESION`) en un
@@ -193,7 +224,10 @@ campo `hoja_calculo` y su descarga solo sirven a ensayos viejos.
 **Ensayos extra en la solicitud (HU-LIMS-48).** En el modal «Asignar ensayos», «Añadir ensayo» agrega filas (`f.extra`, ids `x<n>`) con un
 buscador del catálogo (`api_buscar_servicios`, `/proyectos/api/servicios/?q=`). Al guardar, el JS manda `servicio_id[] = 'x<Servicio.pk>'`; el servidor
 (`_detalle_adicional`) usa la línea de la cotización si el servicio ya estaba o crea una en el grupo «Ensayos adicionales (agregados en la solicitud)» con
-precio 0 (la oferta queda a la vista para ponerle precio) y requiere `ensayos.editar`. Las filas extra entran también en el borrador local.
+precio 0 (la oferta queda a la vista para ponerle precio) y requiere `ensayos.editar`. Las filas extra entran también en el borrador local. Un ensayo añadido es **una sola fila** desde el inicio: el buscador en la primera columna
+y muestra, técnico y entrega ya listos a la derecha; al elegirlo la misma fila muestra nombre, norma y «Adicional» (lápiz = cambiar,
+papelera = quitar). No lleva «Registrar incidencia»: al elegirlo se agrega sola la incidencia «Ensayo adicional agregado: …» en el
+panel de la derecha (como la app) y se quita si se cambia o quita el ensayo. Sin elegir el ensayo no cuenta en el resumen.
 
 **Envío inteligente del informe (HU-LIMS-47).** «Enviar al cliente» (en `revision_compresion` y en Informes) abre `/proyectos/informe/<id>/enviar/`:
 correo o WhatsApp. El correo (`proyectos/envio_informe.py`) busca en las bandejas del usuario el pedido del cliente (por su correo y por el código de
@@ -361,12 +395,23 @@ Paridad con el correo de escritorio (Decisión Gerente 2026-12-05, `docs/api/par
 «+ Cotización», contacto) sobre `correo/acciones.py` y `correo/gestion.py`, que también usan las vistas web.
 **App Flutter (`app_movil/`, Android).** Consume esta API sin lógica propia: bandeja de 20 con «Cargar más», filtros,
 selección múltiple, hilo con Seguimiento y Actividad, redactar/responder siempre como borrador, buscar con filtros,
-«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`) y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
+«+ Cotización», Pendientes, tema claro/oscuro (`lib/tema.dart`), todo en español de Perú (`locale` es-PE y `GlobalMaterialLocalizations.delegates` en `main.dart`: selectores de fecha y hora, «Aceptar/Cancelar») y avisos FCM. `API_URL` y Firebase van por `--dart-define`. El HTML del
 correo se pinta con widgets nativos (`flutter_widget_from_html_core`), sin WebView. Pruebas: `flutter test` (servidor
 falso) y `test/contrato_test.dart` contra un LIMS real. CI aparte (`.github/workflows/app-movil.yml`) con APK de prueba.
 Agenda en la app (Decisión Gerente 2026-12-05): `api/agenda.py` (`agenda/calendarios|personas|actividades/`) sobre
 `actividades/visibilidad.py` y los permisos `calendario.*` de la web; pestaña «Agenda» (mes + día, crear, editar, completar,
 eliminar, invitar). Diseño estilo Gmail con la letra Figtree empaquetada (`app_movil/assets/fuentes`, OFL).
+LIMS en la app (Decisión Gerente 2026-12-09): pestaña «Inicio» (la app abre ahí) = dashboard del LIMS por `GET lims/dashboard/`
+(`api/dashboard.py`, lista blanca sobre `core/dashboard.construir_dashboard`: un cambio en el dashboard web vale para los dos);
+gráficos con widgets propios en `lib/pantallas/dashboard.dart`.
+Muestras en la app (Decisión Gerente 2026-12-09, DP-APP-11 a 14; HU-APP-15 a 19): barra Inicio·Correo·Laboratorio·Agenda·Más (Pendientes pasó al menú del correo y a Más). `api/muestras.py` (`lims/recepciones/` lista de 20 y alta, `<id>/`, `<id>/muestras/`, `<id>/pdf/` enlace firmado de 300 s, `<id>/whatsapp/`, `lims/proyectos/`, `lims/catalogos/muestras/`; permisos `muestras.ver|crear|editar`, `clave` evita doble guardado) sobre `proyectos/recepciones.py`, que también guarda la recepción de la web (`guardar_desde_web`): un cambio en esa lógica vale para las dos. El PDF firmado se abre sin sesión en `proyectos:pdf_recepcion_firmado`. Pantallas: `lista_recepciones.dart`, `recepcion.dart`, `nueva_recepcion.dart`. La recepción sigue el formulario de escritorio (FOR-022; Decisión Gerente 2026-12-10): pasos 01 Control (razón social, procedencia* y responsable de entrega* con mínimo 2 letras, teléfono, fecha y hora de arribo, fecha de muestreo) y 02 Muestras (registro a pantalla completa con el ID de laboratorio V-M-AAAA-SIGLA-NNNN por adelantado —`prefijo` y `siguiente` en el catálogo—, «Agregar a la lista», editar, duplicar, quitar y «Nuevo tipo» por `proyectos/recepciones.crear_tipo_muestra`, que usa también la web).
+Tope de muestras (Decisión Gerente 2026-12-10): el proyecto prevé `numero_muestras` (suma de la cotización, corregible solo con el permiso `muestras.exceder`) y una fila de muestra cuenta como una; pasarse lo bloquea, en web y app, salvo con ese permiso («Autorizar muestras adicionales», sin rol por defecto), y queda en la bitácora con el motivo. Regla única en `proyectos/recepciones.controlar_tope`; la API responde 409 con `codigo` `excede_bloqueado` o `excede_autorizable` (la app pide el motivo y reenvía `motivo_exceso`). Sin previstas (0) no hay tope.
+Laboratorio = panel de proyectos (Decisión Gerente 2026-12-09, DP-APP-15 a 18; HU-APP-20 a 22): el proyecto nace de una cotización aprobada y de él cuelgan muestras, ensayos, resultados e informes, como en escritorio. `api/panel.py` (`lims/panel/proyectos/` y `<id>/`, permiso `proyectos.ver`; `lims/recepciones/?proyecto_id=`) reutiliza `proyectos/avance.py` (avance por muestra, acción más urgente, pestañas y filtro de movimiento, «Hoy» por defecto): un cambio ahí vale para la web y la app. Laboratorio abre solo en el panel (`laboratorio.dart` + `proyectos.dart`); muestras, ensayos e informes viven dentro de cada proyecto (`proyecto.dart`: cadena cotización → proyecto → muestras → ensayos → informes, cada etapa «Hecha» o «Siguiente etapa»; «Registrar muestras» abre Nueva recepción con el proyecto ya elegido). Ensayos en la app (Decisión Gerente 2026-12-10, HU-APP-23 a 26): la etapa «Ensayos» del proyecto abre sus solicitudes (`solicitudes.dart`: etapas por iniciar/por registrar/en proceso/terminados, avance N de M, ▶ Iniciar) y «Asignar ensayos» (`asignar_ensayos.dart`, como el modal de escritorio: una tarjeta por ensayo pendiente con varias muestras, técnico y entrega; «Para todos»; plazo en días ↔ entrega; «Añadir ensayo» del catálogo con su incidencia; corregir o quitar lo asignado sin resultado; incidencias). `api/ensayos.py` (`lims/panel/proyectos/<id>/solicitudes|asignacion/`, `lims/solicitudes/<id>/`, `iniciar/`, `pdf/` firmado 300 s → `proyectos:pdf_solicitud_firmado`, `lims/catalogos/servicios/`) arma los mismos arreglos del formulario web y llama a `proyectos/solicitudes.py` (`guardar_solicitud`, `estado_asignacion`, `etapa_solicitud`, `iniciar_solicitud`), que también usa `gestionar_solicitud_ensayo`: un cambio en esa lógica vale para las dos. «Asignar ensayos a N muestras» del panel ya se hace en la app (`ACCIONES_EN_APP`). Programa del día en la app (Decisión Gerente 2026-12-10, HU resultados_v1, Entrega A = HU-APP-30 a 32; regla: la app hace exactamente lo de escritorio): Laboratorio trae «Programa del día» y «Mis ensayos» (también para el técnico sin `proyectos.ver`). `api/programa.py` (`lims/programa/?fecha=`, `lims/programa/<fecha>/clientes/<id>/` y `.../medidas/` GET/POST con `autoguardar`, `lims/mis-ensayos/?vista=`) usa `proyectos/programa.py` (`lineas_del_dia`, `agrupar_por_cliente`, `hoja_cliente`), `proyectos/medidas_lote.py` (rangos, fecha mínima, `autoguardar`/`guardar`, trazabilidad) y `proyectos/mis_ensayos.py` (`listar`, `estado_visible`), que también usan `programa_dia`/`programa_cliente`/`_medidas_en_lote`/`mis_ensayos_compresion`: un cambio vale para las dos. Pantallas `programa_dia.dart`, `medidas.dart` (guarda al salir de cada campo, reintenta sin señal), `mis_ensayos.dart`. Registro de la probeta en la app (Entrega B, HU-APP-33 a 38; regla: exactamente lo de escritorio): `api/registro.py` (`lims/resultados/<id>/` GET/POST, `.../fotos/<tipo>/`, `lims/fotos/<id>/`, `lims/sesion/`, `abrir/`, `cerrar/`) no tiene reglas propias: pone el usuario del token en la petición de Django y llama a `views_compresion._registrar` (guardar/autoguardar/terminar con `_aplicar_todo`, cálculos del servidor, sesión con la misma fecha, `_cerrar_linea`, trazabilidad), `subir_foto_compresion`/`foto_compresion` (recorte al centro con la proporción fija) y `abrir_sesion_ensayo`/`cerrar_sesion_ensayo` (mismo `AbrirSesionForm`); la app manda formularios `x-www-form-urlencoded`/multipart con los mismos nombres de `compresion_registro.html` y convierte los mensajes en JSON. Un cambio en esas vistas vale para las dos. Pantallas `registro.dart` (orden del laboratorio: cliente, medidas, fotos antes, carga + resultado + fotos durante, rotura + fotos después; generales con el formulario del admin; marcas de devueltas en rojo) y `sesion_ensayo.dart`; fotos con `image_picker`. Video, reabrir, revisión con marcas, aprobación e informe siguen en PC. **Resultados de la solicitud en la app** (Decisión Gerente 2026-12-10): la pantalla de la
+solicitud iniciada muestra lo mismo que `/proyectos/resultados/solicitud/<id>/` (`lims/solicitudes/<id>/resultados/` sobre
+`views_compresion.datos_resultados_solicitud`, que también dibuja la web): los 4 pasos, avance, aviso de datos del cliente, la sesión
+de cada técnico con «Abrir», «Medir y pesar todas primero» (`lims/solicitudes/<id>/medidas/`, `lineas_medidas_solicitud` + la misma
+`medidas_lote`; `PantallaMedidas(ruta:)` sirve a la hoja del día y a la solicitud) y cada ensayo (en proceso / por registrar /
+terminados, fotos N de 6) abre su registro (`PantallaRegistro`). Pantalla `resultados_solicitud.dart`.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)

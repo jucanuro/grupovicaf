@@ -157,6 +157,45 @@ Firebase Cloud Messaging, dejar su JSON en el servidor fuera del repo (legible p
 - Si `sin_verificar` es `true`, mostrar el aviso de posible suplantación como en la web.
 - Sin cache offline en v1: solo lo último abierto, en memoria.
 
+## LIMS (pestaña Inicio de la app)
+
+| Método | Ruta | Auth | Qué hace |
+|---|---|---|---|
+| GET | `lims/dashboard/?periodo=mes\|6m\|12m\|rango&desde=&hasta=` | Bearer | Mismas cifras que `/dashboard/` del LIMS web (HU-APP-10 a 14). Sale de `core/dashboard.py` sin lógica propia; lista blanca en `api/dashboard.py` (sin montos, RUC ni nombres de clientes). |
+
+- Lo ve todo usuario activo, como la web [Decisión Gerente 2026-12-09]. Las vencidas no dependen del periodo y,
+  para quien no tiene `ensayos.ver_todos`, solo cuentan las solicitudes con ensayos suyos.
+- `comercial.tasa_aceptacion` es `null` si nada se decidió: la app muestra «—», no 0 %.
+- Series: `comercial.por_mes` (una fila por mes del periodo), `laboratorio.ensayos_semana` (12 semanas),
+  `clientes.nuevos_por_mes` (12 meses) e `informes.emitidos_por_mes`.
+
+### Panel de proyectos · HU-APP-20 a 22
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `lims/panel/proyectos/?q=&tab=&periodo=hoy\|todas\|rango&desde=&hasta=&pagina=` | `proyectos.ver` | El panel de escritorio (`proyectos/avance.py`): proyectos abiertos de 20 en 20, con su cotización, % de avance, etapas por muestra (por ingresar, recibidas, en ensayo, con informe), acción más urgente y pestaña. `periodo=hoy` por defecto (movimiento del día). |
+| GET | `lims/panel/proyectos/<id>/` | `proyectos.ver` | Lo mismo de un proyecto, con descripción y qué puede hacer el usuario con las muestras. |
+| GET | `lims/recepciones/?proyecto_id=` | `muestras.ver` | Las recepciones de ese proyecto (las de su cotización). |
+
+El proyecto nace de una cotización aprobada y de él cuelgan muestras, ensayos, resultados e informes. Sin montos ni voucher.
+
+### Muestras (recepciones) · HU-APP-15 a 19
+
+| Método | Ruta | Permiso | Qué hace |
+|---|---|---|---|
+| GET | `lims/recepciones/?q=&filtro=hoy\|semana\|sin_solicitud&pagina=` | `muestras.ver` | 20 por página (hasta 50). Cada fila: N°, cliente, proyecto, cotización, procedencia, n.º de muestras y estado (`sin_solicitud`, `pendiente`, `proceso`, `finalizado`). `puede_crear`. |
+| GET | `lims/recepciones/<id>/` | `muestras.ver` | Cabecera y muestras con código V-M, tipo, cantidad, unidad, masa y estado de su ensayo. `puede_editar`. |
+| POST | `lims/recepciones/` | `muestras.crear` | `{proyecto_id, responsable_cliente, telefono, procedencia, fecha_recepcion?, fecha_muestreo?, clave?, muestras: [{tipo_muestra_id, cantidad, unidad_medida_id?, masa, descripcion?, observaciones?}]}` → 201 con el detalle. |
+| POST | `lims/recepciones/<id>/muestras/` | `muestras.editar` | `{muestras: [...], clave?}`: agrega a continuación. |
+| POST | `lims/recepciones/<id>/pdf/` | `muestras.ver` | `{url, expira_en: 300}`: el PDF de la web por enlace firmado, sin sesión. |
+| POST | `lims/recepciones/<id>/whatsapp/` | `muestras.ver` | `{telefono?}` → `{url}` con el mismo texto que la web. |
+| GET | `lims/proyectos/?q=` | `muestras.crear` | Proyectos abiertos con cotización (hasta 50) para una recepción nueva. |
+| GET | `lims/catalogos/muestras/` | `muestras.ver` | Tipos de muestra y unidades activas. |
+
+El guardado es el mismo de la web (`proyectos/recepciones.py`): procedencia y quien entrega en mayúsculas,
+ítems a continuación y código de laboratorio al guardar. `clave` (UUID de la app) evita registrar dos veces
+si la app reintenta. Sin RUC, montos, vouchers ni código confidencial.
+
 ## Errores
 
 | Código | Cuándo | Qué hace la app |

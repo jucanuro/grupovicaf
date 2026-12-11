@@ -32,6 +32,12 @@ void main() {
     expect(find.text('Usuario o contraseña incorrectos.'), findsOneWidget);
   });
 
+  // La app abre en Inicio (dashboard del LIMS, [Decisión Gerente 2026-12-09]); el correo es la segunda pestaña.
+  Future<void> alCorreo(WidgetTester t) async {
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Correo')));
+    await t.pumpAndSettle();
+  }
+
   Finder lista() => find.descendant(of: find.byKey(const Key('lista-correos')), matching: find.byType(Scrollable)).first;
 
   Future<ApiFalsa> dentro(WidgetTester t) async {
@@ -40,6 +46,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(1), 'buena');
     await t.tap(find.text('Entrar'));
     await t.pumpAndSettle();
+    await alCorreo(t);
     return falsa;
   }
 
@@ -50,10 +57,12 @@ void main() {
     await t.tap(find.text('Entrar'));
     await t.pumpAndSettle();
     expect(sesion.estado, EstadoSesion.dentro);
+    expect(find.text('Cotizaciones emitidas'), findsOneWidget); // abre en Inicio
+    await alCorreo(t);
     expect(find.text('Bandeja de entrada'), findsOneWidget);
     expect(find.text('Cotización 1'), findsOneWidget);
     expect(find.text('Correo'), findsOneWidget); // barra inferior
-    expect(find.text('Pendientes'), findsOneWidget);
+    expect(find.text('Laboratorio'), findsOneWidget);
 
     // Pie de la lista
     await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista());
@@ -209,9 +218,20 @@ void main() {
     expect(find.text('Llamar al ingeniero'), findsOneWidget);
   });
 
-  testWidgets('pendientes muestra tareas vencidas', (t) async {
+  testWidgets('pendientes muestra tareas vencidas (desde Más y desde el menú del correo)', (t) async {
     await dentro(t);
+    await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Pendientes'));
+    await t.pumpAndSettle();
+    expect(find.text('Enviar oferta corregida'), findsOneWidget);
+    expect(find.textContaining('1 vencido'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await alCorreo(t);
+    await t.tap(find.byTooltip('Menú'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('cajon-pendientes')));
     await t.pumpAndSettle();
     expect(find.text('Enviar oferta corregida'), findsOneWidget);
     expect(find.textContaining('1 vencido'), findsOneWidget);
@@ -235,8 +255,10 @@ void main() {
     await sesion.iniciar();
     await t.pumpWidget(AppVicaf(sesion: sesion, correo: CorreoApi(api)));
     await t.pumpAndSettle();
-    expect(find.text('Bandeja de entrada'), findsOneWidget);
+    expect(find.text('Cotizaciones emitidas'), findsOneWidget);
     await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));
     await t.pumpAndSettle();

@@ -2151,6 +2151,943 @@ paths:
       responses:
         '204':
           description: Listo (también si el token no existía).
+  /api/v1/lims/catalogos/muestras/:
+    get:
+      operationId: lims_catalogos_muestras
+      description: Cada tipo trae `prefijo` y `siguiente` para mostrar el ID de laboratorio
+        antes de guardar.
+      summary: Tipos de muestra y unidades
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogosMuestras'
+          description: ''
+  /api/v1/lims/catalogos/muestras/tipos/:
+    post:
+      operationId: lims_tipo_muestra_crear
+      description: 'El botón «Nuevo tipo» de la web: nombre y sigla (1 a 5 letras).
+        Si la sigla ya existe con el mismo nombre, devuelve ese tipo.'
+      summary: Nuevo tipo de muestra
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevoTipoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TipoMuestraNuevo'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/catalogos/servicios/:
+    get:
+      operationId: lims_catalogo_servicios
+      description: 'El mismo buscador de la web (`api_buscar_servicios`): nombre,
+        código, norma o método; sin texto, el catálogo en orden alfabético (hasta
+        60).'
+      summary: Catálogo para «Añadir ensayo»
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoServicios'
+          description: ''
+  /api/v1/lims/dashboard/:
+    get:
+      operationId: lims_dashboard
+      description: 'Mismas cifras que /dashboard/ del LIMS web. `periodo`: mes, 6m
+        (por defecto), 12m o rango (con `desde` y `hasta` ISO; invertidas se ordenan,
+        inválidas caen a 6m). Las vencidas no dependen del periodo y, para quien no
+        ve todos los ensayos, solo cuentan las suyas. `tasa_aceptacion` es null si
+        nada se decidió.'
+      summary: Dashboard del laboratorio (pestaña Inicio)
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+      - in: query
+        name: hasta
+        schema:
+          type: string
+      - in: query
+        name: periodo
+        schema:
+          type: string
+          enum:
+          - 12m
+          - 6m
+          - mes
+          - rango
+      tags:
+      - LIMS
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/v1/lims/fotos/{id}/:
+    get:
+      operationId: lims_foto
+      description: 'La misma regla de `foto_compresion`: quien revisa ve todas; el
+        técnico, las de sus líneas.'
+      summary: La imagen de una foto del ensayo
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: JPEG.
+  /api/v1/lims/mis-ensayos/:
+    get:
+      operationId: lims_mis_ensayos
+      description: 'Como «Resultados de ensayo» (`/proyectos/resultados/`): `vista`
+        pendientes (por fecha de entrega) o terminados (por día en que se terminaron,
+        más recientes primero), hasta 200; `recepcion` filtra. Cada fila trae su estado
+        como la web (Por revisar, Aprobado, Terminado, Devuelta, En curso · Continuar,
+        Atrasado, Pendiente) y la sesión abierta del usuario.'
+      summary: 'Mis ensayos: pendientes y terminados (HU-APP-30)'
+      parameters:
+      - in: query
+        name: recepcion
+        schema:
+          type: integer
+      - in: query
+        name: vista
+        schema:
+          type: string
+          enum:
+          - pendientes
+          - terminados
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Lista de Mis ensayos.
+  /api/v1/lims/panel/proyectos/:
+    get:
+      operationId: lims_panel_proyectos
+      description: 'Proyectos abiertos con avance por muestra y su acción más urgente,
+        de 20 en 20. `tab`: todos, muestras, ensayo, informes o completos. `periodo`:
+        hoy (por defecto, movimiento del día), todas o rango (con `desde` y `hasta`,
+        AAAA-MM-DD). `q` busca en código, nombre y cliente. Cada proyecto trae su
+        cotización: el proyecto nace de una cotización aprobada.'
+      summary: Panel de proyectos (HU-APP-20)
+      parameters:
+      - in: query
+        name: desde
+        schema:
+          type: string
+      - in: query
+        name: hasta
+        schema:
+          type: string
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+      - in: query
+        name: periodo
+        schema:
+          type: string
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: tab
+        schema:
+          type: string
+      tags:
+      - LIMS · Proyectos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyectos'
+          description: ''
+  /api/v1/lims/panel/proyectos/{id}/:
+    get:
+      operationId: lims_panel_proyecto
+      description: 'La cadena del proyecto: cotización → muestras → ensayos → informes,
+        con el conteo de cada etapa y la acción más urgente. Sin montos, voucher ni
+        código confidencial.'
+      summary: Detalle de un proyecto (HU-APP-21)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Proyectos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyecto'
+          description: ''
+    patch:
+      operationId: lims_panel_proyecto_muestras_previstas
+      description: Al aprobar la cotización el proyecto prevé la suma de cantidades
+        de sus ítems, que cuentan ensayos y no muestras. Lo corrige quien tiene el
+        permiso `muestras.exceder` (autoriza muestras adicionales); queda en la bitácora.
+      summary: Corregir las muestras previstas del proyecto [Decisión Gerente 2026-12-10]
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Proyectos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMuestrasPrevistasRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PanelProyectoActualizado'
+          description: ''
+  /api/v1/lims/panel/proyectos/{id}/asignacion/:
+    get:
+      operationId: lims_proyecto_asignacion
+      description: 'Como la pantalla de escritorio: la solicitud del proyecto (si
+        ya existe), los ensayos pendientes de la cotización, lo ya asignado (bloqueado
+        si tiene resultado), las muestras, los técnicos y las incidencias.'
+      summary: Lo que hace falta para «Asignar ensayos» (HU-APP-24)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Estado de la asignación.
+    post:
+      operationId: lims_proyecto_asignar
+      description: 'Las mismas reglas que escritorio (`proyectos/solicitudes.py`):
+        crea la solicitud si no existe (SOL-<oferta>-<año>-NNN), una línea por muestra
+        y ensayo, corrige o quita lo asignado sin resultado (ensayos.editar) y agrega
+        incidencias. Devuelve la solicitud y cuántas filas se saltaron.'
+      summary: Guardar la asignación de ensayos (HU-APP-24)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AsignacionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La solicitud, con `bloqueadas` y `omitidas`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/panel/proyectos/{id}/solicitudes/:
+    get:
+      operationId: lims_proyecto_solicitudes
+      description: 'Las mismas etapas y orden de la lista de escritorio: por registrar
+        → en proceso → por iniciar → terminados. Quien no ve todos los ensayos solo
+        ve las solicitudes donde tiene alguno asignado.'
+      summary: Solicitudes de ensayo del proyecto (HU-APP-23)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolicitudesProyecto'
+          description: ''
+  /api/v1/lims/programa/:
+    get:
+      operationId: lims_programa_dia
+      description: 'Como `/proyectos/programa/`: una hoja por cliente con las probetas
+        de compresión que tocan ese día (hoy suma las atrasadas), con probetas, rotas,
+        atrasadas y las pendientes sin fecha. `fecha` AAAA-MM-DD; sin ella, hoy.'
+      summary: Programa de ensayos del día (HU-APP-30)
+      parameters:
+      - in: query
+        name: fecha
+        schema:
+          type: string
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Programa del día.
+  /api/v1/lims/programa/{fecha}/clientes/{cliente_id}/:
+    get:
+      operationId: lims_programa_cliente
+      description: 'Como `/proyectos/programa/<fecha>/cliente/<id>/`: las probetas
+        (atrasadas primero) con código, ID cliente, elemento, f''c, moldeo, edad,
+        solicitud, técnico y estado; la sesión de cada técnico y, para quien ve todos
+        los ensayos, la revisión por solicitud. 404 si no tiene probetas tuyas ese
+        día.'
+      summary: Hoja del día de un cliente (HU-APP-31)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Hoja del cliente.
+  /api/v1/lims/programa/{fecha}/clientes/{cliente_id}/medidas/:
+    get:
+      operationId: lims_programa_medidas
+      description: Masa (g), D1-D2 y L1-L3 (mm) de las probetas no terminadas de la
+        hoja del día, con la fecha de ensayo.
+      summary: «Medir y pesar todas» de la hoja (HU-APP-32)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Filas y fecha.
+    post:
+      operationId: lims_programa_medidas_guardar
+      description: 'La misma regla de escritorio (`proyectos/medidas_lote.py`): rangos,
+        fecha no futura ni anterior a la recepción, sin resultados vacíos, lo terminado
+        no se toca y cada corrección queda en la trazabilidad.'
+      summary: Guardar medidas (autoguardado o «Guardar»)
+      parameters:
+      - in: path
+        name: cliente_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: fecha
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Programa del día
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedidasRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MedidasGuardadas'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/proyectos/:
+    get:
+      operationId: lims_proyectos_recepcion
+      description: Abiertos y con cotización, más recientes primero (hasta 50). `q`
+        busca en código, nombre, cliente y N° de oferta.
+      summary: Proyectos para una recepción nueva
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProyectoRecepcion'
+          description: ''
+  /api/v1/lims/recepciones/:
+    get:
+      operationId: lims_recepciones
+      description: 'De la más reciente a la más antigua, de 20 en 20 (hasta 50). `q`
+        busca en cliente, procedencia, quien entregó, N° de recepción y código de
+        laboratorio. `filtro`: hoy, semana (desde el lunes) o sin_solicitud (alguna
+        muestra sin ensayo asignado).'
+      summary: Recepciones de muestras (HU-APP-15)
+      parameters:
+      - in: query
+        name: filtro
+        schema:
+          type: string
+          enum:
+          - hoy
+          - semana
+          - sin_solicitud
+      - in: query
+        name: pagina
+        schema:
+          type: integer
+      - in: query
+        name: por_pagina
+        schema:
+          type: integer
+      - in: query
+        name: proyecto_id
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaRecepciones'
+          description: ''
+    post:
+      operationId: lims_recepcion_crear
+      description: 'Las mismas reglas que la web: procedencia y quien entrega en mayúsculas,
+        código de laboratorio generado al guardar, todo en una transacción. Sin `fecha_recepcion`,
+        ahora.'
+      summary: Registrar una recepción con sus muestras (HU-APP-17)
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevaRecepcionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          description: La recepción creada (como el detalle).
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/recepciones/{id}/:
+    get:
+      operationId: lims_recepcion
+      summary: Detalle de una recepción (HU-APP-16)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Cabecera, muestras con código y estado de su ensayo.
+  /api/v1/lims/recepciones/{id}/muestras/:
+    post:
+      operationId: lims_recepcion_muestras
+      summary: Agregar muestras a una recepción (HU-APP-18)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MuestrasRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          description: La recepción actualizada.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/recepciones/{id}/pdf/:
+    post:
+      operationId: lims_recepcion_pdf
+      description: Enlace firmado de 300 s al mismo PDF de la web; se abre sin sesión.
+      summary: Enlace al PDF de la recepción (HU-APP-16)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlacePdf'
+          description: ''
+  /api/v1/lims/recepciones/{id}/whatsapp/:
+    post:
+      operationId: lims_recepcion_whatsapp
+      description: El mismo texto, teléfono y validaciones que la web. `telefono`
+        opcional (si no, el del cliente).
+      summary: Enlace de WhatsApp de la recepción
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Muestras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatsappRecepcionRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlaceWhatsapp'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/resultados/{id}/:
+    get:
+      operationId: lims_registro
+      description: 'Lo que muestra `/proyectos/resultados/<id>/` en escritorio: datos
+        del cliente, FOR-009, cálculos del servidor, verificación del diámetro, faltantes
+        para terminar, las 6 fotos, la sesión y la trazabilidad. El técnico solo ve
+        sus líneas (404).'
+      summary: Registro de una probeta / ensayo (HU-APP-33)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Estado del registro.
+    post:
+      operationId: lims_registro_guardar
+      description: 'Formulario con los mismos nombres de escritorio (`fecha_ensayo`,
+        `masa_g`, `d1`…`carga_kn`, `carga_unidad`, `carga_original`, `tipo_fractura`,
+        `tipos_defecto`, `defectos`, `verif_*`, `video_grabado`, `observaciones`,
+        `muestra-*`, `ubicacion_proyecto`, `dato_<clave>`, `resumen`) y `accion`:
+        autoguardar (tolerante: salta lo inválido y lo avisa en `omitidos`), guardar
+        o terminar. Lo atiende `views_compresion._registrar`, la misma función de
+        la pantalla.'
+      summary: Guardar, autoguardar o terminar (HU-APP-34/36)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Resultado y el registro actualizado.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/resultados/{id}/fotos/{tipo}/:
+    post:
+      operationId: lims_registro_foto
+      description: Multipart con `foto` (JPEG/PNG). El servidor la recorta a la proporción
+        fija del tipo y la achica, como escritorio (`subir_foto_compresion`); si ya
+        había una, la reemplaza y queda en la trazabilidad.
+      summary: Subir una de las 6 fotos (HU-APP-35)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: tipo
+        schema:
+          type: string
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                foto:
+                  type: string
+                  format: binary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: '`faltan` para terminar y el registro.'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/sesion/:
+    get:
+      operationId: lims_sesion
+      description: '`tecnico` (solo quien ve todos los ensayos) abre a nombre del
+        técnico asignado, como escritorio. Trae los equipos con calibración vigente
+        por campo, la comprobación funcional y los tipos sin equipo.'
+      summary: 'Sesión de ensayo: la abierta o lo necesario para abrirla (HU-APP-37)'
+      parameters:
+      - in: query
+        name: tecnico
+        schema:
+          type: integer
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Sesión.
+  /api/v1/lims/sesion/abrir/:
+    post:
+      operationId: lims_sesion_abrir
+      description: 'Mismo formulario que escritorio (`AbrirSesionForm`): fecha (no
+        futura), temperatura_inicial, humedad_inicial, los 8 equipos/accesorios, neopreno_usos
+        y comp_<clave> = 1/0. Si un equipo no pasa la comprobación o su calibración
+        venció, no se abre. `?tecnico=` abre a nombre del técnico.'
+      summary: Abrir la sesión de ensayo (HU-APP-37)
+      parameters:
+      - in: query
+        name: tecnico
+        schema:
+          type: integer
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La sesión abierta.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/sesion/cerrar/:
+    post:
+      operationId: lims_sesion_cerrar
+      description: Condiciones finales `temperatura_final` y `humedad_final` (`CerrarSesionForm`);
+        `tecnico` para cerrar la del técnico a cuyo nombre se registró.
+      summary: Cerrar la sesión de ensayo (HU-APP-37)
+      tags:
+      - LIMS · Registro de la probeta
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Mensaje.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/solicitudes/{id}/:
+    get:
+      operationId: lims_solicitud
+      summary: Detalle de una solicitud de ensayo (HU-APP-25)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Cabecera, líneas por ensayo e incidencias.
+  /api/v1/lims/solicitudes/{id}/iniciar/:
+    post:
+      operationId: lims_solicitud_iniciar
+      description: '▶ de la lista de escritorio: pendiente → en proceso (ensayos.editar).
+        Después el estado lo ponen los resultados; no se finaliza a mano.'
+      summary: Iniciar la solicitud (HU-APP-26)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: La solicitud.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/solicitudes/{id}/medidas/:
+    get:
+      operationId: lims_solicitud_medidas
+      description: «Medir y pesar todas primero» de la solicitud (`/proyectos/resultados/solicitud/<id>/medidas/`),
+        misma regla.
+      summary: «Medir y pesar todas» de la solicitud
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Programa del día
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Filas y fecha.
+    post:
+      operationId: lims_solicitud_medidas_guardar
+      description: «Medir y pesar todas primero» de la solicitud (`/proyectos/resultados/solicitud/<id>/medidas/`),
+        misma regla.
+      summary: Guardar medidas de la solicitud
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Programa del día
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MedidasRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Resultado.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Pedido no válido; el mensaje se muestra tal cual.
+  /api/v1/lims/solicitudes/{id}/pdf/:
+    post:
+      operationId: lims_solicitud_pdf
+      description: Enlace firmado de 300 s al mismo PDF de la web; se abre sin sesión.
+      summary: Enlace al PDF de la solicitud (FOR-089)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Ensayos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnlacePdfSolicitud'
+          description: ''
+  /api/v1/lims/solicitudes/{id}/resultados/:
+    get:
+      operationId: lims_solicitud_resultados
+      description: 'Lo mismo que la pantalla de escritorio (`views_compresion.datos_resultados_solicitud`):
+        los 4 pasos, avance, cada línea con su estado y fotos (abre su registro en
+        `lims/resultados/<id>/`), las sesiones de ensayo de los técnicos y los datos
+        del cliente que faltan. 403 si no tienes líneas en ella.'
+      summary: Resultados de la solicitud (pasos, líneas, sesión)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - LIMS · Registro de la probeta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: Pasos, líneas y sesiones.
 components:
   schemas:
     AccionEnum:
@@ -2353,6 +3290,40 @@ components:
         * `resuelto` - resuelto
         * `cerrado` - cerrado
         * `atendido` - atendido
+    AsignacionRequest:
+      type: object
+      properties:
+        fecha_solicitud:
+          type: string
+          format: date
+          nullable: true
+        fecha_entrega:
+          type: string
+          format: date
+        lineas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineaRequest'
+        ediciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdicionRequest'
+        quitar:
+          type: array
+          items:
+            type: integer
+          maxItems: 2000
+        incidencias:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidenciaRequest'
+        clave:
+          type: string
+          description: 'UUID de la app: si reintenta con la misma clave, no se guarda
+            dos veces.'
+          maxLength: 64
+      required:
+      - fecha_entrega
     AsignarRequest:
       type: object
       properties:
@@ -2597,6 +3568,32 @@ components:
           maxLength: 80
       required:
       - nombre
+    CatalogoServicios:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - resultados
+    CatalogosMuestras:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        unidades:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - tipos
+      - unidades
     ClaseEnum:
       enum:
       - REUNION
@@ -2814,6 +3811,38 @@ components:
       - direccion
       - nombre
       - slug
+    Dashboard:
+      type: object
+      properties:
+        periodo:
+          type: object
+          additionalProperties: {}
+        generado:
+          type: string
+          format: date-time
+        clientes:
+          type: object
+          additionalProperties: {}
+        comercial:
+          type: object
+          additionalProperties: {}
+        laboratorio:
+          type: object
+          additionalProperties: {}
+        proyectos:
+          type: object
+          additionalProperties: {}
+        informes:
+          type: object
+          additionalProperties: {}
+      required:
+      - clientes
+      - comercial
+      - generado
+      - informes
+      - laboratorio
+      - periodo
+      - proyectos
     DispositivoRegistrado:
       type: object
       properties:
@@ -2838,6 +3867,20 @@ components:
           default: android
       required:
       - token
+    EdicionRequest:
+      type: object
+      properties:
+        detalle_id:
+          type: integer
+        tecnico_id:
+          type: integer
+        entrega:
+          type: string
+          format: date
+      required:
+      - detalle_id
+      - entrega
+      - tecnico_id
     EnlaceAdjunto:
       type: object
       properties:
@@ -2865,6 +3908,36 @@ components:
       - tipo_mime
       - url
       - url_ver
+    EnlacePdf:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expira_en:
+          type: integer
+      required:
+      - expira_en
+      - url
+    EnlacePdfSolicitud:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expira_en:
+          type: integer
+      required:
+      - expira_en
+      - url
+    EnlaceWhatsapp:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+      required:
+      - url
     EntradaEstadoEnum:
       enum:
       - PROGRAMADA
@@ -3139,6 +4212,34 @@ components:
       - para
       - tipos_adjunto
       - vencido
+    FilaMuestraRequest:
+      type: object
+      properties:
+        tipo_muestra_id:
+          type: integer
+        cantidad:
+          type: integer
+          maximum: 10000
+          minimum: 1
+        unidad_medida_id:
+          type: integer
+          nullable: true
+        masa:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        descripcion:
+          type: string
+          default: ''
+          maxLength: 255
+        observaciones:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - cantidad
+      - masa
+      - tipo_muestra_id
     FirmaCorta:
       type: object
       properties:
@@ -3254,6 +4355,29 @@ components:
       - requerimientos
       - tareas
       - vinculos
+    IncidenciaRequest:
+      type: object
+      properties:
+        detalle:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        fecha:
+          type: string
+          format: date-time
+          nullable: true
+        cliente:
+          type: string
+          default: ''
+          maxLength: 255
+        responsable_id:
+          type: integer
+          nullable: true
+        autorizada:
+          type: boolean
+          default: false
+      required:
+      - detalle
     ItemCotizacionRequest:
       type: object
       properties:
@@ -3300,6 +4424,35 @@ components:
       required:
       - leido
       - mensajes
+    LineaRequest:
+      type: object
+      properties:
+        muestra_id:
+          type: integer
+        servicio:
+          type: string
+          minLength: 1
+          description: Id de la línea de la cotización, o «x<id del servicio>» para
+            un ensayo adicional del catálogo (ensayos.editar).
+          maxLength: 20
+        norma:
+          type: string
+          default: ''
+          maxLength: 255
+        metodo:
+          type: string
+          default: ''
+          maxLength: 100
+        tecnico_id:
+          type: integer
+        entrega:
+          type: string
+          format: date
+      required:
+      - entrega
+      - muestra_id
+      - servicio
+      - tecnico_id
     LoginRequest:
       type: object
       description: Usuario (o correo de la ficha) y contraseña. Mensaje de error genérico.
@@ -3342,6 +4495,49 @@ components:
           minLength: 1
       required:
       - refresh
+    MedidasGuardadas:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        hora:
+          type: string
+        guardadas:
+          type: integer
+        omitidos:
+          type: array
+          items:
+            type: string
+        errores:
+          type: array
+          items:
+            type: string
+      required:
+      - errores
+      - guardadas
+      - hora
+      - ok
+      - omitidos
+    MedidasRequest:
+      type: object
+      properties:
+        autoguardar:
+          type: boolean
+          default: false
+          description: 'true: guarda en silencio lo válido y avisa lo omitido (al
+            salir de cada campo); false: «Guardar medidas», valida todo o nada.'
+        fecha_ensayo:
+          type: string
+          default: ''
+        valores:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: string
+              nullable: true
+          description: '{detalle_id: {masa_g, d1, d2, l1, l2, l3}} como texto (acepta
+            coma decimal).'
     Mensaje:
       type: object
       properties:
@@ -3458,6 +4654,26 @@ components:
         * `responder` - responder
         * `responder_todos` - responder_todos
         * `reenviar` - reenviar
+    MuestrasRequest:
+      type: object
+      properties:
+        muestras:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaMuestraRequest'
+        clave:
+          type: string
+          description: Identificador que genera la app (UUID). Si reintenta con la
+            misma clave, no se registra dos veces.
+          maxLength: 64
+        motivo_exceso:
+          type: string
+          default: ''
+          description: Motivo para pasar de las muestras previstas en la cotización
+            (solo con el permiso muestras.exceder).
+          maxLength: 500
+      required:
+      - muestras
     NotaCreada:
       type: object
       properties:
@@ -3507,6 +4723,65 @@ components:
           maxLength: 2000
       required:
       - texto
+    NuevaRecepcionRequest:
+      type: object
+      properties:
+        muestras:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaMuestraRequest'
+        clave:
+          type: string
+          description: Identificador que genera la app (UUID). Si reintenta con la
+            misma clave, no se registra dos veces.
+          maxLength: 64
+        motivo_exceso:
+          type: string
+          default: ''
+          description: Motivo para pasar de las muestras previstas en la cotización
+            (solo con el permiso muestras.exceder).
+          maxLength: 500
+        proyecto_id:
+          type: integer
+        responsable_cliente:
+          type: string
+          minLength: 2
+          maxLength: 255
+        telefono:
+          type: string
+          default: ''
+          maxLength: 20
+        procedencia:
+          type: string
+          minLength: 2
+          maxLength: 255
+        fecha_recepcion:
+          type: string
+          format: date-time
+          nullable: true
+        fecha_muestreo:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - muestras
+      - procedencia
+      - proyecto_id
+      - responsable_cliente
+    NuevoTipoRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sigla:
+          type: string
+          minLength: 1
+          maxLength: 5
+      required:
+      - nombre
+      - sigla
     OriginalCitado:
       type: object
       properties:
@@ -3564,6 +4839,116 @@ components:
       - pagina
       - paginas
       - por_pagina
+      - resultados
+      - total
+    PaginaRecepciones:
+      type: object
+      properties:
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        total:
+          type: integer
+        hay_mas:
+          type: boolean
+        puede_crear:
+          type: boolean
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - hay_mas
+      - pagina
+      - paginas
+      - puede_crear
+      - resultados
+      - total
+    PanelProyecto:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        avance:
+          type: object
+          additionalProperties: {}
+      required:
+      - avance
+      - cliente
+      - codigo
+      - cotizacion
+      - id
+      - nombre
+    PanelProyectoActualizado:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        avance:
+          type: object
+          additionalProperties: {}
+        muestras_previstas:
+          type: integer
+      required:
+      - avance
+      - cliente
+      - codigo
+      - cotizacion
+      - id
+      - muestras_previstas
+      - nombre
+    PanelProyectos:
+      type: object
+      properties:
+        pagina:
+          type: integer
+        paginas:
+          type: integer
+        total:
+          type: integer
+        hay_mas:
+          type: boolean
+        periodo:
+          type: object
+          additionalProperties: {}
+        pestanas:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - hay_mas
+      - pagina
+      - paginas
+      - periodo
+      - pestanas
       - resultados
       - total
     Participante:
@@ -3689,6 +5074,13 @@ components:
             maximum: 43200
             minimum: 0
           description: Minutos antes del inicio.
+    PatchedMuestrasPrevistasRequest:
+      type: object
+      properties:
+        muestras_previstas:
+          type: integer
+          maximum: 100000
+          minimum: 0
     Persona:
       type: object
       properties:
@@ -3800,6 +5192,35 @@ components:
       - proyecto_asociado
       - referencia
       - telefono_contacto
+    ProyectoRecepcion:
+      type: object
+      properties:
+        id:
+          type: integer
+        codigo:
+          type: string
+        nombre:
+          type: string
+        cliente:
+          type: string
+        cotizacion:
+          type: string
+        creado_en:
+          type: string
+          format: date-time
+        muestras:
+          type: integer
+        recepciones:
+          type: integer
+      required:
+      - cliente
+      - codigo
+      - cotizacion
+      - creado_en
+      - id
+      - muestras
+      - nombre
+      - recepciones
     RefreshRespuesta:
       type: object
       properties:
@@ -4037,6 +5458,28 @@ components:
           type: string
           format: date-time
           nullable: true
+    SolicitudesProyecto:
+      type: object
+      properties:
+        etapas:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        resultados:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        puede_asignar:
+          type: boolean
+        muestras_sin_ensayo:
+          type: integer
+      required:
+      - etapas
+      - muestras_sin_ensayo
+      - puede_asignar
+      - resultados
     SubirAdjuntoRequest:
       type: object
       properties:
@@ -4105,6 +5548,25 @@ components:
           maximum: 720
           minimum: 0
           default: 24
+    TipoMuestraNuevo:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        sigla:
+          type: string
+        prefijo:
+          type: string
+        siguiente:
+          type: integer
+      required:
+      - id
+      - nombre
+      - prefijo
+      - sigla
+      - siguiente
     TipoVencimientoEnum:
       enum:
       - correo
@@ -4262,6 +5724,12 @@ components:
       - tipo
       - tipo_nombre
       - url
+    WhatsappRecepcionRequest:
+      type: object
+      properties:
+        telefono:
+          type: string
+          minLength: 1
   securitySchemes:
     jwtAuth:
       type: http

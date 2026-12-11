@@ -7,6 +7,14 @@
  * al guardar se arma una línea por muestra con los mismos arreglos que recibe el
  * servidor (muestra_id[], servicio_id[], norma[], metodo[], tecnico_id[],
  * entrega_detalle[], incidencia_*[]).
+ *
+ * Una fila por unidad cotizada (Decisión Gerente 2026-12-10): cada ensayo abre
+ * tantas filas como su cantidad en la cotización (6 → 6), cada una con su muestra,
+ * técnico y entrega; se llenan con las muestras en orden y la entrega programada.
+ * Sin cabecera por ensayo: exactamente N filas, cada una con su servicio, norma y «k de N».
+ * Lo que vale para todo va arriba («Técnico/Entrega para todos» se aplica al elegir y se ve
+ * en cada fila; «Todas las muestras»). Las filas se ven siempre (no se pliegan).
+ * Las filas sin muestra no se guardan. No hay «+ Fila»: para otro ensayo, «Añadir ensayo».
  */
 (function () {
     'use strict';
@@ -20,7 +28,7 @@
     var previas = leerJSON('se-incidencias-previas');
     var muestras = [];            // [{id, codigo, descripcion, tipo, sigla}]
     var asignados = [];           // grupos ya guardados: {id, nombre, norma, lineas:[{detalle_id, muestra, tecnico, fecha, bloqueado}], tecnico, fecha, quitar, dirty}
-    var filas = [];               // ensayos por asignar: {id, nombre, norma, metodo, sel:[ids], tecnico, fecha}
+    var filas = [];               // ensayos por asignar: {id, nombre, norma, metodo, cantidad, lineas:[{muestra, tecnico, fecha}], tecnico, fecha}
     var incidencias = [];         // nuevas: {detalle, fecha, cliente, responsable, autorizada}
     var tsCotizacion = null;
     var cargando = false;
@@ -45,7 +53,7 @@
         icono();
     }
     function cerrarModal() {
-        cerrarSelector();
+        // (el selector de varias muestras ya no existe: cada fila elige su muestra)
         var m = $('se-modal');
         m.classList.add('hidden'); m.classList.remove('flex');
         document.body.classList.remove('overflow-hidden');
@@ -58,7 +66,7 @@
         return {
             cotizacion: $('id_cotizacion').value,
             fecha: $('fecha_solicitud').value, plazo: $('dias_plazo').value, entrega: $('fecha_entrega_programada').value,
-            filas: filas.map(function (f) { return f.extra ? { extra: true, servicioPk: f.servicioPk, nombre: f.nombre, norma: f.norma, metodo: f.metodo, sel: f.sel, tecnico: f.tecnico, fecha: f.fecha } : { id: f.id, sel: f.sel, tecnico: f.tecnico, fecha: f.fecha }; }),
+            filas: filas.map(function (f) { return f.extra ? { extra: true, servicioPk: f.servicioPk, nombre: f.nombre, norma: f.norma, metodo: f.metodo, lineas: f.lineas, tecnico: f.tecnico, fecha: f.fecha } : { id: f.id, lineas: f.lineas, tecnico: f.tecnico, fecha: f.fecha }; }),
             incidencias: incidencias,
         };
     }
@@ -71,16 +79,30 @@
 
     function aplicarEstado(e) {
         if (!e) return;
+        // Restaurar dos veces no duplica los adicionales, y un «Añadir ensayo» que quedó sin elegir no vuelve.
+        filas = filas.filter(function (x) { return !x.extra; });
         (e.filas || []).forEach(function (g) {
+            var f;
             if (g.extra) {
-                var ex = nuevaExtra(); ex.servicioPk = g.servicioPk || null; ex.nombre = g.nombre || ''; ex.norma = g.norma || ''; ex.metodo = g.metodo || '';
-                ex.sel = (g.sel || []).filter(function (id) { return muestraPorId(id); }); ex.tecnico = g.tecnico || ''; ex.fecha = g.fecha || '';
-                filas.push(ex); return;
+                if (!g.servicioPk) return;
+                f = nuevaExtra(); f.servicioPk = g.servicioPk || null; f.nombre = g.nombre || ''; f.norma = g.norma || ''; f.metodo = g.metodo || '';
+                filas.push(f);
+            } else {
+                f = filas.find(function (x) { return String(x.id) === String(g.id); });
+                if (!f) return;
             }
-            var f = filas.find(function (x) { return String(x.id) === String(g.id); });
-            if (!f) return;
-            f.sel = (g.sel || []).filter(function (id) { return muestraPorId(id); });
             f.tecnico = g.tecnico || ''; f.fecha = g.fecha || '';
+            if (g.lineas) {
+                f.lineas = g.lineas.map(function (l) { return { muestra: muestraPorId(l.muestra) ? l.muestra : '', tecnico: l.tecnico || '', fecha: l.fecha || '' }; });
+                // Las filas salen solo de la cantidad cotizada: un borrador viejo no agrega filas de más.
+                if (!f.extra) {
+                    f.lineas = f.lineas.slice(0, f.cantidad);
+                    while (f.lineas.length < f.cantidad) f.lineas.push({ muestra: '', tecnico: '', fecha: $('fecha_entrega_programada').value || '' });
+                }
+            } else if (g.sel) {   // borrador de antes: varias muestras con un técnico, repartidas en las filas cotizadas
+                var ids = g.sel.filter(function (id) { return muestraPorId(id); });
+                f.lineas.forEach(function (l, k) { l.muestra = ids[k] || ''; l.tecnico = g.tecnico || ''; l.fecha = g.fecha || l.fecha; });
+            }
         });
         if (e.incidencias && e.incidencias.length) { incidencias = e.incidencias; incAbierta = -1; }
         pintarFilas(); pintarIncidencias(); resumen();
@@ -117,8 +139,11 @@
                              idCliente: m.codigo_cliente || '', estructura: m.elemento_estructural || '' };
                 });
                 filas = (d.servicios_pendientes || []).map(function (s) {
+                    var cantidad = Math.max(1, parseInt(s.cantidad, 10) || 1);
                     return { id: s.cotizacion_detalle_id, nombre: s.nombre_servicio, norma: s.norma || '', metodo: s.metodo || '',
-                             sel: muestras.length === 1 ? [muestras[0].id] : [], tecnico: '', fecha: '' };
+                             cantidad: cantidad, cotizadas: Math.max(cantidad, parseInt(s.cotizadas, 10) || cantidad),
+                             tipos: s.tipos_muestra || [], excluir: s.muestras_asignadas || [],
+                             lineas: lineasEnOrden(cantidad, s.tipos_muestra || [], s.muestras_asignadas || []), tecnico: '', fecha: '' };
                 });
                 asignados = agruparAsignados(d.detalles_asignados || []);
                 pintarAsignados();
@@ -139,8 +164,9 @@
         var orden = [];
         lista.forEach(function (d) {
             var k = d.servicio_cotizado_id;
-            if (!grupos[k]) { grupos[k] = { id: k, nombre: d.nombre_servicio, norma: d.norma || '', lineas: [], tecnico: '', fecha: '', quitar: false, dirty: false }; orden.push(k); }
-            grupos[k].lineas.push({ detalle: d.detalle_id, muestra: d.muestra_codigo, tecnico: String(d.tecnico_id || ''), fecha: d.fecha_entrega || '', bloqueado: !!d.bloqueado });
+            if (!grupos[k]) { grupos[k] = { id: k, nombre: d.nombre_servicio, norma: d.norma || '', cotizadas: parseInt(d.cotizadas, 10) || 0, lineas: [], tecnico: '', fecha: '', quitar: false, dirty: false }; orden.push(k); }
+            grupos[k].lineas.push({ detalle: d.detalle_id, muestra: d.muestra_codigo, muestraId: d.muestra_id, tecnico: String(d.tecnico_id || ''), fecha: d.fecha_entrega || '',
+                                    bloqueado: !!d.bloqueado, quitar: false, dirty: false });
         });
         return orden.map(function (k) {
             var g = grupos[k];
@@ -158,44 +184,52 @@
         bloque.classList.toggle('hidden', !asignados.length);
         var total = asignados.reduce(function (n, g) { return n + g.lineas.length; }, 0);
         $('se-asig-titulo').textContent = 'Ya asignados · ' + total + ' línea' + (total === 1 ? '' : 's');
+        // Igual que lo nuevo: solo las filas, cada una con su servicio; se corrigen fila por fila (lo de todo va arriba).
         asignados.forEach(function (g) {
-            var editables = g.lineas.filter(function (l) { return !l.bloqueado; }).length;
-            var bloqueadas = g.lineas.length - editables;
-            var fila = el('div', 'px-4 py-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-center' + (g.quitar ? ' opacity-50' : ''));
-            fila.style.borderLeft = '4px solid ' + (g.quitar ? '#f43f5e' : '#10b981');
-            var c1 = el('div', 'min-w-0');
-            c1.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight' + (g.quitar ? ' line-through' : ''), g.nombre));
-            c1.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', g.norma || 'Sin norma'));
-            fila.appendChild(c1);
-
-            var c2 = el('div', 'min-w-0');
-            c2.appendChild(el('p', 'text-xs font-bold text-slate-700', g.lineas.length + ' muestra' + (g.lineas.length === 1 ? '' : 's')));
-            c2.appendChild(el('p', 'text-[11px] font-mono text-slate-500 break-words', g.lineas.map(function (l) { return l.muestra; }).join(' · ')));
-            if (bloqueadas) c2.appendChild(el('p', 'text-[10px] font-black uppercase text-amber-700 mt-0.5', bloqueadas + ' con resultado (no se modifica)'));
-            fila.appendChild(c2);
-
-            var sel = el('select', 'se-campo'); opcionesTecnico(sel, g.tecnico === 'varios' ? '' : g.tecnico);
-            if (g.tecnico === 'varios') { var ov = el('option', '', '— Varios técnicos —'); ov.value = 'varios'; sel.insertBefore(ov, sel.firstChild); sel.value = 'varios'; }
-            sel.disabled = !editables || g.quitar;
-            sel.addEventListener('change', function () { g.tecnico = sel.value; g.dirty = true; cambioAsig(); });
-            fila.appendChild(sel);
-
-            var c4 = el('div', 'flex items-center gap-2');
-            var fe = el('input', 'se-campo min-w-0 flex-1'); fe.type = 'date'; fe.value = g.fecha; fe.disabled = !editables || g.quitar;
-            fe.addEventListener('change', function () { g.fecha = fe.value; g.dirty = true; cambioAsig(); });
-            c4.appendChild(fe);
-            if (editables) {
-                var q = el('button', 'p-1.5 rounded-lg ' + (g.quitar ? 'text-rose-600 bg-rose-50' : 'text-slate-400 hover:text-rose-600'));
-                q.type = 'button'; q.title = g.quitar ? 'Deshacer: no quitar' : 'Quitar estas líneas (se vuelve a poder asignar)';
-                q.setAttribute('aria-label', q.title);
-                var ic = document.createElement('i'); ic.setAttribute('data-lucide', g.quitar ? 'rotate-ccw' : 'trash-2'); ic.className = 'w-4 h-4'; q.appendChild(ic);
-                q.addEventListener('click', function () { g.quitar = !g.quitar; pintarAsignados(); cambioAsig(); });
-                c4.appendChild(q);
-            }
-            fila.appendChild(c4);
-            cont.appendChild(fila);
+            var caja = el('div', 'border-t-2 border-slate-200 first:border-t-0');
+            g.lineas.forEach(function (l, k) {
+                var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0' + (l.quitar ? ' opacity-50' : ''));
+                r.style.borderLeft = '4px solid ' + (l.quitar ? '#f43f5e' : '#10b981');
+                r.dataset.lineaAsignada = l.detalle;
+                var cs = el('div', 'min-w-0');
+                cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate' + (l.quitar ? ' line-through' : ''), g.nombre));
+                cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [g.norma, (k + 1) + ' de ' + Math.max(g.cotizadas || 0, g.lineas.length)].filter(Boolean).join(' · ')));
+                r.appendChild(cs);
+                var cm = el('div', 'min-w-0');
+                cm.appendChild(el('p', 'text-[11px] font-mono font-black text-blue-700' + (l.quitar ? ' line-through' : ''), l.muestra + (l.bloqueado ? ' · con resultado (no se modifica)' : '')));
+                var ma = muestraPorId(l.muestraId);
+                if (ma && detalleMuestra(ma)) { var da = el('p', 'text-[10px] text-slate-500 truncate', detalleMuestra(ma)); da.title = detalleMuestra(ma); cm.appendChild(da); }
+                r.appendChild(cm);
+                var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico); st.disabled = l.bloqueado || l.quitar;
+                st.addEventListener('change', function () { l.tecnico = st.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
+                r.appendChild(st);
+                var c = el('div', 'flex items-center gap-2');
+                var fl = el('input', 'se-campo min-w-0 flex-1'); fl.type = 'date'; fl.value = l.fecha; fl.disabled = l.bloqueado || l.quitar;
+                fl.addEventListener('change', function () { l.fecha = fl.value; l.dirty = true; recalcularGrupo(g); cambioAsig(); });
+                c.appendChild(fl);
+                if (!l.bloqueado) c.appendChild(botonPapelera(l.quitar, 'esta línea', function () { l.quitar = !l.quitar; pintarAsignados(); cambioAsig(); }));
+                r.appendChild(c);
+                caja.appendChild(r);
+            });
+            cont.appendChild(caja);
         });
         icono();
+    }
+
+    function recalcularGrupo(g) {
+        var tecs = {}, fechas = {};
+        g.lineas.forEach(function (l) { tecs[l.tecnico] = true; fechas[l.fecha] = true; });
+        g.tecnico = Object.keys(tecs).length === 1 ? g.lineas[0].tecnico : 'varios';
+        g.fecha = Object.keys(fechas).length === 1 ? g.lineas[0].fecha : '';
+    }
+
+    function botonPapelera(activo, que, alPulsar) {
+        var q = el('button', 'p-1.5 rounded-lg ' + (activo ? 'text-rose-600 bg-rose-50' : 'text-slate-400 hover:text-rose-600'));
+        q.type = 'button'; q.title = activo ? 'Deshacer: no quitar' : 'Quitar ' + que + ' (se vuelve a poder asignar)';
+        q.setAttribute('aria-label', q.title);
+        var ic = document.createElement('i'); ic.setAttribute('data-lucide', activo ? 'rotate-ccw' : 'trash-2'); ic.className = 'w-4 h-4'; q.appendChild(ic);
+        q.addEventListener('click', alPulsar);
+        return q;
     }
 
     function cambioAsig() { resumen(); }
@@ -209,15 +243,67 @@
         select.value = valor || '';
     }
 
-    function completa(f) { return f.sel.length > 0 && f.tecnico && f.fecha && (!f.extra || !!f.servicioPk); }
-    function parcial(f) { return !completa(f) && (f.extra ? (!!f.servicioPk || !!f.tecnico) : (f.sel.length > 0 || f.tecnico || f.fecha)); }
+    /* Una fila se guarda con muestra, técnico y entrega. Sin muestra o sin técnico queda pendiente y no se
+       guarda (se asigna después); con técnico pero sin entrega no deja guardar. */
+    function lineaLista(l) { return !!(l.muestra && l.tecnico && l.fecha); }
+    function lineaParcial(l) { return !!(l.muestra && l.tecnico && !l.fecha); }
+    function lineaPendiente(l) { return !!l.muestra && !l.tecnico; }
+    function listas(f) { return f.lineas.filter(lineaLista); }
+    function completa(f) { return listas(f).length > 0 && !f.lineas.some(lineaParcial) && (!f.extra || !!f.servicioPk); }
+    function parcial(f) {
+        if (f.lineas.some(lineaParcial)) return true;
+        return !!f.extra && !completa(f) && (!!f.servicioPk || f.lineas.some(function (l) { return l.tecnico; }));   // la muestra prellenada sola no cuenta
+    }
+    /* Tipo y descripción de la muestra tal como se registraron en la recepción. */
+    function descripcionMuestra(m) {
+        var d = (m.descripcion || '').trim();
+        return d.toLowerCase() === (m.tipo || '').trim().toLowerCase() ? '' : d;   // sin repetir «Agua — Agua»
+    }
+    function detalleMuestra(m) { return [m.tipo, descripcionMuestra(m)].filter(Boolean).join(' — '); }
+    function etiquetaMuestra(m) { return [m.codigo, detalleMuestra(m)].filter(Boolean).join(' · '); }
+    /* Los ensayos de la cotización y los adicionales ya elegidos (un «Añadir ensayo» sin elegir no cuenta). */
+    function reales() { return filas.filter(function (f) { return !f.extra || !!f.servicioPk; }); }
+
+    /* Filas nuevas llenas en orden con las muestras de la recepción y la entrega programada. */
+    /* Muestras que se prellenan en un ensayo: primero las de su tipo (`tipos_muestra`, proyectos/tipos_ensayo.py),
+     * en el orden de la recepción; si no hay ninguna de su tipo (o el ensayo no tiene preferencia), todas. Las demás
+     * siguen en el selector para elegirlas a mano. */
+    function muestrasPara(tipos, excluir) {
+        // Las muestras que ya tienen este ensayo guardado no se vuelven a prellenar.
+        var libres = (excluir && excluir.length)
+            ? muestras.filter(function (m) { return excluir.map(String).indexOf(String(m.id)) < 0; }) : muestras;
+        if (!tipos || !tipos.length) return libres;
+        var del = libres.filter(function (m) { return tipos.indexOf((m.sigla || '').toUpperCase()) >= 0; });
+        return del.length ? del : libres;
+    }
+    function lineasEnOrden(cantidad, tipos, excluir) {
+        var fecha = $('fecha_entrega_programada').value || '';
+        var lista = [], cand = muestrasPara(tipos, excluir);
+        for (var k = 0; k < cantidad; k++) {
+            var m = cand[k];   // una muestra no se repite en dos filas del mismo ensayo
+            lista.push({ muestra: m ? m.id : '', tecnico: '', fecha: fecha });
+        }
+        return lista;
+    }
 
     /* Ensayos adicionales (HU-LIMS-48): filas que el cliente no tenía en la cotización, con buscador del catálogo. */
     var contadorExtra = 0;
     function nuevaExtra() {
         contadorExtra += 1;
         return { id: 'x' + contadorExtra, extra: true, uid: contadorExtra, servicioPk: null, nombre: '', norma: '', metodo: '',
-                 sel: muestras.length === 1 ? [muestras[0].id] : [], tecnico: '', fecha: $('fecha_entrega_programada').value || '' };
+                 cantidad: 1, lineas: lineasEnOrden(1), tecnico: '', fecha: $('fecha_entrega_programada').value || '' };
+    }
+
+    /* Como la app: al elegir un ensayo adicional queda constancia en el panel «Incidencias» (se edita o borra ahí). */
+    function incidenciaAdicional(f) {
+        quitarIncidenciaAdicional(f);
+        f.incidencia = { detalle: 'Ensayo adicional agregado: ' + f.nombre + (f.norma ? ' (' + f.norma + ')' : '') + '.', fecha: ahoraLocal(), cliente: '', responsable: '', autorizada: false };
+        incidencias.push(f.incidencia); incAbierta = -1; pintarIncidencias();
+    }
+    function quitarIncidenciaAdicional(f) {
+        if (!f.incidencia) return;
+        incidencias = incidencias.filter(function (x) { return x !== f.incidencia; });
+        f.incidencia = null; incAbierta = -1; pintarIncidencias();
     }
 
     function crearBuscador(f, tr) {
@@ -227,27 +313,23 @@
             c.textContent = '';
             if (panelRef) { panelRef.remove(); panelRef = null; }
             if (f.servicioPk) {
-                var fila = el('div', 'flex items-start gap-2');
+                // Ya elegido: se ve como cualquier fila (servicio y norma), con la marca «Adicional»; las incidencias van
+                // en el panel de la derecha.
+                var fila = el('div', 'flex items-center gap-1');
                 var tx = el('div', 'min-w-0 flex-1');
-                tx.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight', f.nombre));
-                tx.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', [f.norma, f.metodo].filter(Boolean).join(' · ') || 'Sin norma'));
-                tx.appendChild(el('p', 'text-[10px] font-black uppercase text-violet-700 mt-0.5', 'Adicional · fuera de la cotización'));
-                var inc = el('button', 'mt-1 text-[10px] font-black uppercase text-slate-500 underline hover:text-blue-700', 'Registrar incidencia');
-                inc.type = 'button';
-                inc.addEventListener('click', function () {
-                    incidencias.push({ detalle: 'Ensayo adicional agregado: ' + f.nombre + (f.norma ? ' (' + f.norma + ')' : '') + '.', fecha: ahoraLocal(), cliente: '', responsable: '', autorizada: false });
-                    incAbierta = incidencias.length - 1; pintarIncidencias(); cambio();
-                });
-                tx.appendChild(inc);
+                tx.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre));
+                var sub = el('p', 'text-[10px] font-mono text-slate-500', [f.norma, '1 de 1'].filter(Boolean).join(' · ') + ' · ');
+                sub.appendChild(el('span', 'font-sans font-black uppercase text-violet-700', 'Adicional'));
+                tx.appendChild(sub);
                 fila.appendChild(tx);
                 var cambiar = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-blue-600'); cambiar.type = 'button'; cambiar.title = 'Cambiar de ensayo'; cambiar.setAttribute('aria-label', 'Cambiar de ensayo');
                 var i1 = document.createElement('i'); i1.setAttribute('data-lucide', 'pencil'); i1.className = 'w-4 h-4'; cambiar.appendChild(i1);
-                cambiar.addEventListener('click', function () { f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); cambio(); });
+                cambiar.addEventListener('click', function () { quitarIncidenciaAdicional(f); f.servicioPk = null; f.nombre = ''; f.norma = ''; f.metodo = ''; pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio(); });
                 fila.appendChild(cambiar);
                 fila.appendChild(botonQuitar());
                 c.appendChild(fila);
             } else {
-                var caja = el('div', 'flex items-center gap-2');
+                var caja = el('div', 'flex items-center gap-1');
                 var inp = el('input', 'se-campo flex-1'); inp.type = 'search'; inp.placeholder = 'Elige o busca un ensayo…'; inp.autocomplete = 'off';
                 inp.setAttribute('aria-label', 'Buscar ensayo');
                 caja.appendChild(inp); caja.appendChild(botonQuitar());
@@ -280,7 +362,8 @@
                                 b.appendChild(el('span', 'block text-[11px] font-mono text-blue-600', [r.codigo, r.norma, r.metodo].filter(Boolean).join(' · ') + (r.acreditado ? ' · Acreditado' : '')));
                                 b.addEventListener('click', function () {
                                     f.servicioPk = r.id; f.nombre = r.nombre; f.norma = r.norma || ''; f.metodo = r.metodo || '';
-                                    pintar(); estadoFila(tr, f); cambio();
+                                    incidenciaAdicional(f);
+                                    pintar(); estadoFila(tr, f); if (tr._refrescar) tr._refrescar(); cambio();
                                 });
                                 panel.appendChild(b);
                             });
@@ -303,7 +386,7 @@
         function botonQuitar() {
             var q = el('button', 'p-1.5 rounded-lg text-slate-400 hover:text-rose-600'); q.type = 'button'; q.title = 'Quitar este ensayo adicional'; q.setAttribute('aria-label', q.title);
             var ic = document.createElement('i'); ic.setAttribute('data-lucide', 'trash-2'); ic.className = 'w-4 h-4'; q.appendChild(ic);
-            q.addEventListener('click', function () { if (panelRef) { panelRef.remove(); panelRef = null; } filas = filas.filter(function (x) { return x !== f; }); pintarFilas(); cambio(); });
+            q.addEventListener('click', function () { if (panelRef) { panelRef.remove(); panelRef = null; } quitarIncidenciaAdicional(f); filas = filas.filter(function (x) { return x !== f; }); pintarFilas(); cambio(); });
             return q;
         }
         pintar();
@@ -330,95 +413,64 @@
         tr.classList.add(completa(f) ? 'se-fila-lista' : parcial(f) ? 'se-fila-parcial' : 'se-fila-vacia');
     }
 
+    /* Un ensayo = exactamente N filas (N = cantidad cotizada), sin cabecera ni controles por ensayo: lo que vale
+     * para todo se pone arriba («Técnico/Entrega para todos», «Todas las muestras»; Decisión Gerente 2026-12-10).
+     * Solo un ensayo adicional lleva arriba su buscador del catálogo. */
     function crearFila(f) {
-        var tr = el('div', 'px-4 py-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-2 items-center');
-        tr.dataset.id = f.id;
-        estadoFila(tr, f);
+        var caja = el('div', 'border-t-2 border-slate-200 first:border-t-0');
+        caja.dataset.id = f.id;
+        // Un ensayo adicional es una sola fila: el buscador va en la primera columna y muestra, técnico y entrega
+        // ya están listos a la derecha (no hay cabecera aparte).
+        var tr = el('div', '');
+        var buscador = f.extra ? crearBuscador(f, tr) : null;
 
-        var c1;
-        if (f.extra) {
-            c1 = crearBuscador(f, tr);
-        } else {
-            c1 = el('div', 'min-w-0');
-            c1.appendChild(el('p', 'text-sm font-black text-slate-800 leading-tight', f.nombre));
-            var sub = [f.norma, f.metodo].filter(Boolean).join(' · ');
-            c1.appendChild(el('p', 'text-[11px] font-mono text-blue-600 mt-0.5 break-words', sub || 'Sin norma'));
-        }
-        tr.appendChild(c1);
+        var detalle = el('div', 'bg-white');
+        caja.appendChild(detalle);
 
-        var c2 = el('div', 'relative');
-        var btn = el('button', 'w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:border-blue-400 text-left text-xs font-bold text-slate-700');
-        btn.type = 'button';
-        var txt = el('span', 'truncate', ''); btn.appendChild(txt);
-        var fl = document.createElement('i'); fl.setAttribute('data-lucide', 'chevron-down'); fl.className = 'w-4 h-4 text-slate-400 shrink-0'; btn.appendChild(fl);
-        c2.appendChild(btn);
-        function textoMuestras() {
-            if (!muestras.length) return 'Sin muestras';
-            if (!f.sel.length) return 'Elegir muestras…';
-            if (f.sel.length === muestras.length) return 'Todas (' + muestras.length + ')';
-            if (f.sel.length === 1) { var m = muestraPorId(f.sel[0]); return m ? m.codigo : '1 muestra'; }
-            return f.sel.length + ' de ' + muestras.length + ' muestras';
-        }
-        txt.textContent = textoMuestras();
-        btn.addEventListener('click', function (ev) { ev.stopPropagation(); abrirSelector(c2, f, function () { txt.textContent = textoMuestras(); estadoFila(tr, f); cambio(); }); });
-        tr.appendChild(c2);
-
-        var sel = el('select', 'se-campo'); opcionesTecnico(sel, f.tecnico);
-        sel.addEventListener('change', function () { f.tecnico = sel.value; estadoFila(tr, f); cambio(); });
-        tr.appendChild(sel);
-
-        var fe = el('input', 'se-campo'); fe.type = 'date'; fe.value = f.fecha;
-        fe.addEventListener('change', function () { f.fecha = fe.value; estadoFila(tr, f); cambio(); });
-        tr.appendChild(fe);
-
-        tr._refrescar = function () { sel.value = f.tecnico; fe.value = f.fecha; txt.textContent = textoMuestras(); estadoFila(tr, f); };
-        return tr;
-    }
-
-    /* Selector de muestras: panel con casillas, por tipo y con «Todas / Ninguna». */
-    var panelAbierto = null;
-    function cerrarSelector() { if (panelAbierto) { panelAbierto.remove(); panelAbierto = null; } }
-    document.addEventListener('click', function (e) { if (panelAbierto && !panelAbierto.contains(e.target)) cerrarSelector(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarSelector(); });
-
-    function abrirSelector(ancla, f, alCambiar) {
-        if (panelAbierto) { cerrarSelector(); return; }
-        if (!muestras.length) return;
-        var p = el('div', 'absolute z-40 left-0 mt-1 w-[min(420px,90vw)] bg-white border border-slate-200 rounded-xl shadow-2xl');
-        panelAbierto = p;
-        var cab = el('div', 'flex flex-wrap items-center gap-2 p-2 border-b border-slate-100');
-        function bt(t, fn) { var b = el('button', 'px-2.5 py-1 rounded-lg border border-slate-200 text-[10px] font-black uppercase text-slate-600 hover:border-blue-400', t); b.type = 'button'; b.addEventListener('click', fn); return b; }
-        cab.appendChild(bt('Todas', function () { f.sel = muestras.map(function (m) { return m.id; }); redibujar(); alCambiar(); }));
-        cab.appendChild(bt('Ninguna', function () { f.sel = []; redibujar(); alCambiar(); }));
-        var tipos = {};
-        muestras.forEach(function (m) { tipos[m.tipo || 'Sin tipo'] = true; });
-        Object.keys(tipos).forEach(function (t) {
-            if (Object.keys(tipos).length < 2) return;
-            cab.appendChild(bt('Solo ' + t, function () { f.sel = muestras.filter(function (m) { return (m.tipo || 'Sin tipo') === t; }).map(function (m) { return m.id; }); redibujar(); alCambiar(); }));
-        });
-        p.appendChild(cab);
-        var lista = el('div', 'max-h-64 overflow-y-auto divide-y divide-slate-50');
-        p.appendChild(lista);
-        function redibujar() {
-            lista.textContent = '';
-            muestras.forEach(function (m) {
-                var l = el('label', 'flex items-start gap-3 px-3 py-2 cursor-pointer hover:bg-blue-50/60');
-                var c = document.createElement('input'); c.type = 'checkbox'; c.className = 'mt-0.5';
-                c.checked = f.sel.some(function (id) { return String(id) === String(m.id); });
-                c.addEventListener('change', function () {
-                    f.sel = c.checked ? f.sel.concat([m.id]) : f.sel.filter(function (id) { return String(id) !== String(m.id); });
-                    alCambiar();
+        function pintarLineas() {
+            detalle.textContent = '';
+            f.lineas.forEach(function (l, k) {
+                var r = el('div', 'px-4 py-1.5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)_190px] gap-x-4 gap-y-1 items-center border-b border-slate-100 last:border-b-0 ' +
+                            (lineaLista(l) ? 'se-fila-lista' : lineaParcial(l) ? 'se-fila-parcial bg-amber-50' : 'se-fila-vacia'));
+                r.dataset.linea = k;
+                // Cada fila es una unidad del servicio cotizado aplicada a una muestra (en un adicional, su buscador).
+                if (buscador && k === 0) { r.appendChild(buscador); } else {
+                    var cs = el('div', 'min-w-0');
+                    cs.appendChild(el('p', 'text-xs font-bold text-slate-800 truncate', f.nombre || 'Ensayo adicional'));
+                    // Numeradas sobre lo cotizado: con 1 de 6 ya guardada, las que faltan son «2 de 6 … 6 de 6».
+                    var total = f.cotizadas || f.lineas.length, desde = total - f.lineas.length;
+                    cs.appendChild(el('p', 'text-[10px] font-mono text-slate-500', [f.norma, (desde + k + 1) + ' de ' + total].filter(Boolean).join(' · ')));
+                    r.appendChild(cs);
+                }
+                // Muestra: código · tipo — descripción (como se registró en la recepción), para saber qué se asigna.
+                var cm = el('div', 'min-w-0');
+                var sm = el('select', 'se-campo'); sm.style.fontSize = '11px'; sm.style.paddingLeft = sm.style.paddingRight = '.5rem';
+                var o0 = el('option', '', '— Sin muestra —'); o0.value = ''; sm.appendChild(o0);
+                muestras.forEach(function (m) {
+                    var o = el('option', '', etiquetaMuestra(m)); o.value = m.id; o.title = [etiquetaMuestra(m), m.idCliente && ('ID cliente ' + m.idCliente)].filter(Boolean).join(' · '); sm.appendChild(o);
                 });
-                l.appendChild(c);
-                var b = el('span', 'min-w-0');
-                b.appendChild(el('span', 'block font-mono text-[11px] font-black text-blue-700', m.codigo));
-                b.appendChild(el('span', 'block text-[11px] text-slate-500 break-words', [m.tipo, m.idCliente && ('ID cliente ' + m.idCliente), m.estructura, m.descripcion].filter(Boolean).join(' · ')));
-                l.appendChild(b);
-                lista.appendChild(l);
+                sm.value = l.muestra || '';
+                sm.addEventListener('change', function () { l.muestra = sm.value; pintarLineas(); cambio(); });
+                cm.appendChild(sm);
+                var me = muestraPorId(l.muestra);
+                // Debajo, la descripción completa (el tipo ya va en el selector); nada si no agrega información.
+                if (me) { sm.title = etiquetaMuestra(me); if (descripcionMuestra(me)) { var dm = el('p', 'mt-0.5 px-1 text-[10px] italic text-slate-500 truncate', descripcionMuestra(me)); dm.title = descripcionMuestra(me); cm.appendChild(dm); } }
+                r.appendChild(cm);
+                var st = el('select', 'se-campo'); opcionesTecnico(st, l.tecnico);
+                st.addEventListener('change', function () { l.tecnico = st.value; pintarLineas(); cambio(); });
+                r.appendChild(st);
+                var fl = el('input', 'se-campo'); fl.type = 'date'; fl.value = l.fecha;
+                fl.addEventListener('change', function () { l.fecha = fl.value; pintarLineas(); cambio(); });
+                r.appendChild(fl);
+                detalle.appendChild(r);
             });
+            icono();
         }
-        redibujar();
-        ancla.appendChild(p);
+
+        tr._refrescar = pintarLineas;
+        caja._refrescar = pintarLineas;
+        pintarLineas();
+        return caja;
     }
 
     /* ---------- Acciones masivas ---------- */
@@ -432,38 +484,62 @@
         if (ultima && ultima.scrollIntoView) ultima.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
 
+    /* «Técnico/Entrega para todos»: al elegir se aplica al instante y se ve en todas las filas (el botón lo repite). */
+    $('se-tec-todos').addEventListener('change', function () { if (this.value) $('se-aplicar-todos').click(); });
+    $('se-fecha-todos').addEventListener('change', function () { if (this.value) $('se-aplicar-todos').click(); });
     $('se-aplicar-todos').addEventListener('click', function () {
         var t = $('se-tec-todos').value, d = $('se-fecha-todos').value || $('fecha_entrega_programada').value;
-        filas.forEach(function (f) { if (t) f.tecnico = t; if (d) f.fecha = d; });
+        filas.forEach(function (f) {
+            if (t) f.tecnico = t; if (d) f.fecha = d;
+            f.lineas.forEach(function (l) { if (t) l.tecnico = t; if (d) l.fecha = d; });
+        });
         refrescarFilas(); cambio();
     });
+    /* «Todas las muestras»: las filas sin muestra se llenan en orden con las que aún no tiene ese ensayo
+     * (primero las de su tipo, como el prellenado). */
     $('se-todas-muestras').addEventListener('click', function () {
-        filas.forEach(function (f) { f.sel = muestras.map(function (m) { return m.id; }); });
+        filas.forEach(function (f) {
+            var usadas = f.lineas.map(function (l) { return String(l.muestra); });
+            var libres = muestrasPara(f.tipos, f.excluir).filter(function (m) { return usadas.indexOf(String(m.id)) < 0; });
+            f.lineas.forEach(function (l) { if (!l.muestra && libres.length) l.muestra = libres.shift().id; });
+        });
         refrescarFilas(); cambio();
     });
 
     /* La fecha de cada ensayo arranca en la entrega programada si aún está vacía. */
+    /* La entrega programada (o el plazo en días) es la primera fecha: va en «Entrega para todos» y en cada fila sin fecha
+     * o que aún tenía la entrega programada anterior; lo que se cambió a mano en una fila se respeta. */
+    var entregaPrevia = '';
     function fechaPorDefecto() {
         var d = $('fecha_entrega_programada').value;
         if (!d) return;
-        var cambiado = false;
-        filas.forEach(function (f) { if (!f.fecha) { f.fecha = d; cambiado = true; } });
+        var previa = entregaPrevia, cambiado = false;
+        entregaPrevia = d;
+        var ft = $('se-fecha-todos');
+        if (ft && (!ft.value || ft.value === previa)) ft.value = d;
+        filas.forEach(function (f) {
+            if (!f.fecha || f.fecha === previa) { f.fecha = d; cambiado = true; }
+            f.lineas.forEach(function (l) { if (!l.fecha || l.fecha === previa) { l.fecha = d; cambiado = true; } });
+        });
         if (cambiado) { refrescarFilas(); }
     }
 
     /* ---------- Resumen y envío ---------- */
 
     function resumen() {
-        var listas = filas.filter(completa), parciales = filas.filter(parcial);
-        var lineas = listas.reduce(function (n, f) { return n + f.sel.length; }, 0);
+        var listos = filas.filter(completa), parciales = filas.filter(parcial);
+        var listas = listos;
+        var lineas = listas.reduce(function (n, f) { return n + f.lineas.filter(lineaLista).length; }, 0);
         $('se-resumen').textContent = filas.length
-            ? filas.length + ' ensayo' + (filas.length === 1 ? '' : 's') + ' por asignar · ' + listas.length + ' listo' + (listas.length === 1 ? '' : 's') +
+            ? reales().length + ' ensayo' + (reales().length === 1 ? '' : 's') + ' por asignar · ' + listas.length + ' listo' + (listas.length === 1 ? '' : 's') +
               (muestras.length ? ' · ' + muestras.length + ' muestra' + (muestras.length === 1 ? '' : 's') + ' en la recepción' : '')
             : asignados.length ? 'Todos los ensayos están asignados. Puedes corregir técnico o entrega abajo.' : 'Elige una cotización para ver sus ensayos.';
         var partes = [];
         if (lineas) partes.push(lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar');
         if (parciales.length) partes.push(parciales.length + ' ensayo' + (parciales.length === 1 ? '' : 's') + ' incompleto' + (parciales.length === 1 ? '' : 's'));
-        var cambios = asignados.filter(function (g) { return g.dirty || g.quitar; }).length;
+        var pendientes = reales().reduce(function (n, f) { return n + f.lineas.filter(lineaPendiente).length; }, 0);
+        if (pendientes) partes.push(pendientes + ' fila' + (pendientes === 1 ? '' : 's') + ' sin técnico (no se guarda' + (pendientes === 1 ? '' : 'n') + ')');
+        var cambios = asignados.filter(function (g) { return g.lineas.some(function (l) { return l.dirty || l.quitar; }); }).length;
         if (cambios) partes.push(cambios + ' ensayo' + (cambios === 1 ? '' : 's') + ' asignado' + (cambios === 1 ? '' : 's') + ' con cambios');
         var inc = incidencias.filter(function (i) { return (i.detalle || '').trim(); }).length;
         if (inc) partes.push(inc + ' incidencia' + (inc === 1 ? '' : 's'));
@@ -479,18 +555,21 @@
         var cont = $('se-pagina-lista');
         cont.textContent = '';
         var visibles = filas.filter(function (f) { return completa(f) || parcial(f); });
-        $('se-pagina-vacio').classList.toggle('hidden', visibles.length > 0);
+        $('se-pagina-vacio').classList.toggle('hidden', visibles.length > 0 || asignados.length > 0);
         $('se-abrir').disabled = !filas.length && !muestras.length && !asignados.length;
         $('se-pagina-resumen').textContent = !$('id_cotizacion').value ? 'Elige una cotización para asignar sus ensayos.'
-            : (lineas ? lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar' : 'Aún no asignaste ensayos') +
+            : (lineas ? lineas + ' línea' + (lineas === 1 ? '' : 's') + ' de ensayo por guardar'
+                      : asignados.length ? 'Sin cambios por guardar' + (filas.length ? ' · quedan ensayos por asignar' : ' · todo asignado') : 'Aún no asignaste ensayos') +
               (inc ? ' · ' + inc + ' incidencia' + (inc === 1 ? '' : 's') : '');
         visibles.forEach(function (f) {
             var ok = completa(f);
             var fila = el('div', 'px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-1 ' + (ok ? 'se-fila-lista' : 'se-fila-parcial'));
             fila.appendChild(el('span', 'text-sm font-black text-slate-800 min-w-[220px] flex-1', f.nombre || 'Ensayo adicional'));
-            var t = tecnicos.find(function (x) { return String(x.id) === String(f.tecnico); });
-            [f.sel.length + ' muestra' + (f.sel.length === 1 ? '' : 's'), t ? t.nombre : 'Sin técnico', f.fecha || 'Sin fecha'].forEach(function (x, i) {
-                fila.appendChild(el('span', 'text-xs font-semibold ' + (i === 1 && !t || i === 2 && !f.fecha || i === 0 && !f.sel.length ? 'text-amber-700' : 'text-slate-600'), x));
+            var lst = f.lineas.filter(lineaLista);
+            var tecs = {}; lst.forEach(function (l) { tecs[l.tecnico] = true; });
+            var tn = Object.keys(tecs).length > 1 ? 'Varios técnicos' : (lst[0] ? (tecnicos.find(function (x) { return String(x.id) === String(lst[0].tecnico); }) || {}).nombre : '');
+            [lst.length + ' línea' + (lst.length === 1 ? '' : 's'), tn || 'Sin técnico', lst[0] ? lst[0].fecha : 'Sin fecha'].forEach(function (x, i) {
+                fila.appendChild(el('span', 'text-xs font-semibold ' + (!ok && i > 0 ? 'text-amber-700' : 'text-slate-600'), x));
             });
             cont.appendChild(fila);
         });
@@ -513,27 +592,25 @@
             if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }
+        // Una línea por fila con muestra, técnico y entrega (cada fila con su propio técnico y entrega).
         filas.filter(completa).forEach(function (f) {
-            f.sel.forEach(function (mid) {
-                envio.appendChild(oculto('muestra_id[]', mid));
+            f.lineas.filter(lineaLista).forEach(function (l) {
+                envio.appendChild(oculto('muestra_id[]', l.muestra));
                 envio.appendChild(oculto('servicio_id[]', f.extra ? 'x' + f.servicioPk : f.id));
                 envio.appendChild(oculto('norma[]', f.norma));
                 envio.appendChild(oculto('metodo[]', f.metodo));
-                envio.appendChild(oculto('tecnico_id[]', f.tecnico));
-                envio.appendChild(oculto('entrega_detalle[]', f.fecha));
+                envio.appendChild(oculto('tecnico_id[]', l.tecnico));
+                envio.appendChild(oculto('entrega_detalle[]', l.fecha));
             });
         });
         asignados.forEach(function (g) {
             g.lineas.forEach(function (l) {
                 if (l.bloqueado) return;
-                if (g.quitar) { envio.appendChild(oculto('quitar_detalle_id[]', l.detalle)); return; }
-                if (!g.dirty) return;
-                var tec = g.tecnico === 'varios' ? l.tecnico : g.tecnico;
-                var fec = g.fecha || l.fecha;
-                if (!tec || !fec) return;
+                if (l.quitar) { envio.appendChild(oculto('quitar_detalle_id[]', l.detalle)); return; }
+                if (!l.dirty || !l.tecnico || !l.fecha) return;
                 envio.appendChild(oculto('edit_detalle_id[]', l.detalle));
-                envio.appendChild(oculto('edit_tecnico_id[]', tec));
-                envio.appendChild(oculto('edit_entrega[]', fec));
+                envio.appendChild(oculto('edit_tecnico_id[]', l.tecnico));
+                envio.appendChild(oculto('edit_entrega[]', l.fecha));
             });
         });
         incidencias.forEach(function (i) {
@@ -660,7 +737,7 @@
         var sinOpciones = sel.options.length === 1 && !sel.options[0].value;
         function alElegir(v) {
             if (!v) return;
-            var hayTrabajo = filas.some(function (f) { return f.sel.length || f.tecnico; });
+            var hayTrabajo = filas.some(function (f) { return f.tecnico || f.lineas.some(function (l) { return l.tecnico; }); });
             if (hayTrabajo && !window.confirm('Cambiar de cotización descarta lo que ya asignaste en esta pantalla. ¿Continuar?')) {
                 if (tsCotizacion) tsCotizacion.setValue(sel.dataset.anterior || '', true);
                 return;
@@ -676,7 +753,7 @@
                 onChange: alElegir,
             });
         } else { sel.addEventListener('change', function () { alElegir(sel.value); }); }
-        if (sel.value && !sinOpciones) { sel.dataset.anterior = sel.value; cargarCotizacion(sel.value).then(function () { fechaPorDefecto(); cambio(); abrirModal(); }); }
+        if (sel.value && !sinOpciones) { sel.dataset.anterior = sel.value; cargarCotizacion(sel.value).then(function () { fechaPorDefecto(); cambio(); if (!cfg.noAbrir) abrirModal(); }); }
         icono();
     }
 

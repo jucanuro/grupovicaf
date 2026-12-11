@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vicaf/api/cliente.dart';
 import 'package:vicaf/api/correo_api.dart';
+import 'package:vicaf/api/lims_api.dart';
 import 'package:vicaf/api/sesion.dart';
 
 void main() {
@@ -70,5 +71,59 @@ void main() {
 
     await sesion.salir();
     expect(sesion.estado, EstadoSesion.fuera);
+  }, skip: saltar);
+
+  test('dashboard del LIMS: periodos y forma de la respuesta', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final d = await lims.dashboard();
+    expect(d.periodo, '6m');
+    expect(d.porMes.length, 6);
+    expect(d.ensayosSemana.length, 12);
+    expect(d.opciones.map((o) => o.clave), containsAll(['mes', '6m', '12m', 'rango']));
+    final r = await lims.dashboard(periodo: 'rango', desde: DateTime(2026, 10, 31), hasta: DateTime(2026, 10, 1));
+    expect((r.desde, r.hasta), (DateTime(2026, 10, 1), DateTime(2026, 10, 31)));
+    await sesion.salir();
+  }, skip: saltar);
+
+  test('muestras: lista, detalle, catálogos, proyectos y enlaces', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final p = await lims.recepciones();
+    expect(p.total, greaterThan(0));
+    expect(p.filas.length, lessThanOrEqualTo(20));
+    final r = await lims.recepcion(p.filas.first.id);
+    expect(r.muestras, isNotEmpty);
+    expect(r.muestras.first.codigo, startsWith('V-M-'));
+    final cat = await lims.catalogos();
+    expect(cat.tipos, isNotEmpty);
+    expect(cat.unidades, isNotEmpty);
+    expect(await lims.proyectos(), isA<List>());
+    expect(await lims.enlacePdf(r.fila.id), contains('/proyectos/recepcion/pdf/'));
+    await sesion.salir();
+  }, skip: saltar);
+
+  test('panel de proyectos: lista, detalle con su cotización y recepciones del proyecto', () async {
+    final api = ApiCliente(base: url!, almacen: AlmacenMemoria());
+    final sesion = Sesion(api);
+    await sesion.entrar(Platform.environment['API_USUARIO']!, Platform.environment['API_CLAVE']!);
+    final lims = LimsApi(api);
+    final p = await lims.panel(periodo: 'todas');
+    expect(p.total, greaterThan(0));
+    expect(p.pestanas.map((t) => t.clave), containsAll(['todos', 'muestras', 'ensayo', 'informes', 'completos']));
+    final con = p.filas.firstWhere((f) => !f.avance.sinCotizacion);
+    expect(con.cotizacion, isNotNull);
+    final d = await lims.proyectoPanel(con.id);
+    expect(d.cotizacion!.numero, con.cotizacion!.numero);
+    expect(d.avance.etapas.map((e) => e.clave), ['por_ingresar', 'recibida', 'en_ensayo', 'informe']);
+    final r = await lims.recepciones(proyectoId: con.id);
+    for (final f in r.filas) {
+      expect(f.cotizacion, con.cotizacion!.numero);
+    }
+    await sesion.salir();
   }, skip: saltar);
 }

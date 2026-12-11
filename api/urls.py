@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import agenda, correo, correo_gestion as g, dispositivos, views
+from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, programa, registro, views
 
 app_name = 'api'
 
@@ -52,6 +52,39 @@ urlpatterns = [
     path('agenda/personas/', agenda.PersonasView.as_view(), name='agenda_personas'),
     path('agenda/actividades/', agenda.ActividadesView.as_view(), name='agenda_actividades'),
     path('agenda/actividades/<int:pk>/', agenda.ActividadView.as_view(), name='agenda_actividad'),
+    path('lims/dashboard/', dashboard.DashboardView.as_view(), name='lims_dashboard'),
+    path('lims/recepciones/', muestras.RecepcionesView.as_view(), name='lims_recepciones'),
+    path('lims/recepciones/<int:pk>/', muestras.RecepcionView.as_view(), name='lims_recepcion'),
+    path('lims/recepciones/<int:pk>/muestras/', muestras.AgregarMuestrasView.as_view(), name='lims_recepcion_muestras'),
+    path('lims/recepciones/<int:pk>/pdf/', muestras.PdfRecepcionView.as_view(), name='lims_recepcion_pdf'),
+    path('lims/recepciones/<int:pk>/whatsapp/', muestras.WhatsappRecepcionView.as_view(), name='lims_recepcion_whatsapp'),
+    path('lims/panel/proyectos/', panel.PanelProyectosView.as_view(), name='lims_panel_proyectos'),
+    path('lims/panel/proyectos/<int:pk>/', panel.PanelProyectoView.as_view(), name='lims_panel_proyecto'),
+    path('lims/panel/proyectos/<int:pk>/solicitudes/', ensayos.SolicitudesProyectoView.as_view(),
+         name='lims_proyecto_solicitudes'),
+    path('lims/panel/proyectos/<int:pk>/asignacion/', ensayos.AsignacionView.as_view(), name='lims_proyecto_asignacion'),
+    path('lims/solicitudes/<int:pk>/', ensayos.SolicitudView.as_view(), name='lims_solicitud'),
+    path('lims/solicitudes/<int:pk>/iniciar/', ensayos.IniciarSolicitudView.as_view(), name='lims_solicitud_iniciar'),
+    path('lims/solicitudes/<int:pk>/pdf/', ensayos.PdfSolicitudView.as_view(), name='lims_solicitud_pdf'),
+    path('lims/solicitudes/<int:pk>/resultados/', registro.ResultadosSolicitudView.as_view(),
+         name='lims_solicitud_resultados'),
+    path('lims/solicitudes/<int:pk>/medidas/', programa.MedidasSolicitudView.as_view(), name='lims_solicitud_medidas'),
+    path('lims/catalogos/servicios/', ensayos.CatalogoServiciosView.as_view(), name='lims_catalogo_servicios'),
+    path('lims/programa/', programa.ProgramaDiaView.as_view(), name='lims_programa_dia'),
+    path('lims/programa/<str:fecha>/clientes/<int:cliente_id>/', programa.HojaClienteView.as_view(),
+         name='lims_programa_cliente'),
+    path('lims/programa/<str:fecha>/clientes/<int:cliente_id>/medidas/', programa.MedidasView.as_view(),
+         name='lims_programa_medidas'),
+    path('lims/mis-ensayos/', programa.MisEnsayosView.as_view(), name='lims_mis_ensayos'),
+    path('lims/resultados/<int:pk>/', registro.RegistroView.as_view(), name='lims_registro'),
+    path('lims/resultados/<int:pk>/fotos/<str:tipo>/', registro.FotoRegistroView.as_view(), name='lims_registro_foto'),
+    path('lims/fotos/<int:pk>/', registro.FotoView.as_view(), name='lims_foto'),
+    path('lims/sesion/', registro.SesionView.as_view(), name='lims_sesion'),
+    path('lims/sesion/abrir/', registro.AbrirSesionView.as_view(), name='lims_sesion_abrir'),
+    path('lims/sesion/cerrar/', registro.CerrarSesionView.as_view(), name='lims_sesion_cerrar'),
+    path('lims/proyectos/', muestras.ProyectosRecepcionView.as_view(), name='lims_proyectos_recepcion'),
+    path('lims/catalogos/muestras/', muestras.CatalogosMuestrasView.as_view(), name='lims_catalogos_muestras'),
+    path('lims/catalogos/muestras/tipos/', muestras.TiposMuestraView.as_view(), name='lims_tipo_muestra_crear'),
     path('dispositivos/', dispositivos.DispositivosView.as_view(), name='dispositivos'),
     path('schema/', views.EsquemaView.as_view(), name='schema'),
 ]
