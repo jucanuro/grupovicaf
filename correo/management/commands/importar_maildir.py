@@ -83,7 +83,7 @@ class Command(BaseCommand):
         if not simular:
             asegurar_carpetas(cuenta)
 
-        nuevos = repetidos = errores = 0
+        nuevos = repetidos = errores = intentos = 0
         inicio = time.time()
         for nombre, ruta in carpetas_del_maildir(raiz):
             tipo = CARPETAS.get(nombre.lower())
@@ -99,8 +99,9 @@ class Command(BaseCommand):
             if personal:
                 carpeta_obj, _ = Carpeta.objects.get_or_create(cuenta=cuenta, tipo=Carpeta.PERSONAL, nombre=personal[:80])
             for n, (archivo, es_new) in enumerate(archivos_de(ruta), 1):
-                if limite and nuevos >= limite:
+                if limite and intentos >= limite:
                     break
+                intentos += 1
                 try:
                     resultado = self.importar(cuenta, archivo, tipo, carpeta_obj, leido_por_bandera(archivo, es_new))
                 except Exception as error:  # un correo roto no detiene el resto
