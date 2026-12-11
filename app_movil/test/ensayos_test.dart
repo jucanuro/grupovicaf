@@ -76,6 +76,18 @@ void main() {
     expect(g.candidatas(ms), [1, 2, 3]); // ninguna roca: orden de la recepción
   });
 
+  test('con unidades ya guardadas: solo las que faltan, sin repetir muestras y numeradas sobre lo cotizado', () {
+    const ms = [
+      MuestraAsignable(id: 1, codigo: 'A', tipo: 'Probeta', sigla: 'PC'),
+      MuestraAsignable(id: 2, codigo: 'B', tipo: 'Probeta', sigla: 'PC'),
+      MuestraAsignable(id: 3, codigo: 'C', tipo: 'Probeta', sigla: 'PC'),
+    ];
+    final f = FilaAsignar(clave: 1, nombre: 'X', norma: '', metodo: '', cantidad: 2, cotizadas: 3, excluir: const [1]);
+    f.llenarEnOrden(2, f.candidatas(ms), null);
+    expect(f.lineas.map((l) => l.muestra), [2, 3]);
+    expect(f.desde, 1); // «2 de 3» y «3 de 3»
+  });
+
   testWidgets('lista las solicitudes del proyecto por etapa e inicia', (t) async {
     final falsa = await abrir(t);
     expect(find.text('SOL-031-2026-001'), findsOneWidget);
@@ -181,6 +193,7 @@ void main() {
     expect(find.text('SOL-2026-0007'), findsOneWidget);
     expect(find.text('V-M-2026-PC-0002'), findsOneWidget);
     expect(find.text('Probeta — P2'), findsOneWidget);
+    expect(find.byKey(const Key('resumen-por-asignar')), findsOneWidget);
     await t.tap(find.byKey(const Key('resumen-ver')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('detalle-solicitud')), findsOneWidget);

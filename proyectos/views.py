@@ -48,6 +48,7 @@ from .models import (
     UnidadMedida,
     SolicitudEnsayo,
     DetalleSolicitudEnsayo,
+    unidades_por_asignar,
     IncidenciaSolicitud,
     InformeFinal,
     ResultadoEnsayo,
@@ -603,10 +604,6 @@ def gestionar_solicitud_ensayo(request, pk=None):
     )
 
     for cot in cotizaciones_qs:
-        total_servicios = CotizacionDetalle.objects.filter(
-            grupo__cotizacion=cot
-        ).count()
-
         recepcion = RecepcionMuestra.objects.filter(
             cotizacion=cot
         ).order_by('-id').first()
@@ -618,14 +615,8 @@ def gestionar_solicitud_ensayo(request, pk=None):
                 recepcion=recepcion
             ).first()
 
-        servicios_registrados = 0
-
-        if solicitud_existente:
-            servicios_registrados = solicitud_existente.detalles.values(
-                'servicio_cotizado_id'
-            ).distinct().count()
-
-        if not solicitud_existente or servicios_registrados < total_servicios:
+        # Sigue disponible mientras a algún ensayo le falten unidades de la cotización (como estado_asignacion).
+        if not solicitud_existente or unidades_por_asignar(cot.pk):
             cotizaciones_disponibles_ids.append(cot.id)
 
     if solicitud and solicitud.cotizacion_id and solicitud.cotizacion_id not in cotizaciones_disponibles_ids:

@@ -120,6 +120,20 @@ class AsignarTests(BaseEnsayos):
         self.assertEqual([p['nombre'] for p in e['pendientes']], ['Granulometría'])
         self.assertEqual(e['solicitud']['codigo'], s.codigo_solicitud)
 
+    def test_ensayo_con_unidades_faltantes_sigue_pendiente(self):
+        # 3 cotizadas y solo 1 guardada: quedan 2 por asignar, sin repetir la muestra ya usada.
+        r = self.asignar(lineas=[{'muestra_id': self.muestras[0].pk, 'servicio': str(self.lin_comp.pk), 'norma': 'ASTM C39',
+                                  'metodo': '', 'tecnico_id': self.perfil_tec.pk, 'entrega': self.entrega(7)}])
+        self.assertEqual(r.status_code, 200, r.content)
+        e = self.como(self.jefe).get(self.url('lims_proyecto_asignacion', self.proyecto.pk)).json()
+        comp = next(p for p in e['pendientes'] if p['nombre'] == 'Compresión de probetas')
+        self.assertEqual((comp['cantidad'], comp['cotizadas'], comp['muestras_asignadas']), (2, 3, [self.muestras[0].pk]))
+        self.assertEqual(r.json()['resumen']['por_asignar'], 3)   # 2 de compresión + 1 de granulometría
+        # Con las 3 guardadas ya no está pendiente.
+        self.asignar()
+        e = self.como(self.jefe).get(self.url('lims_proyecto_asignacion', self.proyecto.pk)).json()
+        self.assertEqual([p['nombre'] for p in e['pendientes']], ['Granulometría'])
+
     def test_filas_incompletas_y_validaciones(self):
         r = self.asignar(fecha_entrega=None)
         self.assertEqual(r.status_code, 400)

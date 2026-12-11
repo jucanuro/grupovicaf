@@ -314,14 +314,18 @@ class SolicitudEnsayo(models.Model):
         terminadas = sum(1 for e in estados if e in ResultadoEnsayo.ESTADOS_CERRADOS)
         return terminadas, len(estados)
 
+    def unidades_por_asignar(self):
+        """Unidades de la cotización que aún no tienen línea (6 cotizadas y 1 asignada → 5)."""
+        return unidades_por_asignar(self.cotizacion_id)
+
     def sincronizar_estado(self):
         """El estado sale de los resultados: nadie finaliza sin todas las líneas terminadas.
 
-        - Todas terminadas → finalizado (con fecha real de entrega).
-        - Alguna con resultado (o una devuelta) → en proceso.
+        - Todas terminadas y ninguna unidad de la cotización por asignar → finalizado (con fecha real de entrega).
+        - Alguna con resultado (o una devuelta), o terminadas pero con unidades por asignar → en proceso.
         """
         terminadas, total = self.avance_resultados()
-        if total and terminadas == total:
+        if total and terminadas == total and self.unidades_por_asignar() == 0:
             nuevo = 'finalizado'
         elif self.detalles.filter(resultado__isnull=False).exists():
             nuevo = 'proceso'
@@ -338,6 +342,31 @@ class SolicitudEnsayo(models.Model):
             SolicitudEnsayo.objects.filter(pk=self.pk).update(**cambios)
             for campo, valor in cambios.items():
                 setattr(self, campo, valor)
+
+def lineas_por_unidad(cotizacion_id):
+    """{id de la línea de la cotización: (líneas de ensayo guardadas, [muestras con ese ensayo])}, en todas las
+    solicitudes de la cotización. Base de «unidades por asignar» (escritorio, app, estado y panel)."""
+    hechas = {}
+    for item_id, muestra_id in DetalleSolicitudEnsayo.objects.filter(
+            solicitud__cotizacion_id=cotizacion_id).values_list('servicio_cotizado_id', 'muestra_id'):
+        n, muestras = hechas.get(item_id, (0, []))
+        if muestra_id:
+            muestras.append(muestra_id)
+        hechas[item_id] = (n + 1, muestras)
+    return hechas
+
+
+def unidades_por_asignar(cotizacion_id):
+    """Suma, por ensayo de la cotización, de las unidades cotizadas que aún no tienen línea de ensayo."""
+    if not cotizacion_id:
+        return 0
+    hechas = lineas_por_unidad(cotizacion_id)
+    return sum(
+        max(0, int(cantidad or 1) - hechas.get(item_id, (0, []))[0])
+        for item_id, cantidad in CotizacionDetalle.objects.filter(
+            grupo__cotizacion_id=cotizacion_id).values_list('id', 'cantidad')
+    )
+
 
 class DetalleSolicitudEnsayo(models.Model):
     """

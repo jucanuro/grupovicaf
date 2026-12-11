@@ -131,6 +131,11 @@
                 <div><span class="se-label">Entrega programada</span><p class="text-lg font-black text-slate-800">{{ solicitud.fecha_entrega_programada|date:'d/m/Y'|default:'—' }}</p></div>
                 <div><span class="se-label">Incidencias</span><p class="text-lg font-black text-slate-800">{{ resumen.incidencias|length }}</p></div>
             </div>
+            {% if resumen.por_asignar %}
+            <p class="px-4 py-2 text-xs font-bold text-amber-800 bg-amber-50 border-b border-amber-100">
+                Faltan {{ resumen.por_asignar }} ensayo{{ resumen.por_asignar|pluralize }} de la cotización por asignar: lo guardado ya puede iniciarse y lo que falta se asigna otro día con «Asignar ensayos».
+            </p>
+            {% endif %}
             <div class="divide-y divide-slate-100">
                 {% for e in resumen.ensayos %}
                 <div class="px-4 py-3">

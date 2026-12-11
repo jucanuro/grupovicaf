@@ -843,5 +843,6 @@ Map<String, dynamic> resumenGuardado() => {
     },
   ],
   'total_lineas': 2,
+  'por_asignar': 1,
   'incidencias': [],
 };

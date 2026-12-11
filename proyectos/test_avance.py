@@ -14,6 +14,7 @@ from proyectos.models import (
     InformeFinal,
     MuestraDetalle,
     Proyecto,
+    ResultadoEnsayo,
     RecepcionMuestra,
     SolicitudEnsayo,
     TipoMuestra,
@@ -203,9 +204,62 @@ class AccionUrgenteTests(AvanceMixin, TestCase):
         accion = self._avance(proyecto)['accion']
         self.assertEqual((accion['tipo'], accion['texto']), ('ensayo', 'Seguir 2 muestras en ensayo'))
 
+    def test_sigue_asignar_mientras_falten_unidades(self):
+        # 3 unidades cotizadas, 3 muestras recibidas y 2 ya con ensayo: falta 1 (la muestra libre).
+        proyecto = self._proyecto(3)
+        rec, muestras = self._recepcion(proyecto, 3)
+        self._solicitud(proyecto, rec, muestras[:2])
+        accion = self._avance(proyecto)['accion']
+        self.assertEqual((accion['tipo'], accion['texto']), ('solicitud', 'Asignar ensayos a 1 muestra'))
+        # Todas las muestras con ensayo pero el mismo ensayo cotizado ×4: falta 1 unidad, aunque no quede muestra libre.
+        proyecto = self._proyecto(3)
+        CotizacionDetalle.objects.filter(pk=proyecto.cot_.detalle_.pk).update(cantidad=4)
+        rec, muestras = self._recepcion(proyecto, 3)
+        self._solicitud(proyecto, rec, muestras)
+        accion = self._avance(proyecto)['accion']
+        self.assertEqual((accion['tipo'], accion['texto']), ('solicitud', 'Asignar 1 ensayo que falta'))
+
     def test_sin_muestras_previstas_ofrece_registrar(self):
         accion = self._avance(self._proyecto(0))['accion']
         self.assertEqual((accion['tipo'], accion['texto']), ('registrar', 'Registrar muestras'))
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
+class UnidadesPorAsignarTests(AvanceMixin, TestCase):
+    """Unidades asignadas en distintos días (Decisión Gerente 2026-12-10): lo guardado sigue su flujo y la
+    solicitud no se finaliza mientras falten unidades de la cotización."""
+
+    def _terminar(self, solicitud):
+        for d in solicitud.detalles.all():
+            ResultadoEnsayo.objects.update_or_create(detalle=d, defaults={'estado': ResultadoEnsayo.ESTADO_TERMINADO})
+
+    def test_no_finaliza_con_unidades_por_asignar_y_vuelve_a_proceso(self):
+        proyecto = self._proyecto(3)
+        rec, muestras = self._recepcion(proyecto, 3)
+        solicitud = self._solicitud(proyecto, rec, muestras[:1], estado='pendiente')
+        self.assertEqual(solicitud.unidades_por_asignar(), 2)
+        self._terminar(solicitud)
+        solicitud.sincronizar_estado()
+        self.assertEqual(solicitud.estado, 'proceso')   # 1 terminada pero faltan 2 por asignar
+        # Se asignan las 2 que faltan y se terminan: ahora sí finaliza.
+        for m in muestras[1:]:
+            DetalleSolicitudEnsayo.objects.create(
+                solicitud=solicitud, muestra=m, servicio_cotizado=proyecto.cot_.detalle_,
+                descripcion_ensayo='Compresión', norma='ASTM C39', fecha_entrega_programada=date.today(),
+            )
+        self.assertEqual(solicitud.unidades_por_asignar(), 0)
+        self._terminar(solicitud)
+        solicitud.sincronizar_estado()
+        self.assertEqual(solicitud.estado, 'finalizado')
+        # Si la cotización suma una unidad más y se asigna, vuelve a «en proceso».
+        CotizacionDetalle.objects.filter(pk=proyecto.cot_.detalle_.pk).update(cantidad=4)
+        _, extra = self._recepcion(proyecto, 1)
+        DetalleSolicitudEnsayo.objects.create(
+            solicitud=solicitud, muestra=extra[0], servicio_cotizado=proyecto.cot_.detalle_,
+            descripcion_ensayo='Compresión', norma='ASTM C39', fecha_entrega_programada=date.today(),
+        )
+        solicitud.sincronizar_estado()
+        self.assertEqual(solicitud.estado, 'proceso')
 
 
 @override_settings(ROOT_URLCONF='grupovicaf.urls_lab')

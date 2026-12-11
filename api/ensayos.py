@@ -242,11 +242,12 @@ class AsignacionView(APIView):
             } if s else None,
             'pendientes': [{
                 'id': p['cotizacion_detalle_id'], 'nombre': p['nombre_servicio'], 'norma': p['norma'], 'metodo': p['metodo'],
-                'cantidad': p['cantidad'], 'tipos_muestra': p['tipos_muestra'],
+                'cantidad': p['cantidad'], 'cotizadas': p['cotizadas'], 'tipos_muestra': p['tipos_muestra'],
+                'muestras_asignadas': p['muestras_asignadas'],
             } for p in e['servicios_pendientes']],
             'asignados': [{
                 'detalle_id': a['detalle_id'], 'servicio_id': a['servicio_cotizado_id'], 'nombre': a['nombre_servicio'],
-                'norma': a['norma'], 'muestra_id': a['muestra_id'], 'muestra': a['muestra_codigo'],
+                'norma': a['norma'], 'muestra_id': a['muestra_id'], 'muestra': a['muestra_codigo'], 'cotizadas': a['cotizadas'],
                 'tecnico_id': a['tecnico_id'] or None, 'tecnico': a['tecnico_nombre'],
                 'fecha_entrega': a['fecha_entrega'] or None, 'bloqueado': a['bloqueado'],
             } for a in e['detalles_asignados']],

@@ -91,6 +91,22 @@ class _PantallaResumenSolicitudState extends State<PantallaResumenSolicitud> {
               _Cifra(titulo: 'Entrega', valor: fechaCorta(r.fechaEntrega)),
             ],
           ),
+          if (r.porAsignar > 0)
+            Container(
+              key: const Key('resumen-por-asignar'),
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.alerta.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.alerta.withValues(alpha: .5)),
+              ),
+              child: Text(
+                'Faltan ${r.porAsignar} ensayo${r.porAsignar == 1 ? '' : 's'} de la cotización por asignar: lo guardado ya '
+                'puede iniciarse y lo que falta se asigna otro día.',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.texto),
+              ),
+            ),
           const SizedBox(height: 12),
           for (final e in ensayos)
             Card(
