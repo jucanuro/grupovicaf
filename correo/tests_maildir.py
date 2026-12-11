@@ -1,3 +1,4 @@
+import gzip
 import tempfile
 from io import StringIO
 from pathlib import Path
@@ -44,6 +45,20 @@ class ImportarMaildirTests(BasePlataforma):
         self.assertEqual(ms.get(asunto='Viejo').fecha.year, 2025)
         self.correr('informes@grupovicaf.com', raiz)
         self.assertEqual(Mensaje.objects.filter(cuenta=self.informes).count(), previos + 4)
+
+    def test_importa_correos_comprimidos_y_rechaza_basura(self):
+        raiz = Path(tempfile.mkdtemp(prefix='maildir-'))
+        (raiz / 'cur').mkdir()
+        (raiz / 'cur' / '1:2,S').write_bytes(
+            gzip.compress(eml('Comprimido', 'c@cliente.example', 'informes@grupovicaf.com', '<gz1@x>')))
+        (raiz / 'cur' / '2:2,S').write_bytes(b'\x00\x01\x02 esto no es un correo \xff\xfe')
+        previos = Mensaje.objects.filter(cuenta=self.informes).count()
+        salida = StringIO()
+        call_command('importar_maildir', 'informes@grupovicaf.com', str(raiz), stdout=salida, stderr=StringIO())
+        ms = Mensaje.objects.filter(cuenta=self.informes)
+        self.assertEqual(ms.count(), previos + 1)
+        self.assertEqual(ms.get(asunto='Comprimido').de, 'c@cliente.example')
+        self.assertIn('1 con error', salida.getvalue())
 
     def test_simular_no_guarda(self):
         previos = Mensaje.objects.filter(cuenta=self.informes).count()
