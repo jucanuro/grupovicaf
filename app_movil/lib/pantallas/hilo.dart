@@ -628,9 +628,9 @@ class _MensajeAbiertoState extends State<_MensajeAbierto> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('De: ${_lista([m.de])}'),
-                      Text('Para: ${_lista(m.para)}'),
-                      if (m.cc.isNotEmpty) Text('CC: ${_lista(m.cc)}'),
+                      SelectableText('De: ${_lista([m.de])}'),
+                      SelectableText('Para: ${_lista(m.para)}'),
+                      if (m.cc.isNotEmpty) SelectableText('CC: ${_lista(m.cc)}'),
                       Text('Fecha: ${fechaLarga(m.fecha)}'),
                     ],
                   ),
