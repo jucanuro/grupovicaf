@@ -116,7 +116,6 @@ def preparar_cuerpo(*, html='', texto=''):
     return limpio, plano, vista_previa(plano)
 
 
-@transaction.atomic
 def _sin_nul(valor):
     """Quita los NUL (0x00) de textos, listas y diccionarios."""
     if isinstance(valor, str):
@@ -128,6 +127,7 @@ def _sin_nul(valor):
     return valor
 
 
+@transaction.atomic
 def crear_mensaje(cuenta, tipo_carpeta, *, de, de_nombre='', para=(), cc=(), cco=(), asunto='',
                   html='', texto='', fecha=None, leido=False, message_id='', in_reply_to='',
                   references='', estado=Mensaje.RECIBIDO, creado_por=None, adjuntos=(), eml=None,
