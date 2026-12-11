@@ -3,7 +3,7 @@
 {% block title %}Resultados {{ solicitud.codigo_solicitud }} | VICAF LIMS{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/ensayos.css' %}?v=20261126a">
+<link rel="stylesheet" href="{% static 'css/ensayos.css' %}?v=20261211a">
 {% endblock %}
 
 {% block content %}
@@ -27,41 +27,26 @@
     </header>
 
     <div class="rs-cuerpo">
-        {% if ve_todos %}
-        <details class="text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 mb-2" data-notas-informe>
-            <summary class="cursor-pointer font-semibold text-slate-700">Notas del informe: muestreo, curado, unidad del f'c y reemplazo</summary>
-            <form method="post" action="{% url 'proyectos:marcar_notas_informe' solicitud.pk %}" class="mt-2 grid grid-cols-2 gap-2 items-end">
-                {% csrf_token %}
-                <label class="flex items-center gap-2"><input type="checkbox" name="vicaf_muestreo" value="1" {% if solicitud.vicaf_muestreo %}checked{% endif %}> VICAF participó en el muestreo</label>
-                <label>Curado
-                    <select name="curado" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
-                        {% for valor, nombre in solicitud.CURADOS %}<option value="{{ valor }}" {% if solicitud.curado == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
-                    </select>
-                </label>
-                <label class="flex items-center gap-2"><input type="checkbox" name="nota_contramuestra" value="1" {% if solicitud.nota_contramuestra %}checked{% endif %}> Nota de contramuestra</label>
-                <label>Unidad del f'c del cliente
-                    <select name="unidad_fc" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
-                        {% for valor, nombre in solicitud.UNIDADES_FC %}<option value="{{ valor }}" {% if solicitud.unidad_fc == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
-                    </select>
-                </label>
-                <label class="flex items-center gap-2"><input type="checkbox" name="nota_extraccion" value="1" {% if solicitud.nota_extraccion %}checked{% endif %}> Extracción de núcleos (C42)</label>
-                <label>Código del informe de extracción<input name="codigo_extraccion" maxlength="60" value="{{ solicitud.codigo_extraccion }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
-                <label>Código del informe que reemplaza<input name="reemplaza_codigo" maxlength="60" value="{{ solicitud.reemplaza_codigo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
-                <label>Motivo del reemplazo<input name="reemplaza_motivo" maxlength="200" value="{{ solicitud.reemplaza_motivo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
-                <button type="submit" class="v-btn v-btn--secundario v-btn--sm col-span-2 justify-self-end">Guardar notas</button>
-            </form>
-        </details>
-        {% endif %}
-        <ol class="rs-pasos" aria-label="Pasos de la solicitud">
-            {% for p in pasos %}
-            <li class="rs-paso" {% if p.hecho %}data-hecho{% endif %} {% if p.actual %}data-actual aria-current="step"{% endif %}>
-                <span class="rs-paso__n">{% if p.hecho %}<i data-lucide="check" class="w-3.5 h-3.5"></i>{% else %}{{ p.n }}{% endif %}</span>
-                <p class="rs-paso__t">{{ p.titulo }}</p>
-                <p class="rs-paso__d">{{ p.detalle }}</p>
-            </li>
-            {% endfor %}
-        </ol>
+        {# 1. Pasos en horizontal, con el actual resaltado y el avance (diseño aprobado por el Gerente, 2026-12-11) #}
+        <section class="rs-cabecera">
+            <ol class="rs-pasos" aria-label="Pasos de la solicitud">
+                {% for p in pasos %}
+                <li class="rs-paso" {% if p.hecho %}data-hecho{% endif %} {% if p.actual %}data-actual aria-current="step"{% endif %}>
+                    <span class="rs-paso__n">{% if p.hecho %}<i data-lucide="check" class="w-4 h-4"></i>{% else %}{{ p.n }}{% endif %}</span>
+                    <span class="rs-paso__txt">
+                        <span class="rs-paso__t">{{ p.titulo }}</span>
+                        <span class="rs-paso__d">{{ p.detalle }}</span>
+                    </span>
+                </li>
+                {% endfor %}
+            </ol>
+            <div class="rs-avance-caja">
+                <div class="rs-avance-cifra"><span class="rs-etq">Avance</span><b data-avance>{{ terminadas }} <small>de {{ total }}</small></b></div>
+                <div class="rs-avance" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ porcentaje }}"><span style="width: {{ porcentaje }}%"></span></div>
+            </div>
+        </section>
 
+        <div class="rs-rejilla">
         <div class="rs-principal">
         {% if messages %}
             {% for message in messages %}
@@ -69,59 +54,113 @@
             {% endfor %}
         {% endif %}
 
-        {% if faltan_datos_cliente and paso_actual <= 2 %}
-        <div class="v-aviso v-aviso--ambar" role="note" data-faltan-datos-cliente>
-            <i data-lucide="file-warning"></i>
-            <span>Faltan datos del cliente (orden FOR-004: f'c y fecha de moldeo) en {{ faltan_datos_cliente|join:", " }}. Sin ellos no se calcula la edad ni el % de f'c: pídelos al cliente o cópialos del formato al registrar.</span>
-        </div>
-        {% endif %}
-
         {% if paso_actual == 1 %}
-        <section class="v-tarjeta p-4" data-paso-iniciar>
-            <p class="font-bold text-slate-800">Primero inicia el ensayo</p>
-            <p class="text-sm text-slate-600 mt-1">Al iniciar, la solicitud pasa a «En proceso» y ya se pueden registrar los resultados.</p>
+        <section class="v-tarjeta rs-iniciar" data-paso-iniciar>
+            <div>
+                <p class="font-bold text-slate-800">Primero inicia el ensayo</p>
+                <p class="text-sm text-slate-600 mt-1">Al iniciar, la solicitud pasa a «En proceso» y ya se pueden registrar los resultados.</p>
+            </div>
             {% if puede_iniciar %}
-            <form method="post" action="{% url 'proyectos:cambiar_estado' solicitud.pk 'proceso' %}" class="mt-3">
+            <form method="post" action="{% url 'proyectos:cambiar_estado' solicitud.pk 'proceso' %}">
                 {% csrf_token %}
                 <input type="hidden" name="volver" value="{{ volver }}">
-                <button type="submit" class="v-btn v-btn--primario"><i data-lucide="play"></i> Iniciar ensayo</button>
+                <button type="submit" class="v-btn v-btn--primario rs-btn-grande"><i data-lucide="play"></i> Iniciar ensayo</button>
             </form>
             {% else %}
-            <p class="text-xs text-amber-700 font-semibold mt-2">Pide a quien gestiona las solicitudes que la inicie.</p>
+            <p class="text-xs text-amber-700 font-semibold">Pide a quien gestiona las solicitudes que la inicie.</p>
             {% endif %}
         </section>
         {% endif %}
 
-        <section class="v-tarjeta p-4">
-            <div class="flex items-center justify-between gap-3 mb-2">
-                <p class="font-bold text-slate-800">Avance de resultados</p>
-                <p class="text-sm font-bold text-slate-700" data-avance>{{ terminadas }} de {{ total }}</p>
-            </div>
-            <div class="rs-avance" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ porcentaje }}"><span style="width: {{ porcentaje }}%"></span></div>
-            <p class="text-xs text-slate-500 mt-2">
-                {% if paso_actual == 2 %}Registra cada ensayo con sus datos y fotos. Al terminar el último, la solicitud se finaliza sola y pasa a revisión.
-                {% elif paso_actual == 3 %}Todos los ensayos están terminados. Falta que el supervisor los revise y apruebe.
-                {% elif paso_actual == 4 %}Resultados aprobados. Falta revisar el informe en el editor y emitirlo.
-                {% elif emitido %}Informe {{ informe.codigo_informe }} emitido.
+        {% if paso_actual == 3 or paso_actual == 4 or emitido or estado_plazo %}
+        <section class="v-tarjeta rs-siguiente">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-700">
+                    {% if paso_actual == 3 %}Todos los ensayos están terminados. Falta que el supervisor los revise y apruebe.
+                    {% elif paso_actual == 4 %}Resultados aprobados. Falta revisar el informe en el editor y emitirlo.
+                    {% elif emitido %}Informe {{ informe.codigo_informe }} emitido.
+                    {% else %}Registra cada ensayo con sus datos y fotos. Al terminar el último, la solicitud pasa sola a revisión.{% endif %}
+                </p>
+                {% if estado_plazo %}
+                <p class="text-sm font-bold mt-1 {% if estado_plazo == 'vencido' %}text-red-700{% elif estado_plazo == 'hoy' %}text-amber-700{% else %}text-slate-700{% endif %}" data-plazo="{{ estado_plazo }}">
+                    Entrega al cliente: {% if estado_plazo == 'hoy' %}hoy{% else %}hasta el {{ plazo|date:"l d/m/Y" }}{% endif %}{% if estado_plazo == 'vencido' %} (vencido){% endif %}
+                    <span class="block text-xs font-normal text-slate-500">Probetas: 24 h después del ensayo; lo ensayado el sábado se entrega el lunes (oferta FOR-001).</span>
+                </p>
                 {% endif %}
-            </p>
-            {% if estado_plazo %}
-            <p class="text-sm font-bold mt-2 {% if estado_plazo == 'vencido' %}text-red-700{% elif estado_plazo == 'hoy' %}text-amber-700{% else %}text-slate-700{% endif %}" data-plazo="{{ estado_plazo }}">
-                Entrega al cliente: {% if estado_plazo == 'hoy' %}hoy{% else %}hasta el {{ plazo|date:"l d/m/Y" }}{% endif %}{% if estado_plazo == 'vencido' %} (vencido){% endif %}
-                <span class="block text-xs font-normal text-slate-500">Probetas: 24 h después del ensayo; lo ensayado el sábado se entrega el lunes (oferta FOR-001).</span>
-            </p>
-            {% endif %}
+            </div>
             {% if paso_actual == 3 and puede_aprobar %}
-            <a href="{% url 'proyectos:revision_compresion' solicitud.pk %}" class="v-btn v-btn--exito mt-3" data-ir-revision><i data-lucide="clipboard-check"></i> Revisar y aprobar resultados</a>
+            <a href="{% url 'proyectos:revision_compresion' solicitud.pk %}" class="v-btn v-btn--exito" data-ir-revision><i data-lucide="clipboard-check"></i> Revisar y aprobar resultados</a>
             {% elif paso_actual == 4 and puede_aprobar %}
-            <a href="{% url 'proyectos:editor_informe' solicitud.pk %}" class="v-btn v-btn--primario mt-3" data-ir-editor><i data-lucide="file-pen-line"></i> Abrir el editor del informe</a>
+            <a href="{% url 'proyectos:editor_informe' solicitud.pk %}" class="v-btn v-btn--primario" data-ir-editor><i data-lucide="file-pen-line"></i> Abrir el editor del informe</a>
             {% endif %}
         </section>
+        {% endif %}
 
+        {# 2. Ensayos de la solicitud: tabla a casi todo el ancho #}
+        <section class="v-tarjeta rs-tabla" data-lineas>
+            <div class="rs-tabla__cab">
+                <div class="min-w-0">
+                    <p class="rs-tabla__titulo">Ensayos de la solicitud</p>
+                    <p class="text-xs text-slate-500">{% if ve_todos %}Si el técnico llenó el formato en papel, puedes pasarlo tú: queda a su nombre y registrado por ti.{% else %}Registra cada ensayo con sus datos y fotos.{% endif %}</p>
+                </div>
+                <div class="rs-filtros" data-resumen-grupos role="tablist" aria-label="Filtrar ensayos">
+                    <button type="button" class="rs-filtro" data-filtro="todos" aria-pressed="true">Todos · {{ detalles|length }}</button>
+                    <button type="button" class="rs-filtro" data-filtro="registrar" aria-pressed="false">Por registrar · {{ resumen_grupos.registrar }}</button>
+                    <button type="button" class="rs-filtro" data-filtro="proceso" aria-pressed="false">En proceso · {{ resumen_grupos.proceso }}</button>
+                    <button type="button" class="rs-filtro" data-filtro="terminado" aria-pressed="false">Terminados · {{ resumen_grupos.terminado }}</button>
+                    {% if hay_compresion_pendiente and puede_registrar and paso_actual != 1 %}
+                    <a href="{% url 'proyectos:medidas_solicitud' solicitud.pk %}" class="v-btn v-btn--secundario v-btn--sm" data-medir-todas><i data-lucide="ruler"></i> Medir y pesar todas primero</a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="rs-fila rs-fila--titulos" aria-hidden="true">
+                <span>Muestra</span><span>Ensayo · norma</span><span>Técnico</span><span>Fotos</span><span>Estado</span><span></span>
+            </div>
+            {% for d in detalles %}
+            <div class="rs-fila rs-linea" data-linea="{{ d.pk }}" data-grupo="{{ d.grupo }}">
+                <div class="min-w-0">
+                    <p class="rs-codigo">{{ d.muestra.codigo_laboratorio }}</p>
+                    <p class="rs-sub">{{ d.muestra.tipo_muestra.nombre }}{% if d.muestra.descripcion and d.muestra.descripcion|lower != d.muestra.tipo_muestra.nombre|lower %} — {{ d.muestra.descripcion }}{% endif %}</p>
+                </div>
+                <div class="min-w-0">
+                    <p class="rs-ensayo" title="{{ d.descripcion_ensayo }}">{{ d.descripcion_ensayo }}</p>
+                    <p class="rs-sub rs-mono">{{ d.norma|default:"—" }}</p>
+                </div>
+                <p class="rs-tecnico">{{ d.tecnico_asignado.nombre_completo|default:"Sin asignar" }}</p>
+                <div class="rs-fotos">
+                    {% if d.plantilla == 'compresion' %}
+                    <p>{{ d.n_fotos }} de {{ d.total_fotos }}</p>
+                    <div class="rs-avance rs-avance--chica"><span style="width: {% widthratio d.n_fotos d.total_fotos 100 %}%"></span></div>
+                    {% else %}
+                    <p>{{ d.n_fotos }} foto{{ d.n_fotos|pluralize }}</p>
+                    {% endif %}
+                </div>
+                <span class="rs-chip rs-chip--{{ d.estado_color }}" data-estado-linea>{{ d.estado_texto }}</span>
+                <div class="rs-accion">
+                    {% if puede_registrar and paso_actual != 1 %}
+                        {% if d.ensayo and d.ensayo.terminado %}
+                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--secundario"><i data-lucide="eye"></i> Ver</a>
+                        {% elif d.ensayo %}
+                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario rs-btn-grande" data-registrar><i data-lucide="pencil"></i> Continuar</a>
+                        {% else %}
+                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario rs-btn-grande" data-registrar><i data-lucide="clipboard-pen"></i> Registrar</a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% if ocultas %}
+            <p class="px-5 py-3 text-xs text-slate-500 border-t border-slate-100">Hay {{ ocultas }} ensayo{{ ocultas|pluralize }} más de esta solicitud asignado{{ ocultas|pluralize }} a otros técnicos.</p>
+            {% endif %}
+        </section>
+        </div>
+
+        {# 3. Lateral: sesión de ensayo, datos del cliente que faltan y notas del informe #}
+        <aside class="rs-lateral">
         {% if sesiones and puede_registrar and paso_actual != 1 %}
         <section class="v-tarjeta" data-sesiones>
             <div class="px-4 pt-4 pb-2">
-                <p class="font-bold text-slate-800">Sesión de ensayo (compresión)</p>
+                <p class="rs-lat-titulo"><i data-lucide="thermometer" class="w-4 h-4"></i> Sesión de ensayo</p>
                 <p class="text-xs text-slate-500">Temperatura, humedad, equipos y comprobación del día. Sin sesión abierta no se termina una probeta.</p>
             </div>
             {% for s in sesiones %}
@@ -156,46 +195,48 @@
         </section>
         {% endif %}
 
-        <section class="v-tarjeta" data-lineas>
-            <div class="px-4 pt-4 pb-2">
-                <p class="font-bold text-slate-800">Ensayos de la solicitud</p>
-                {% if ve_todos %}<p class="text-xs text-slate-500">Si el técnico llenó el formato en papel, puedes pasarlo tú: queda a su nombre y registrado por ti.</p>{% endif %}
-                {% if hay_compresion_pendiente and puede_registrar and paso_actual != 1 %}
-                <a href="{% url 'proyectos:medidas_solicitud' solicitud.pk %}" class="v-btn v-btn--secundario v-btn--sm mt-2" data-medir-todas><i data-lucide="ruler"></i> Medir y pesar todas primero</a>
-                {% endif %}
-            </div>
-            <div class="rs-resumen-grupos" data-resumen-grupos>
-                <span><b>{{ detalles|length }}</b> ensayo{{ detalles|length|pluralize }}</span>
-                {% if resumen_grupos.proceso %}<span class="rs-g rs-g--ambar">{{ resumen_grupos.proceso }} en proceso</span>{% endif %}
-                {% if resumen_grupos.registrar %}<span class="rs-g rs-g--verde">{{ resumen_grupos.registrar }} por registrar</span>{% endif %}
-                {% if resumen_grupos.terminado %}<span class="rs-g rs-g--gris">{{ resumen_grupos.terminado }} terminado{{ resumen_grupos.terminado|pluralize }}</span>{% endif %}
-            </div>
-            {% for d in detalles %}
-            {% ifchanged d.grupo %}<p class="rs-grupo rs-grupo--{{ d.grupo }}">{{ d.grupo_texto }}</p>{% endifchanged %}
-            <div class="rs-linea" data-linea="{{ d.pk }}">
-                <div class="rs-linea__info">
-                    <p class="rs-codigo">{{ d.muestra.codigo_laboratorio }}</p>
-                    <p class="rs-sub">{{ d.descripcion_ensayo }}{% if d.norma %} · {{ d.norma }}{% endif %}</p>
-                    <p class="rs-sub">Técnico: {{ d.tecnico_asignado.nombre_completo|default:"sin asignar" }} · {% if d.plantilla == 'compresion' %}Fotos {{ d.n_fotos }} de {{ d.total_fotos }}{% else %}{{ d.n_fotos }} foto{{ d.n_fotos|pluralize }}{% endif %}</p>
-                </div>
-                <div class="rs-acciones">
-                    <span class="rs-chip rs-chip--{{ d.estado_color }}" data-estado-linea>{{ d.estado_texto }}</span>
-                    {% if puede_registrar and paso_actual != 1 %}
-                        {% if d.ensayo and d.ensayo.terminado %}
-                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="eye"></i> Ver</a>
-                        {% elif d.ensayo %}
-                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm rs-btn-grande" data-registrar><i data-lucide="pencil"></i> Continuar</a>
-                        {% else %}
-                        <a href="{% url 'proyectos:registrar_compresion' d.pk %}?desde=solicitud" class="v-btn v-btn--primario v-btn--sm rs-btn-grande" data-registrar><i data-lucide="clipboard-pen"></i> Registrar</a>
-                        {% endif %}
-                    {% endif %}
-                </div>
-            </div>
-            {% endfor %}
-            {% if ocultas %}
-            <p class="px-4 py-3 text-xs text-slate-500 border-t border-slate-100">Hay {{ ocultas }} ensayo{{ ocultas|pluralize }} más de esta solicitud asignado{{ ocultas|pluralize }} a otros técnicos.</p>
-            {% endif %}
+        {% if faltan_datos_cliente and paso_actual <= 2 %}
+        <details class="rs-aviso-cliente" role="note" data-faltan-datos-cliente {% if faltan_datos_cliente|length <= 8 %}open{% endif %}>
+            <summary><i data-lucide="file-warning" class="w-4 h-4"></i> Faltan datos del cliente (FOR-004) · {{ faltan_datos_cliente|length }}</summary>
+            <p>f'c y fecha de moldeo: sin ellos no se calcula la edad ni el % de f'c. Pídelos al cliente o cópialos del formato al registrar.</p>
+            <div class="rs-etiquetas">{% for c in faltan_datos_cliente %}<span>{{ c }}</span>{% endfor %}</div>
+        </details>
+        {% endif %}
+
+        {% if ve_todos %}
+        <section class="v-tarjeta rs-notas" data-notas-informe>
+            <details>
+                <summary class="rs-notas__cab"><span class="rs-lat-titulo">Notas del informe</span><span class="rs-editar">Editar <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></span></summary>
+                <form method="post" action="{% url 'proyectos:marcar_notas_informe' solicitud.pk %}" class="rs-notas__form">
+                    {% csrf_token %}
+                    <label class="flex items-center gap-2"><input type="checkbox" name="vicaf_muestreo" value="1" {% if solicitud.vicaf_muestreo %}checked{% endif %}> VICAF participó en el muestreo</label>
+                    <label>Curado
+                        <select name="curado" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
+                            {% for valor, nombre in solicitud.CURADOS %}<option value="{{ valor }}" {% if solicitud.curado == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="nota_contramuestra" value="1" {% if solicitud.nota_contramuestra %}checked{% endif %}> Nota de contramuestra</label>
+                    <label>Unidad del f'c del cliente
+                        <select name="unidad_fc" class="block w-full rounded-lg border border-slate-300 px-2 py-1">
+                            {% for valor, nombre in solicitud.UNIDADES_FC %}<option value="{{ valor }}" {% if solicitud.unidad_fc == valor %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="nota_extraccion" value="1" {% if solicitud.nota_extraccion %}checked{% endif %}> Extracción de núcleos (C42)</label>
+                    <label>Código del informe de extracción<input name="codigo_extraccion" maxlength="60" value="{{ solicitud.codigo_extraccion }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                    <label>Código del informe que reemplaza<input name="reemplaza_codigo" maxlength="60" value="{{ solicitud.reemplaza_codigo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                    <label>Motivo del reemplazo<input name="reemplaza_motivo" maxlength="200" value="{{ solicitud.reemplaza_motivo }}" class="block w-full rounded-lg border border-slate-300 px-2 py-1"></label>
+                    <button type="submit" class="v-btn v-btn--secundario v-btn--sm col-span-2 justify-self-end">Guardar notas</button>
+                </form>
+            </details>
+            <dl class="rs-notas__resumen">
+                <div><dt>Muestreo VICAF</dt><dd>{% if solicitud.vicaf_muestreo %}Sí{% else %}No{% endif %}</dd></div>
+                <div><dt>Curado</dt><dd>{{ solicitud.get_curado_display|default:"—" }}</dd></div>
+                <div><dt>Unidad del f'c</dt><dd>{{ solicitud.get_unidad_fc_display }}</dd></div>
+                <div><dt>Contramuestra</dt><dd>{% if solicitud.nota_contramuestra %}Sí{% else %}No{% endif %}</dd></div>
+            </dl>
         </section>
+        {% endif %}
+        </aside>
         </div>
     </div>
 </div>
@@ -206,6 +247,17 @@
 (function () {
     document.body.classList.add('rs-abierto');
     var cerrar = document.querySelector('[data-resultados-solicitud] [data-cerrar]');
+    // Filtros «Por registrar / En proceso / Terminados» de la tabla (solo muestran u ocultan filas).
+    var filtros = document.querySelectorAll('[data-filtro]');
+    filtros.forEach(function (b) {
+        b.addEventListener('click', function () {
+            var g = b.dataset.filtro;
+            filtros.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+            document.querySelectorAll('[data-lineas] [data-grupo]').forEach(function (f) {
+                f.hidden = g !== 'todos' && f.dataset.grupo !== g;
+            });
+        });
+    });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && cerrar && !document.querySelector('details[open]')) { window.location.href = cerrar.href; }
     });

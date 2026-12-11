@@ -197,7 +197,10 @@ sigue el formato VCF-LAB-FOR-089 v03 (A4 horizontal, WeasyPrint): datos generale
 muestra/ensayo, reporte de incidencias de la solicitud, modo de supervisión, técnicos y firmas.
 `lista_solicitudes` ordena pendiente → proceso → finalizado y cada fila lleva un botón
 principal por estado (`accion-estado--iniciar` / `--registrar`). En `/proyectos/resultados/solicitud/<id>/`
-los pasos van en columna izquierda (`.rs-pasos`) y el contenido en `.rs-principal`.
+(diseño aprobado 2026-12-11) los pasos van en horizontal arriba con el avance (`.rs-cabecera`), «Ensayos de la solicitud» es una tabla
+a casi todo el ancho (`.rs-tabla`, filtros Por registrar/En proceso/Terminados, fotos N de 6, Registrar) y a la derecha `.rs-lateral`
+(sesión de ensayo, datos del cliente que faltan como etiquetas, notas del informe en resumen con «Editar»); el CSS va bajo
+`[data-resultados-solicitud]` en `ensayos.css` (no toca programa ni medidas) y su modo oscuro en `tema_oscuro.css`.
 
 **Registro único de resultados (HU-LIMS-36).** Todo ensayo se registra en `compresion_registro.html`
 (`/proyectos/resultados/<detalle>/`): 6 fotos fijas (2 antes, 2 durante, 2 después; `FotoEnsayo.TIPOS_COMPRESION`) en un
