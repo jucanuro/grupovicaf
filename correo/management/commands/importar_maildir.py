@@ -10,8 +10,12 @@ Es idempotente: se puede repetir y no duplica (mismo sha256 o Message-ID).
 Mantiene la fecha original, la carpeta y el estado leído; los correos de
 «Enviados» quedan como enviados, no como recibidos.
 """
+import bz2
+import gzip
 import hashlib
+import lzma
 import time
+import zlib
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -54,6 +58,22 @@ def archivos_de(carpeta):
             for archivo in sorted(ruta.iterdir()):
                 if archivo.is_file() and not archivo.name.startswith('.'):
                     yield archivo, sub == 'new'
+
+
+def descomprimir(crudo):
+    """Dovecot (plugin zlib) guarda cada correo comprimido: gzip, bzip2, xz o zlib."""
+    try:
+        if crudo[:2] == b'\x1f\x8b':
+            return gzip.decompress(crudo)
+        if crudo[:3] == b'BZh':
+            return bz2.decompress(crudo)
+        if crudo[:6] == b'\xfd7zXZ\x00':
+            return lzma.decompress(crudo)
+        if crudo[:1] == b'\x78' and crudo[1:2] in (b'\x01', b'\x5e', b'\x9c', b'\xda'):
+            return zlib.decompress(crudo)
+    except (OSError, EOFError, zlib.error, lzma.LZMAError):
+        raise ValueError('archivo comprimido dañado')
+    return crudo
 
 
 def leido_por_bandera(archivo, es_new):
@@ -119,10 +139,12 @@ class Command(BaseCommand):
             f'{repetidos} ya estaban, {errores} con error ({int(time.time() - inicio)} s)'))
 
     def importar(self, cuenta, archivo, tipo, carpeta_obj, leido):
-        crudo = archivo.read_bytes()
+        crudo = descomprimir(archivo.read_bytes())
         if not crudo or len(crudo) > settings.CORREO_MAX_ENTRANTE_BYTES:
             raise ValueError('vacío o demasiado grande')
         msg = BytesParser(policy=policy.default).parsebytes(crudo)
+        if not any(msg.get(c) for c in ('From', 'Subject', 'Message-ID', 'Date')):
+            raise ValueError('no parece un correo (sin cabeceras)')
         message_id = _texto(msg.get('Message-ID'))[:998]
         sha = hashlib.sha256(crudo).hexdigest()
         repetido = Mensaje.objects.filter(cuenta=cuenta, eml_sha256=sha)
