@@ -268,6 +268,45 @@
         formBusqueda.addEventListener('submit', function () { window.clearTimeout(qEspera); qUltima = ''; qCerrar(); });
     }
 
+    // Destinatarios del mensaje: «Copiar» pone los correos (separados por coma) en el portapapeles.
+    function copiarConSeleccion(texto) {
+        var area = document.createElement('textarea');
+        area.value = texto;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+        document.body.removeChild(area);
+        return ok ? Promise.resolve() : Promise.reject(new Error('copia'));
+    }
+    function copiarTexto(texto) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(texto).catch(function () { return copiarConSeleccion(texto); });
+        }
+        return copiarConSeleccion(texto);
+    }
+    document.addEventListener('click', function (e) {
+        var boton = e.target.closest && e.target.closest('[data-copiar]');
+        if (!boton) { return; }
+        e.preventDefault();
+        var original = boton.dataset.textoOriginal || boton.textContent;
+        boton.dataset.textoOriginal = original;
+        copiarTexto(boton.dataset.copiar || '').then(function () {
+            boton.textContent = 'Copiado';
+            boton.classList.add('msj-dest__copiar--ok');
+        }, function () {
+            boton.textContent = 'No se pudo copiar';
+        }).then(function () {
+            window.setTimeout(function () {
+                boton.textContent = original;
+                boton.classList.remove('msj-dest__copiar--ok');
+            }, 1800);
+        });
+    });
+
     // Avisos: se van solos.
     var avisos = document.querySelector('.avisos');
     if (avisos) { window.setTimeout(function () { avisos.classList.add('avisos--ocultar'); }, 6000); }

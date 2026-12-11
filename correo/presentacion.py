@@ -222,6 +222,7 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         ]
         m.lista_para = ', '.join(d.get('nombre') or d['correo'] for d in m.para)
         m.lista_cc = ', '.join(d.get('nombre') or d['correo'] for d in m.cc)
+        m.grupos_destinatarios = destinatarios_de(m)
         m.imagenes_remotas = tiene_imagenes_remotas(m.cuerpo_html)
 
     eventos = list(hilo.eventos.select_related('usuario__trabajadorprofile').order_by('-creado_en')[:50])
@@ -266,3 +267,19 @@ def abrir_hilo(request, hilo, carpeta_actual=None):
         'cotizaciones': [v for v in vinculos if v['vinculo'].tipo == VinculoHilo.COTIZACION],
         'tarea_fecha': timezone.localdate() + timedelta(days=1),
     }
+
+
+def destinatarios_de(mensaje):
+    """Para/CC/CCO completos para desplegar en la cabecera del mensaje.
+
+    Cada grupo trae sus direcciones y el texto que copia el botón «Copiar»
+    (solo los correos, separados por coma: se pega tal cual en Para de otro correo).
+    """
+    grupos = []
+    for etiqueta, lista in (('Para', mensaje.para), ('CC', mensaje.cc), ('CCO', mensaje.cco)):
+        personas = [{'nombre': (d.get('nombre') or '').strip(), 'correo': d['correo']}
+                    for d in (lista or []) if d.get('correo')]
+        if personas:
+            grupos.append({'tipo': etiqueta, 'personas': personas,
+                           'copiar': ', '.join(p['correo'] for p in personas)})
+    return grupos
