@@ -187,20 +187,25 @@ class MedidasSerializer(serializers.Serializer):
 
 
 class MedidasView(APIView):
+    def _origen(self, request, **kw):
+        """(líneas, título, fecha inicial) de la hoja del día; la solicitud lo cambia (MedidasSolicitudView)."""
+        fecha_programa = _fecha_url(kw['fecha'])
+        lineas = _lineas_medidas(request, {'programa': fecha_programa, 'cliente': kw['cliente_id']})
+        return lineas, f'Programa del {fecha_programa:%d/%m/%Y}', min(fecha_programa, timezone.localdate())
+
     @extend_schema(
         tags=[TAG], operation_id='lims_programa_medidas', summary='«Medir y pesar todas» de la hoja (HU-APP-32)',
         description='Masa (g), D1-D2 y L1-L3 (mm) de las probetas no terminadas de la hoja del día, con la fecha de ensayo.',
         responses={200: OpenApiResponse(description='Filas y fecha.')},
     )
-    def get(self, request, fecha, cliente_id):
+    def get(self, request, **kw):
         _exigir(request.user, PERMISO_REGISTRAR, 'No tienes permiso para registrar ensayos.')
-        fecha_programa = _fecha_url(fecha)
-        lineas = _lineas_medidas(request, {'programa': fecha_programa, 'cliente': cliente_id})
+        lineas, titulo, inicial = self._origen(request, **kw)
         nombres = medidas_lote.etiquetas()
         hoy = timezone.localdate()
         return Response({
-            'titulo': f'Programa del {fecha_programa:%d/%m/%Y}',
-            'fecha_ensayo': _iso(medidas_lote.fecha_actual(lineas, min(fecha_programa, hoy))),
+            'titulo': titulo,
+            'fecha_ensayo': _iso(medidas_lote.fecha_actual(lineas, inicial)),
             'hoy': _iso(hoy),
             'campos': [{'campo': c, 'etiqueta': nombres[c].split(' (')[0]} for c in medidas_lote.CAMPOS_MEDIDAS_LOTE],
             'filas': [{
@@ -221,10 +226,9 @@ class MedidasView(APIView):
             'omitidos': serializers.ListField(child=serializers.CharField()),
             'errores': serializers.ListField(child=serializers.CharField())}), 400: ERROR_400},
     )
-    def post(self, request, fecha, cliente_id):
+    def post(self, request, **kw):
         _exigir(request.user, PERMISO_REGISTRAR, 'No tienes permiso para registrar ensayos.')
-        fecha_programa = _fecha_url(fecha)
-        lineas = _lineas_medidas(request, {'programa': fecha_programa, 'cliente': cliente_id})
+        lineas = self._origen(request, **kw)[0]
         entrada = MedidasSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
         d = entrada.validated_data
@@ -242,6 +246,29 @@ class MedidasView(APIView):
         status = 400 if errores else 200
         return Response({'ok': not errores, 'hora': hora, 'guardadas': guardadas, 'omitidos': [], 'errores': errores,
                          **({'detail': errores[0]} if errores else {})}, status=status)
+
+
+class MedidasSolicitudView(MedidasView):
+    """«Medir y pesar todas primero» de la solicitud (`/proyectos/resultados/solicitud/<id>/medidas/`), misma regla."""
+
+    def _origen(self, request, **kw):
+        from proyectos.models import SolicitudEnsayo
+        from proyectos.views_compresion import lineas_medidas_solicitud
+        solicitud = SolicitudEnsayo.objects.filter(pk=kw['pk']).first()
+        lineas = lineas_medidas_solicitud(request.user, solicitud) if solicitud else []
+        if not lineas:
+            raise Http404('Esta solicitud no tiene probetas de compresión tuyas para medir.')
+        return lineas, solicitud.codigo_solicitud, None
+
+    @extend_schema(tags=[TAG], operation_id='lims_solicitud_medidas', summary='«Medir y pesar todas» de la solicitud',
+                   responses={200: OpenApiResponse(description='Filas y fecha.')})
+    def get(self, request, **kw):
+        return super().get(request, **kw)
+
+    @extend_schema(tags=[TAG], operation_id='lims_solicitud_medidas_guardar', summary='Guardar medidas de la solicitud',
+                   request=MedidasSerializer, responses={200: OpenApiResponse(description='Resultado.'), 400: ERROR_400})
+    def post(self, request, **kw):
+        return super().post(request, **kw)
 
 
 class MisEnsayosView(APIView):

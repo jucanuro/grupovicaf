@@ -165,3 +165,32 @@ class FotosTests(BaseRegistro):
         self.assertTrue(CambioResultado.objects.filter(resultado__detalle=self.mia).exists())
         self.assertEqual(self.como(self.user_tec).post(self.url('lims_registro_foto', self.ajena.pk, 'carga'),
                                                        {'foto': jpeg(200, 100)}, format='multipart').status_code, 404)
+
+
+class ResultadosSolicitudTests(BaseRegistro):
+    """La pantalla «Resultados de la solicitud» de escritorio, en la app (pasos, líneas, sesión, medir y pesar)."""
+
+    def test_pasos_lineas_y_sesion_como_escritorio(self):
+        r = self.como(self.user_tec).get(self.url('lims_solicitud_resultados', self.mia.solicitud_id))
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual([p['titulo'] for p in d['pasos']], ['Iniciar', 'Registrar resultados', 'Revisión', 'Informe'])
+        linea = next(x for x in d['lineas'] if x['id'] == self.mia.pk)
+        self.assertEqual((linea['estado'], linea['empezado'], linea['fotos_total']), ('Sin empezar', False, 6))
+        self.assertEqual(len(d['sesiones']), 1)
+        self.assertIsNone(d['sesiones'][0]['sesion'])
+        self.assertNotIn('Constructora Secreta', str(d['lineas']))
+        # El otro técnico solo ve su línea; sin permiso de ensayos, 403.
+        otro = self.como(self.user_otro).get(self.url('lims_solicitud_resultados', self.mia.solicitud_id)).json()
+        self.assertNotIn(self.mia.pk, [x['id'] for x in otro['lineas']])
+        self.assertEqual(self.como(self.user_com).get(
+            self.url('lims_solicitud_resultados', self.mia.solicitud_id)).status_code, 403)
+
+    def test_medir_y_pesar_todas_de_la_solicitud(self):
+        url = self.url('lims_solicitud_medidas', self.mia.solicitud_id)
+        d = self.como(self.user_tec).get(url).json()
+        self.assertIn(self.mia.pk, [f['id'] for f in d['filas']])
+        r = self.como(self.user_tec).post(url, {'autoguardar': True, 'fecha_ensayo': self.ayer,
+                                                'valores': {str(self.mia.pk): {'masa_g': '3914'}}}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(ResultadoEnsayo.objects.get(detalle=self.mia).masa_g, Decimal('3914'))

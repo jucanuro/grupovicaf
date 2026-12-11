@@ -184,23 +184,26 @@ class LimsApi {
   Future<HojaCliente> hojaCliente(DateTime fecha, int clienteId) async =>
       HojaCliente.json(await c.get('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/') as Map<String, dynamic>);
 
-  Future<Medidas> medidas(DateTime fecha, int clienteId) async =>
-      Medidas.json(await c.get('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/medidas/') as Map<String, dynamic>);
+  /// «Medir y pesar todas» de la hoja del día o de una solicitud: [ruta] = [rutaMedidasPrograma] o [rutaMedidasSolicitud].
+  Future<Medidas> medidas(String ruta) async => Medidas.json(await c.get(ruta) as Map<String, dynamic>);
 
   /// [autoguardar]: guarda en silencio lo válido (al salir de cada campo); si no, «Guardar medidas» (todo o nada).
   Future<ResultadoMedidas> guardarMedidas(
-    DateTime fecha,
-    int clienteId, {
+    String ruta, {
     required bool autoguardar,
     required DateTime fechaEnsayo,
     required Map<int, Map<String, String>> valores,
   }) async => ResultadoMedidas.json(
-    await c.post('lims/programa/${fechaIso(fecha)}/clientes/$clienteId/medidas/', {
+    await c.post(ruta, {
       'autoguardar': autoguardar,
       'fecha_ensayo': fechaIso(fechaEnsayo),
       'valores': {for (final e in valores.entries) '${e.key}': e.value},
     }) as Map<String, dynamic>,
   );
+
+  /// «Resultados de la solicitud» (pasos, líneas, sesión), como `/proyectos/resultados/solicitud/<id>/`.
+  Future<ResultadosSolicitud> resultadosSolicitud(int id) async =>
+      ResultadosSolicitud(await c.get('lims/solicitudes/$id/resultados/') as Map<String, dynamic>);
 
   Future<MisEnsayos> misEnsayos({String vista = 'pendientes'}) async =>
       MisEnsayos.json(await c.get('lims/mis-ensayos/', query: {'vista': vista}) as Map<String, dynamic>);
@@ -231,3 +234,6 @@ class LimsApi {
   Future<String> cerrarSesion(Map<String, Object?> campos) async =>
       ((await c.postFormulario('lims/sesion/cerrar/', campos)) as Map<String, dynamic>)['mensaje'] as String? ?? '';
 }
+
+String rutaMedidasPrograma(DateTime fecha, int clienteId) => 'lims/programa/${fechaIso(fecha)}/clientes/$clienteId/medidas/';
+String rutaMedidasSolicitud(int solicitudId) => 'lims/solicitudes/$solicitudId/medidas/';

@@ -466,18 +466,29 @@ def resultados_solicitud(request, solicitud_id):
     solicitud = get_object_or_404(
         SolicitudEnsayo.objects.select_related('cotizacion__cliente'), pk=solicitud_id,
     )
-    ve_todos = ve_todos_los_ensayos(request.user)
+    datos = datos_resultados_solicitud(request.user, solicitud)
+    if datos is None:
+        return HttpResponseForbidden("No tienes asignado ningún ensayo de esta solicitud.")
+    return render(request, 'proyectos/resultados_solicitud.html', datos)
+
+
+def datos_resultados_solicitud(user, solicitud):
+    """Lo que muestra «Resultados de la solicitud» (pasos, líneas con su estado y fotos, sesiones, avisos).
+
+    Lo usan la pantalla de escritorio y la app (`api/registro.py`): un cambio aquí vale para las dos.
+    None si el usuario no tiene ninguna línea de la solicitud."""
+    ve_todos = ve_todos_los_ensayos(user)
     todas = list(
         solicitud.detalles.select_related(
             'muestra', 'resultado', 'tecnico_asignado', 'servicio_cotizado__servicio',
         ).annotate(n_fotos=Count('resultado__fotos')).order_by('muestra__codigo_laboratorio', 'pk')
     )
-    propias = [d for d in todas if ve_todos or (d.tecnico_asignado and d.tecnico_asignado.user_id == request.user.pk)]
+    propias = [d for d in todas if ve_todos or (d.tecnico_asignado and d.tecnico_asignado.user_id == user.pk)]
     if not propias:
-        return HttpResponseForbidden("No tienes asignado ningún ensayo de esta solicitud.")
+        return None
 
-    puede_registrar = trabajador_tiene_permiso(request.user, PERMISO_REGISTRAR)
-    propio = _perfil(request.user)
+    puede_registrar = trabajador_tiene_permiso(user, PERMISO_REGISTRAR)
+    propio = _perfil(user)
     volver = reverse('proyectos:resultados_solicitud', args=[solicitud.pk])
     tecnicos = {}
     for d in propias:
@@ -489,7 +500,7 @@ def resultados_solicitud(request, solicitud_id):
         d.estado_texto, d.estado_color = ESTADOS_LINEA[estado]
         if e and e.observacion_revision and not e.terminado:
             d.estado_texto, d.estado_color = 'Devuelto', 'rojo'
-        d.a_nombre = bool(d.tecnico_asignado and d.tecnico_asignado.user_id != request.user.pk)
+        d.a_nombre = bool(d.tecnico_asignado and d.tecnico_asignado.user_id != user.pk)
         # Grupos de la lista: lo que está en proceso, lo que falta registrar y, al final, lo terminado.
         if e and e.terminado:
             d.grupo, d.grupo_texto, d.grupo_orden = 'terminado', 'Terminados', 2
@@ -498,7 +509,7 @@ def resultados_solicitud(request, solicitud_id):
         else:
             d.grupo, d.grupo_texto, d.grupo_orden = 'registrar', 'Por registrar', 1
         if d.plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION and not (e and e.terminado):
-            ejecutor = _ejecutor(request.user, d)
+            ejecutor = _ejecutor(user, d)
             if ejecutor is not None:
                 tecnicos[ejecutor.pk] = ejecutor
 
@@ -525,7 +536,7 @@ def resultados_solicitud(request, solicitud_id):
     informe = getattr(solicitud, 'informe_final', None) if hasattr(solicitud, 'informe_final') else None
     emitido = bool(informe and (informe.pdf_estado == InformeFinal.PDF_LISTO
                                 or (not informe.pdf_estado and informe.archivo_pdf)))
-    puede_aprobar = trabajador_tiene_permiso(request.user, 'informes.aprobar')
+    puede_aprobar = trabajador_tiene_permiso(user, 'informes.aprobar')
     pasos = [
         {'n': 1, 'titulo': 'Iniciar', 'hecho': solicitud.estado != 'pendiente',
          'detalle': 'En proceso' if solicitud.estado != 'pendiente' else 'Pendiente'},
@@ -549,7 +560,7 @@ def resultados_solicitud(request, solicitud_id):
         if d.plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION
         and not (d.muestra.fc_diseno and d.muestra.fecha_fabricacion)
     ]
-    return render(request, 'proyectos/resultados_solicitud.html', {
+    return {
         'solicitud': solicitud,
         'detalles': propias,
         'resumen_grupos': resumen_grupos,
@@ -565,7 +576,7 @@ def resultados_solicitud(request, solicitud_id):
         've_todos': ve_todos,
         'puede_registrar': puede_registrar,
         'puede_aprobar': puede_aprobar,
-        'puede_iniciar': trabajador_tiene_permiso(request.user, 'ensayos.editar'),
+        'puede_iniciar': trabajador_tiene_permiso(user, 'ensayos.editar'),
         'sesiones': sesiones,
         'volver': volver,
         'plazo': plazo,
@@ -574,7 +585,24 @@ def resultados_solicitud(request, solicitud_id):
         'hay_compresion_pendiente': any(
             d.plantilla == ResultadoEnsayo.PLANTILLA_COMPRESION and not (d.ensayo and d.ensayo.terminado)
             for d in propias),
-    })
+    }
+
+
+def lineas_medidas_solicitud(user, solicitud):
+    """Probetas de compresión de la solicitud que el usuario puede medir (con su ensayo anotado). Escritorio y app."""
+    ve_todos = ve_todos_los_ensayos(user)
+    lineas = []
+    for d in solicitud.detalles.select_related('muestra', 'resultado', 'tecnico_asignado', 'solicitud__recepcion',
+                                               'servicio_cotizado__servicio').order_by('muestra__codigo_laboratorio', 'pk'):
+        if not (ve_todos or (d.tecnico_asignado and d.tecnico_asignado.user_id == user.pk)):
+            continue
+        e = _ensayo_de(d)
+        plantilla = e.plantilla if e else ResultadoEnsayo.plantilla_para(d)
+        if plantilla != ResultadoEnsayo.PLANTILLA_COMPRESION:
+            continue
+        d.ensayo = e
+        lineas.append(d)
+    return lineas
 
 
 @login_required
@@ -587,18 +615,7 @@ def medidas_solicitud(request, solicitud_id):
     """
     solicitud = get_object_or_404(SolicitudEnsayo, pk=solicitud_id)
     pantalla = reverse('proyectos:resultados_solicitud', args=[solicitud.pk])
-    ve_todos = ve_todos_los_ensayos(request.user)
-    lineas = []
-    for d in solicitud.detalles.select_related('muestra', 'resultado', 'tecnico_asignado', 'solicitud__recepcion',
-                                               'servicio_cotizado__servicio').order_by('muestra__codigo_laboratorio', 'pk'):
-        if not (ve_todos or (d.tecnico_asignado and d.tecnico_asignado.user_id == request.user.pk)):
-            continue
-        e = _ensayo_de(d)
-        plantilla = e.plantilla if e else ResultadoEnsayo.plantilla_para(d)
-        if plantilla != ResultadoEnsayo.PLANTILLA_COMPRESION:
-            continue
-        d.ensayo = e
-        lineas.append(d)
+    lineas = lineas_medidas_solicitud(request.user, solicitud)
     if not lineas:
         messages.error(request, "Esta solicitud no tiene probetas de compresión tuyas para medir.")
         return redirect(pantalla)

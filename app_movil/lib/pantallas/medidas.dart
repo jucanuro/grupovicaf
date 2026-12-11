@@ -13,9 +13,10 @@ import '../widgets/comunes.dart';
 /// masa (g), D1-D2 y L1-L3 (mm) de todas las probetas de corrido, con la fecha de ensayo. Lo escrito se guarda solo al
 /// salir de cada campo (HU-LIMS-26); sin señal reintenta. «Guardar medidas» valida todo y vuelve a la hoja.
 class PantallaMedidas extends StatefulWidget {
-  const PantallaMedidas({super.key, required this.fecha, required this.clienteId});
-  final DateTime fecha;
-  final int clienteId;
+  const PantallaMedidas({super.key, required this.ruta});
+
+  /// Hoja del día ([rutaMedidasPrograma]) o solicitud ([rutaMedidasSolicitud]): la misma pantalla de escritorio.
+  final String ruta;
 
   @override
   State<PantallaMedidas> createState() => _PantallaMedidasState();
@@ -59,7 +60,7 @@ class _PantallaMedidasState extends State<PantallaMedidas> {
 
   Future<void> _cargar() async {
     try {
-      final m = await context.lims.medidas(widget.fecha, widget.clienteId);
+      final m = await context.lims.medidas(widget.ruta);
       if (!mounted) return;
       setState(() {
         _m = m;
@@ -121,13 +122,7 @@ class _PantallaMedidasState extends State<PantallaMedidas> {
       _estadoError = false;
     });
     try {
-      final r = await context.lims.guardarMedidas(
-        widget.fecha,
-        widget.clienteId,
-        autoguardar: true,
-        fechaEnsayo: _fechaEnsayo!,
-        valores: valores,
-      );
+      final r = await context.lims.guardarMedidas(widget.ruta, autoguardar: true, fechaEnsayo: _fechaEnsayo!, valores: valores);
       if (!mounted) return;
       _ultimoGuardado = valores;
       setState(() {
@@ -173,8 +168,7 @@ class _PantallaMedidasState extends State<PantallaMedidas> {
     });
     try {
       final r = await context.lims.guardarMedidas(
-        widget.fecha,
-        widget.clienteId,
+        widget.ruta,
         autoguardar: false,
         fechaEnsayo: _fechaEnsayo!,
         valores: _valores(),
