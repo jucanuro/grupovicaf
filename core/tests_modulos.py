@@ -83,3 +83,46 @@ class InicioModulosTests(TestCase):
         self.assertEqual(self.client.get(reverse('modulo_pendiente', args=['inexistente'])).status_code, 404)
         self.client.force_login(self.usuario('con_conta', 'contabilidad.ver'))
         self.assertContains(self.client.get(reverse('modulo_pendiente', args=['contabilidad'])), 'en construcción')
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
+class MenuPorModuloTests(TestCase):
+    """Clientes y Personal son sistemas propios: su menú no mezcla el del laboratorio."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('root', password='x')
+        self.client.force_login(self.admin)
+
+    def test_clientes_tiene_su_propio_menu(self):
+        html = self.client.get(reverse('clientes:lista_clientes')).content.decode()
+        self.assertIn('menu-lateral__nombre">Clientes<', html)
+        self.assertNotIn(reverse('servicios:lista_cotizaciones') + '"', html.split('id="mobile-menu"')[0])
+        self.assertNotIn(reverse('trabajadores:lista_trabajadores') + '"', html.split('id="mobile-menu"')[0])
+
+    def test_personal_tiene_su_propio_menu(self):
+        html = self.client.get(reverse('trabajadores:lista_trabajadores')).content.decode()
+        self.assertIn('menu-lateral__nombre">Personal<', html)
+        menu = html.split('id="mobile-menu"')[0]
+        self.assertIn(reverse('trabajadores:lista_roles'), menu)
+        self.assertNotIn(reverse('clientes:lista_clientes') + '"', menu)
+
+    def test_el_laboratorio_ya_no_lista_clientes_ni_personal(self):
+        html = self.client.get(reverse('dashboard')).content.decode()
+        menu = html.split('id="mobile-menu"')[0]
+        self.assertIn('menu-lateral__nombre">Laboratorio<', html)
+        self.assertNotIn(reverse('clientes:lista_clientes') + '"', menu)
+        self.assertNotIn(reverse('trabajadores:lista_trabajadores') + '"', menu)
+        self.assertIn(reverse('servicios:lista_cotizaciones'), menu)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
+class DireccionesPersonalTests(TestCase):
+    def test_personal_vive_en_su_prefijo(self):
+        self.assertEqual(reverse('trabajadores:lista_trabajadores'), '/personal/')
+        self.assertEqual(reverse('trabajadores:lista_roles'), '/personal/roles/')
+
+    def test_direcciones_viejas_redirigen_con_301(self):
+        r = self.client.get('/trabajadores/roles/?q=a')
+        self.assertEqual(r.status_code, 301)
+        self.assertEqual(r['Location'], '/personal/roles/?q=a')
+        self.assertEqual(self.client.get('/trabajadores/').status_code, 301)

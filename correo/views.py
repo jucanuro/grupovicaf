@@ -51,6 +51,7 @@ def inicio(request):
     return render(request, 'correo/inicio.html', {
         'modulos': modulos,
         'grupos': [g for g in grupos if g['tarjetas']],
+        'tarjetas': tarjetas,
         'claves': claves,
         've_correo': ve_correo,
         'entra_correo': entra_correo,
@@ -78,10 +79,7 @@ def _kpis(user, claves):
     from clientes.models import Cliente
     from trabajadores.models import RolTrabajador, TrabajadorProfile
     from trabajadores.permissions import trabajador_tiene_permiso as tiene
-    kpis = {
-        'contabilidad': [('—', 'por cobrar'), ('—', 'comprobantes del mes')],
-        'documentos': [('—', 'por vencer'), ('—', 'vigentes')],
-    }
+    kpis = {}
     if 'clientes' in claves:
         kpis['clientes'] = [(Cliente.objects.filter(activo=True).count(), 'clientes activos')]
     if 'personal' in claves:

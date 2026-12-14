@@ -5,12 +5,17 @@
 {% block body %}
 <div class="im">
     <div class="im__aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="im__wrap">
-        <header class="im__top">
+    <header class="im__top">
+        <div class="im__top-in">
             <a class="im__marca" href="{% url 'inicio' %}">
                 <span class="im__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32"></span>
-                <span class="im__marca-t"><b>Plataforma VICAF</b><span>· Laboratorio de ensayo de materiales</span></span>
+                <span class="im__marca-t"><b>Plataforma VICAF</b><span>Laboratorio de ensayo de materiales</span></span>
             </a>
+            <label class="im__buscar">
+                {% include 'correo/_iconos.html' with nombre='buscar' %}
+                <input type="search" id="im-buscar" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo">
+                <span class="im__kbd">Ctrl+K</span>
+            </label>
             <form class="im__acciones" method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="button" class="im__btn" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
@@ -21,23 +26,21 @@
                 <a class="im__btn" href="{% url 'cambiar_clave' %}">Cambiar contraseña</a>
                 <button type="submit" class="im__btn">{% include 'correo/_iconos.html' with nombre='salir' %}Cerrar sesión</button>
             </form>
-        </header>
-
+        </div>
+    </header>
+    <div class="im__wrap">
         <section class="im__hero">
-            <p class="im__fecha"><span class="im__punto" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca</p>
             <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
-            <p class="im__lema">Estos son los módulos de tu rol. Cada uno se abre en una pestaña nueva.</p>
+            <p class="im__lema"><span class="im__punto" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca{% if modulos %} · Tus {{ modulos|length }} módulo{{ modulos|length|pluralize }} activo{{ modulos|length|pluralize }}. Cada uno se abre en una pestaña nueva.{% endif %}</p>
         </section>
 
         <main class="im__main">
         {% if grupos %}
-            {% for grupo in grupos %}
-            <h2 class="im__sec">{{ grupo.titulo }}</h2>
-            <div class="im__bento im__bento--{{ grupo.clave }}">
-                {% for t in grupo.tarjetas %}{% with m=t.m %}
+            <div class="im__bento" id="im-grid">
+                {% for t in tarjetas %}{% with m=t.m %}
 
                 {% if m.clave == 'correo' %}
-                <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" aria-labelledby="t-correo">
+                <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -81,7 +84,7 @@
                 </article>
 
                 {% else %}
-                <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}">
+                <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -103,7 +106,7 @@
 
                 {% endwith %}{% endfor %}
             </div>
-            {% endfor %}
+            <p class="im__vacio" id="im-vacio" hidden>Ningún módulo coincide con tu búsqueda.</p>
             <p class="im__resumen">{% if modulos|length == total_modulos %}Ves los {{ total_modulos }} módulos.{% else %}Ves {{ modulos|length }} de {{ total_modulos }} módulos según tu rol. Si necesitas otro, pídelo al administrador principal.{% endif %}</p>
         {% else %}
             <div class="aviso" role="status">
@@ -114,3 +117,4 @@
     </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'correo/js/inicio.js' %}?v=1" defer></script>{% endblock %}
