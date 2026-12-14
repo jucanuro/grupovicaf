@@ -36,8 +36,8 @@
                 <p class="im__sub">Bienvenido a la Plataforma VICAF. {% if modulos %}Tienes {{ modulos|length }} módulo{{ modulos|length|pluralize }} disponible{{ modulos|length|pluralize }} según tu rol.{% else %}Tu aliado en la gestión de laboratorio.{% endif %}</p>
                 <p class="im__estado"><span><i class="im__ok"></i>Sistema operativo</span><span class="mono" id="im-hora"></span><span><i class="im__ok"></i>Conexión segura</span></p>
             </div>
-            <div class="im__banner-a" aria-hidden="true">
-<svg viewBox="0 0 520 220" preserveAspectRatio="xMaxYMid meet" fill="none">
+            <div class="im__banner-a" aria-hidden="true" style="max-width:520px">
+<svg viewBox="0 0 520 220" width="520" height="220" style="max-width:100%;height:auto" preserveAspectRatio="xMaxYMid meet" fill="none">
                     <defs><linearGradient id="vid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe7f1"/></linearGradient></defs>
                     <path d="M0 196h520" stroke="#9db8da" stroke-width="3" stroke-linecap="round"/>
                     <g transform="translate(8 40)"><rect width="120" height="156" rx="8" fill="#e6d3b0"/><path d="M0 30h120v34H0z" fill="#c8a06b"/><path d="M0 64h120v44H0z" fill="#9a6b3f"/><path d="M0 108h120v32H0z" fill="#6f4a2b"/><path d="M0 140h120v8a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" fill="#4b3320"/><path d="M0 0h120v8a8 8 0 0 0-8-8z" fill="#6aa84f" opacity=".0"/><rect x="0" y="0" width="120" height="30" rx="8" fill="#8dbb5a"/><circle cx="30" cy="86" r="6" fill="#d9c3a0"/><circle cx="78" cy="124" r="7" fill="#bfa27a"/><circle cx="96" cy="80" r="4" fill="#d9c3a0"/></g>
@@ -58,7 +58,7 @@
 
                 {% if m.clave == 'correo' %}
                 <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
-                    <span class="im__art" aria-hidden="true">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
+                    <span class="im__art" aria-hidden="true" style="max-width:240px">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -103,7 +103,7 @@
 
                 {% else %}
                 <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-tecla="{{ forloop.counter }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
-                    <span class="im__art" aria-hidden="true">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
+                    <span class="im__art" aria-hidden="true" style="max-width:240px">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
