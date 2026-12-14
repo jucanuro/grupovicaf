@@ -537,6 +537,35 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--acento);
 .mensaje__previa { display: none; }
 .mensaje:not([open]) .mensaje__para { display: none; }
 .mensaje:not([open]) .mensaje__previa { display: block; }
+/* Destinatarios: línea resumida bajo el remitente; un clic la despliega completa (Para/CC/CCO, seleccionable y con «Copiar»). */
+.msj-dest { margin: -10px 16px 8px 60px; min-width: 0; font-size: 12.5px; color: var(--tinta-3); }
+.msj-dest__resumen { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 6px; margin-left: -6px; border-radius: 6px; cursor: pointer; list-style: none; }
+.msj-dest__resumen::-webkit-details-marker { display: none; }
+.msj-dest__resumen:hover { background: var(--lienzo); color: var(--tinta-2); }
+.msj-dest__linea { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msj-dest__flecha { display: inline-flex; flex: none; transition: transform .15s; }
+.msj-dest__flecha svg { width: 14px; height: 14px; }
+.msj-dest[open] .msj-dest__flecha { transform: rotate(180deg); }
+.msj-dest[open] .msj-dest__linea { display: none; }
+.msj-dest[open] .msj-dest__resumen::before { content: 'Ocultar destinatarios'; }
+.msj-dest__panel { display: grid; gap: 8px; margin-top: 4px; padding: 10px 12px; background: var(--lienzo); border: 1px solid var(--borde); border-radius: 8px; color: var(--tinta-2); max-height: 50vh; overflow-y: auto; }
+.msj-dest__grupo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; }
+.msj-dest__tipo { font-weight: 700; color: var(--tinta-2); padding-top: 1px; }
+.msj-dest__lista { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.msj-dest__item { padding: 1px 8px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 999px; overflow-wrap: anywhere; user-select: text; cursor: text; color: var(--tinta); }
+.msj-dest__correo { color: var(--tinta-2); font-size: 12px; }
+.msj-dest__copiar { padding: 2px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--blanco); color: var(--acento); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.msj-dest__copiar:hover { border-color: var(--acento); }
+.msj-dest__copiar--ok { color: var(--exito); border-color: var(--exito); }
+.msj-dest__vacio { margin: 0; }
+@media (max-width: 760px) {
+    .msj-dest { margin-left: 16px; margin-top: -6px; }
+    .msj-dest__grupo { grid-template-columns: minmax(0, 1fr) auto; }
+    .msj-dest__tipo { grid-column: 1; align-self: center; }
+    .msj-dest__copiar { grid-column: 2; grid-row: 1; }
+    .msj-dest__lista { grid-column: 1 / -1; flex-direction: column; align-items: flex-start; }
+    .msj-dest__item { max-width: 100%; }
+}
 .mensaje:not([open]) .mensaje__correo { display: none; }
 .mensaje__lado { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .mensaje__fecha { color: var(--tinta-3); font-size: 12px; }
