@@ -4,8 +4,7 @@
 {% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=1">{% endblock %}
 {% block body %}
 <div class="im">
-    <div class="im__aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-    <header class="im__top">
+        <header class="im__top">
         <div class="im__top-in">
             <a class="im__marca" href="{% url 'inicio' %}">
                 <span class="im__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32"></span>
@@ -16,6 +15,7 @@
                 <input type="search" id="im-buscar" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo">
                 <span class="im__kbd">Ctrl+K</span>
             </label>
+            <span class="im__usuario"><span class="im__avatar" aria-hidden="true">{{ nombre_usuario|iniciales }}</span><b>{{ nombre_usuario }}</b></span>
             <form class="im__acciones" method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="button" class="im__btn" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
@@ -29,11 +29,27 @@
         </div>
     </header>
     <div class="im__wrap">
-        <section class="im__hero">
-            <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
-            <div class="im__hero-fila"><p class="im__lema"><span class="im__punto" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca{% if modulos %} · Tus {{ modulos|length }} módulo{{ modulos|length|pluralize }} activo{{ modulos|length|pluralize }}. Cada uno se abre en una pestaña nueva.{% endif %}</p>
-            <p class="im__hora mono" id="im-hora" aria-hidden="true"></p></div>
+        <section class="im__banner">
+            <div class="im__banner-t">
+                <p class="im__fecha">{% include 'correo/_icono_modulo.html' with icono='agenda' %}{% now "l j \d\e F \d\e Y" %} · Cajamarca</p>
+                <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
+                <p class="im__sub">Bienvenido a la Plataforma VICAF. {% if modulos %}Tienes {{ modulos|length }} módulo{{ modulos|length|pluralize }} disponible{{ modulos|length|pluralize }} según tu rol.{% else %}Tu aliado en la gestión de laboratorio.{% endif %}</p>
+                <p class="im__estado"><span><i class="im__ok"></i>Sistema operativo</span><span class="mono" id="im-hora"></span><span><i class="im__ok"></i>Conexión segura</span></p>
+            </div>
+            <div class="im__banner-a" aria-hidden="true">
+<svg viewBox="0 0 520 220" preserveAspectRatio="xMaxYMid meet" fill="none">
+                    <defs><linearGradient id="vid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe7f1"/></linearGradient></defs>
+                    <path d="M0 196h520" stroke="#9db8da" stroke-width="3" stroke-linecap="round"/>
+                    <g transform="translate(8 40)"><rect width="120" height="156" rx="8" fill="#e6d3b0"/><path d="M0 30h120v34H0z" fill="#c8a06b"/><path d="M0 64h120v44H0z" fill="#9a6b3f"/><path d="M0 108h120v32H0z" fill="#6f4a2b"/><path d="M0 140h120v8a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" fill="#4b3320"/><path d="M0 0h120v8a8 8 0 0 0-8-8z" fill="#6aa84f" opacity=".0"/><rect x="0" y="0" width="120" height="30" rx="8" fill="#8dbb5a"/><circle cx="30" cy="86" r="6" fill="#d9c3a0"/><circle cx="78" cy="124" r="7" fill="#bfa27a"/><circle cx="96" cy="80" r="4" fill="#d9c3a0"/></g>
+                    <g transform="translate(150 96)"><rect width="46" height="100" rx="5" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><ellipse cx="23" cy="0" rx="23" ry="7" fill="#f4f6f9" stroke="#9aa7b8" stroke-width="2"/><path d="M8 30l30 22M8 60l30 22" stroke="#b9c3d0" stroke-width="2"/></g>
+                    <g transform="translate(206 120)"><rect width="46" height="76" rx="5" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><ellipse cx="23" cy="0" rx="23" ry="7" fill="#f4f6f9" stroke="#9aa7b8" stroke-width="2"/></g>
+                    <g transform="translate(290 12)"><rect x="0" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="116" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="0" y="0" width="130" height="22" rx="6" fill="#1c5cab"/><rect x="40" y="22" width="50" height="36" rx="4" fill="#9db8da"/><rect x="22" y="58" width="86" height="12" rx="3" fill="#5b7fb0"/><rect x="48" y="70" width="34" height="62" rx="4" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><rect x="22" y="132" width="86" height="14" rx="3" fill="#5b7fb0"/><rect x="0" y="172" width="130" height="14" rx="4" fill="#1c5cab"/><circle cx="65" cy="40" r="9" fill="#fff"/><path d="M65 34v7l5 3" stroke="#1c5cab" stroke-width="2.5" stroke-linecap="round"/></g>
+                    <g transform="translate(448 90)"><ellipse cx="32" cy="104" rx="32" ry="7" fill="#9db8da"/><rect x="0" y="82" width="64" height="22" rx="4" fill="#c9d4e2" stroke="#8fa0b5" stroke-width="2"/><rect x="4" y="58" width="56" height="22" rx="4" fill="#d5deea" stroke="#8fa0b5" stroke-width="2"/><rect x="8" y="34" width="48" height="22" rx="4" fill="#e1e8f1" stroke="#8fa0b5" stroke-width="2"/><rect x="12" y="10" width="40" height="22" rx="4" fill="#eef2f7" stroke="#8fa0b5" stroke-width="2"/><path d="M10 93h44M14 69h36M18 45h28M22 21h20" stroke="#8fa0b5" stroke-dasharray="2 4"/></g>
+                </svg>
+                <p class="im__lema">“Calidad, ciencia e innovación”</p>
+            </div>
         </section>
+        <div class="im__seccion"><span class="im__seccion-i"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span><div><h2>Accesos rápidos</h2><p>Selecciona el sistema que deseas utilizar</p></div></div>
 
         <main class="im__main">
         {% if grupos %}
@@ -42,7 +58,7 @@
 
                 {% if m.clave == 'correo' %}
                 <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
-                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
+                    <span class="im__art" aria-hidden="true">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -50,7 +66,6 @@
                             <p>{% if not cuentas %}Sin cuentas asignadas{% else %}{{ cuentas|length }} cuenta{{ cuentas|length|pluralize }} a tu cargo{% endif %}</p>
                         </div>
                         {% if cuentas %}<span class="im__cont{% if not total_no_leidos %} im__cont--cero{% endif %}"><b class="mono">{{ total_no_leidos }}</b><span>sin leer</span></span>{% endif %}
-                        <span class="im__go" aria-hidden="true">↗</span>
                     </div>
                     {% if cuentas %}
                     <ul class="im__cuentas" aria-label="Tus cuentas de correo">
@@ -88,14 +103,13 @@
 
                 {% else %}
                 <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-tecla="{{ forloop.counter }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
-                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
+                    <span class="im__art" aria-hidden="true">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
                             <h3>{{ m.nombre }}{% if m.nuevo %} <span class="im__etq">Nuevo</span>{% endif %}</h3>
                             <p>{{ m.descripcion }}</p>
                         </div>
-                        <span class="im__go" aria-hidden="true">↗</span>
                     </div>
                     {% if m.clave == 'laboratorio' and lab_atajos %}
                     <ul class="im__chips" aria-label="Qué encontrarás">{% for a in lab_atajos %}<li>{{ a }}</li>{% endfor %}</ul>
@@ -103,7 +117,7 @@
                     {% if t.kpis %}
                     <div class="im__kpis">{% for valor, texto in t.kpis %}<div class="im__k"><b{% if valor == '—' %} class="im__k--vacio"{% endif %}>{{ valor }}</b><span>{{ texto }}</span></div>{% endfor %}</div>
                     {% endif %}
-                    {% if m.en_construccion %}<p class="im__nota">En construcción: sus pantallas llegan en una próxima versión.</p>{% endif %}
+                    {% if m.en_construccion %}<p class="im__nota">Próximamente</p>{% endif %}
                     <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
                 </a>
                 {% endif %}
