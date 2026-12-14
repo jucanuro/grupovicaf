@@ -4,8 +4,7 @@
 {% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=1">{% endblock %}
 {% block body %}
 <div class="im">
-    <div class="im__aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-    <header class="im__top">
+        <header class="im__top">
         <div class="im__top-in">
             <a class="im__marca" href="{% url 'inicio' %}">
                 <span class="im__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32"></span>
@@ -42,7 +41,6 @@
 
                 {% if m.clave == 'correo' %}
                 <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
-                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -50,7 +48,6 @@
                             <p>{% if not cuentas %}Sin cuentas asignadas{% else %}{{ cuentas|length }} cuenta{{ cuentas|length|pluralize }} a tu cargo{% endif %}</p>
                         </div>
                         {% if cuentas %}<span class="im__cont{% if not total_no_leidos %} im__cont--cero{% endif %}"><b class="mono">{{ total_no_leidos }}</b><span>sin leer</span></span>{% endif %}
-                        <span class="im__go" aria-hidden="true">↗</span>
                     </div>
                     {% if cuentas %}
                     <ul class="im__cuentas" aria-label="Tus cuentas de correo">
@@ -88,14 +85,12 @@
 
                 {% else %}
                 <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-tecla="{{ forloop.counter }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
-                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
                             <h3>{{ m.nombre }}{% if m.nuevo %} <span class="im__etq">Nuevo</span>{% endif %}</h3>
                             <p>{{ m.descripcion }}</p>
                         </div>
-                        <span class="im__go" aria-hidden="true">↗</span>
                     </div>
                     {% if m.clave == 'laboratorio' and lab_atajos %}
                     <ul class="im__chips" aria-label="Qué encontrarás">{% for a in lab_atajos %}<li>{{ a }}</li>{% endfor %}</ul>
@@ -103,7 +98,7 @@
                     {% if t.kpis %}
                     <div class="im__kpis">{% for valor, texto in t.kpis %}<div class="im__k"><b{% if valor == '—' %} class="im__k--vacio"{% endif %}>{{ valor }}</b><span>{{ texto }}</span></div>{% endfor %}</div>
                     {% endif %}
-                    {% if m.en_construccion %}<p class="im__nota">En construcción: sus pantallas llegan en una próxima versión.</p>{% endif %}
+                    {% if m.en_construccion %}<p class="im__nota">Próximamente</p>{% endif %}
                     <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
                 </a>
                 {% endif %}
