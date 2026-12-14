@@ -169,3 +169,21 @@ html.dark .im__ir{color:#0b1320}
 .im__banner h1{font-size:clamp(26px,2.6vw,40px)}
 .im__seccion{margin-bottom:8px}
 @media (min-width:1100px){.im__t{padding:clamp(14px,1.4vw,24px);gap:clamp(6px,1vh,12px)}.im__ic{width:clamp(36px,2.6vw,48px);height:clamp(36px,2.6vw,48px)}.im__pie{padding-top:0}}
+
+/* v7: flujo, clic en toda la tarjeta de Correos y pantallas bajas sin recortes */
+.im__flujo{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px 0;font-size:12.5px;font-weight:700;color:var(--brand)}
+.im__flujo li{display:inline-flex;align-items:center;background:rgba(255,255,255,.75);border-radius:999px;padding:4px 12px}
+.im__flujo li+li::before{content:"›";margin:0 8px 0 -4px;color:var(--te);position:absolute;display:none}
+.im__flujo li:not(:last-child)::after{content:"→";margin-left:8px;color:var(--te);font-weight:600}
+.im__flujo li{margin-right:6px}
+html.dark .im__flujo li{background:rgba(11,19,32,.6);color:#8fb8f5}
+.im__cubre{position:absolute!important;inset:0;z-index:1;border-radius:inherit}
+.im__t--correo .im__cuentas,.im__t--correo .im__mas,.im__t--correo .im__pie{z-index:2}
+.im__cab p{overflow:visible}
+@media (min-width:1100px){
+  .im{height:auto;min-height:100vh}
+  .im__bento{grid-auto-rows:minmax(230px,1fr)}
+}
+.im__sub{max-width:62ch}.im__sub b{color:var(--brand)}
+.im__banner-a .im__lema{max-width:46ch;font-style:normal;font-weight:600;line-height:1.35;font-size:clamp(12px,.95vw,15px);color:var(--su)}
+html.dark .im__banner-a .im__lema{color:#b8cbe8}

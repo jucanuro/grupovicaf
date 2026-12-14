@@ -34,21 +34,21 @@ class Modulo:
 
 
 CATALOGO = (
-    Modulo('correo', 'Correo', 'Cuentas de correo de la empresa', 'operacion', 'correo', 'azul',
+    Modulo('correo', 'Correo', 'Correo institucional por cuenta', 'operacion', 'correo', 'azul',
            permisos=('correo.ver',), url_name='correo:abrir'),
-    Modulo('laboratorio', 'Laboratorio', 'De la cotización al informe', 'operacion', 'lab', 'verde',
+    Modulo('laboratorio', 'Laboratorio', 'Muestras, ensayos de suelos e informes', 'operacion', 'lab', 'verde',
            url_name='dashboard'),  # su regla es especial (ver `ve_laboratorio`)
-    Modulo('agenda', 'Agenda', 'Calendario del equipo y personal', 'operacion', 'agenda', 'cian',
+    Modulo('agenda', 'Agenda', 'Calendario del equipo y entregas', 'operacion', 'agenda', 'cian',
            permisos=('calendario.ver',), url_name='actividades:calendario_dashboard'),
-    Modulo('analisis', 'Análisis', 'Dashboard, tablas dinámicas y Gantt', 'operacion', 'analisis', 'rosa',
+    Modulo('analisis', 'Análisis', 'Indicadores, tablas y Gantt', 'operacion', 'analisis', 'rosa',
            permisos=('reportes.ver',), url_name='analisis:analisis'),
     Modulo('contabilidad', 'Contabilidad y finanzas', 'Cobranzas, comprobantes y caja', 'gestion', 'conta', 'ambar',
            permisos=('contabilidad.ver',), url_name='modulo_pendiente', url_args=('contabilidad',),
            nuevo=True, en_construccion=True),
-    Modulo('documentos', 'Administración', 'Contratos, auditoría y normas de la acreditación', 'gestion', 'docs',
+    Modulo('documentos', 'Administración', 'Contratos, auditoría y acreditación', 'gestion', 'docs',
            'violeta', permisos=('documentos.ver',), url_name='modulo_pendiente', url_args=('administracion',),
            nuevo=True, en_construccion=True),
-    Modulo('clientes', 'Clientes', 'Cartera y contactos', 'gestion', 'clientes', 'rosa2',
+    Modulo('clientes', 'Clientes', 'Cartera, contactos y proyectos', 'gestion', 'clientes', 'rosa2',
            permisos=('clientes.ver',), url_name='clientes:lista_clientes'),
     Modulo('personal', 'Personal', 'Trabajadores, roles y permisos', 'gestion', 'personal', 'gris',
            permisos=('trabajadores.ver', 'roles.permisos'), url_name='trabajadores:lista_trabajadores'),
