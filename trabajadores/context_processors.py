@@ -28,6 +28,12 @@ def permisos_usuario(request):
         'puede_ver_reportes': trabajador_tiene_permiso(user, 'reportes.ver'),
     }
 
+    # Módulo en el que está la persona: Clientes y Personal son sistemas propios (HU-LIMS-59).
+    namespace = getattr(getattr(request, 'resolver_match', None), 'namespace', '') or ''
+    modulo = {'clientes': 'clientes', 'trabajadores': 'personal'}.get(namespace, 'lims')
+    permisos['modulo_actual'] = modulo
+    permisos['modulo_nombre'] = {'clientes': 'Clientes', 'personal': 'Personal'}.get(modulo, 'Laboratorio')
+
     permisos['total_modulos_visibles'] = sum(1 for value in permisos.values() if value is True)
 
     # Acceso directo al correo en la barra superior (no cuenta como módulo del sistema).
