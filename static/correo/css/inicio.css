@@ -130,3 +130,57 @@ html.dark .im__nb{color:#a5b4fc}
 .im__bento{gap:12px}
 .im__wrap{padding-bottom:12px}
 .im__resumen{margin:8px 2px 0}
+
+/* ===== Pantalla completa (HU-LIMS-59): el inicio ocupa todo el alto y ancho ===== */
+@media (min-width:1100px){
+  .im{height:100vh;min-height:0;display:flex;flex-direction:column}
+  .im__top-in{max-width:none;padding:12px clamp(20px,2.2vw,40px)}
+  .im__wrap{max-width:none;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 clamp(20px,2.2vw,40px) clamp(14px,1.6vw,26px)}
+  .im__main{flex:1;min-height:0;display:flex;flex-direction:column}
+  .im__bento{flex:1;min-height:0;grid-template-rows:1.25fr 1fr;gap:clamp(12px,1.2vw,20px)}
+  .im__t{min-height:0;padding:clamp(14px,1.4vw,24px);gap:clamp(8px,1vh,16px);border-radius:clamp(18px,1.6vw,26px)}
+  .im__resumen{display:none}
+  .im__hero{padding:clamp(10px,1.8vh,22px) 0 clamp(8px,1.4vh,16px);position:relative}
+  .im__hero h1{font-size:clamp(28px,3.2vw,52px)}
+  .im__lema{font-size:clamp(13px,1vw,16px)}
+  .im__hora{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0;font-size:clamp(32px,4vw,64px);font-weight:800;letter-spacing:-.04em;color:var(--tx);opacity:.9}
+  .im__cab h3{font-size:clamp(16px,1.35vw,24px)}
+  .im__cab p{font-size:clamp(12px,.9vw,14px)}
+  .im__ic{width:clamp(42px,3.4vw,64px);height:clamp(42px,3.4vw,64px);border-radius:clamp(13px,1.1vw,20px)}
+  .im__ic svg{width:55%;height:55%}
+  .im__chips li{font-size:clamp(11.5px,.9vw,14px);padding:clamp(4px,.6vh,8px) clamp(10px,.9vw,16px)}
+  .im__k b{font-size:clamp(20px,2.2vw,36px)}.im__k span{font-size:clamp(11px,.85vw,13.5px)}
+  .im__ir{font-size:clamp(13px,1vw,16px)}
+  .im__cuentas .cuenta{padding:clamp(6px,.9vh,12px) 10px}
+  .im__cu-n{font-size:clamp(13px,1vw,15px)}
+}
+/* ícono gigante de fondo */
+.im__fondo{position:absolute!important;right:-4%;bottom:-6%;width:46%;max-width:240px;aspect-ratio:1;opacity:.06;pointer-events:none;transform:rotate(-12deg);color:var(--tx);z-index:0}
+.im__fondo svg{width:100%;height:100%;stroke-width:1.4}
+.im__t>.im__cab,.im__t>.im__pie,.im__t>ul,.im__t>.im__kpis,.im__t>.im__nota,.im__t>.im__mas{z-index:1}
+/* foco que sigue al mouse */
+.im__t::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
+  background:radial-gradient(360px circle at var(--mx,50%) var(--my,0%),rgba(99,102,241,.16),transparent 65%)}
+.im__t:hover::after{opacity:1}
+html.dark .im__t::after{background:radial-gradient(360px circle at var(--mx,50%) var(--my,0%),rgba(165,180,252,.18),transparent 65%)}
+/* entrada escalonada */
+@keyframes im-in{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.im__t{animation:im-in .5s cubic-bezier(.2,.7,.2,1) both}
+.im__t:nth-child(2){animation-delay:.05s}.im__t:nth-child(3){animation-delay:.1s}.im__t:nth-child(4){animation-delay:.15s}
+.im__t:nth-child(5){animation-delay:.2s}.im__t:nth-child(6){animation-delay:.25s}.im__t:nth-child(7){animation-delay:.3s}.im__t:nth-child(8){animation-delay:.35s}
+@media (prefers-reduced-motion:reduce){.im__t{animation:none}}
+/* tecla de acceso rápido */
+.im__tecla{margin-left:auto;align-self:center;font:700 11px ui-monospace,Consolas,monospace;border:1px solid var(--bd);border-bottom-width:2px;background:var(--chip);color:var(--su);border-radius:6px;padding:1px 7px}
+.im__pie{align-items:center}
+@media (max-width:1099px){.im__hora,.im__tecla{display:none}.im{min-height:100vh}}
+
+/* El centro de cada tarjeta se reparte el alto: nada queda vacío ni pegado arriba. */
+@media (min-width:1100px){
+  .im__t>.im__kpis,.im__t>.im__nota{margin-top:auto;margin-bottom:auto}
+  .im__kpis{align-items:stretch}.im__k{display:flex;flex-direction:column;justify-content:center;padding:clamp(10px,1.6vh,22px) clamp(12px,1vw,18px)}
+  .im__t>.im__cuentas{flex:1;justify-content:center;gap:clamp(8px,1.2vh,14px)}
+  .im__t[data-modulo="laboratorio"] .im__chips{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1vw,16px);align-content:center}
+  .im__t[data-modulo="laboratorio"] .im__chips li{text-align:center;border-radius:clamp(12px,1.1vw,18px);padding:clamp(14px,3vh,34px) 8px;font-size:clamp(13px,1.15vw,19px);font-weight:700;color:var(--tx)}
+  .im__fondo{opacity:.07;width:52%;max-width:300px}
+  .im__t[data-modulo="agenda"] .im__cab h3,.im__t[data-modulo="analisis"] .im__cab h3{font-size:clamp(18px,1.6vw,28px)}
+}

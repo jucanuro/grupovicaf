@@ -31,7 +31,8 @@
     <div class="im__wrap">
         <section class="im__hero">
             <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
-            <p class="im__lema"><span class="im__punto" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca{% if modulos %} · Tus {{ modulos|length }} módulo{{ modulos|length|pluralize }} activo{{ modulos|length|pluralize }}. Cada uno se abre en una pestaña nueva.{% endif %}</p>
+            <div class="im__hero-fila"><p class="im__lema"><span class="im__punto" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca{% if modulos %} · Tus {{ modulos|length }} módulo{{ modulos|length|pluralize }} activo{{ modulos|length|pluralize }}. Cada uno se abre en una pestaña nueva.{% endif %}</p>
+            <p class="im__hora mono" id="im-hora" aria-hidden="true"></p></div>
         </section>
 
         <main class="im__main">
@@ -40,7 +41,8 @@
                 {% for t in tarjetas %}{% with m=t.m %}
 
                 {% if m.clave == 'correo' %}
-                <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
+                <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
+                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -80,11 +82,13 @@
                         {% else %}
                         <span class="im__ir im__ir--off" aria-disabled="true">Correo no disponible</span>
                         {% endif %}
+                        <kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd>
                     </div>
                 </article>
 
                 {% else %}
-                <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
+                <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-tecla="{{ forloop.counter }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
+                    <span class="im__fondo" aria-hidden="true">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
                         <div>
@@ -100,7 +104,7 @@
                     <div class="im__kpis">{% for valor, texto in t.kpis %}<div class="im__k"><b{% if valor == '—' %} class="im__k--vacio"{% endif %}>{{ valor }}</b><span>{{ texto }}</span></div>{% endfor %}</div>
                     {% endif %}
                     {% if m.en_construccion %}<p class="im__nota">En construcción: sus pantallas llegan en una próxima versión.</p>{% endif %}
-                    <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span></span>
+                    <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
                 </a>
                 {% endif %}
 
