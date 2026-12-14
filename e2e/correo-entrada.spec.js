@@ -46,8 +46,10 @@ test.describe('pantalla de entrada', () => {
         await expect(pestana.locator('#titulo-lista')).toHaveAttribute('title', 'informes@grupovicaf.com');
     });
 
-    test('el técnico sin correo.ver entra directo al sistema', async ({ page }) => {
+    test('el técnico sin correo.ver ve Laboratorio y no Correos', async ({ page }) => {
         await iniciarSesion(page, USUARIOS.tecnicoAsignado);
-        await expect(page).toHaveURL(/\/dashboard\/$/);
+        await expect(page).toHaveURL(/\/inicio\/$/);
+        await expect(page.locator('[data-tarjeta="laboratorio"]')).toBeVisible();
+        await expect(page.locator('[data-tarjeta="correos"]')).toHaveCount(0);
     });
 });
