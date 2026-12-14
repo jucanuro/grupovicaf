@@ -1,101 +1,110 @@
 /* Menú lateral del LIMS (templates/menu_lateral.html, static/js/menu_lateral.js).
-   CSS propio y no clases de Tailwind: el estado plegado cambia por atributo y
-   no depende del JIT del CDN. */
+   Barra azul de íconos (data-plegado="1", por defecto) con submenús flotantes, o desplegada con
+   etiquetas (data-plegado="0"). CSS propio y no clases de Tailwind: el estado cambia por atributo. */
 .menu-lateral { display: none; }
 
 @media (min-width: 1024px) {
     .menu-lateral {
-        display: flex;
-        flex-direction: column;
-        flex-shrink: 0;
-        width: 16rem;
-        height: 100dvh;
-        background: #fff;
-        border-right: 1px solid #e2e8f0;
-        transition: width .2s ease;
-        position: relative;
-        z-index: 45;
+        display: flex; flex-direction: column; flex-shrink: 0; width: 15rem; height: 100dvh;
+        background: linear-gradient(180deg, #1c4fa3, #163f86); color: #dbe7ff;
+        transition: width .2s ease; position: relative; z-index: 45;
     }
 }
 
-.menu-lateral__cabecera {
-    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-    height: 4.5rem; padding: 0 .9rem 0 1.1rem; border-bottom: 1px solid #f1f5f9; flex-shrink: 0;
-}
+.menu-lateral__cabecera { display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: 4.5rem; padding: 0 .9rem 0 1rem; flex-shrink: 0; }
 .menu-lateral__marca { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.menu-lateral__logo { width: 77px; height: 32px; object-fit: contain; flex-shrink: 0; }
-.menu-lateral__nombre { font-size: 15px; font-weight: 700; color: #0f172a; white-space: nowrap; }
+.menu-lateral__logo { width: 77px; height: 32px; object-fit: contain; flex-shrink: 0; background: #fff; border-radius: .6rem; padding: 4px 6px; box-sizing: content-box; }
+.menu-lateral__nombre { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
 .menu-lateral__plegar {
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 2.1rem; height: 2.1rem; border-radius: .7rem; color: #64748b; border: 1px solid #e2e8f0; background: #fff;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.1rem; height: 2.1rem; border-radius: .7rem;
+    color: #dbe7ff; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08);
 }
-.menu-lateral__plegar:hover { background: #f8fafc; color: #0f172a; }
+.menu-lateral__plegar:hover { background: rgba(255,255,255,.18); color: #fff; }
 .menu-lateral__plegar:focus-visible, .menu-lateral__item:focus-visible, .menu-lateral__titulo:focus-visible,
-.menu-lateral__accion:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.menu-lateral__accion:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-.menu-lateral__buscar {
-    display: flex; align-items: center; gap: .5rem; margin: .85rem .9rem .25rem; padding: 0 .75rem;
-    height: 2.4rem; border-radius: .8rem; background: #f1f5f9; border: 1px solid transparent;
-}
-.menu-lateral__buscar:focus-within { background: #fff; border-color: #93c5fd; }
-.menu-lateral__buscar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; font-size: 13px; color: #334155; }
+.menu-lateral__buscar { display: flex; align-items: center; gap: .5rem; margin: .5rem .9rem .5rem; padding: 0 .75rem; height: 2.4rem; border-radius: .8rem; background: rgba(255,255,255,.12); border: 1px solid transparent; }
+.menu-lateral__buscar i, .menu-lateral__buscar svg { color: #cfe0ff !important; }
+.menu-lateral__buscar:focus-within { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.4); }
+.menu-lateral__buscar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; font-size: 13px; color: #fff; }
+.menu-lateral__buscar input::placeholder { color: #b6cdf3; }
 
-.menu-lateral__nav { flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .6rem 1rem; scrollbar-width: thin; }
-.menu-lateral__grupo + .menu-lateral__grupo { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid #f1f5f9; }
+.menu-lateral__nav { flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .6rem 1rem; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+.menu-lateral__grupo + .menu-lateral__grupo { margin-top: .35rem; padding-top: .35rem; border-top: 1px solid rgba(255,255,255,.12); }
 .menu-lateral__titulo {
-    display: flex; align-items: center; gap: .4rem; width: 100%; padding: .45rem .5rem; border-radius: .6rem;
-    font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; text-align: left;
+    display: flex; align-items: center; gap: .5rem; width: 100%; padding: .5rem .5rem; border-radius: .6rem;
+    font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9fbdf0; text-align: left;
 }
-.menu-lateral__titulo:hover { color: #475569; background: #f8fafc; }
-.menu-lateral__chevron { width: .85rem; height: .85rem; transition: transform .15s ease; flex-shrink: 0; }
+.menu-lateral__titulo:hover { color: #fff; background: rgba(255,255,255,.08); }
+.menu-lateral__gicono { width: 1rem; height: 1rem; flex-shrink: 0; }
+.menu-lateral__chevron { width: .85rem; height: .85rem; transition: transform .15s ease; flex-shrink: 0; margin-left: auto; order: 5; }
 .menu-lateral__grupo[data-cerrado="1"] .menu-lateral__chevron { transform: rotate(-90deg); }
 .menu-lateral__grupo[data-cerrado="1"] .menu-lateral__items { display: none; }
 
 .menu-lateral__item {
     display: flex; align-items: center; gap: .75rem; height: 2.5rem; padding: 0 .75rem; margin-top: 2px;
-    border-radius: .75rem; font-size: 14px; font-weight: 500; color: #334155; white-space: nowrap;
+    border-radius: .75rem; font-size: 14px; font-weight: 500; color: #e6efff; white-space: nowrap;
 }
-.menu-lateral__item:hover { background: #f1f5f9; color: #0f172a; }
-.menu-lateral__item[aria-current="page"] { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+.menu-lateral__item:hover { background: rgba(255,255,255,.12); color: #fff; }
+.menu-lateral__item[aria-current="page"] { background: #fff; color: #1c4fa3; font-weight: 700; }
 .menu-lateral__icono { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .menu-lateral__item[hidden] { display: none; }
-.menu-lateral__vacio { padding: .75rem; font-size: 12px; color: #94a3b8; }
+.menu-lateral__vacio { padding: .75rem; font-size: 12px; color: #b6cdf3; }
+.menu-lateral__volver { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(255,255,255,.12); text-decoration: none; }
+.menu-lateral__volver:hover { background: rgba(255,255,255,.22); }
 
-.menu-lateral__pie {
-    flex-shrink: 0; border-top: 1px solid #f1f5f9; background: #f8fafc; padding: .75rem .9rem;
-    display: flex; flex-direction: column; gap: .6rem;
-}
+.menu-lateral__pie { flex-shrink: 0; border-top: 1px solid rgba(255,255,255,.12); padding: .75rem .9rem; display: flex; flex-direction: column; gap: .6rem; }
 .menu-lateral__usuario { display: flex; align-items: center; gap: .6rem; min-width: 0; }
-.menu-lateral__avatar {
-    width: 2.2rem; height: 2.2rem; border-radius: 9999px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #e2e8f0, #cbd5e1); color: #334155; font-weight: 700; font-size: 13px;
-}
+.menu-lateral__usuario .text-slate-800 { color: #fff !important; }
+.menu-lateral__usuario .text-slate-500 { color: #b6cdf3 !important; }
+.menu-lateral__avatar { width: 2.2rem; height: 2.2rem; border-radius: 9999px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #fff; color: #1c4fa3; font-weight: 700; font-size: 13px; }
 .menu-lateral__acciones { display: flex; gap: .35rem; }
-.menu-lateral__accion {
-    display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem;
-    border-radius: .7rem; color: #64748b;
-}
-.menu-lateral__accion:hover { background: #e2e8f0; color: #0f172a; }
-.menu-lateral__accion--salir { color: #f43f5e; }
-.menu-lateral__accion--salir:hover { background: #ffe4e6; color: #e11d48; }
+.menu-lateral__accion { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: .7rem; color: #cfe0ff; }
+.menu-lateral__accion:hover { background: rgba(255,255,255,.16); color: #fff; }
+.menu-lateral__accion--salir { color: #ffb4bd; }
+.menu-lateral__accion--salir:hover { background: rgba(244,63,94,.28); color: #fff; }
 
-/* Plegado: solo iconos (el nombre sale en el title al pasar el mouse). */
+/* ---------- Barra de íconos (por defecto) ---------- */
 @media (min-width: 1024px) {
-    .menu-lateral[data-plegado="1"] { width: 4.75rem; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__texto,
-    .menu-lateral[data-plegado="1"] .menu-lateral__logo,
+    .menu-lateral[data-plegado="1"] { width: 6.2rem; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__cabecera { flex-direction: column; height: auto; padding: .9rem 0 .4rem; gap: .5rem; justify-content: center; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__logo { width: 52px; height: 22px; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__nombre,
+    .menu-lateral[data-plegado="1"] .menu-lateral__buscar,
     .menu-lateral[data-plegado="1"] .menu-lateral__chevron { display: none; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__cabecera { justify-content: center; padding: 0; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__marca { display: none; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__titulo { justify-content: center; padding: .2rem 0; pointer-events: none; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__titulo::before { content: ''; display: block; width: 1.25rem; height: 1px; background: #e2e8f0; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-cerrado="1"] .menu-lateral__items { display: block; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__item { justify-content: center; padding: 0; }
-    .menu-lateral[data-plegado="1"] .menu-lateral__usuario { justify-content: center; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__nav { overflow: visible; padding: .25rem 0 1rem .75rem; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo + .menu-lateral__grupo { margin-top: 2px; padding-top: 0; border-top: 0; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo { position: relative; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__titulo {
+        flex-direction: column; justify-content: center; gap: 0; height: 4.4rem; padding: 0; width: 100%;
+        font-size: 0; color: #dbe7ff; border-radius: 1.6rem 0 0 1.6rem;
+    }
+    .menu-lateral[data-plegado="1"] .menu-lateral__titulo > span:not(.menu-lateral__gicono) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .menu-lateral[data-plegado="1"] .menu-lateral__gicono { width: 1.75rem; height: 1.75rem; stroke-width: 1.6; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__gicono svg { width: 1.75rem; height: 1.75rem; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo:hover > .menu-lateral__titulo,
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-abierto="1"] > .menu-lateral__titulo { background: rgba(255,255,255,.14); color: #fff; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-activo="1"] > .menu-lateral__titulo { background: var(--menu-activo-fondo, #f4f7fb); color: #1c4fa3; font-weight: 800; }
+
+    /* Submenú flotante */
+    .menu-lateral[data-plegado="1"] .menu-lateral__items,
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-cerrado="1"] .menu-lateral__items { display: none; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo:hover > .menu-lateral__items,
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo:focus-within > .menu-lateral__items,
+    .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-abierto="1"] > .menu-lateral__items {
+        display: block; position: fixed; left: 5.5rem; top: var(--fly-top, 6rem); min-width: 15rem; max-height: 80vh; overflow-y: auto;
+        background: #fff; border: 1px solid #e4e9f0; border-radius: 14px; padding: 8px; box-shadow: 0 18px 40px -12px rgba(15,27,45,.35); z-index: 60;
+    }
+    .menu-lateral[data-plegado="1"] .menu-lateral__items::before {
+        content: attr(data-titulo); display: block; margin: 6px 10px 6px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #5b6b82;
+    }
+    .menu-lateral[data-plegado="1"] .menu-lateral__item { color: #1b2a40; font-weight: 600; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__item:hover { background: #eef4fd; color: #1c4fa3; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__item[aria-current="page"] { background: #eef4fd; color: #1c4fa3; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__volver { margin: 0 .75rem .5rem 0; flex-direction: column; gap: 3px; padding: 8px 0; font-size: 10px; text-align: center; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__volver .menu-lateral__texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    .menu-lateral[data-plegado="1"] .menu-lateral__pie { padding: .6rem 0; align-items: center; }
+    .menu-lateral[data-plegado="1"] .menu-lateral__usuario .menu-lateral__texto { display: none; }
     .menu-lateral[data-plegado="1"] .menu-lateral__acciones { flex-direction: column; align-items: center; }
 }
-
-/* Enlace «Inicio · todos los módulos» (HU-LIMS-59): el LIMS, Clientes y Personal son sistemas aparte. */
-.menu-lateral__volver{display:flex;align-items:center;gap:8px;margin:0 8px 8px;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:700;color:#4f46e5;background:rgba(99,102,241,.08);text-decoration:none}
-.menu-lateral__volver:hover{background:rgba(99,102,241,.16)}
-html.dark .menu-lateral__volver{color:#a5b4fc;background:rgba(165,180,252,.1)}
