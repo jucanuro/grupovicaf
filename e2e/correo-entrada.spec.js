@@ -9,11 +9,11 @@ const { LAB_URL, USUARIOS } = require('./datos');
 const HOST_CORREO = 'email.localhost';
 
 test.describe('pantalla de entrada', () => {
-    test('el coordinador ve Correos y Sistema, ambas en pestaña nueva', async ({ page }) => {
+    test('el coordinador ve Correos y Laboratorio, ambas en pestaña nueva', async ({ page }) => {
         await iniciarSesion(page, USUARIOS.coordinador);
 
         const correos = page.locator('[data-tarjeta="correos"]');
-        const sistema = page.locator('[data-tarjeta="sistema"]');
+        const sistema = page.locator('[data-tarjeta="laboratorio"]');
         await expect(correos).toBeVisible();
         await expect(sistema).toBeVisible();
         await expect(correos.locator('[data-cuenta]')).toHaveCount(3);
@@ -28,7 +28,7 @@ test.describe('pantalla de entrada', () => {
         await iniciarSesion(page, USUARIOS.coordinador);
         const [pestana] = await Promise.all([
             context.waitForEvent('page'),
-            page.getByRole('link', { name: /Entrar al sistema/ }).click(),
+            page.locator('[data-tarjeta="laboratorio"]').click(),
         ]);
         await expect(pestana).toHaveURL(`${LAB_URL}/dashboard/`);
         await expect(page).toHaveURL(/\/inicio\/$/);
@@ -46,9 +46,8 @@ test.describe('pantalla de entrada', () => {
         await expect(pestana.locator('#titulo-lista')).toHaveAttribute('title', 'informes@grupovicaf.com');
     });
 
-    test('el técnico sin correo.ver solo ve Sistema', async ({ page }) => {
+    test('el técnico sin correo.ver entra directo al sistema', async ({ page }) => {
         await iniciarSesion(page, USUARIOS.tecnicoAsignado);
-        await expect(page.locator('[data-tarjeta="sistema"]')).toBeVisible();
-        await expect(page.locator('[data-tarjeta="correos"]')).toHaveCount(0);
+        await expect(page).toHaveURL(/\/dashboard\/$/);
     });
 });

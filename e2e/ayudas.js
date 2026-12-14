@@ -7,7 +7,8 @@ async function iniciarSesion(page, usuario) {
     await page.locator('input[name="username"]').fill(usuario);
     await page.locator('input[name="password"]').fill(PASSWORD);
     await page.locator('form button[type="submit"]').click();
-    await expect(page).toHaveURL(/\/inicio\/$/);
+    // Con un solo módulo (p. ej. el técnico) el login entra directo al sistema.
+    await expect(page).toHaveURL(/\/(inicio|dashboard)\/$/);
 }
 
 /** Inicia sesión en el LIMS con un usuario sembrado y entra al dashboard. */
