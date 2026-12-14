@@ -18,18 +18,34 @@ class CuerpoHtml extends StatelessWidget {
     if (html.trim().isEmpty) {
       return SelectableText(texto, style: TextStyle(color: c.texto, fontSize: 15, height: 1.45));
     }
+    if (context.oscuro) {
+      // Los correos traen colores en línea pensados para fondo blanco (firmas azul marino o gris,
+      // logos con fondo blanco). Quitarlos no basta: el estilo en línea gana y los logos con
+      // letras oscuras desaparecen. En oscuro el cuerpo va sobre una hoja blanca, como en el
+      // correo de escritorio, y se ve tal como lo escribió el remitente.
+      return Theme(
+        data: tema(Brightness.light),
+        child: Builder(
+          builder: (context) => Container(
+            key: const Key('cuerpo-hoja-clara'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: _html(context),
+          ),
+        ),
+      );
+    }
+    return _html(context);
+  }
+
+  Widget _html(BuildContext context) {
+    final c = context.col;
     return SelectionArea(
       child: HtmlWidget(
         html,
         textStyle: TextStyle(color: c.texto, fontSize: 15, height: 1.45),
         onTapUrl: (url) => abrirEnlace(context, url),
-        customStylesBuilder: (e) {
-          // Los correos traen colores pensados para fondo blanco: en modo oscuro se ignoran.
-          if (Theme.of(context).brightness == Brightness.dark) {
-            return {'color': 'inherit', 'background-color': 'transparent'};
-          }
-          return null;
-        },
         onErrorBuilder: (context, element, error) => Text(
           '[No se pudo mostrar una parte]',
           style: TextStyle(color: c.suave, fontStyle: FontStyle.italic),
