@@ -1,0 +1,12 @@
+{% extends 'correo/base.html' %}
+{% load static %}
+{% block title %}{{ modulo.nombre }} · VICAF{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=1">{% endblock %}
+{% block body %}
+<main class="modulo-pendiente">
+    <a class="rap" href="{% url 'inicio' %}">← Volver al inicio</a>
+    <h1>{{ modulo.nombre }}</h1>
+    <p>{{ modulo.descripcion }}.</p>
+    <p class="pronto">Este módulo está en construcción. Sus pantallas se definen en su propia historia de usuario.</p>
+</main>
+{% endblock %}

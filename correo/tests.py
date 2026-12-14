@@ -81,6 +81,7 @@ class LoginTests(BaseCorreo):
         self.assertRedirects(respuesta, '/dashboard/', fetch_redirect_response=False)
 
 
+@override_settings(CORREO_OMITIR_ENTRADA=False)
 class PantallaEntradaTests(BaseCorreo):
     def entrada(self, user):
         self.client.force_login(user)
@@ -94,9 +95,9 @@ class PantallaEntradaTests(BaseCorreo):
     def test_con_ambos_permisos_ve_las_dos_tarjetas(self):
         html = self.entrada(self.ambos).content.decode()
         self.assertIn('data-tarjeta="correos"', html)
-        self.assertIn('data-tarjeta="sistema"', html)
+        self.assertIn('data-tarjeta="laboratorio"', html)
         self.assertIn('informes@grupovicaf.com', html)
-        self.assertIn('Hola, Ana', html)
+        self.assertIn('<em>Ana</em>', html)
 
     def test_cada_tarjeta_y_cada_cuenta_abren_en_pestana_nueva(self):
         respuesta = self.entrada(self.ambos)
@@ -109,12 +110,12 @@ class PantallaEntradaTests(BaseCorreo):
     def test_solo_lims_ve_solo_sistema(self):
         html = self.entrada(self.solo_lims).content.decode()
         self.assertNotIn('data-tarjeta="correos"', html)
-        self.assertIn('data-tarjeta="sistema"', html)
+        self.assertIn('data-tarjeta="laboratorio"', html)
 
     def test_solo_correo_ve_solo_correos(self):
         html = self.entrada(self.solo_correo).content.decode()
         self.assertIn('data-tarjeta="correos"', html)
-        self.assertNotIn('data-tarjeta="sistema"', html)
+        self.assertNotIn('data-tarjeta="laboratorio"', html)
 
     def test_sin_modulos_ve_aviso(self):
         html = self.entrada(self.vacio).content.decode()
@@ -125,7 +126,9 @@ class PantallaEntradaTests(BaseCorreo):
         admin = User.objects.create_superuser('admin', password='x')
         html = self.entrada(admin).content.decode()
         self.assertIn('data-tarjeta="correos"', html)
-        self.assertIn('data-tarjeta="sistema"', html)
+        self.assertIn('data-tarjeta="laboratorio"', html)
+        for clave in ('agenda', 'analisis', 'contabilidad', 'documentos', 'clientes', 'personal'):
+            self.assertIn(f'data-tarjeta="{clave}"', html)
 
     @override_settings(CORREO_OMITIR_ENTRADA=True)
     def test_ajuste_omitir_con_un_solo_modulo(self):
@@ -133,10 +136,12 @@ class PantallaEntradaTests(BaseCorreo):
         self.assertRedirects(self.entrada(self.solo_correo), reverse('correo:abrir'), fetch_redirect_response=False)
         self.assertEqual(self.entrada(self.ambos).status_code, 200)
 
-    def test_por_defecto_no_omite(self):
+    @override_settings(CORREO_OMITIR_ENTRADA=False)
+    def test_ajuste_apagado_no_omite(self):
         self.assertEqual(self.entrada(self.solo_lims).status_code, 200)
 
 
+@override_settings(CORREO_OMITIR_ENTRADA=False)
 class AccesoPorCuentasTests(BaseCorreo):
     """Solo entra al correo quien maneja al menos una cuenta activa."""
 
