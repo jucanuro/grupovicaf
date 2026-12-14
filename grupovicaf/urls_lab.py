@@ -1,5 +1,6 @@
 from django.contrib import admin
-from django.urls import path,include
+from django.urls import path, include, re_path
+from django.views.generic import RedirectView
 
 from django.conf import settings
 from django.conf.urls.static import static
@@ -12,7 +13,9 @@ urlpatterns = [
     path('inicio/', correo_views.inicio, name='inicio'),
     path('correo/', include('correo.urls_lab', namespace='correo')),
     path('clientes/', include('clientes.urls', namespace='clientes')),
-    path('trabajadores/', include('trabajadores.urls', namespace='trabajadores')),
+    # Personal es un módulo propio (HU-LIMS-59): /personal/. Las direcciones viejas redirigen con 301.
+    path('personal/', include('trabajadores.urls', namespace='trabajadores')),
+    re_path(r'^trabajadores/(?P<resto>.*)$', RedirectView.as_view(url='/personal/%(resto)s', permanent=True, query_string=True)),
     path('servicios/', include('servicios.urls', namespace='servicios')),
     path('proyectos/', include('proyectos.urls',namespace='proyectos')),
     path('actividades/', include('actividades.urls',namespace='actividades')),

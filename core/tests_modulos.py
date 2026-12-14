@@ -113,3 +113,16 @@ class MenuPorModuloTests(TestCase):
         self.assertNotIn(reverse('clientes:lista_clientes') + '"', menu)
         self.assertNotIn(reverse('trabajadores:lista_trabajadores') + '"', menu)
         self.assertIn(reverse('servicios:lista_cotizaciones'), menu)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
+class DireccionesPersonalTests(TestCase):
+    def test_personal_vive_en_su_prefijo(self):
+        self.assertEqual(reverse('trabajadores:lista_trabajadores'), '/personal/')
+        self.assertEqual(reverse('trabajadores:lista_roles'), '/personal/roles/')
+
+    def test_direcciones_viejas_redirigen_con_301(self):
+        r = self.client.get('/trabajadores/roles/?q=a')
+        self.assertEqual(r.status_code, 301)
+        self.assertEqual(r['Location'], '/personal/roles/?q=a')
+        self.assertEqual(self.client.get('/trabajadores/').status_code, 301)
