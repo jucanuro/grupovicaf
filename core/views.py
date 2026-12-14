@@ -78,3 +78,20 @@ def notificaciones_json(request):
     """Avisos de la campana de la cabecera (ver core/notificaciones.py)."""
     avisos = avisos_de(request.user)
     return JsonResponse({'total': sum(a['cantidad'] for a in avisos), 'avisos': avisos})
+
+
+@login_required
+def modulo_pendiente(request, clave):
+    """Entrada de los módulos nuevos mientras no tienen pantallas propias (HU-LIMS-59).
+
+    Se muestra solo a quien tiene el permiso `.ver` del módulo (403 si no)."""
+    from django.http import HttpResponseForbidden
+    from .modulos import CATALOGO, modulo_con_permiso
+    destino = {'contabilidad': 'contabilidad', 'administracion': 'documentos'}.get(clave)
+    modulo = next((m for m in CATALOGO if m.clave == destino), None)
+    if modulo is None:
+        from django.http import Http404
+        raise Http404
+    if not modulo_con_permiso(request.user, modulo.clave):
+        return HttpResponseForbidden('No tienes permiso para acceder a esta sección.')
+    return render(request, 'core/modulo_pendiente.html', {'modulo': modulo})

@@ -1,126 +1,139 @@
 {% extends 'correo/base.html' %}
 {% load static correo_tags %}
 {% block title %}Inicio · VICAF{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=1">{% endblock %}
 {% block body %}
-<div class="portada">
-    <header class="barra barra--portada">
-        <a class="barra__marca" href="{% url 'inicio' %}">
-            <span class="portada__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32"></span>
-            <span>
-                <span class="barra__titulo">Plataforma VICAF</span>
-                <span class="barra__sub">· Laboratorio de ensayo de materiales</span>
-            </span>
-        </a>
-        <form class="barra__acciones" method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button type="button" class="boton boton--cristal" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
-                <span class="tema-solo-claro">{% include 'correo/_iconos.html' with nombre='luna' %}</span>
-                <span class="tema-solo-oscuro">{% include 'correo/_iconos.html' with nombre='sol' %}</span>
-                <span data-tema-texto>Modo oscuro</span>
-            </button>
-            <a class="boton boton--cristal" href="{% url 'cambiar_clave' %}">Cambiar contraseña</a>
-            <button type="submit" class="boton boton--cristal">{% include 'correo/_iconos.html' with nombre='salir' %}Cerrar sesión</button>
-        </form>
+<div class="im">
+        <header class="im__top">
+        <div class="im__top-in">
+            <a class="im__marca" href="{% url 'inicio' %}">
+                <span class="im__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32"></span>
+                <span class="im__marca-t"><b>Plataforma VICAF</b><span>Laboratorio de ensayo de materiales</span></span>
+            </a>
+            <label class="im__buscar">
+                {% include 'correo/_iconos.html' with nombre='buscar' %}
+                <input type="search" id="im-buscar" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo">
+                <span class="im__kbd">Ctrl+K</span>
+            </label>
+            <span class="im__usuario"><span class="im__avatar" aria-hidden="true">{{ nombre_usuario|iniciales }}</span><b>{{ nombre_usuario }}</b></span>
+            <form class="im__acciones" method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="button" class="im__btn" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
+                    <span class="tema-solo-claro">{% include 'correo/_iconos.html' with nombre='luna' %}</span>
+                    <span class="tema-solo-oscuro">{% include 'correo/_iconos.html' with nombre='sol' %}</span>
+                    <span data-tema-texto>Modo oscuro</span>
+                </button>
+                <a class="im__btn" href="{% url 'cambiar_clave' %}">Cambiar contraseña</a>
+                <button type="submit" class="im__btn">{% include 'correo/_iconos.html' with nombre='salir' %}Cerrar sesión</button>
+            </form>
+        </div>
     </header>
-    <div class="portada__hero">
-        <p class="portada__fecha"><span class="punto-vivo" aria-hidden="true"></span><span class="mono">{% now "d/m/Y" %}</span> · Cajamarca</p>
-        <h1 class="portada__saludo">Hola, {{ nombre_usuario }}</h1>
-        <p class="portada__intro">¿Qué quieres abrir? Cada opción se abre en una pestaña nueva, así tienes el correo y el sistema a la vez.</p>
+    <div class="im__wrap">
+        <section class="im__banner">
+            <div class="im__banner-t">
+                <p class="im__fecha">{% include 'correo/_icono_modulo.html' with icono='agenda' %}{% now "l j \d\e F \d\e Y" %} · Cajamarca</p>
+                <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
+                <p class="im__sub"><b>Vicafpro</b> · Tu ecosistema digital empresarial, integrado en una sola plataforma. Gestiona, conecta y accede a todas tus soluciones.</p>
+                <p class="im__estado"><span><i class="im__ok"></i>Sistema operativo</span><span class="mono" id="im-hora"></span><span><i class="im__ok"></i>Conexión segura</span></p>
+            </div>
+            <div class="im__banner-a" aria-hidden="true" style="max-width:520px">
+<svg viewBox="0 0 520 220" width="520" height="220" style="max-width:100%" preserveAspectRatio="xMaxYMid meet" fill="none">
+                    <defs><linearGradient id="vid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe7f1"/></linearGradient></defs>
+                    <path d="M0 196h520" stroke="#9db8da" stroke-width="3" stroke-linecap="round"/>
+                    <g transform="translate(8 40)"><rect width="120" height="156" rx="8" fill="#e6d3b0"/><path d="M0 30h120v34H0z" fill="#c8a06b"/><path d="M0 64h120v44H0z" fill="#9a6b3f"/><path d="M0 108h120v32H0z" fill="#6f4a2b"/><path d="M0 140h120v8a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8z" fill="#4b3320"/><path d="M0 0h120v8a8 8 0 0 0-8-8z" fill="#6aa84f" opacity=".0"/><rect x="0" y="0" width="120" height="30" rx="8" fill="#8dbb5a"/><circle cx="30" cy="86" r="6" fill="#d9c3a0"/><circle cx="78" cy="124" r="7" fill="#bfa27a"/><circle cx="96" cy="80" r="4" fill="#d9c3a0"/></g>
+                    <g transform="translate(150 96)"><rect width="46" height="100" rx="5" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><ellipse cx="23" cy="0" rx="23" ry="7" fill="#f4f6f9" stroke="#9aa7b8" stroke-width="2"/><path d="M8 30l30 22M8 60l30 22" stroke="#b9c3d0" stroke-width="2"/></g>
+                    <g transform="translate(206 120)"><rect width="46" height="76" rx="5" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><ellipse cx="23" cy="0" rx="23" ry="7" fill="#f4f6f9" stroke="#9aa7b8" stroke-width="2"/></g>
+                    <g transform="translate(290 12)"><rect x="0" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="116" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="0" y="0" width="130" height="22" rx="6" fill="#1c5cab"/><rect x="40" y="22" width="50" height="36" rx="4" fill="#9db8da"/><rect x="22" y="58" width="86" height="12" rx="3" fill="#5b7fb0"/><rect x="48" y="70" width="34" height="62" rx="4" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><rect x="22" y="132" width="86" height="14" rx="3" fill="#5b7fb0"/><rect x="0" y="172" width="130" height="14" rx="4" fill="#1c5cab"/><circle cx="65" cy="40" r="9" fill="#fff"/><path d="M65 34v7l5 3" stroke="#1c5cab" stroke-width="2.5" stroke-linecap="round"/></g>
+                    <g transform="translate(448 90)"><ellipse cx="32" cy="104" rx="32" ry="7" fill="#9db8da"/><rect x="0" y="82" width="64" height="22" rx="4" fill="#c9d4e2" stroke="#8fa0b5" stroke-width="2"/><rect x="4" y="58" width="56" height="22" rx="4" fill="#d5deea" stroke="#8fa0b5" stroke-width="2"/><rect x="8" y="34" width="48" height="22" rx="4" fill="#e1e8f1" stroke="#8fa0b5" stroke-width="2"/><rect x="12" y="10" width="40" height="22" rx="4" fill="#eef2f7" stroke="#8fa0b5" stroke-width="2"/><path d="M10 93h44M14 69h36M18 45h28M22 21h20" stroke="#8fa0b5" stroke-dasharray="2 4"/></g>
+                </svg>
+                <p class="im__lema">La excelencia en servicios de laboratorio comienza con una gestión inteligente.</p>
+            </div>
+        </section>
+        <div class="im__seccion"><span class="im__seccion-i"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span><div><h2>Accesos rápidos</h2><p>Selecciona el sistema que deseas utilizar</p></div></div>
+
+        <main class="im__main">
+        {% if grupos %}
+            <div class="im__bento" id="im-grid" data-n="{{ tarjetas|length }}">
+                {% for t in tarjetas %}{% with m=t.m %}
+
+                {% if m.clave == 'correo' %}
+                <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
+                    {% if entra_correo %}<a class="im__cubre" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>{% endif %}
+                    <span class="im__art" aria-hidden="true" style="max-width:240px">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
+                    <div class="im__cab">
+                        <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
+                        <div>
+                            <h3 id="t-correo">Correos</h3>
+                            <p>{% if not cuentas %}Sin cuentas asignadas{% else %}{{ cuentas|length }} cuenta{{ cuentas|length|pluralize }} a tu cargo{% endif %}</p>
+                        </div>
+                        {% if cuentas %}<span class="im__cont{% if not total_no_leidos %} im__cont--cero{% endif %}"><b class="mono">{{ total_no_leidos }}</b><span>sin leer</span></span>{% endif %}
+                    </div>
+                    {% if cuentas %}
+                    <ul class="im__cuentas" aria-label="Tus cuentas de correo">
+                        {% for cuenta in cuentas_visibles %}
+                        <li>
+                            <a class="cuenta" data-cuenta="{{ cuenta.slug }}" href="{% url 'correo:abrir' %}?cuenta={{ cuenta.slug }}" target="_blank" rel="noopener">
+                                <span class="im__av im__av--{{ forloop.counter }}" aria-hidden="true">{{ cuenta.nombre|iniciales }}</span>
+                                <span class="im__cu-d">
+                                    <span class="im__cu-n">{{ cuenta.nombre }}{% if cuenta.rol_texto %} <span class="im__cu-r">{{ cuenta.rol_texto }}</span>{% endif %}</span>
+                                    <span class="im__cu-dir mono">{{ cuenta.direccion }}</span>
+                                </span>
+                                {% if cuenta.no_leidos %}<span class="im__nb" aria-label="{{ cuenta.no_leidos }} sin leer">{{ cuenta.no_leidos }}</span>{% endif %}
+                                <span class="solo-lector">(abre {{ cuenta.direccion }} en una pestaña nueva)</span>
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if cuentas_resto %}
+                    <a class="im__mas" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener">+{{ cuentas_resto }} cuenta{{ cuentas_resto|pluralize }} más · verlas en el correo</a>
+                    {% endif %}
+                    {% elif entra_correo %}
+                    <p class="im__nota">Administras el correo pero aún no tienes cuentas propias. Entra para crearlas y asignarlas.</p>
+                    {% else %}
+                    <p class="im__nota im__nota--bloqueo" role="status">Para entrar necesitas al menos una cuenta asignada (por ejemplo informes@). Pide acceso a quien administra el correo.</p>
+                    {% endif %}
+                    <div class="im__pie">
+                        {% if entra_correo %}
+                        <a class="im__ir" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener">{% if cuentas|length > 1 %}Abrir todas mis cuentas{% elif cuentas %}Abrir correo{% else %}Administrar cuentas{% endif %}<span class="solo-lector">(se abre en una pestaña nueva)</span></a>
+                        {% else %}
+                        <span class="im__ir im__ir--off" aria-disabled="true">Correo no disponible</span>
+                        {% endif %}
+                        <kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd>
+                    </div>
+                </article>
+
+                {% else %}
+                <a class="im__t im__t--{{ m.color }}" href="{{ t.url }}" target="_blank" rel="noopener" data-tarjeta="{{ m.clave }}" data-modulo="{{ m.clave }}" data-tecla="{{ forloop.counter }}" data-buscar="{{ m.nombre|lower }} {{ m.descripcion|lower }}">
+                    <span class="im__art" aria-hidden="true" style="max-width:240px">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
+                    <div class="im__cab">
+                        <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
+                        <div>
+                            <h3>{{ m.nombre }}{% if m.nuevo %} <span class="im__etq">Nuevo</span>{% endif %}</h3>
+                            <p>{{ m.descripcion }}</p>
+                        </div>
+                    </div>
+                    {% if m.clave == 'laboratorio' and lab_atajos %}
+                    <ul class="im__chips" aria-label="Qué encontrarás">{% for a in lab_atajos %}<li>{{ a }}</li>{% endfor %}</ul>
+                    {% endif %}
+                    {% if t.kpis %}
+                    <div class="im__kpis">{% for valor, texto in t.kpis %}<div class="im__k"><b{% if valor == '—' %} class="im__k--vacio"{% endif %}>{{ valor }}</b><span>{{ texto }}</span></div>{% endfor %}</div>
+                    {% endif %}
+                    {% if m.en_construccion %}<p class="im__nota">Próximamente</p>{% endif %}
+                    <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
+                </a>
+                {% endif %}
+
+                {% endwith %}{% endfor %}
+            </div>
+            <p class="im__vacio" id="im-vacio" hidden>Ningún módulo coincide con tu búsqueda.</p>
+            <p class="im__resumen">{% if modulos|length == total_modulos %}Ves los {{ total_modulos }} módulos.{% else %}Ves {{ modulos|length }} de {{ total_modulos }} módulos según tu rol. Si necesitas otro, pídelo al administrador principal.{% endif %}</p>
+        {% else %}
+            <div class="aviso" role="status">
+                Tu usuario todavía no tiene módulos asignados. Pide a un administrador que te asigne un rol.
+            </div>
+        {% endif %}
+        </main>
     </div>
 </div>
-
-<main class="entrada">
-    {% if ve_correo or ve_sistema %}
-    <div class="tarjetas">
-        {% if ve_correo %}
-        <section class="tarjeta tarjeta--brillo{% if not entra_correo %} tarjeta--bloqueada{% endif %}" aria-labelledby="tarjeta-correos" data-tarjeta="correos">
-            <div class="tarjeta__cabeza">
-                <span class="tarjeta__icono tarjeta__icono--azul">{% include 'correo/_iconos.html' with nombre='correo' %}</span>
-                <div class="tarjeta__titulos">
-                    <h2 class="tarjeta__titulo" id="tarjeta-correos">Correos</h2>
-                    <p class="tarjeta__texto">
-                        {% if not cuentas %}Sin cuentas asignadas{% else %}{{ cuentas|length }} cuenta{{ cuentas|length|pluralize }} a tu cargo{% endif %}
-                    </p>
-                </div>
-                {% if cuentas %}
-                <span class="indicador{% if not total_no_leidos %} indicador--cero{% endif %}">
-                    <strong class="mono">{{ total_no_leidos }}</strong>
-                    <span>sin leer</span>
-                </span>
-                {% endif %}
-            </div>
-
-            {% if cuentas %}
-            <ul class="cuentas" aria-label="Tus cuentas de correo">
-                {% for cuenta in cuentas_visibles %}
-                <li>
-                    <a class="cuenta" data-cuenta="{{ cuenta.slug }}" href="{% url 'correo:abrir' %}?cuenta={{ cuenta.slug }}" target="_blank" rel="noopener">
-                        <span class="cuenta__avatar cuenta__avatar--{{ forloop.counter }}" aria-hidden="true">{{ cuenta.nombre|iniciales }}</span>
-                        <span class="cuenta__datos">
-                            <span class="cuenta__nombre">{{ cuenta.nombre }}{% if cuenta.rol_texto %} <span class="cuenta__rol">{{ cuenta.rol_texto }}</span>{% endif %}</span>
-                            <span class="cuenta__direccion mono">{{ cuenta.direccion }}</span>
-                        </span>
-                        {% if cuenta.no_leidos %}<span class="cuenta__nuevos" aria-label="{{ cuenta.no_leidos }} sin leer">{{ cuenta.no_leidos }}</span>{% endif %}
-                        <span class="cuenta__ir" aria-hidden="true">{% include 'correo/_iconos.html' with nombre='externo' %}</span>
-                        <span class="solo-lector">(abre {{ cuenta.direccion }} en una pestaña nueva)</span>
-                    </a>
-                </li>
-                {% endfor %}
-            </ul>
-            {% if cuentas_resto %}
-            <a class="cuentas__mas" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener">
-                <span class="pila" aria-hidden="true">{% for cuenta in cuentas|slice:"3:6" %}<span class="pila__item">{{ cuenta.nombre|iniciales }}</span>{% endfor %}</span>
-                +{{ cuentas_resto }} cuenta{{ cuentas_resto|pluralize }} más · verlas en el correo
-            </a>
-            {% endif %}
-            {% elif entra_correo %}
-            <p class="tarjeta__nota">Administras el correo pero aún no tienes cuentas propias. Entra para crearlas y asignarlas.</p>
-            {% else %}
-            <div class="tarjeta__nota tarjeta__nota--bloqueo" role="status">
-                {% include 'correo/_iconos.html' with nombre='candado' %}
-                <span>Para entrar necesitas al menos una cuenta asignada (por ejemplo informes@). Pide acceso a quien administra el correo.</span>
-            </div>
-            {% endif %}
-
-            <div class="tarjeta__pie">
-                {% if entra_correo %}
-                <a class="boton boton--primario boton--brillo boton--bloque" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener">
-                    {% include 'correo/_iconos.html' with nombre='bandeja' %}{% if cuentas|length > 1 %}Abrir todas mis cuentas{% elif cuentas %}Abrir correo{% else %}Administrar cuentas{% endif %}
-                    <span class="solo-lector">(se abre en una pestaña nueva)</span>
-                </a>
-                {% else %}
-                <span class="boton boton--bloque boton--inactivo" aria-disabled="true">{% include 'correo/_iconos.html' with nombre='candado' %}Correo no disponible</span>
-                {% endif %}
-            </div>
-        </section>
-        {% endif %}
-
-        {% if ve_sistema %}
-        <section class="tarjeta tarjeta--brillo tarjeta--verde" aria-labelledby="tarjeta-sistema" data-tarjeta="sistema">
-            <div class="tarjeta__cabeza">
-                <span class="tarjeta__icono tarjeta__icono--verde">{% include 'correo/_iconos.html' with nombre='sistema' %}</span>
-                <div class="tarjeta__titulos">
-                    <h2 class="tarjeta__titulo" id="tarjeta-sistema">Sistema (LIMS)</h2>
-                    <p class="tarjeta__texto">Gestión del laboratorio</p>
-                </div>
-            </div>
-            <ul class="modulos" aria-label="Qué encontrarás">
-                <li>Cotizaciones</li><li>Proyectos</li><li>Muestras</li><li>Ensayos</li><li>Informes</li><li>Dashboard</li>
-            </ul>
-            <p class="tarjeta__nota">Verás los módulos que permite tu rol.</p>
-            <div class="tarjeta__pie">
-                <a class="boton boton--verde boton--brillo boton--bloque" href="{% url 'dashboard' %}" target="_blank" rel="noopener">
-                    {% include 'correo/_iconos.html' with nombre='sistema' %}Entrar al sistema
-                    <span class="solo-lector">(se abre en una pestaña nueva)</span>
-                </a>
-            </div>
-        </section>
-        {% endif %}
-    </div>
-    {% else %}
-    <div class="aviso" role="status">
-        Tu usuario todavía no tiene módulos asignados. Pide a un administrador que te asigne un rol.
-    </div>
-    {% endif %}
-</main>
 {% endblock %}
+{% block scripts %}<script src="{% static 'correo/js/inicio.js' %}?v=1" defer></script>{% endblock %}

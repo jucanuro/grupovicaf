@@ -74,32 +74,21 @@ html.dark .app-main-scroll::-webkit-scrollbar-thumb:hover { background: #475569;
 html.dark .campo-msg { color: #f87171; }
 html.dark .campo-estado[data-tono="ok"] .campo-msg { color: #34d399; }
 
-/* ---------- Menú lateral (menu_lateral.css) ---------- */
+/* ---------- Menú lateral (menu_lateral.css): barra azul también en oscuro ---------- */
 @media (min-width: 1024px) {
-    html.dark .menu-lateral { background: var(--tema-superficie); border-right-color: var(--tema-borde-suave); }
+    html.dark .menu-lateral { background: linear-gradient(180deg, #14336b, #0f2a58); }
+    html.dark .menu-lateral { --menu-activo-fondo: var(--tema-lienzo); }
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__grupo:hover > .menu-lateral__items,
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__grupo:focus-within > .menu-lateral__items,
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-abierto="1"] > .menu-lateral__items {
+        background: var(--tema-superficie); border-color: var(--tema-borde);
+    }
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__items::before { color: var(--tema-texto-3); }
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__item { color: var(--tema-texto-2); }
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__item:hover,
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__item[aria-current="page"] { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+    html.dark .menu-lateral[data-plegado="1"] .menu-lateral__grupo[data-activo="1"] > .menu-lateral__titulo { color: #93c5fd; }
 }
-html.dark .menu-lateral__cabecera,
-html.dark .menu-lateral__grupo + .menu-lateral__grupo,
-html.dark .menu-lateral__pie { border-color: var(--tema-borde-suave); }
-html.dark .menu-lateral__nombre { color: var(--tema-texto); }
-html.dark .menu-lateral__plegar { background: var(--tema-elevada); border-color: var(--tema-borde); color: var(--tema-texto-3); }
-html.dark .menu-lateral__plegar:hover { background: #1b273b; color: var(--tema-texto); }
-html.dark .menu-lateral__buscar { background: var(--tema-elevada); }
-html.dark .menu-lateral__buscar:focus-within { background: var(--tema-superficie); border-color: #3b82f6; }
-html.dark .menu-lateral__buscar input { color: var(--tema-texto); background: transparent; }
-html.dark .menu-lateral__titulo { color: #7f8ea5; }
-html.dark .menu-lateral__titulo:hover { color: var(--tema-texto-2); background: var(--tema-elevada); }
-html.dark .menu-lateral__item { color: var(--tema-texto-2); }
-html.dark .menu-lateral__item:hover { background: var(--tema-elevada); color: #f1f5f9; }
-html.dark .menu-lateral__item[aria-current="page"] { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
-html.dark .menu-lateral__vacio { color: #7f8ea5; }
-html.dark .menu-lateral__pie { background: #0e1626; }
-html.dark .menu-lateral__avatar { background: linear-gradient(135deg, #334155, #1e293b); color: var(--tema-texto); }
-html.dark .menu-lateral__accion { color: var(--tema-texto-3); }
-html.dark .menu-lateral__accion:hover { background: #1b273b; color: var(--tema-texto); }
-html.dark .menu-lateral__accion--salir { color: #fb7185; }
-html.dark .menu-lateral__accion--salir:hover { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
-html.dark .menu-lateral[data-plegado="1"] .menu-lateral__titulo::before { background: var(--tema-borde); }
 
 /* ---------- Cabecera de comandos de las listas (base_vicafpro.html) ---------- */
 html.dark .command-header__trigger,

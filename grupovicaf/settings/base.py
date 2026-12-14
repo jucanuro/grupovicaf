@@ -218,7 +218,7 @@ LAB_BASE_URL = os.environ.get('LAB_BASE_URL', '').rstrip('/')
 # Vigencia del enlace firmado laboratorio -> correo, en segundos.
 CORREO_ENLACE_SEGUNDOS = int(os.environ.get('CORREO_ENLACE_SEGUNDOS') or 60)
 # Si el usuario solo tiene acceso a un módulo, saltar la pantalla de entrada.
-CORREO_OMITIR_ENTRADA = os.environ.get('CORREO_OMITIR_ENTRADA', 'False') == 'True'
+CORREO_OMITIR_ENTRADA = (os.environ.get('CORREO_OMITIR_ENTRADA') or 'True') == 'True'
 # Dónde van los .eml y adjuntos: 'local' (carpeta privada, dev y pruebas) o
 # 'r2' (bucket PRIVADO de Cloudflare R2 vía django-storages, producción).
 CORREO_ALMACEN = os.environ.get('CORREO_ALMACEN') or 'local'

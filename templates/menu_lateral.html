@@ -6,11 +6,11 @@ con el botón «Plegar menú» y cada grupo se abre/cierra con su título; las d
 cosas se recuerdan en el navegador (static/js/menu_lateral.js). En el celular
 sigue el menú de pantalla completa (#mobile-menu en header.html).
 {% endcomment %}
-<aside id="menu-lateral" class="menu-lateral" aria-label="Menú del sistema" data-plegado="0">
+<aside id="menu-lateral" class="menu-lateral" aria-label="Menú del sistema" data-plegado="1">
     <div class="menu-lateral__cabecera">
-        <a href="{% if puede_ver_dashboard %}{% url 'dashboard' %}{% else %}{% url 'inicio' %}{% endif %}" class="menu-lateral__marca" title="Grupo VICAF · Laboratorio">
+        <a href="{% if modulo_actual == 'clientes' %}{% url 'clientes:lista_clientes' %}{% elif modulo_actual == 'personal' %}{% url 'trabajadores:lista_trabajadores' %}{% elif puede_ver_dashboard %}{% url 'dashboard' %}{% else %}{% url 'inicio' %}{% endif %}" class="menu-lateral__marca" title="Grupo VICAF · {{ modulo_nombre }}">
             <img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="77" height="32" class="menu-lateral__logo">
-            <span class="menu-lateral__texto menu-lateral__nombre">Laboratorio</span>
+            <span class="menu-lateral__texto menu-lateral__nombre">{{ modulo_nombre }}</span>
         </a>
         <button type="button" id="menu-lateral-plegar" class="menu-lateral__plegar"
                 aria-controls="menu-lateral" aria-expanded="true" title="Plegar menú">
@@ -26,13 +26,41 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
     </div>
 
     <nav class="menu-lateral__nav">
+        <a class="menu-lateral__volver" title="Inicio · todos los módulos" href="{% url 'inicio' %}"><i data-lucide="layout-grid" class="w-4 h-4"></i><span class="menu-lateral__texto">Inicio</span></a>
+
+        {% if modulo_actual == 'clientes' %}
+        <section class="menu-lateral__grupo" data-menu-grupo="m-clientes">
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Clientes">
+                <i data-lucide="users" class="menu-lateral__gicono"></i>
+                <span class="menu-lateral__texto">Clientes</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            </button>
+            <div class="menu-lateral__items" data-titulo="Clientes">
+                {% if puede_ver_clientes %}{% url 'clientes:lista_clientes' as u %}{% include 'menu_lateral_item.html' with url=u icono='users' label='Clientes' buscar='cartera contactos ruc razon social' %}{% endif %}
+            </div>
+        </section>
+        {% elif modulo_actual == 'personal' %}
+        <section class="menu-lateral__grupo" data-menu-grupo="m-personal">
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Personal">
+                <i data-lucide="briefcase-business" class="menu-lateral__gicono"></i>
+                <span class="menu-lateral__texto">Personal</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            </button>
+            <div class="menu-lateral__items" data-titulo="Personal">
+                {% if puede_ver_trabajadores %}{% url 'trabajadores:lista_trabajadores' as u %}{% include 'menu_lateral_item.html' with url=u icono='briefcase-business' label='Trabajadores' buscar='personal equipo colaboradores' %}{% endif %}
+                {% if puede_ver_roles %}{% url 'trabajadores:lista_roles' as u %}{% include 'menu_lateral_item.html' with url=u icono='shield-user' label='Roles' buscar='perfiles grupos seguridad' %}{% endif %}
+                {% if puede_ver_permisos %}{% url 'trabajadores:lista_permisos' as u %}{% include 'menu_lateral_item.html' with url=u icono='key-round' label='Permisos' buscar='accesos modulos acciones' %}{% endif %}
+            </div>
+        </section>
+        {% else %}
         {% if puede_ver_dashboard or puede_ver_administracion or puede_ver_reportes %}
         <section class="menu-lateral__grupo" data-menu-grupo="general">
-            <button type="button" class="menu-lateral__titulo" aria-expanded="true">
-                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="General">
+                <i data-lucide="layout-dashboard" class="menu-lateral__gicono"></i>
                 <span class="menu-lateral__texto">General</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
             </button>
-            <div class="menu-lateral__items">
+            <div class="menu-lateral__items" data-titulo="General">
                 {% if puede_ver_dashboard %}{% url 'dashboard' as u %}{% include 'menu_lateral_item.html' with url=u icono='bar-chart-3' label='Dashboard' buscar='panel indicadores inicio' %}{% endif %}
                 {% if puede_ver_administracion %}{% url 'administracion' as u %}{% include 'menu_lateral_item.html' with url=u icono='building-2' label='Administración' buscar='empresa gestion configuracion' %}{% endif %}
                 {% if puede_ver_reportes %}{% url 'analisis:analisis' as u %}{% include 'menu_lateral_item.html' with url=u icono='table-2' label='Análisis' buscar='reportes tabla dinamica excel graficos' %}{% endif %}
@@ -40,14 +68,14 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
         </section>
         {% endif %}
 
-        {% if puede_ver_clientes or puede_ver_servicios or puede_ver_cotizaciones %}
+        {% if puede_ver_servicios or puede_ver_cotizaciones %}
         <section class="menu-lateral__grupo" data-menu-grupo="comercial">
-            <button type="button" class="menu-lateral__titulo" aria-expanded="true">
-                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Comercial">
+                <i data-lucide="file-text" class="menu-lateral__gicono"></i>
                 <span class="menu-lateral__texto">Comercial</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
             </button>
-            <div class="menu-lateral__items">
-                {% if puede_ver_clientes %}{% url 'clientes:lista_clientes' as u %}{% include 'menu_lateral_item.html' with url=u icono='users' label='Clientes' buscar='crm contactos' %}{% endif %}
+            <div class="menu-lateral__items" data-titulo="Comercial">
                 {% if puede_ver_cotizaciones %}{% url 'servicios:lista_cotizaciones' as u %}{% include 'menu_lateral_item.html' with url=u icono='file-signature' label='Cotizaciones' buscar='ofertas presupuestos ventas' %}{% endif %}
                 {% if puede_ver_servicios %}{% url 'servicios:lista_servicios' as u %}{% include 'menu_lateral_item.html' with url=u icono='package-search' label='Servicios' buscar='catalogo ensayos normas metodos' %}{% endif %}
             </div>
@@ -56,11 +84,12 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
 
         {% if puede_ver_proyectos or puede_ver_muestras or puede_ver_ensayos or puede_registrar_ensayos or puede_aprobar_informes or puede_ver_equipos or puede_ver_informes %}
         <section class="menu-lateral__grupo" data-menu-grupo="laboratorio">
-            <button type="button" class="menu-lateral__titulo" aria-expanded="true">
-                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Laboratorio">
+                <i data-lucide="flask-conical" class="menu-lateral__gicono"></i>
                 <span class="menu-lateral__texto">Laboratorio</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
             </button>
-            <div class="menu-lateral__items">
+            <div class="menu-lateral__items" data-titulo="Laboratorio">
                 {% if puede_ver_proyectos %}{% url 'proyectos:lista_proyectos_pendientes' as u %}{% include 'menu_lateral_item.html' with url=u icono='folders' label='Proyectos' buscar='expedientes' %}{% endif %}
                 {% if puede_ver_muestras %}{% url 'proyectos:lista_recepciones' as u %}{% include 'menu_lateral_item.html' with url=u icono='flask-conical' label='Muestras' buscar='recepciones ingreso' %}{% endif %}
                 {% if puede_ver_ensayos %}{% url 'proyectos:lista_solicitudes' as u %}{% include 'menu_lateral_item.html' with url=u icono='clipboard-list' label='Ensayos' buscar='solicitudes pruebas' %}{% endif %}
@@ -75,29 +104,18 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
 
         {% if puede_ver_calendario or puede_ver_gantt %}
         <section class="menu-lateral__grupo" data-menu-grupo="planificacion">
-            <button type="button" class="menu-lateral__titulo" aria-expanded="true">
-                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
+            <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Planificación">
+                <i data-lucide="calendar-days" class="menu-lateral__gicono"></i>
                 <span class="menu-lateral__texto">Planificación</span>
+                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
             </button>
-            <div class="menu-lateral__items">
+            <div class="menu-lateral__items" data-titulo="Planificación">
                 {% if puede_ver_calendario %}{% url 'actividades:calendario_dashboard' as u %}{% include 'menu_lateral_item.html' with url=u icono='calendar-days' label='Calendario' buscar='actividades agenda eventos' %}{% endif %}
                 {% if puede_ver_gantt %}{% url 'actividades:gantt_dashboard' as u %}{% include 'menu_lateral_item.html' with url=u icono='chart-no-axes-gantt' label='Gantt' buscar='cronograma tiempos seguimiento' %}{% endif %}
             </div>
         </section>
         {% endif %}
 
-        {% if puede_ver_trabajadores or puede_ver_roles or puede_ver_permisos %}
-        <section class="menu-lateral__grupo" data-menu-grupo="personal">
-            <button type="button" class="menu-lateral__titulo" aria-expanded="true">
-                <i data-lucide="chevron-down" class="menu-lateral__chevron"></i>
-                <span class="menu-lateral__texto">Personal y accesos</span>
-            </button>
-            <div class="menu-lateral__items">
-                {% if puede_ver_trabajadores %}{% url 'trabajadores:lista_trabajadores' as u %}{% include 'menu_lateral_item.html' with url=u icono='briefcase-business' label='Trabajadores' buscar='personal equipo colaboradores' %}{% endif %}
-                {% if puede_ver_roles %}{% url 'trabajadores:lista_roles' as u %}{% include 'menu_lateral_item.html' with url=u icono='shield-user' label='Roles' buscar='perfiles grupos seguridad' %}{% endif %}
-                {% if puede_ver_permisos %}{% url 'trabajadores:lista_permisos' as u %}{% include 'menu_lateral_item.html' with url=u icono='key-round' label='Permisos' buscar='accesos modulos acciones' %}{% endif %}
-            </div>
-        </section>
         {% endif %}
 
         <p id="menu-lateral-vacio" class="menu-lateral__vacio hidden">Ningún módulo coincide.</p>

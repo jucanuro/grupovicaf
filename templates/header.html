@@ -19,7 +19,7 @@
 
     <div class="flex-1 px-6 py-8 overflow-y-auto space-y-6">
 
-        {% if puede_ver_dashboard or puede_ver_administracion %}
+        {% if modulo_actual == 'lims' and puede_ver_dashboard or modulo_actual == 'lims' and puede_ver_administracion %}
         <div>
             <p class="px-4 mb-4 text-[10px] uppercase font-black text-indigo-400 tracking-[0.3em]">Global Vision</p>
             <div class="space-y-2">
@@ -47,6 +47,7 @@
             <p class="px-4 mb-4 text-[10px] uppercase font-black text-slate-400 tracking-[0.3em]">Core Operations</p>
             <div class="space-y-2">
 
+                {% if modulo_actual == 'clientes' %}
                 {% if puede_ver_clientes %}
                 <a href="{% url 'clientes:lista_clientes' %}" class="flex items-center gap-4 p-4 bg-white rounded-2xl border border-white shadow-sm text-slate-600 active:scale-[0.98] transition-all">
                     <div class="w-9 h-9 rounded-xl bg-blue-50 text-indigo-600 flex items-center justify-center shadow-sm">
@@ -55,7 +56,9 @@
                     <span class="font-bold text-sm">Clientes</span>
                 </a>
                 {% endif %}
+                {% endif %}
 
+                {% if modulo_actual == 'personal' %}
                 {% if puede_ver_trabajadores %}
                 <a href="{% url 'trabajadores:lista_trabajadores' %}" class="flex items-center gap-4 p-4 bg-white rounded-2xl border border-white shadow-sm text-slate-600 active:scale-[0.98] transition-all">
                     <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm">
@@ -83,7 +86,8 @@
                 </a>
                 {% endif %}
 
-                {% if puede_ver_servicios %}
+                {% endif %}
+                {% if modulo_actual == 'lims' and puede_ver_servicios %}
                 <a href="{% url 'servicios:lista_servicios' %}" class="flex items-center gap-4 p-4 bg-white rounded-2xl border border-white shadow-sm text-slate-600 active:scale-[0.98] transition-all">
                     <div class="w-9 h-9 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center shadow-sm">
                         <i data-lucide="package-search" class="w-5 h-5"></i>
@@ -92,7 +96,7 @@
                 </a>
                 {% endif %}
 
-                {% if puede_ver_cotizaciones %}
+                {% if modulo_actual == 'lims' and puede_ver_cotizaciones %}
                 <a href="{% url 'servicios:lista_cotizaciones' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all {% if 'cotizaciones' in request.path %} bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-600/20 {% else %} bg-white text-slate-600 border border-white shadow-sm {% endif %}">
                     <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-sm">
                         <i data-lucide="file-signature" class="w-5 h-5"></i>
@@ -101,7 +105,7 @@
                 </a>
                 {% endif %}
 
-                {% if puede_ver_calendario %}
+                {% if modulo_actual == 'lims' and puede_ver_calendario %}
                 <a href="{% url 'actividades:calendario_dashboard' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all {% if 'actividades' in request.path and not 'gantt' in request.path %} bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-600/20 {% else %} bg-white text-slate-600 border border-white shadow-sm {% endif %}">
                     <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shadow-sm">
                         <i data-lucide="calendar-days" class="w-5 h-5"></i>
@@ -110,7 +114,7 @@
                 </a>
                 {% endif %}
 
-                {% if puede_ver_gantt %}
+                {% if modulo_actual == 'lims' and puede_ver_gantt %}
                 <a href="{% url 'actividades:gantt_dashboard' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all {% if 'gantt' in request.path %} bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-600/20 {% else %} bg-white text-slate-600 border border-white shadow-sm {% endif %}">
                     <div class="w-9 h-9 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center shadow-sm">
                         <i data-lucide="chart-no-axes-gantt" class="w-5 h-5 shrink-0"></i>
@@ -119,7 +123,7 @@
                 </a>
                 {% endif %}
 
-                {% if puede_ver_reportes %}
+                {% if modulo_actual == 'lims' and puede_ver_reportes %}
                 <a href="{% url 'analisis:analisis' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all {% if '/analisis/' in request.path %} bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xl shadow-indigo-600/20 {% else %} bg-white text-slate-600 border border-white shadow-sm {% endif %}">
                     <div class="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shadow-sm">
                         <i data-lucide="table-2" class="w-5 h-5"></i>
@@ -132,7 +136,7 @@
         </div>
         {% endif %}
 
-        {% if puede_ver_proyectos or puede_ver_muestras or puede_ver_ensayos or puede_ver_informes %}
+        {% if modulo_actual == 'lims' and puede_ver_proyectos or modulo_actual == 'lims' and puede_ver_muestras or modulo_actual == 'lims' and puede_ver_ensayos or modulo_actual == 'lims' and puede_ver_informes %}
         <div class="p-6 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 rounded-[2rem] shadow-2xl overflow-hidden relative border border-white/10">
             <div class="absolute -top-4 -right-4 opacity-10 rotate-12">
                 <i data-lucide="layers" class="w-24 h-24 text-white"></i>

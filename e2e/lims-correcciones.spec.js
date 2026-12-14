@@ -83,34 +83,37 @@ test('si falta el título, el formulario lo dice y vuelve al título', async ({ 
     await expect(page.locator('#titulo')).toBeFocused();
 });
 
-test('el menú lateral se pliega, se despliega y lo recuerda al navegar', async ({ page }) => {
+test('el menú lateral es una barra de íconos que se expande y lo recuerda al navegar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await entrarAlLab(page, USUARIOS.recepcion);
     await page.goto(`${LAB_URL}/proyectos/recepciones/`);
 
     const menu = page.locator('#menu-lateral');
     await expect(menu).toBeVisible();
+    // Por defecto: barra compacta de íconos.
+    await expect(menu).toHaveAttribute('data-plegado', '1');
+    await expect.poll(async () => (await menu.boundingBox()).width).toBeLessThan(100);
     await expect(menu.getByRole('link', { name: 'Muestras' })).toHaveAttribute('aria-current', 'page');
-    await expect(menu.getByText('Muestras', { exact: true })).toBeVisible();
     // Solo lo que su rol permite.
     await expect(menu.getByRole('link', { name: 'Trabajadores' })).toHaveCount(0);
 
+    // Expandir muestra los nombres.
     await page.locator('#menu-lateral-plegar').click();
-    await expect(menu).toHaveAttribute('data-plegado', '1');
-    await expect(menu.getByText('Muestras', { exact: true })).toBeHidden();
-    await expect.poll(async () => (await menu.boundingBox()).width).toBeLessThan(100);
+    await expect(menu).toHaveAttribute('data-plegado', '0');
+    await expect(menu.getByText('Muestras', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await menu.boundingBox()).width).toBeGreaterThan(100);
 
     await menu.getByRole('link', { name: 'Calendario' }).click();
     await expect(page).toHaveURL(/\/actividades\/calendario\/$/);
-    await expect(page.locator('#menu-lateral')).toHaveAttribute('data-plegado', '1');
-
-    await page.locator('#menu-lateral-plegar').click();
     await expect(page.locator('#menu-lateral')).toHaveAttribute('data-plegado', '0');
 
     // Buscar módulo filtra la lista.
     await page.locator('#menu-lateral-buscar').fill('cotiz');
     await expect(menu.getByRole('link', { name: 'Cotizaciones' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Muestras' })).toBeHidden();
+
+    await page.locator('#menu-lateral-plegar').click();
+    await expect(page.locator('#menu-lateral')).toHaveAttribute('data-plegado', '1');
 });
 
 test('en el celular el menú lateral no ocupa la pantalla y sigue el botón de menú', async ({ page }) => {

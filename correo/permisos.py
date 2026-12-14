@@ -1,5 +1,4 @@
 """Quién ve cada tarjeta de la pantalla de entrada y quién entra al correo."""
-from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import trabajador_tiene_permiso
 
 PERMISO_CORREO = 'correo.ver'
@@ -30,13 +29,9 @@ def motivo_sin_correo(user):
 
 
 def puede_usar_sistema(user):
-    """Tarjeta Sistema (LIMS): superusuario o al menos un permiso que no sea del correo."""
-    if not user.is_authenticated:
-        return False
-    if user.is_superuser:
-        return True
-    try:
-        rol = user.trabajadorprofile.rol
-    except TrabajadorProfile.DoesNotExist:
-        return False
-    return rol.permisos.exclude(modulo_sistema__codigo=MODULO_CORREO).exists()
+    """Tarjeta Laboratorio: superusuario o al menos un permiso de un módulo del laboratorio.
+
+    Los módulos aparte (correo, contabilidad, documentos, agenda, clientes, personal,
+    análisis) no abren el laboratorio por sí solos (HU-LIMS-59)."""
+    from core.modulos import ve_laboratorio
+    return ve_laboratorio(user)
