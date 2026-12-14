@@ -33,7 +33,8 @@
             <div class="im__banner-t">
                 <p class="im__fecha">{% include 'correo/_icono_modulo.html' with icono='agenda' %}{% now "l j \d\e F \d\e Y" %} · Cajamarca</p>
                 <h1>{{ saludo }}, <em>{{ nombre_usuario }}</em></h1>
-                <p class="im__sub">Bienvenido a la Plataforma VICAF. {% if modulos %}Tienes {{ modulos|length }} módulo{{ modulos|length|pluralize }} disponible{{ modulos|length|pluralize }} según tu rol.{% else %}Tu aliado en la gestión de laboratorio.{% endif %}</p>
+                <p class="im__sub">Un solo sistema para tu laboratorio de suelos: {% if modulos %}{{ modulos|length }} módulo{{ modulos|length|pluralize }} conectado{{ modulos|length|pluralize }}{% else %}módulos conectados{% endif %}, de la muestra al informe y a la cobranza.</p>
+                <ol class="im__flujo" aria-label="Flujo del laboratorio"><li>Cotización</li><li>Muestra</li><li>Ensayo</li><li>Informe</li><li>Cobranza</li></ol>
                 <p class="im__estado"><span><i class="im__ok"></i>Sistema operativo</span><span class="mono" id="im-hora"></span><span><i class="im__ok"></i>Conexión segura</span></p>
             </div>
             <div class="im__banner-a" aria-hidden="true" style="max-width:520px">
@@ -46,7 +47,7 @@
                     <g transform="translate(290 12)"><rect x="0" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="116" y="0" width="14" height="184" rx="4" fill="#2b6cb0"/><rect x="0" y="0" width="130" height="22" rx="6" fill="#1c5cab"/><rect x="40" y="22" width="50" height="36" rx="4" fill="#9db8da"/><rect x="22" y="58" width="86" height="12" rx="3" fill="#5b7fb0"/><rect x="48" y="70" width="34" height="62" rx="4" fill="url(#vid)" stroke="#9aa7b8" stroke-width="2"/><rect x="22" y="132" width="86" height="14" rx="3" fill="#5b7fb0"/><rect x="0" y="172" width="130" height="14" rx="4" fill="#1c5cab"/><circle cx="65" cy="40" r="9" fill="#fff"/><path d="M65 34v7l5 3" stroke="#1c5cab" stroke-width="2.5" stroke-linecap="round"/></g>
                     <g transform="translate(448 90)"><ellipse cx="32" cy="104" rx="32" ry="7" fill="#9db8da"/><rect x="0" y="82" width="64" height="22" rx="4" fill="#c9d4e2" stroke="#8fa0b5" stroke-width="2"/><rect x="4" y="58" width="56" height="22" rx="4" fill="#d5deea" stroke="#8fa0b5" stroke-width="2"/><rect x="8" y="34" width="48" height="22" rx="4" fill="#e1e8f1" stroke="#8fa0b5" stroke-width="2"/><rect x="12" y="10" width="40" height="22" rx="4" fill="#eef2f7" stroke="#8fa0b5" stroke-width="2"/><path d="M10 93h44M14 69h36M18 45h28M22 21h20" stroke="#8fa0b5" stroke-dasharray="2 4"/></g>
                 </svg>
-                <p class="im__lema">“Calidad, ciencia e innovación”</p>
+                <p class="im__lema">Conocer el suelo, asegurar la obra</p>
             </div>
         </section>
         <div class="im__seccion"><span class="im__seccion-i"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span><div><h2>Accesos rápidos</h2><p>Selecciona el sistema que deseas utilizar</p></div></div>
@@ -58,6 +59,7 @@
 
                 {% if m.clave == 'correo' %}
                 <article class="im__t im__t--{{ m.color }} im__t--correo{% if not entra_correo %} im__t--bloqueada tarjeta--bloqueada{% endif %}" data-tarjeta="correos" data-modulo="correo" data-tecla="{{ forloop.counter }}" data-buscar="correo correos cuentas bandeja" aria-labelledby="t-correo">
+                    {% if entra_correo %}<a class="im__cubre" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>{% endif %}
                     <span class="im__art" aria-hidden="true" style="max-width:240px">{% include 'correo/_arte_modulo.html' with icono=m.icono %}</span>
                     <div class="im__cab">
                         <span class="im__ic im__ic--{{ m.color }}">{% include 'correo/_icono_modulo.html' with icono=m.icono %}</span>
