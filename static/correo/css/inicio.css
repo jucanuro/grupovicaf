@@ -184,4 +184,6 @@ html.dark .im__flujo li{background:rgba(11,19,32,.6);color:#8fb8f5}
   .im{height:auto;min-height:100vh}
   .im__bento{grid-auto-rows:minmax(230px,1fr)}
 }
-@media (min-width:1100px) and (min-height:900px){.im{height:100vh}}
+.im__sub{max-width:62ch}.im__sub b{color:var(--brand)}
+.im__banner-a .im__lema{max-width:46ch;font-style:normal;font-weight:600;line-height:1.35;font-size:clamp(12px,.95vw,15px);color:var(--su)}
+html.dark .im__banner-a .im__lema{color:#b8cbe8}
