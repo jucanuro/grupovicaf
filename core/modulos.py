@@ -31,6 +31,7 @@ class Modulo:
     url_args: tuple = ()
     nuevo: bool = False
     en_construccion: bool = False
+    en_inicio: bool = True  # False = sigue en el menú, pero sin tarjeta en el inicio
 
 
 CATALOGO = (
@@ -39,9 +40,9 @@ CATALOGO = (
     Modulo('laboratorio', 'Laboratorio', 'Muestras, ensayos de suelos e informes', 'operacion', 'lab', 'verde',
            url_name='dashboard'),  # su regla es especial (ver `ve_laboratorio`)
     Modulo('agenda', 'Agenda', 'Calendario del equipo y entregas', 'operacion', 'agenda', 'cian',
-           permisos=('calendario.ver',), url_name='actividades:calendario_dashboard'),
+           permisos=('calendario.ver',), url_name='actividades:calendario_dashboard', en_inicio=False),
     Modulo('analisis', 'Análisis', 'Indicadores, tablas y Gantt', 'operacion', 'analisis', 'rosa',
-           permisos=('reportes.ver',), url_name='analisis:analisis'),
+           permisos=('reportes.ver',), url_name='analisis:analisis', en_inicio=False),
     Modulo('contabilidad', 'Contabilidad y finanzas', 'Cobranzas, comprobantes y caja', 'gestion', 'conta', 'ambar',
            permisos=('contabilidad.ver',), url_name='modulo_pendiente', url_args=('contabilidad',),
            nuevo=True, en_construccion=True),

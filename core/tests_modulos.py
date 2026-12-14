@@ -51,13 +51,12 @@ class InicioModulosTests(TestCase):
         r = self.client.get(reverse('inicio'))
         self.assertRedirects(r, reverse('modulo_pendiente', args=['contabilidad']), fetch_redirect_response=False)
 
-    def test_dos_modulos_ven_solo_sus_tarjetas(self):
+    def test_dos_modulos_ven_solo_sus_tarjetas_sin_agenda_ni_analisis(self):
         user = self.usuario('tec', 'ensayos.ver', 'calendario.ver')
         self.client.force_login(user)
         html = self.client.get(reverse('inicio')).content.decode()
         self.assertIn('data-tarjeta="laboratorio"', html)
-        self.assertIn('data-tarjeta="agenda"', html)
-        for clave in ('correos', 'contabilidad', 'documentos', 'clientes', 'personal', 'analisis'):
+        for clave in ('agenda', 'correos', 'contabilidad', 'documentos', 'clientes', 'personal', 'analisis'):
             self.assertNotIn(f'data-tarjeta="{clave}"', html)
         self.assertIn('Ves 2 de 8 módulos', html)
 
