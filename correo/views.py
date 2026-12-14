@@ -44,6 +44,8 @@ def inicio(request):
 
     kpis = _kpis(user, claves)
     tarjetas = [{'m': m, 'url': url_de(m), 'kpis': kpis.get(m.clave, [])} for m in modulos]
+    # Agenda y Análisis no llevan tarjeta (siguen en el menú); si solo tiene esos, se muestran.
+    tarjetas = [t for t in tarjetas if t['m'].en_inicio] or tarjetas
     grupos = [
         {'clave': clave, 'titulo': titulo, 'tarjetas': [t for t in tarjetas if t['m'].grupo == clave]}
         for clave, titulo in GRUPOS

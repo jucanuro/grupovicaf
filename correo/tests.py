@@ -127,8 +127,11 @@ class PantallaEntradaTests(BaseCorreo):
         html = self.entrada(admin).content.decode()
         self.assertIn('data-tarjeta="correos"', html)
         self.assertIn('data-tarjeta="laboratorio"', html)
-        for clave in ('agenda', 'analisis', 'contabilidad', 'documentos', 'clientes', 'personal'):
+        for clave in ('contabilidad', 'documentos', 'clientes', 'personal'):
             self.assertIn(f'data-tarjeta="{clave}"', html)
+        # Agenda y Análisis siguen en el menú, pero sin tarjeta en el inicio.
+        for clave in ('agenda', 'analisis'):
+            self.assertNotIn(f'data-tarjeta="{clave}"', html)
 
     @override_settings(CORREO_OMITIR_ENTRADA=True)
     def test_ajuste_omitir_con_un_solo_modulo(self):
