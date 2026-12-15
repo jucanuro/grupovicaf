@@ -216,3 +216,17 @@ html.dark .im__banner-a .im__lema{color:#b8cbe8}
 @media (min-width:1100px){.im__bento[data-n="6"]{grid-template-columns:repeat(3,1fr)}.im__bento[data-n="3"],.im__bento[data-n="2"]{grid-template-columns:repeat(3,1fr)}}
 .im__banner-a svg{height:clamp(90px,14vh,150px)}
 @media (min-width:1100px) and (max-height:760px){.im__kpis{display:none}}
+
+/* Colores propios de Correo (coral) y Administración (cian) */
+.im__t--coral{--ac:#e0553a;--ac-bg:rgba(224,85,58,.1)}
+html.dark .im__t--coral{--ac:#ff8a72;--ac-bg:rgba(255,138,114,.14)}
+/* «Abrir» como ícono arriba a la derecha: misma posición en todas las tarjetas */
+.im__t>.im__pie{position:absolute;top:16px;right:18px;margin:0;padding:0;z-index:2;display:block}
+.im__pie .im__tecla{display:none}
+.im__pie .im__ir,.im__pie .im__ir--off{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;font-size:0;gap:0;border-radius:50%}
+.im__pie .im__ir::after{font-size:18px;line-height:1}
+.im__pie .im__ir--off::after{content:"⊘";font-size:18px}
+.im__t:hover .im__pie .im__ir{transform:translateX(2px)}
+.im__t>.im__cont{top:16px;right:70px}
+.im__t>.im__cab{padding-right:0}
+@media (min-width:1100px){.im__pie .im__ir{width:clamp(34px,2.4vw,42px);height:clamp(34px,2.4vw,42px);padding:0}}

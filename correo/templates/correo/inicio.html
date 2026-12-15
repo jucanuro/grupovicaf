@@ -1,7 +1,7 @@
 {% extends 'correo/base.html' %}
 {% load static correo_tags %}
 {% block title %}Inicio · VICAF{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=1">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=2">{% endblock %}
 {% block body %}
 <div class="im">
         <header class="im__top">
@@ -94,7 +94,7 @@
                     {% endif %}
                     <div class="im__pie">
                         {% if entra_correo %}
-                        <a class="im__ir" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener">{% if cuentas|length > 1 %}Abrir todas mis cuentas{% elif cuentas %}Abrir correo{% else %}Administrar cuentas{% endif %}<span class="solo-lector">(se abre en una pestaña nueva)</span></a>
+                        <a class="im__ir" href="{% url 'correo:abrir' %}" target="_blank" rel="noopener" title="{% if cuentas|length > 1 %}Abrir todas mis cuentas{% elif cuentas %}Abrir correo{% else %}Administrar cuentas{% endif %}">{% if cuentas|length > 1 %}Abrir todas mis cuentas{% elif cuentas %}Abrir correo{% else %}Administrar cuentas{% endif %}<span class="solo-lector">(se abre en una pestaña nueva)</span></a>
                         {% else %}
                         <span class="im__ir im__ir--off" aria-disabled="true">Correo no disponible</span>
                         {% endif %}
@@ -119,7 +119,7 @@
                     <div class="im__kpis">{% for valor, texto in t.kpis %}<div class="im__k"><b{% if valor == '—' %} class="im__k--vacio"{% endif %}>{{ valor }}</b><span>{{ texto }}</span></div>{% endfor %}</div>
                     {% endif %}
                     {% if m.en_construccion %}<p class="im__nota">Próximamente</p>{% endif %}
-                    <span class="im__pie"><span class="im__ir">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
+                    <span class="im__pie"><span class="im__ir" title="Abrir {{ m.nombre|lower }}">Abrir {{ m.nombre|lower }}<span class="solo-lector"> (se abre en una pestaña nueva)</span></span><kbd class="im__tecla" aria-hidden="true">{{ forloop.counter }}</kbd></span>
                 </a>
                 {% endif %}
 

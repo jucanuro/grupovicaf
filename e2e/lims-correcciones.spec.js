@@ -93,9 +93,10 @@ test('el menú lateral es una barra de íconos que se expande y lo recuerda al n
     // Por defecto: barra compacta de íconos.
     await expect(menu).toHaveAttribute('data-plegado', '1');
     await expect.poll(async () => (await menu.boundingBox()).width).toBeLessThan(100);
-    await expect(menu.getByRole('link', { name: 'Muestras' })).toHaveAttribute('aria-current', 'page');
+    // En la barra de íconos los enlaces viven en submenús flotantes ocultos hasta pasar el mouse.
+    await expect(menu.getByRole('link', { name: 'Muestras', includeHidden: true })).toHaveAttribute('aria-current', 'page');
     // Solo lo que su rol permite.
-    await expect(menu.getByRole('link', { name: 'Trabajadores' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Trabajadores', includeHidden: true })).toHaveCount(0);
 
     // Expandir muestra los nombres.
     await page.locator('#menu-lateral-plegar').click();
