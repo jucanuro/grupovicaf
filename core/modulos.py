@@ -35,7 +35,7 @@ class Modulo:
 
 
 CATALOGO = (
-    Modulo('correo', 'Correo', 'Correo institucional por cuenta', 'operacion', 'correo', 'azul',
+    Modulo('correo', 'Correo', 'Correo institucional por cuenta', 'operacion', 'correo', 'coral',
            permisos=('correo.ver',), url_name='correo:abrir'),
     Modulo('laboratorio', 'Laboratorio', 'Muestras, ensayos de suelos e informes', 'operacion', 'lab', 'verde',
            url_name='dashboard'),  # su regla es especial (ver `ve_laboratorio`)
@@ -47,7 +47,7 @@ CATALOGO = (
            permisos=('contabilidad.ver',), url_name='modulo_pendiente', url_args=('contabilidad',),
            nuevo=True, en_construccion=True),
     Modulo('documentos', 'Administración', 'Contratos, auditoría y acreditación', 'gestion', 'docs',
-           'violeta', permisos=('documentos.ver',), url_name='modulo_pendiente', url_args=('administracion',),
+           'cian', permisos=('documentos.ver',), url_name='modulo_pendiente', url_args=('administracion',),
            nuevo=True, en_construccion=True),
     Modulo('clientes', 'Clientes', 'Cartera, contactos y proyectos', 'gestion', 'clientes', 'rosa2',
            permisos=('clientes.ver',), url_name='clientes:lista_clientes'),
