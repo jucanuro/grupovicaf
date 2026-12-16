@@ -16,7 +16,7 @@
         <label for="lg-usuario">Correo</label>
         <div class="lg-entrada">
             {% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}
-            <input id="lg-usuario" type="email" name="username" value="{{ form.username.value|default_if_none:'' }}"
+            <input id="lg-usuario" type="text" inputmode="email" name="username" value="{{ form.username.value|default_if_none:'' }}"
                    placeholder="nombre@empresa.com" autocomplete="email" autocapitalize="none" spellcheck="false" required>
         </div>
     </div>

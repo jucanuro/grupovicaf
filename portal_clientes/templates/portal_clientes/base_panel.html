@@ -43,6 +43,7 @@
             </div>
         </header>
         <main class="pt-principal">
+            {% if vista_lab %}<p class="pt-vista-lab">{% include 'portal_clientes/_icono.html' with nombre='escudo' %}<span><b>Vista del laboratorio · solo lectura.</b> Ves el portal como lo ve {{ cliente.razon_social }}. Cambia de cliente en el selector de empresa.</span></p>{% endif %}
             {% include 'portal_clientes/_mensajes.html' %}
             {% block contenido %}{% endblock %}
         </main>

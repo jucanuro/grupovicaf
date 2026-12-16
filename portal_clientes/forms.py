@@ -18,8 +18,9 @@ def ruc_valido(ruc):
 
 
 class IngresarForm(AuthenticationForm):
-    username = forms.EmailField(label="Correo", widget=forms.EmailInput(attrs={
-        'autocomplete': 'email', 'autofocus': True, 'placeholder': 'nombre@empresa.com'}))
+    # Correo (clientes) o usuario del LIMS (superusuario en vista del laboratorio).
+    username = forms.CharField(label="Correo", max_length=254, widget=forms.TextInput(attrs={
+        'autocomplete': 'username', 'autofocus': True, 'placeholder': 'nombre@empresa.com'}))
     password = forms.CharField(label="Clave", strip=False, widget=forms.PasswordInput(attrs={
         'autocomplete': 'current-password', 'placeholder': 'Tu clave'}))
 
@@ -29,7 +30,8 @@ class IngresarForm(AuthenticationForm):
     }
 
     def clean_username(self):
-        return self.cleaned_data['username'].strip().lower()
+        valor = self.cleaned_data['username'].strip()
+        return valor.lower() if '@' in valor else valor
 
 
 def ruc_de_dni(dni):

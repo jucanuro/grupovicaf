@@ -27,7 +27,8 @@ from proyectos.models import InformeFinal, Proyecto
 from servicios.models import Cotizacion
 
 from . import limites
-from .acceso import SESION_CLIENTE, clientes_de, cliente_actual, cuenta_de, exigir, membresias_activas
+from .acceso import (SESION_CLIENTE, clientes_de, cliente_actual, cuenta_de, es_vista_laboratorio, exigir,
+                     membresias_activas)
 from .correos import encolar
 from .forms import (IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
                     SolicitudAccesoForm, ruc_de_dni)
@@ -54,12 +55,13 @@ def con_empresa(vista):
     """Exige sesión de una cuenta del portal y al menos una empresa aprobada."""
     @wraps(vista)
     def envoltura(request, *args, **kwargs):
-        if not request.user.is_authenticated or cuenta_de(request.user) is None:
+        vista_lab = es_vista_laboratorio(request.user)
+        if not request.user.is_authenticated or (cuenta_de(request.user) is None and not vista_lab):
             return redirect(f"{reverse('portal:ingresar')}?next={request.path}")
         cliente, membresia, membresias = cliente_actual(request)
         if cliente is None:
             return redirect('portal:acceso')
-        request.portal = {'cliente': cliente, 'membresia': membresia, 'membresias': membresias}
+        request.portal = {'cliente': cliente, 'membresia': membresia, 'membresias': membresias, 'vista_lab': vista_lab}
         return vista(request, *args, **kwargs)
     return envoltura
 
@@ -240,6 +242,9 @@ def google_volver(request):
     if not puede_entrar_en_este_sitio(user):
         messages.error(request, "Esa cuenta no puede usarse en el portal de clientes.")
         return redirect('portal:ingresar')
+    if not hasattr(user, 'cuenta_portal'):  # superusuario: vista del laboratorio, solo lectura
+        login(request, user, backend='core.backends.UsuarioOCorreoBackend')
+        return redirect('portal:inicio')
     cuenta = user.cuenta_portal
     if not cuenta.correo_verificado:
         cuenta.correo_verificado_en = timezone.now()
@@ -288,6 +293,8 @@ def acceso(request):
     """Pedir acceso a una empresa y ver el estado de las solicitudes."""
     cuenta = cuenta_de(request.user)
     if cuenta is None:
+        if es_vista_laboratorio(request.user):
+            return redirect('portal:inicio')
         return redirect(f"{reverse('portal:ingresar')}?next={request.path}")
     form = SolicitudAccesoForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -412,6 +419,9 @@ def cotizacion(request, pk):
 @require_POST
 def responder_cotizacion(request, pk):
     c = _decorar_cotizacion(_cotizacion_del_cliente(request, pk))
+    if request.portal['vista_lab']:
+        messages.info(request, "Estás viendo el portal como laboratorio: solo lectura, no puedes responder por el cliente.")
+        return redirect('portal:cotizacion', pk=pk)
     if not c.por_responder:
         messages.info(request, "Esta cotización ya no se puede responder desde el portal.")
         return redirect('portal:cotizacion', pk=pk)
@@ -479,7 +489,8 @@ def informe_pdf(request, pk):
         archivo = informe.archivo_pdf.open('rb')
     except (FileNotFoundError, ValueError):
         raise Http404
-    InformeFinal.objects.filter(pk=informe.pk).update(descargas_count=F('descargas_count') + 1)
+    if not request.portal['vista_lab']:  # las descargas del laboratorio no cuentan como del cliente
+        InformeFinal.objects.filter(pk=informe.pk).update(descargas_count=F('descargas_count') + 1)
     registrar(request, 'descarga_informe', informe.codigo_informe, request.portal['cliente'].id)
     return FileResponse(archivo, as_attachment=True, filename=f"{informe.codigo_informe}.pdf",
                         content_type='application/pdf')

@@ -31,7 +31,9 @@
 
     <aside class="pt-tarjeta pt-responder">
         <a class="pt-boton pt-boton--suave" href="{% url 'portal:cotizacion_pdf' c.id %}">{% include 'portal_clientes/_icono.html' with nombre='descargar' %}Descargar oferta en PDF</a>
-        {% if c.por_responder %}
+        {% if c.por_responder and vista_lab %}
+        <p class="pt-aviso pt-aviso--info">El cliente puede aceptarla o rechazarla desde aquí. Tú la ves en solo lectura.</p>
+        {% elif c.por_responder %}
         <h2>¿Aceptas esta cotización?</h2>
         <p class="pt-suave pt-chico">Al aceptar, el laboratorio confirma el proyecto y te dice cuándo llevar tus muestras.</p>
         <form method="post" action="{% url 'portal:responder_cotizacion' c.id %}" enctype="multipart/form-data" class="pt-form" data-responder>

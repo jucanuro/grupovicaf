@@ -14,11 +14,18 @@ def es_personal(user):
     return user.is_staff or user.is_superuser or TrabajadorProfile.objects.filter(user=user).exists()
 
 
+def es_vista_laboratorio(user):
+    """Superusuario del LIMS que entra al portal para ver lo que ve un cliente (solo lectura)."""
+    return bool(user and user.is_authenticated and user.is_active and user.is_superuser
+                and not es_cuenta_portal(user))
+
+
 def puede_entrar_en_este_sitio(user):
     """Separa internos y externos: el portal solo admite cuentas del portal sin perfil de
-    personal; el LIMS, el correo, el admin y la API rechazan las cuentas del portal."""
+    personal (y, en solo lectura, al superusuario); el LIMS, el correo, el admin y la API
+    rechazan las cuentas del portal."""
     if settings.SITE_ROLE == 'clientes':
-        return es_cuenta_portal(user) and not es_personal(user)
+        return (es_cuenta_portal(user) and not es_personal(user)) or user.is_superuser
     return not es_cuenta_portal(user)
 
 

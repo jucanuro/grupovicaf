@@ -12,6 +12,21 @@ from .models import MembresiaCliente
 SESION_CLIENTE = 'portal_cliente_id'
 
 
+def es_vista_laboratorio(user):
+    from core.backends import es_vista_laboratorio as _es
+    return _es(user)
+
+
+class _VistaLaboratorio:
+    """Membresía de mentira para el superusuario: todas las empresas activas, solo lectura."""
+    rol = 'laboratorio'
+    estado = 'activa'
+
+    def __init__(self, cliente):
+        self.cliente = cliente
+        self.cliente_id = cliente.id
+
+
 def cuenta_de(user):
     return getattr(user, 'cuenta_portal', None) if user.is_authenticated else None
 
@@ -27,12 +42,18 @@ def membresias_activas(user):
 
 def clientes_de(user):
     """Ids de las empresas que el usuario puede ver."""
+    if es_vista_laboratorio(user):
+        return list(Cliente.objects.filter(activo=True).values_list('id', flat=True))
     return list(membresias_activas(user).values_list('cliente_id', flat=True))
 
 
 def cliente_actual(request):
     """La empresa elegida en la sesión (o la primera). None si no tiene ninguna activa."""
-    membresias = list(membresias_activas(request.user))
+    if es_vista_laboratorio(request.user):
+        membresias = [_VistaLaboratorio(c) for c in
+                      Cliente.objects.filter(activo=True).only('id', 'razon_social').order_by('razon_social')]
+    else:
+        membresias = list(membresias_activas(request.user))
     if not membresias:
         return None, None, []
     elegido = request.session.get(SESION_CLIENTE)

@@ -234,6 +234,22 @@ class SeparacionLimsPortalTests(TestCase):
         self.assertIsNotNone(authenticate(username='ana@empresa.pe', password='Clave-segura-2026'))
         self.assertIsNone(authenticate(username='tecnico', password='Clave-interna-2026'))
 
+    @override_settings(SITE_ROLE='clientes')
+    def test_portal_admite_superusuario(self):
+        User.objects.create_superuser('jefe', 'jefe@grupovicaf.com', 'Clave-jefe-2026')
+        self.assertIsNotNone(authenticate(username='jefe', password='Clave-jefe-2026'))
+
+    @override_settings(**PORTAL)
+    def test_superusuario_ve_en_solo_lectura(self):
+        cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        cot = crear_cotizacion(cliente, numero='OF-VISTA')
+        jefe = User.objects.create_superuser('jefe', 'jefe@grupovicaf.com', 'Clave-jefe-2026')
+        self.client.force_login(jefe)
+        r = self.client.get(reverse('portal:cotizacion', args=[cot.pk]))
+        self.assertContains(r, 'solo lectura')
+        self.client.post(reverse('portal:responder_cotizacion', args=[cot.pk]), {'decision': 'acepta'})
+        self.assertFalse(RespuestaCotizacion.objects.exists())
+
     @override_settings(**PORTAL)
     def test_limite_de_intentos(self):
         url = reverse('portal:ingresar')

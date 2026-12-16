@@ -761,3 +761,6 @@ html.dark .pt-marca-lateral__logo { box-shadow: 0 8px 20px -14px rgba(0, 0, 0, .
     .db-kpi__num { font-size: 24px; }
     .db-paso small { font-size: 10px; }
 }
+.pt-vista-lab { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; font-size: 13.5px;
+    background: var(--pt-aviso-fondo); color: var(--pt-aviso-texto); border: 1px solid var(--pt-aviso-borde); }
+.pt-vista-lab .pt-ico { flex: none; }
