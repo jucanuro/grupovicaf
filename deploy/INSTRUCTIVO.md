@@ -439,8 +439,11 @@ Una sola vez en el servidor (después, `deploy/deploy.sh` lo reinicia y lo revis
 3. **nginx:** fusionar el bloque `clientes.grupovicaf.com` de `deploy/nginx/grupovicaf.conf` (upstream, el `server_name`
    del puerto 80 y el `server` 443) → `sudo nginx -t`. Luego el certificado:
    `sudo certbot --nginx --expand -d grupovicaf.com -d www.grupovicaf.com -d laboratorio.grupovicaf.com -d email.grupovicaf.com -d clientes.grupovicaf.com`.
-4. **`.env`:** el portal envía correos (verificación, clave, acceso aprobado) por Celery con `EMAIL_HOST*` y
-   `DEFAULT_FROM_EMAIL`; `PORTAL_REMITENTE` (p. ej. `Portal VICAF <portal@grupovicaf.com>`, dominio verificado en SES).
+4. **`.env`:** el portal envía sus correos (verificación, clave, acceso aprobado) por Celery con el mismo SMTP del
+   módulo de correo (`CORREO_ENVIO=smtp` y `CORREO_SMTP_*`: Amazon SES). Remitente `PORTAL_REMITENTE`
+   (por defecto `Portal VICAF <portal@grupovicaf.com>`; el dominio debe estar verificado en SES). Añadir
+   `clientes.grupovicaf.com` a `ALLOWED_HOSTS` y `https://clientes.grupovicaf.com` a `CSRF_TRUSTED_ORIGINS` (el `.env`
+   del servidor los define por completo) y reiniciar `vicafworker` para que tome los cambios.
    Opcional: `GOOGLE_OAUTH_CLIENT_ID` y `GOOGLE_OAUTH_CLIENT_SECRET` (URI de redirección
    `https://clientes.grupovicaf.com/google/volver/`); sin ellas el botón «Continuar con Google» avisa que no está activo.
 5. **Aprobar accesos:** admin del LIMS → «Accesos a empresas (portal)» → acción «Aprobar acceso». El superusuario entra

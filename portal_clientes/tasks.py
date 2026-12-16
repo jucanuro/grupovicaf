@@ -3,15 +3,27 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 
 logger = logging.getLogger(__name__)
+
+
+def _conexion():
+    """Mismo SMTP del módulo de correo (Amazon SES en producción, Mailpit en local): CORREO_SMTP_*.
+    Sin él (pruebas o sin configurar), el backend de correo por defecto de Django."""
+    if settings.CORREO_ENVIO == 'smtp' and settings.CORREO_SMTP_HOST:
+        return get_connection(
+            'django.core.mail.backends.smtp.EmailBackend', host=settings.CORREO_SMTP_HOST,
+            port=settings.CORREO_SMTP_PUERTO, username=settings.CORREO_SMTP_USUARIO or None,
+            password=settings.CORREO_SMTP_CLAVE or None, use_tls=settings.CORREO_SMTP_TLS, timeout=20)
+    return None
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def enviar_correo_portal(self, destinatario, asunto, texto, html=''):
     try:
-        mensaje = EmailMultiAlternatives(asunto, texto, settings.PORTAL_REMITENTE, [destinatario])
+        mensaje = EmailMultiAlternatives(asunto, texto, settings.PORTAL_REMITENTE, [destinatario],
+                                         connection=_conexion())
         if html:
             mensaje.attach_alternative(html, 'text/html')
         mensaje.send()
