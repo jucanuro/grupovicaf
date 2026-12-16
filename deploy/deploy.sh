@@ -54,11 +54,19 @@ sudo systemctl restart vicaflab.service
 sudo systemctl restart vicafweb.service
 sudo systemctl restart vicafworker.service
 sudo systemctl restart vicafbeat.service
+# Portal de clientes: solo si ya se instaló la unidad (sección «Portal de clientes» del INSTRUCTIVO).
+HAY_CLIENTES=0
+if systemctl list-unit-files vicafclientes.service --no-legend 2>/dev/null | grep -q vicafclientes; then
+    HAY_CLIENTES=1
+    sudo systemctl restart vicafclientes.service
+fi
 
 echo "==> healthcheck"
 sleep 2
 FALLO=0
-for par in "vicaflab:/run/gunicorn/vicaflab.sock" "vicafweb:/run/gunicorn/vicafweb.sock"; do
+PARES="vicaflab:/run/gunicorn/vicaflab.sock vicafweb:/run/gunicorn/vicafweb.sock"
+[ "$HAY_CLIENTES" -eq 1 ] && PARES="$PARES vicafclientes:/run/gunicorn/vicafclientes.sock"
+for par in $PARES; do
     nombre="${par%%:*}"
     sock="${par##*:}"
     if curl -s -o /dev/null -w "  %{http_code}" --unix-socket "$sock" http://localhost/ ; then
@@ -69,7 +77,9 @@ for par in "vicaflab:/run/gunicorn/vicaflab.sock" "vicafweb:/run/gunicorn/vicafw
     fi
 done
 
-for servicio in vicaflab vicafweb vicafworker vicafbeat; do
+SERVICIOS="vicaflab vicafweb vicafworker vicafbeat"
+[ "$HAY_CLIENTES" -eq 1 ] && SERVICIOS="$SERVICIOS vicafclientes"
+for servicio in $SERVICIOS; do
     if ! systemctl is-active --quiet "$servicio"; then
         echo "  !! $servicio no está activo (systemctl status $servicio)"
         FALLO=1

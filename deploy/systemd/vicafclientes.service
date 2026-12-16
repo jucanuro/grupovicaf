@@ -1,0 +1,52 @@
+# Grupo VICAF — portal de clientes (rol 'clientes'), gunicorn sobre socket unix.
+#
+# Instalar en /etc/systemd/system/vicafclientes.service — ver deploy/INSTRUCTIVO.md
+# (sección «Portal de clientes»). Mismo código y misma base que el LIMS y la web.
+
+[Unit]
+Description=Grupo VICAF - Portal de clientes (gunicorn, SITE_ROLE=clientes)
+After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
+
+[Service]
+Type=notify
+User=ubuntu
+Group=www-data
+WorkingDirectory=/var/www/projects/grupovicaf
+EnvironmentFile=/var/www/projects/grupovicaf/.env
+Environment=SITE_ROLE=clientes
+Environment=SITE_URL=https://clientes.grupovicaf.com
+Environment=DJANGO_SETTINGS_MODULE=grupovicaf.settings.prod
+
+RuntimeDirectory=gunicorn
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+
+# 2 workers: el portal solo lee la base y entrega PDF ya generados.
+# timeout 120: la oferta en PDF se arma al vuelo (WeasyPrint) al descargarla.
+ExecStart=/var/www/projects/grupovicaf/venv/bin/gunicorn \
+    grupovicaf.wsgi:application \
+    --workers 2 \
+    --threads 2 \
+    --timeout 120 \
+    --graceful-timeout 30 \
+    --max-requests 500 \
+    --max-requests-jitter 50 \
+    --umask 0007 \
+    --bind unix:/run/gunicorn/vicafclientes.sock \
+    --access-logfile - \
+    --error-logfile -
+
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=vicafclientes
+
+[Install]
+WantedBy=multi-user.target

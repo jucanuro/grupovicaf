@@ -426,3 +426,26 @@ Si algo falla **a mitad del cutover (paso 8)** o después:
 El punto de no-retorno real es el paso 3.4 (`loaddata`/`revincular_catalogo
 --apply`) porque escribe en la base de producción — por eso el dump de 0.2
 es obligatorio *antes* de llegar ahí, no solo antes del cutover de nginx.
+
+## Portal de clientes (clientes.grupovicaf.com)
+
+Tercer proceso gunicorn del mismo código y la misma base (`SITE_ROLE=clientes`, `grupovicaf/urls_clientes.py`).
+Una sola vez en el servidor (después, `deploy/deploy.sh` lo reinicia y lo revisa solo):
+
+1. **DNS (Cloudflare):** registro `A` `clientes` → la IP de la EC2 (la misma de `laboratorio`), en «solo DNS» hasta que
+   certbot emita el certificado.
+2. **Unidad systemd:** `sudo cp deploy/systemd/vicafclientes.service /etc/systemd/system/` →
+   `sudo systemctl daemon-reload && sudo systemctl enable --now vicafclientes`.
+3. **nginx:** fusionar el bloque `clientes.grupovicaf.com` de `deploy/nginx/grupovicaf.conf` (upstream, el `server_name`
+   del puerto 80 y el `server` 443) → `sudo nginx -t`. Luego el certificado:
+   `sudo certbot --nginx --expand -d grupovicaf.com -d www.grupovicaf.com -d laboratorio.grupovicaf.com -d email.grupovicaf.com -d clientes.grupovicaf.com`.
+4. **`.env`:** el portal envía correos (verificación, clave, acceso aprobado) por Celery con `EMAIL_HOST*` y
+   `DEFAULT_FROM_EMAIL`; `PORTAL_REMITENTE` (p. ej. `Portal VICAF <portal@grupovicaf.com>`, dominio verificado en SES).
+   Opcional: `GOOGLE_OAUTH_CLIENT_ID` y `GOOGLE_OAUTH_CLIENT_SECRET` (URI de redirección
+   `https://clientes.grupovicaf.com/google/volver/`); sin ellas el botón «Continuar con Google» avisa que no está activo.
+5. **Aprobar accesos:** admin del LIMS → «Accesos a empresas (portal)» → acción «Aprobar acceso». El superusuario entra
+   al portal con su usuario del LIMS en solo lectura (vista del laboratorio).
+
+Los PDF de informes y ofertas se descargan por la vista autenticada del portal; el bloque nginx del portal no tiene
+`/media/`. Ojo: `laboratorio.` y `www.` sí sirven `/media/` (incluida `informes_finales/`) sin sesión: pendiente de mover
+los informes a un almacén privado.
