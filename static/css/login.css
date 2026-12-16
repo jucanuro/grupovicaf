@@ -82,7 +82,8 @@ html.dark .lg-tema__luna { display: none; }
 .lg-marco {
     min-height: 100vh; min-height: 100dvh;
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 52fr) minmax(0, 48fr);
+    position: relative;
 }
 
 /* ── Panel de marca ── */
@@ -90,9 +91,34 @@ html.dark .lg-tema__luna { display: none; }
     position: relative; isolation: isolate; overflow: hidden;
     display: flex; flex-direction: column; justify-content: center; gap: 40px;
     padding: 56px clamp(40px, 6vw, 96px);
+    padding-right: clamp(96px, 11vw, 180px);
     background: var(--lg-panel);
-    border-right: 1px solid var(--lg-borde);
+    /* Borde derecho curvo (media elipse): angosto arriba y abajo, ancho al centro. */
+    border-radius: 0 22% 22% 0 / 0 50% 50% 0;
+    box-shadow: 1px 0 0 var(--lg-borde), 30px 0 80px -40px rgba(47, 91, 234, .35);
+    z-index: 1;
 }
+html.dark .lg-marca {
+    background: linear-gradient(160deg, #111a33 0%, #0d1528 60%, #0b1324 100%);
+    box-shadow: 1px 0 0 rgba(109, 140, 255, .18), 40px 0 90px -40px rgba(109, 140, 255, .28);
+}
+
+/* Arco de acento que acompaña la curva del panel. */
+.lg-arco {
+    position: absolute; top: -2%; bottom: -2%; left: 0; z-index: 0; pointer-events: none;
+    width: calc(52% + 34px);
+    border: 2px solid transparent; border-left: 0;
+    border-radius: 0 22% 22% 0 / 0 50% 50% 0;
+    border-right-color: rgba(14, 165, 233, .45);
+    border-top-color: rgba(14, 165, 233, 0); border-bottom-color: rgba(14, 165, 233, 0);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 75%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 75%, transparent 100%);
+}
+.lg-arco::after {
+    content: ''; position: absolute; right: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+    border-radius: 50%; background: #0ea5e9; box-shadow: 0 0 0 5px rgba(14, 165, 233, .18);
+}
+html.dark .lg-arco { border-right-color: rgba(56, 189, 248, .55); filter: drop-shadow(0 0 6px rgba(56, 189, 248, .45)); }
 .lg-marca__fondo {
     position: absolute; inset: 0; z-index: -1; pointer-events: none;
     background:
@@ -199,7 +225,7 @@ html.dark .lg-tema__luna { display: none; }
     padding: 44px 40px 32px;
     background: var(--lg-tarjeta);
     border: 1px solid var(--lg-borde);
-    border-radius: 28px;
+    border-radius: 32px;
     box-shadow: var(--lg-sombra);
     opacity: 0; animation: lg-sube .55s .05s ease-out forwards;
 }
@@ -207,7 +233,17 @@ html.dark .lg-tema__luna { display: none; }
 .lg-tarjeta__logo {
     display: inline-flex; padding: 8px 14px; border-radius: 14px; margin-bottom: 24px;
 }
-html.dark .lg-tarjeta__logo { background: #f8fafc; }  /* el logo tiene letras oscuras */
+html.dark .lg-tarjeta__logo { background: #f8fafc; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .8); }
+html.dark .lg-tarjeta {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 40%), var(--lg-tarjeta);
+    border-color: rgba(148, 163, 184, .14);
+}
+html.dark .lg-flujo__ico { background: rgba(109, 140, 255, .08); border-color: rgba(109, 140, 255, .22); box-shadow: none; }
+html.dark .lg-reloj { background: rgba(255, 255, 255, .03); border-color: rgba(148, 163, 184, .14); }
+html.dark .lg-entrada input { border-color: #2a3654; }
+html.dark .lg-entrada input:focus { border-color: var(--lg-acento); }
+html.dark .lg-boton { box-shadow: 0 12px 26px -16px rgba(14, 165, 233, .8); }
+html.dark .lg-tema { background: #131c2f; border-color: #24304a; color: #fbbf24; }  /* el logo tiene letras oscuras */
 .lg-tarjeta__logo img { display: block; height: 44px; width: auto; }
 .lg-tarjeta h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
 .lg-tarjeta__cabeza p { margin-top: 8px !important; font-size: 14.5px; color: var(--lg-suave); }
@@ -339,7 +375,7 @@ html.dark .lg-tarjeta__logo { background: #f8fafc; }  /* el logo tiene letras os
 /* ── Responsive ── */
 @media (max-width: 1024px) {
     .lg-marco { grid-template-columns: 1fr; }
-    .lg-marca { display: none; }
+    .lg-marca, .lg-arco { display: none; }
     .lg-acceso {
         min-height: 100vh; min-height: 100dvh;
         background:
