@@ -5,7 +5,7 @@
 Crea «Constructora Demo Portal SAC» con una cotización por responder, un proyecto en
 ensayo (4 muestras, 2 de 4 ensayos listos) y otro terminado con su informe en PDF,
 y la cuenta demo@cliente.pe ya aprobada, con una clave al azar que se imprime al final
-(o la que se pase con --clave). Se puede repetir: borra y rehace solo lo que lleva el
+(la segunda cuenta usa --clave si se pasa). Se puede repetir: borra y rehace solo lo que lleva el
 prefijo DEMO-PORTAL.
 """
 import datetime
@@ -47,37 +47,58 @@ class Command(BaseCommand):
         clave = opciones.get('clave') or secrets.token_urlsafe(9)
         if not settings.DEBUG:
             raise CommandError("seed_portal_demo es solo para desarrollo (DEBUG=True).")
-        servicios = list(Servicio.objects.order_by('id')[:3])
-        tipo = TipoMuestra.objects.order_by('id').first()
+        servicios = list(Servicio.objects.filter(codigo_facturacion__regex=r'^(EC|ES|EA|ER)').order_by('codigo_facturacion')[:8]) \
+            or list(Servicio.objects.order_by('id')[:8])
+        tipos = list(TipoMuestra.objects.order_by('id'))
         tecnico = TrabajadorProfile.objects.order_by('id').first()
         recepcionista = User.objects.filter(is_superuser=True).order_by('id').first() or User.objects.order_by('id').first()
-        if len(servicios) < 2 or not tipo or not tecnico or not recepcionista:
+        if len(servicios) < 3 or not tipos or not tecnico or not recepcionista:
             raise CommandError("Faltan servicios, tipos de muestra o trabajadores en la base.")
+        hoy = timezone.localdate()
+        d = lambda n: hoy + datetime.timedelta(days=n)
+        # (nombre del proyecto, cotización, días desde su emisión, tipo de muestra, nº de muestras, ensayos listos, entrega, informe)
+        escenario = [
+            ('Pavimento Jr. Amalia Puga',   'Aceptada', -150, 0, 8, 8, d(-128), True),
+            ('Reservorio Sector La Collpa', 'Aceptada', -118, 1, 6, 6, d(-97),  True),
+            ('Colegio Santa Teresita',      'Aceptada', -86,  0, 10, 10, d(-60), True),
+            ('Puente Peatonal Río Mashcón', 'Aceptada', -52,  1, 12, 12, d(-28), True),
+            ('Centro de Salud Baños del Inca', 'Aceptada', -30, 0, 9, 9, d(-8),  True),
+            ('Edificio Los Álamos',         'Aceptada', -14,  0, 12, 7, d(4),   False),
+            ('Almacén Parque Industrial',   'Aceptada', -9,   2, 6, 2, d(9),    False),
+            ('Hospital Regional (ampliación)', 'Aceptada', -4, 1, 8, 0, d(15),  False),
+        ]
         with transaction.atomic():
             self._limpiar()
             cliente = Cliente.objects.create(ruc=ruc_demo(), razon_social='Constructora Demo Portal SAC',
                                              persona_contacto='Ana Demo', correo_contacto=CORREO,
                                              direccion='Jr. Ejemplo 123, Cajamarca')
-            hoy = timezone.localdate()
-            self._cotizacion(cliente, f'{P}-OF-03', 'Enviada', servicios, hoy - datetime.timedelta(days=2),
-                             'Ensayos de concreto y suelos', 'Edificio Los Álamos (ampliación)')
-            c1 = self._cotizacion(cliente, f'{P}-OF-02', 'Aceptada', servicios, hoy - datetime.timedelta(days=10),
-                                  'Compresión de probetas', 'Edificio Los Álamos')
-            c0 = self._cotizacion(cliente, f'{P}-OF-01', 'Aceptada', servicios[:1], hoy - datetime.timedelta(days=40),
-                                  'Compresión de probetas', 'Pavimento Jr. Amalia Puga')
-            self._proyecto(cliente, c1, 'Edificio Los Álamos', 1, tipo, tecnico, recepcionista, listos=2,
-                           entrega=hoy + datetime.timedelta(days=4))
-            sol = self._proyecto(cliente, c0, 'Pavimento Jr. Amalia Puga', 0, tipo, tecnico, recepcionista, listos=4,
-                                 entrega=hoy - datetime.timedelta(days=20))
-            self._informe(sol, tecnico)
-            user = User.objects.create_user(username=CORREO, email=CORREO, password=clave, first_name='Ana',
-                                            last_name='Demo')
-            cuenta = CuentaPortal.objects.create(user=user, dni='12345678', celular='987654321',
-                                                 acepta_terminos_en=timezone.now(), correo_verificado_en=timezone.now())
-            MembresiaCliente.objects.create(cuenta=cuenta, cliente=cliente, ruc=cliente.ruc, cargo='Residente de obra',
-                                            rol=MembresiaCliente.ROL_ADMINISTRADOR, razon_social_declarada=cliente.razon_social
-                                            ).aprobar(recepcionista)
-        self.stdout.write(self.style.SUCCESS(f"Listo. Entra con {CORREO} / {clave}"))
+            for n, (nombre, estado, dias, t, cuantas, listos, entrega, con_informe) in enumerate(escenario):
+                tipo = tipos[t % len(tipos)]
+                items = servicios[:3] if t != 1 else servicios[1:4]
+                cot = self._cotizacion(cliente, f'{P}-OF-{n + 1:02d}', estado, items, d(dias), 'Ensayos de laboratorio', nombre)
+                sol = self._proyecto(cliente, cot, nombre, n, tipo, tecnico, recepcionista, cuantas, listos, entrega)
+                if con_informe:
+                    self._informe(sol, tecnico, fecha=timezone.now() - datetime.timedelta(days=max(1, -dias - 20)))
+            # Cotizaciones: una por responder, una rechazada y una vencida.
+            self._cotizacion(cliente, f'{P}-OF-20', 'Enviada', servicios[:3], d(-2), 'Ensayos de concreto y suelos',
+                             'Edificio Los Álamos (segunda etapa)')
+            self._cotizacion(cliente, f'{P}-OF-21', 'Enviada', servicios[:2], d(-6), 'Control de calidad de concreto',
+                             'Losa deportiva Quinuamayo')
+            self._cotizacion(cliente, f'{P}-OF-22', 'Rechazada', servicios[:2], d(-70), 'Estudio de canteras', 'Cantera Cajamarquina')
+            self._cotizacion(cliente, f'{P}-OF-23', 'Enviada', servicios[:2], d(-45), 'Ensayos de agregados', 'Mejoramiento vial Namora')
+            cuentas = [(CORREO, 'Ana', 'Demo', clave, 'Residente de obra'),
+                       ('cliente.prueba@ejemplo.pe', 'Cliente', 'Prueba', opciones.get('clave') or secrets.token_urlsafe(9), 'Gerente')]
+            for correo, nombres, apellidos, k, cargo in cuentas:
+                User.objects.filter(username=correo).delete()
+                user = User.objects.create_user(username=correo, email=correo, password=k, first_name=nombres,
+                                                last_name=apellidos)
+                cuenta = CuentaPortal.objects.create(user=user, dni='12345678', celular='987654321',
+                                                     acepta_terminos_en=timezone.now(), correo_verificado_en=timezone.now())
+                MembresiaCliente.objects.create(cuenta=cuenta, cliente=cliente, ruc=cliente.ruc, cargo=cargo,
+                                                rol=MembresiaCliente.ROL_ADMINISTRADOR,
+                                                razon_social_declarada=cliente.razon_social).aprobar(recepcionista)
+                self.stdout.write(self.style.SUCCESS(f"Cuenta: {correo} / {k}"))
+        self.stdout.write(self.style.SUCCESS("Listo."))
 
     def _limpiar(self):
         cliente = Cliente.objects.filter(razon_social='Constructora Demo Portal SAC').first()
@@ -105,40 +126,43 @@ class Command(BaseCommand):
                                              cantidad=4 if i == 0 else 2, precio_unitario=Decimal('35.00') * (i + 1))
         return c
 
-    def _proyecto(self, cliente, cot, nombre, n, tipo, tecnico, recepcionista, listos, entrega):
+    def _proyecto(self, cliente, cot, nombre, n, tipo, tecnico, recepcionista, cuantas, listos, entrega):
         proyecto = Proyecto.objects.create(cotizacion=cot, cliente=cliente, nombre_proyecto=nombre,
-                                           codigo_proyecto=f'{P}-PRY-{n}', numero_muestras=4,
+                                           codigo_proyecto=f'{P}-PRY-{n}', numero_muestras=cuantas,
                                            fecha_inicio=cot.fecha_generacion + datetime.timedelta(days=2),
-                                           fecha_entrega_estimada=entrega, estado='EN_CURSO')
+                                           fecha_entrega_estimada=entrega,
+                                           estado='FINALIZADO' if listos == cuantas else 'EN_CURSO')
+        recibida = timezone.now() - datetime.timedelta(days=max(2, (timezone.localdate() - cot.fecha_generacion).days - 3))
         rec = RecepcionMuestra.objects.create(cotizacion=cot, procedencia='Obra en Cajamarca',
                                               responsable_cliente='Ana Demo', telefono='987654321',
-                                              responsable_recepcion=recepcionista,
-                                              fecha_recepcion=timezone.now() - datetime.timedelta(days=5 + 20 * (1 - n)))
-        item = CotizacionDetalle.objects.filter(grupo__cotizacion=cot).order_by('id').first()
+                                              responsable_recepcion=recepcionista, fecha_recepcion=recibida)
+        items = list(CotizacionDetalle.objects.filter(grupo__cotizacion=cot).order_by('id'))
         sol = SolicitudEnsayo.objects.create(codigo_solicitud=f'{P}-SOL-{n}', recepcion=rec, cotizacion=cot,
                                              fecha_entrega_programada=entrega, elaborado_por=tecnico,
-                                             estado='finalizado' if listos == 4 else 'proceso')
-        for i in range(4):
+                                             estado='finalizado' if listos == cuantas else ('proceso' if listos else 'pendiente'))
+        elementos = ['columna eje A', 'columna eje B', 'zapata Z-1', 'losa nivel 1', 'viga V-2', 'muro placa', 'calzadura', 'cimiento corrido']
+        for i in range(cuantas):
+            item = items[i % len(items)]
             m = MuestraDetalle.objects.create(recepcion=rec, tipo_muestra=tipo, nro_item=i + 1,
-                                              descripcion=f'Probeta {i + 1} · columna eje {"ABCD"[i]}',
+                                              descripcion=f'{tipo.nombre} {i + 1} · {elementos[i % len(elementos)]}',
                                               masa_aprox=Decimal('12.5'), cantidad=1)
             d = DetalleSolicitudEnsayo.objects.create(solicitud=sol, muestra=m, servicio_cotizado=item,
                                                       descripcion_ensayo=item.servicio.nombre,
                                                       norma=getattr(item.servicio.norma, 'codigo', '') or 'ASTM C39',
                                                       tecnico_asignado=tecnico, fecha_entrega_programada=entrega)
             if i < listos:
-                ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_APROBADO,
-                                               fecha_ensayo=entrega - datetime.timedelta(days=3 + 9 * i))
+                dia = recibida.date() + datetime.timedelta(days=3 + (i * max(1, (entrega - recibida.date()).days - 4)) // max(1, cuantas))
+                ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_APROBADO, fecha_ensayo=min(dia, timezone.localdate()))
             elif i == listos:
                 ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_BORRADOR)
         return sol
 
-    def _informe(self, solicitud, firma):
+    def _informe(self, solicitud, firma, fecha=None):
         from weasyprint import HTML
         pdf = HTML(string=(
             "<h1 style='font-family:sans-serif'>Informe de ensayo (DEMO)</h1>"
             "<p style='font-family:sans-serif'>Documento ficticio para revisar el portal de clientes.</p>")).write_pdf()
         informe = InformeFinal(solicitud=solicitud, responsable_firma=firma, pdf_estado=InformeFinal.PDF_LISTO,
-                               fecha_emision=timezone.now() - datetime.timedelta(days=3))
+                               fecha_emision=fecha or timezone.now() - datetime.timedelta(days=3))
         informe.archivo_pdf.save(f'{P}-informe.pdf', ContentFile(pdf), save=False)
         informe.save()
