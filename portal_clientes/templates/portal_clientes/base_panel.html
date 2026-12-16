@@ -1,15 +1,15 @@
-{% load static %}<!doctype html>
+{% load static portal %}<!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{% block titulo %}Inicio{% endblock %} · Portal VICAF</title>
-    <script src="{% static 'js/tema.js' %}"></script>
+    <script src="{% estatico 'js/tema.js' %}"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+    <link rel="stylesheet" href="{% estatico 'css/portal.css' %}">
 </head>
 <body class="pt pt--panel">
 <div class="pt-app">
@@ -56,6 +56,6 @@
     <a href="{% url 'portal:informes' %}" {% if seccion == 'informes' %}aria-current="page"{% endif %}>{% include 'portal_clientes/_icono.html' with nombre='informes' %}Informes</a>
     <a href="{% url 'portal:empresa' %}" {% if seccion == 'empresa' %}aria-current="page"{% endif %}>{% include 'portal_clientes/_icono.html' with nombre='empresa' %}Empresa</a>
 </nav>
-<script src="{% static 'js/portal.js' %}" defer></script>
+<script src="{% estatico 'js/portal.js' %}" defer></script>
 </body>
 </html>
