@@ -14,9 +14,9 @@
 <body class="pt pt--panel">
 <div class="pt-app">
     <aside class="pt-lateral">
-        <a class="pt-logo" href="{% url 'portal:inicio' %}">
-            <span class="pt-logo__icono">{% include 'portal_clientes/_icono.html' with nombre='matraz' %}</span>
-            <span><strong>GRUPO VICAF</strong><small>Portal de clientes</small></span>
+        <a class="pt-marca-lateral" href="{% url 'portal:inicio' %}">
+            <span class="pt-marca-lateral__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF SAC" width="140" height="42"></span>
+            <span class="pt-marca-lateral__tag">Portal Cliente</span>
         </a>
         {% include 'portal_clientes/_empresa_selector.html' %}
         <nav class="pt-menu" aria-label="Menú principal">

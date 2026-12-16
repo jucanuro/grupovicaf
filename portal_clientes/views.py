@@ -33,6 +33,7 @@ from .forms import (IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCot
                     SolicitudAccesoForm, ruc_de_dni)
 from .models import CuentaPortal, EventoPortal, MembresiaCliente, RespuestaCotizacion
 from .seguimiento import informes_de_clientes, proyectos_de_clientes, resumen_proyecto
+from .tablero import tablero
 from .tokens import token_verificacion
 
 logger = logging.getLogger(__name__)
@@ -374,16 +375,9 @@ def _decorar_cotizacion(c):
 @con_empresa
 def inicio(request):
     cliente = request.portal['cliente']
-    cotizaciones = [_decorar_cotizacion(c) for c in _cotizaciones(cliente.id)[:20]]
-    por_responder = [c for c in cotizaciones if c.por_responder]
-    proyectos = [resumen_proyecto(p) for p in proyectos_de_clientes([cliente.id])[:6]]
-    en_curso = [p for p in proyectos if p['etapa'] < 4]
-    informes = list(informes_de_clientes([cliente.id])[:5])
-    hace_30 = timezone.now() - timedelta(days=30)
-    return render(request, 'portal_clientes/inicio.html', _ctx(
-        request, seccion='inicio', por_responder=por_responder, proyectos=proyectos,
-        n_en_curso=len(en_curso), n_muestras=sum(p['n_muestras'] for p in en_curso),
-        informes=informes, n_informes_nuevos=sum(1 for i in informes if i.fecha_emision >= hace_30)))
+    cotizaciones = [_decorar_cotizacion(c) for c in _cotizaciones(cliente.id)[:30]]
+    datos = tablero(cliente.id, cuenta_de(request.user), cotizaciones)
+    return render(request, 'portal_clientes/inicio.html', _ctx(request, seccion='inicio', t=datos))
 
 
 @con_empresa

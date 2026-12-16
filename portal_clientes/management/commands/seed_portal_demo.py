@@ -127,7 +127,8 @@ class Command(BaseCommand):
                                                       norma=getattr(item.servicio.norma, 'codigo', '') or 'ASTM C39',
                                                       tecnico_asignado=tecnico, fecha_entrega_programada=entrega)
             if i < listos:
-                ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_APROBADO)
+                ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_APROBADO,
+                                               fecha_ensayo=entrega - datetime.timedelta(days=3 + 9 * i))
             elif i == listos:
                 ResultadoEnsayo.objects.create(detalle=d, estado=ResultadoEnsayo.ESTADO_BORRADOR)
         return sol

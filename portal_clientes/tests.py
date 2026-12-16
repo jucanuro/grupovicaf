@@ -206,6 +206,13 @@ class AislamientoTests(TestCase):
         MembresiaCliente.objects.update(estado=MembresiaCliente.REVOCADA)
         self.assertEqual(self.client.get(reverse('portal:cotizacion', args=[self.cot_mia.pk])).status_code, 302)
 
+    def test_tablero_solo_muestra_lo_suyo(self):
+        r = self.client.get(reverse('portal:inicio'))
+        self.assertContains(r, 'Responde la cotización OF-MIA')
+        self.assertNotContains(r, 'OF-AJENA')
+        self.assertNotContains(r, 'OF-BORRADOR')
+        self.assertEqual(r.context['t']['kpi']['por_responder'], 1)
+
     def test_noindex(self):
         r = self.client.get(reverse('portal:inicio'))
         self.assertContains(r, 'noindex')

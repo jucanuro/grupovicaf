@@ -1,37 +1,128 @@
 {% extends 'portal_clientes/base_panel.html' %}
-{% load portal %}{% block titulo %}Inicio{% endblock %}
+{% load static %}
+{% block titulo %}Inicio{% endblock %}
 {% block contenido %}
-<div class="pt-cabecera">
-    <h1 class="pt-h1">Hola, {{ user.first_name }}</h1>
-    <p class="pt-suave">Esto es lo que pasa con los ensayos de {{ cliente.razon_social }}.</p>
-</div>
+{# ── Portada: saludo, resumen en una frase y accesos rápidos ── #}
+<section class="db-hero" style="--db-foto: url('{% static 'img/portal/fondo-campo.webp' %}')">
+    <div class="db-hero__texto">
+        <p class="db-hero__empresa">{{ cliente.razon_social }}</p>
+        <h1 class="db-hero__titulo">Hola, {{ user.first_name|default:"bienvenid@" }}</h1>
+        <p class="db-hero__resumen">
+            {% if t.kpi.por_responder %}Tienes <b>{{ t.kpi.por_responder }} cotización{{ t.kpi.por_responder|pluralize:"es" }} por responder</b>{% else %}No tienes cotizaciones pendientes{% endif %}
+            y <b>{{ t.kpi.en_curso }} proyecto{{ t.kpi.en_curso|pluralize }} en el laboratorio</b>{% if t.kpi.ensayos_total %}, con {{ t.kpi.ensayos_listos }} de {{ t.kpi.ensayos_total }} ensayos listos{% endif %}.
+        </p>
+        <div class="db-hero__acciones">
+            <a class="db-btn db-btn--primario" href="{% url 'portal:cotizaciones' %}">{% include 'portal_clientes/_icono.html' with nombre='cotizaciones' %}Mis cotizaciones</a>
+            {% if t.ultimo_informe %}<a class="db-btn" href="{% url 'portal:informe_pdf' t.ultimo_informe.id %}">{% include 'portal_clientes/_icono.html' with nombre='descargar' %}Último informe</a>{% endif %}
+            {% if negocio.whatsapp %}<a class="db-btn" href="https://wa.me/51{{ negocio.whatsapp|cut:' '|cut:'+51' }}" target="_blank" rel="noopener">{% include 'portal_clientes/_icono.html' with nombre='chat' %}Escríbenos</a>{% endif %}
+        </div>
+    </div>
+    <div class="db-hero__sellos" aria-label="Acreditaciones del laboratorio">
+        <span class="db-sello"><img src="{% static 'img/portal/inacal.webp' %}" alt="INACAL" width="70" height="34"><small>LE-230</small></span>
+        <span class="db-sello"><img src="{% static 'img/portal/aenor-iso9001.webp' %}" alt="AENOR ISO 9001" width="40" height="34"><small>ISO 9001</small></span>
+    </div>
+</section>
 
-{% for c in por_responder|slice:":2" %}
-<a class="pt-tarjeta pt-accion" href="{% url 'portal:cotizacion' c.id %}">
-    {% include 'portal_clientes/_estado.html' with texto='Necesita tu respuesta' tono='aviso' %}
-    <div class="pt-accion__cab"><strong>Cotización {{ c.numero_oferta }}</strong><strong class="pt-nowrap">{{ c.monto_total|soles }}</strong></div>
-    <small class="pt-suave">{{ c.asunto_servicio }} · vence el {{ c.vence|date:"j M" }}</small>
-    <span class="pt-enlace pt-flecha">Revisar y responder {% include 'portal_clientes/_icono.html' with nombre='siguiente' %}</span>
-</a>
-{% endfor %}
+{# ── Indicadores ── #}
+<section class="db-kpis" aria-label="Resumen">
+    <a class="db-kpi{% if t.kpi.por_responder %} db-kpi--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}">
+        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='cotizaciones' %}</span>
+        <span class="db-kpi__num">{{ t.kpi.por_responder }}</span><span class="db-kpi__txt">Cotizaciones por responder</span>
+    </a>
+    <a class="db-kpi" href="{% url 'portal:proyectos' %}">
+        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='proyectos' %}</span>
+        <span class="db-kpi__num">{{ t.kpi.en_curso }}</span><span class="db-kpi__txt">Proyectos en el laboratorio</span>
+    </a>
+    <a class="db-kpi" href="{% url 'portal:proyectos' %}">
+        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='matraz' %}</span>
+        <span class="db-kpi__num">{{ t.kpi.muestras }}</span><span class="db-kpi__txt">Muestras en proceso</span>
+    </a>
+    <a class="db-kpi db-kpi--ok" href="{% url 'portal:informes' %}">
+        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='informes' %}</span>
+        <span class="db-kpi__num">{{ t.kpi.informes }}</span><span class="db-kpi__txt">Informes emitidos{% if t.kpi.informes_mes %} · {{ t.kpi.informes_mes }} este mes{% endif %}</span>
+    </a>
+</section>
 
-<div class="pt-cifras">
-    <a class="pt-tarjeta pt-cifra{% if por_responder %} pt-cifra--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}"><span>Por responder</span><strong>{{ por_responder|length }}</strong><small>cotización{{ por_responder|length|pluralize:"es" }}</small></a>
-    <a class="pt-tarjeta pt-cifra" href="{% url 'portal:proyectos' %}"><span>Proyectos en curso</span><strong>{{ n_en_curso }}</strong><small>en el laboratorio</small></a>
-    <a class="pt-tarjeta pt-cifra" href="{% url 'portal:proyectos' %}"><span>Muestras</span><strong>{{ n_muestras }}</strong><small>en proyectos en curso</small></a>
-    <a class="pt-tarjeta pt-cifra pt-cifra--ok" href="{% url 'portal:informes' %}"><span>Informes nuevos</span><strong>{{ n_informes_nuevos }}</strong><small>últimos 30 días</small></a>
-</div>
+<div class="db-rejilla">
+    <div class="db-col">
+        {# ── Requiere tu atención ── #}
+        <section class="db-panel">
+            <header class="db-panel__cab"><h2>Requiere tu atención</h2>{% if t.atencion %}<span class="db-contador">{{ t.atencion|length }}</span>{% endif %}</header>
+            {% for a in t.atencion %}
+            <a class="db-tarea db-tarea--{{ a.tono }}" href="{{ a.url }}">
+                <span class="db-tarea__ico">{% include 'portal_clientes/_icono.html' with nombre=a.icono %}</span>
+                <span class="db-tarea__texto"><b>{{ a.titulo }}</b><small>{{ a.detalle }}</small></span>
+                <span class="db-tarea__accion">{{ a.accion }}{% include 'portal_clientes/_icono.html' with nombre='siguiente' %}</span>
+            </a>
+            {% empty %}
+            <div class="db-vacio">{% include 'portal_clientes/_icono.html' with nombre='ok' %}<span><b>Todo al día</b><small>No hay nada pendiente de tu lado.</small></span></div>
+            {% endfor %}
+        </section>
 
-<div class="pt-columnas">
-    <section class="pt-seccion">
-        <div class="pt-seccion__cab"><h2>Tus proyectos</h2><a class="pt-enlace" href="{% url 'portal:proyectos' %}">Ver todos</a></div>
-        {% for r in proyectos %}{% include 'portal_clientes/_proyecto_tarjeta.html' %}{% empty %}
-        <p class="pt-vacio">Aún no hay proyectos. Aparecen cuando el laboratorio confirma una cotización aceptada.</p>{% endfor %}
-    </section>
-    <section class="pt-seccion">
-        <div class="pt-seccion__cab"><h2>Últimos informes</h2><a class="pt-enlace" href="{% url 'portal:informes' %}">Ver todos</a></div>
-        {% for i in informes %}{% include 'portal_clientes/_informe_fila.html' %}{% empty %}
-        <p class="pt-vacio">Todavía no hay informes emitidos.</p>{% endfor %}
-    </section>
+        {# ── Proyectos ── #}
+        <section class="db-panel">
+            <header class="db-panel__cab"><h2>Tus proyectos</h2><a class="pt-enlace" href="{% url 'portal:proyectos' %}">Ver todos</a></header>
+            {% for r in t.proyectos %}
+            <a class="db-proy" href="{% url 'portal:proyecto' r.proyecto.id %}">
+                <div class="db-proy__cab">
+                    <div><b>{{ r.proyecto.nombre_proyecto }}</b><small>{{ r.n_muestras }} muestra{{ r.n_muestras|pluralize }}{% if r.proyecto.fecha_entrega_estimada %} · entrega {{ r.proyecto.fecha_entrega_estimada|date:"j M" }}{% endif %}</small></div>
+                    <span class="db-anillo" style="--p: {{ r.porcentaje }}" role="img" aria-label="{{ r.porcentaje }} % de ensayos listos"><span>{{ r.porcentaje }}%</span></span>
+                </div>
+                <ol class="db-pasos">
+                    {% for e in r.etapas %}<li class="db-paso db-paso--{{ e.estado }}"><span></span><small>{{ e.nombre }}</small></li>{% endfor %}
+                </ol>
+            </a>
+            {% empty %}
+            <p class="pt-vacio">Aún no hay proyectos. Aparecen cuando el laboratorio confirma una cotización aceptada.</p>
+            {% endfor %}
+        </section>
+    </div>
+
+    <div class="db-col">
+        {# ── Ensayos por mes ── #}
+        <section class="db-panel">
+            <header class="db-panel__cab"><h2>Ensayos e informes</h2><span class="db-leyenda"><i class="db-leyenda--e"></i>Ensayos <i class="db-leyenda--i"></i>Informes</span></header>
+            {% if t.hay_grafico %}
+            <div class="db-barras" role="img" aria-label="Ensayos e informes de los últimos 6 meses">
+                {% for g in t.grafico %}
+                <div class="db-barras__mes{% if g.actual %} db-barras__mes--actual{% endif %}">
+                    <div class="db-barras__par">
+                        <span class="db-barra db-barra--e" style="height: {{ g.alto_e }}%" title="{{ g.ensayos }} ensayos">{% if g.ensayos %}<em>{{ g.ensayos }}</em>{% endif %}</span>
+                        <span class="db-barra db-barra--i" style="height: {{ g.alto_i }}%" title="{{ g.informes }} informes">{% if g.informes %}<em>{{ g.informes }}</em>{% endif %}</span>
+                    </div>
+                    <small>{{ g.mes }}</small>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="pt-vacio">Aquí verás tus ensayos e informes de los últimos 6 meses.</p>
+            {% endif %}
+        </section>
+
+        {# ── Actividad reciente ── #}
+        <section class="db-panel">
+            <header class="db-panel__cab"><h2>Actividad reciente</h2></header>
+            <ol class="db-linea">
+                {% for a in t.actividad %}
+                <li class="db-linea__item db-linea__item--{{ a.tono }}">
+                    <span class="db-linea__punto">{% include 'portal_clientes/_icono.html' with nombre=a.icono %}</span>
+                    <span><b>{{ a.texto }}</b><small>{{ a.detalle }} · hace {{ a.cuando|timesince }}</small></span>
+                </li>
+                {% empty %}
+                <li class="pt-vacio">Todavía no hay movimientos.</li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        {# ── Contacto ── #}
+        <section class="db-panel db-contacto">
+            <header class="db-panel__cab"><h2>¿Dudas sobre tus ensayos?</h2></header>
+            <p class="pt-suave pt-chico">Escríbenos y te respondemos con el estado de tu pedido.</p>
+            <div class="db-contacto__datos">
+                {% if negocio.correo %}<a href="mailto:{{ negocio.correo }}">{% include 'portal_clientes/_icono.html' with nombre='correo' %}{{ negocio.correo }}</a>{% endif %}
+                {% if negocio.telefono %}<a href="tel:{{ negocio.telefono|cut:' ' }}">{% include 'portal_clientes/_icono.html' with nombre='telefono' %}{{ negocio.telefono }}</a>{% endif %}
+            </div>
+        </section>
+    </div>
 </div>
 {% endblock %}
