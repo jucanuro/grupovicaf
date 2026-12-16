@@ -1,47 +1,37 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Crear cuenta{% endblock %}
 {% block tarjeta_clase %}pa-tarjeta-ancha{% endblock %}
-{% block cabeza %}<h1>Crea tu cuenta</h1><p>{% if google %}Ya verificamos tu correo con Google. Completa tus datos.{% else %}Sigue tus cotizaciones, muestras e informes{% endif %}</p>{% endblock %}
+{% block pie %}{% endblock %}
+{% block cabeza %}<h1>Crea tu cuenta</h1><p>{% if google %}Ya verificamos tu correo con Google: completa tus datos{% else %}Sigue tus cotizaciones, muestras e informes{% endif %}</p>{% endblock %}
 {% block contenido %}
 {% if not google %}{% include 'portal_clientes/_google.html' with texto="Registrarme con Google" separador="o con tu correo" %}{% endif %}
 <form method="post" class="lg-form pa-form" novalidate data-registro>
     {% csrf_token %}
     <fieldset class="pa-tipo">
-        <legend>¿Quién se registra?</legend>
+        <legend class="pa-oculto">¿Quién se registra?</legend>
         <div class="pa-tipo__opciones">
             {% for opcion in form.tipo_persona %}
             <label class="pa-tipo__opcion">
                 {{ opcion.tag }}
                 <span class="pa-tipo__caja">
-                    {% if opcion.data.value == 'empresa' %}{% include 'portal_clientes/_ico_campo.html' with nombre='empresa' %}<b>Empresa</b><small>Con RUC</small>{% else %}{% include 'portal_clientes/_ico_campo.html' with nombre='persona' %}<b>Persona natural</b><small>Con DNI</small>{% endif %}
+                    {% if opcion.data.value == 'empresa' %}{% include 'portal_clientes/_ico_campo.html' with nombre='empresa' %}<b>Empresa</b><small>RUC</small>{% else %}{% include 'portal_clientes/_ico_campo.html' with nombre='persona' %}<b>Persona natural</b><small>DNI</small>{% endif %}
                 </span>
             </label>
             {% endfor %}
         </div>
     </fieldset>
 
-    <div class="pa-bloque" data-solo="empresa">
-        <p class="pa-bloque__titulo">Datos de la empresa</p>
-        <div class="pa-fila2">
-            {% include 'portal_clientes/_campo.html' with campo=form.ruc ico='documento' %}
-            {% include 'portal_clientes/_campo.html' with campo=form.cargo ico='cargo' opcional=True %}
-        </div>
-        {% include 'portal_clientes/_campo.html' with campo=form.razon_social ico='empresa' %}
-    </div>
-
-    <div class="pa-bloque">
-        <p class="pa-bloque__titulo" data-titulo-persona>Tus datos</p>
-        <div class="pa-fila2">
-            {% include 'portal_clientes/_campo.html' with campo=form.nombres ico='persona' %}
-            {% include 'portal_clientes/_campo.html' with campo=form.apellidos %}
-        </div>
-        <div class="pa-fila2">
-            <div data-solo="natural">{% include 'portal_clientes/_campo.html' with campo=form.dni ico='documento' %}</div>
-            {% include 'portal_clientes/_campo.html' with campo=form.celular ico='celular' %}
-        </div>
-        {% include 'portal_clientes/_campo.html' with campo=form.correo ico='correo' %}
-        {% if form.clave %}{% include 'portal_clientes/_campo.html' with campo=form.clave ico='clave' %}
-        <div class="pa-fuerza" data-fuerza aria-live="polite"><span></span><span></span><span></span><small>Mínimo 10 caracteres; mezcla letras y números.</small></div>{% endif %}
+    <div class="pa-rejilla">
+        <div data-solo="empresa">{% include 'portal_clientes/_campo.html' with campo=form.ruc ico='documento' %}</div>
+        <div data-solo="empresa">{% include 'portal_clientes/_campo.html' with campo=form.razon_social ico='empresa' %}</div>
+        {% include 'portal_clientes/_campo.html' with campo=form.nombres ico='persona' %}
+        {% include 'portal_clientes/_campo.html' with campo=form.apellidos %}
+        <div data-solo="natural">{% include 'portal_clientes/_campo.html' with campo=form.dni ico='documento' %}</div>
+        <div data-solo="empresa">{% include 'portal_clientes/_campo.html' with campo=form.cargo ico='cargo' opcional=True %}</div>
+        {% include 'portal_clientes/_campo.html' with campo=form.celular ico='celular' %}
+        <div class="{% if form.clave %}{% else %}pa-ancho{% endif %}">{% include 'portal_clientes/_campo.html' with campo=form.correo ico='correo' %}</div>
+        {% if form.clave %}<div>{% include 'portal_clientes/_campo.html' with campo=form.clave ico='clave' %}
+            <div class="pa-fuerza" data-fuerza aria-live="polite"><span></span><span></span><span></span><small>Mínimo 10 caracteres</small></div></div>{% endif %}
     </div>
 
     {% include 'portal_clientes/_campo.html' with campo=form.acepta %}
@@ -49,7 +39,6 @@
         <span class="lg-boton__texto">Crear cuenta</span>
         <svg class="lg-boton__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
-    <p class="pa-nota-chica">El laboratorio confirma tu acceso antes de mostrarte datos de la empresa. Te avisaremos por correo.</p>
 </form>
-<p class="pa-centro">¿Ya tienes cuenta? <a class="pa-enlace" href="{% url 'portal:ingresar' %}">Ingresar</a></p>
+<p class="pa-centro">El laboratorio confirma tu acceso y te avisa por correo · ¿Ya tienes cuenta? <a class="pa-enlace" href="{% url 'portal:ingresar' %}">Ingresar</a></p>
 {% endblock %}
