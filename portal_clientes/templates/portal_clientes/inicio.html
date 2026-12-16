@@ -8,7 +8,7 @@
         <p class="db-hero__empresa">{{ cliente.razon_social }}</p>
         <h1 class="db-hero__titulo">Hola, {{ user.first_name|default:"bienvenid@" }}</h1>
         <p class="db-hero__resumen">
-            {% if t.kpi.por_responder %}Tienes <b>{{ t.kpi.por_responder }} cotización{{ t.kpi.por_responder|pluralize:"es" }} por responder</b>{% else %}No tienes cotizaciones pendientes{% endif %}
+            {% if t.kpi.por_responder %}Tienes <b>{{ t.kpi.por_responder }} {% if t.kpi.por_responder == 1 %}cotización por responder{% else %}cotizaciones por responder{% endif %}</b>{% else %}No tienes cotizaciones pendientes{% endif %}
             y <b>{{ t.kpi.en_curso }} proyecto{{ t.kpi.en_curso|pluralize }} en el laboratorio</b>{% if t.kpi.ensayos_total %}, con {{ t.kpi.ensayos_listos }} de {{ t.kpi.ensayos_total }} ensayos listos{% endif %}.
         </p>
         <div class="db-hero__acciones">
@@ -27,19 +27,19 @@
 <section class="db-kpis" aria-label="Resumen">
     <a class="db-kpi{% if t.kpi.por_responder %} db-kpi--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}">
         <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='cotizaciones' %}</span>
-        <span class="db-kpi__num">{{ t.kpi.por_responder }}</span><span class="db-kpi__txt">Cotizaciones por responder</span>
+        <span class="db-kpi__num" data-cuenta>{{ t.kpi.por_responder }}</span><span class="db-kpi__txt">Cotizaciones por responder</span>
     </a>
     <a class="db-kpi" href="{% url 'portal:proyectos' %}">
         <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='proyectos' %}</span>
-        <span class="db-kpi__num">{{ t.kpi.en_curso }}</span><span class="db-kpi__txt">Proyectos en el laboratorio</span>
+        <span class="db-kpi__num" data-cuenta>{{ t.kpi.en_curso }}</span><span class="db-kpi__txt">Proyectos en el laboratorio</span>
     </a>
     <a class="db-kpi" href="{% url 'portal:proyectos' %}">
         <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='matraz' %}</span>
-        <span class="db-kpi__num">{{ t.kpi.muestras }}</span><span class="db-kpi__txt">Muestras en proceso</span>
+        <span class="db-kpi__num" data-cuenta>{{ t.kpi.muestras }}</span><span class="db-kpi__txt">Muestras en proceso</span>
     </a>
     <a class="db-kpi db-kpi--ok" href="{% url 'portal:informes' %}">
         <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='informes' %}</span>
-        <span class="db-kpi__num">{{ t.kpi.informes }}</span><span class="db-kpi__txt">Informes emitidos{% if t.kpi.informes_mes %} · {{ t.kpi.informes_mes }} este mes{% endif %}</span>
+        <span class="db-kpi__num" data-cuenta>{{ t.kpi.informes }}</span><span class="db-kpi__txt">Informes emitidos{% if t.kpi.informes_mes %} · {{ t.kpi.informes_mes }} este mes{% endif %}</span>
     </a>
 </section>
 

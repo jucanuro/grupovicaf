@@ -77,4 +77,21 @@
             }
         });
     }
+
+    // Tablero: los números de los indicadores suben desde 0 (sin movimiento si el usuario lo desactiva).
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('[data-cuenta]').forEach(function (el) {
+            var meta = parseInt(el.textContent, 10);
+            if (!isFinite(meta) || meta < 2) return;
+            var t0 = null;
+            el.textContent = '0';
+            var paso = function (t) {
+                if (t0 === null) t0 = t;
+                var p = Math.min((t - t0) / 900, 1);
+                el.textContent = String(Math.round(meta * (1 - Math.pow(1 - p, 3))));
+                if (p < 1) requestAnimationFrame(paso); else el.textContent = String(meta);
+            };
+            requestAnimationFrame(paso);
+        });
+    }
 })();
