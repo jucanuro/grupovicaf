@@ -1,6 +1,6 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Ingresar{% endblock %}
-{% block cabeza %}<h1>Bienvenido</h1><p>Ingresa al portal de clientes del laboratorio</p>{% endblock %}
+{% block cabeza %}<h1>Bienvenid@</h1><p>Tus ensayos, <strong>siempre a la vista</strong>.</p>{% endblock %}
 {% block contenido %}
 {% if form.non_field_errors %}
 <div class="lg-error" role="alert">
@@ -38,5 +38,5 @@
         <svg class="lg-boton__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </button>
 </form>
-<p class="pa-centro">¿Aún no tienes cuenta? <a class="pa-enlace" href="{% url 'portal:registro' %}">Crear cuenta de cliente</a></p>
+<p class="pe-registro">¿Aún no tienes cuenta? <a class="pe-chip" href="{% url 'portal:registro' %}">Regístrate</a></p>
 {% endblock %}

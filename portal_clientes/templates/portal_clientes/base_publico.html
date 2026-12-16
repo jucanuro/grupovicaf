@@ -9,80 +9,69 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    {# Misma pantalla de acceso del LIMS (login.css) con los añadidos del portal (portal.css, .pa-*). #}
+    {# Campos, botón y ojo de la clave del login del LIMS (login.css); la escena del portal va en portal.css (.pe-*). #}
     <link rel="stylesheet" href="{% static 'css/login.css' %}">
     <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+    <link rel="preload" as="image" href="{% static 'img/portal/fondo-campo.webp' %}">
     <script src="{% static 'js/login.js' %}" defer></script>
     <script src="{% static 'js/portal.js' %}" defer></script>
 </head>
-<body class="lg pa">
-    <button type="button" class="lg-tema" data-tema-alternar aria-label="Cambiar modo" title="Cambiar modo">
+<body class="lg pa pe">
+    <button type="button" class="lg-tema pe-tema" data-tema-alternar aria-label="Cambiar entre modo claro y oscuro" title="Cambiar modo">
         <svg class="lg-tema__sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="lg-tema__luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
 
-    <main class="lg-marco">
-        <svg class="lg-ola lg-ola--sombra" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 L83.82 0.00 L83.02 2.50 L82.29 5.00 L81.64 7.50 L81.09 10.00 L80.64 12.50 L80.31 15.00 L80.09 17.50 L80.00 20.00 L80.04 22.50 L80.19 25.00 L80.47 27.50 L80.87 30.00 L81.37 32.50 L81.97 35.00 L82.67 37.50 L83.44 40.00 L84.27 42.50 L85.15 45.00 L86.07 47.50 L87.00 50.00 L87.93 52.50 L88.85 55.00 L89.73 57.50 L90.56 60.00 L91.33 62.50 L92.03 65.00 L92.63 67.50 L93.13 70.00 L93.53 72.50 L93.81 75.00 L93.96 77.50 L94.00 80.00 L93.91 82.50 L93.69 85.00 L93.36 87.50 L92.91 90.00 L92.36 92.50 L91.71 95.00 L90.98 97.50 L90.18 100.00 L0 100Z"/></svg>
-        <section class="lg-marca" aria-hidden="true">
-            <div class="lg-marca__fondo"></div>
-            <div class="lg-marca__cabeza">
-                <p class="lg-eyebrow"><span></span>Portal de clientes · Grupo VICAF</p>
-                <p class="lg-logo pa-logo">Tus ensayos,<br><span>siempre a la vista</span><i></i></p>
-                <p class="lg-lema">Sigue tu pedido desde la cotización hasta el informe firmado, <strong>sin llamar ni escribir</strong> para preguntar.</p>
+    <main class="pe-escena">
+        {# Foto real del laboratorio en campo (extracción de núcleos, Cajamarca) con la capa de la marca. #}
+        <div class="pe-fondo" style="--pe-foto: url('{% static 'img/portal/fondo-campo.webp' %}')" aria-hidden="true"></div>
+
+        <section class="pe-form {% block form_clase %}{% endblock %}">
+            <div class="pe-marca">
+                <a href="{% url 'portal:ingresar' %}" class="pe-marca__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF SAC" width="160" height="48"></a>
+                <span class="pe-marca__tag">Portal Cliente</span>
             </div>
-            <div class="lg-cuerpo">
-                <ol class="lg-flujo">
-                    <li>
-                        <span class="lg-flujo__ico"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/><path d="m14 17 2 2 4-4"/></svg></span>
-                        <span><b>Acepta tu cotización en línea</b><small>Revísala, descárgala y respóndela en un clic</small></span>
-                    </li>
-                    <li>
-                        <span class="lg-flujo__ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-                        <span><b>Sabe en qué va cada muestra</b><small>Recibida, en ensayo o lista, con fecha de entrega</small></span>
-                    </li>
-                    <li>
-                        <span class="lg-flujo__ico"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-                        <span><b>Te avisamos al terminar</b><small>Un correo apenas tu informe esté listo</small></span>
-                    </li>
-                    <li>
-                        <span class="lg-flujo__ico"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
-                        <span><b>Informes que se verifican con QR</b><small>Preséntalos a tu supervisión con confianza</small></span>
-                    </li>
-                </ol>
-                {# Vista previa ilustrativa del seguimiento (no son datos reales). #}
-                <figure class="pa-vista">
-                    <div class="pa-vista__tarjeta">
-                        <p class="pa-vista__eyebrow">Tu proyecto</p>
-                        <p class="pa-vista__titulo">Edificio en obra</p>
-                        <ol class="pa-vista__etapas">
-                            <li class="hecha"><span></span>Cotización</li>
-                            <li class="hecha"><span></span>Muestras</li>
-                            <li class="actual"><span></span>Ensayos</li>
-                            <li><span></span>Informe</li>
-                        </ol>
-                        <div class="pa-vista__avance"><span></span></div>
-                        <p class="pa-vista__dato">6 de 10 ensayos listos</p>
-                    </div>
-                    <div class="pa-vista__aviso">
-                        <span class="pa-vista__ok"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
-                        <span><b>Tu informe está listo</b><small>Descárgalo en PDF</small></span>
-                    </div>
-                    <figcaption><p class="lg-reloj__estado"><span></span>Laboratorio acreditado INACAL · Cajamarca</p></figcaption>
-                </figure>
-            </div>
+            <div class="pe-cabeza">{% block cabeza %}{% endblock %}</div>
+            {% include 'portal_clientes/_mensajes.html' %}
+            {% block contenido %}{% endblock %}
+            {% block pie %}<p class="pe-pie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Conexión segura · Grupo VICAF SAC &copy; {% now "Y" %}</p>{% endblock %}
         </section>
 
-        <section class="lg-acceso">
-            <div class="lg-tarjeta {% block tarjeta_clase %}{% endblock %}">
-                <div class="lg-tarjeta__cabeza">
-                    <a href="{% url 'portal:ingresar' %}" class="lg-tarjeta__logo"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF SAC" width="160" height="48"></a>
-                    {% block cabeza %}{% endblock %}
-                </div>
-                {% include 'portal_clientes/_mensajes.html' %}
-                {% block contenido %}{% endblock %}
-                {% block pie %}<p class="lg-pie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Conexión segura · Grupo VICAF SAC &copy; {% now "Y" %}</p>{% endblock %}
+        <aside class="pe-lado">
+            <div class="pe-lema">
+                <p class="pe-lema__chip"><i></i>Laboratorio en Cajamarca</p>
+                <p class="pe-lema__titulo">Resultados confiables,<br><span>seguimiento en línea</span></p>
+                <p class="pe-lema__texto">Cotizaciones, muestras, ensayos e informes con QR en un solo lugar.</p>
             </div>
-        </section>
+            <div class="pe-certs">
+                <article class="pe-cert">
+                    <div class="pe-cert__lado">
+                        <small>Acreditación</small>
+                        <span class="pe-cert__logo"><img src="{% static 'img/portal/inacal.webp' %}" alt="INACAL DA-Perú, laboratorio acreditado" width="96" height="47" loading="lazy"></span>
+                        <span class="pe-cert__codigo">LE-230</span>
+                    </div>
+                    <div class="pe-cert__cuerpo">
+                        <p class="pe-cert__por">Otorgada por <b>INACAL</b></p>
+                        <p class="pe-cert__titulo">Acreditación INACAL LE-230</p>
+                        <p class="pe-cert__texto">Laboratorio de ensayo acreditado según la NTP-ISO/IEC 17025:2017.</p>
+                        <p class="pe-cert__vigencia"><i></i>Vigente hasta 27/05/2027</p>
+                    </div>
+                </article>
+                <article class="pe-cert pe-cert--iso">
+                    <div class="pe-cert__lado">
+                        <small>Certificación ISO</small>
+                        <span class="pe-cert__logo"><img src="{% static 'img/portal/aenor-iso9001.webp' %}" alt="AENOR Gestión de la calidad ISO 9001" width="50" height="42" loading="lazy"></span>
+                        <span class="pe-cert__codigo">ISO 9001:2015</span>
+                    </div>
+                    <div class="pe-cert__cuerpo">
+                        <p class="pe-cert__por">Otorgada por <b>AENOR CONFIA S.A.U.</b></p>
+                        <p class="pe-cert__titulo">Certificación ISO 9001:2015</p>
+                        <p class="pe-cert__texto">Sistema de Gestión de la Calidad certificado. N.º ER-0146/2026.</p>
+                        <p class="pe-cert__vigencia"><i></i>Vigente hasta 01/04/2029</p>
+                    </div>
+                </article>
+            </div>
+        </aside>
     </main>
 </body>
 </html>
