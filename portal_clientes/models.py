@@ -27,8 +27,14 @@ def ruta_orden_compra(instance, filename):
 class CuentaPortal(models.Model):
     """Marca al usuario como EXTERNO: entra solo al portal, nunca al LIMS ni a la API."""
 
+    NATURAL, EMPRESA = 'natural', 'empresa'
+    TIPOS_PERSONA = [(NATURAL, 'Persona natural'), (EMPRESA, 'Empresa')]
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cuenta_portal')
-    dni = models.CharField(max_length=8, verbose_name="DNI")
+    tipo_persona = models.CharField(max_length=8, choices=TIPOS_PERSONA, default=EMPRESA)
+    dni = models.CharField(max_length=8, blank=True, default='', verbose_name="DNI")
+    # Cuenta creada con «Continuar con Google» (identificador estable de Google, no el correo).
+    google_sub = models.CharField(max_length=64, blank=True, default='', db_index=True)
     celular = models.CharField(max_length=15)
     correo_verificado_en = models.DateTimeField(null=True, blank=True)
     acepta_terminos_en = models.DateTimeField()
@@ -69,7 +75,11 @@ class MembresiaCliente(models.Model):
     # Vacío mientras el RUC no sea cliente: el laboratorio lo crea o lo elige al aprobar.
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.CASCADE, null=True, blank=True,
                                 related_name='membresias_portal')
-    ruc = models.CharField(max_length=11, verbose_name="RUC declarado")
+    RUC, DNI = 'ruc', 'dni'
+    TIPOS_DOCUMENTO = [(RUC, 'RUC'), (DNI, 'DNI')]
+    tipo_documento = models.CharField(max_length=3, choices=TIPOS_DOCUMENTO, default=RUC)
+    # RUC de la empresa o, para una persona natural, su DNI.
+    ruc = models.CharField(max_length=11, verbose_name="RUC o DNI declarado")
     razon_social_declarada = models.CharField(max_length=255, blank=True, default='')
     cargo = models.CharField(max_length=120, blank=True, default='')
     rol = models.CharField(max_length=20, choices=ROLES, default=ROL_CONSULTA)

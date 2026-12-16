@@ -1,27 +1,30 @@
 {% extends 'portal_clientes/base_publico.html' %}
-{% block titulo %}Vincula tu empresa{% endblock %}
-{% block marca %}<p class="pt-marca__titulo">Vincula tu empresa</p><p class="pt-marca__texto">Por seguridad, el laboratorio confirma que trabajas ahí antes de mostrarte sus datos.</p>{% endblock %}
+{% block titulo %}Tu acceso{% endblock %}
+{% block cabeza %}<h1>Tu acceso</h1><p>El laboratorio confirma que trabajas con la empresa antes de mostrarte sus datos</p>{% endblock %}
 {% block contenido %}
-<div class="pt-pasos" aria-label="Paso 2 de 2"><span class="pt-pasos__on"></span><span class="pt-pasos__on"></span></div>
-{% if tiene_activa %}<a class="pt-boton" href="{% url 'portal:inicio' %}">Ir a mi portal</a>{% endif %}
+{% if tiene_activa %}<a class="lg-boton" href="{% url 'portal:inicio' %}"><span class="lg-boton__texto">Ir a mi portal</span><svg class="lg-boton__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>{% endif %}
+<div class="pa-solicitudes">
 {% for s in solicitudes %}
 <div class="pt-solicitud pt-solicitud--{{ s.estado }}">
     <span class="pt-solicitud__icono">{% if s.estado == 'activa' %}{% include 'portal_clientes/_icono.html' with nombre='ok' %}{% else %}{% include 'portal_clientes/_icono.html' with nombre='reloj' %}{% endif %}</span>
     <div>
         <strong>{{ s.cliente.razon_social|default:s.razon_social_declarada|default:"Empresa" }}</strong>
-        <small>RUC {{ s.ruc }} · {{ s.get_estado_display }}</small>
-        {% if s.estado == 'pendiente' %}<small>Te avisaremos por correo apenas el laboratorio la apruebe.</small>{% endif %}
+        <small>{{ s.get_tipo_documento_display }} {{ s.ruc }} · {{ s.get_estado_display }}</small>
+        {% if s.estado == 'pendiente' %}<small>Te avisaremos por correo apenas el laboratorio lo apruebe.</small>{% endif %}
         {% if s.estado == 'rechazada' and s.motivo_rechazo %}<small>{{ s.motivo_rechazo }}</small>{% endif %}
     </div>
 </div>
 {% endfor %}
-<h1 class="pt-h1">{% if solicitudes %}Agregar otra empresa{% else %}Pide acceso a tu empresa{% endif %}</h1>
-<form method="post" class="pt-form" novalidate>
-    {% csrf_token %}
-    {% include 'portal_clientes/_campo.html' with campo=form.ruc %}
-    {% include 'portal_clientes/_campo.html' with campo=form.razon_social %}
-    {% include 'portal_clientes/_campo.html' with campo=form.cargo %}
-    <button type="submit" class="pt-boton">Enviar solicitud</button>
-</form>
-<form method="post" action="{% url 'portal:salir' %}" class="pt-centro">{% csrf_token %}<button type="submit" class="pt-enlace pt-boton-texto">Cerrar sesión</button></form>
+</div>
+<details class="pa-desplegable"{% if not solicitudes or form.errors %} open{% endif %}>
+    <summary>{% if solicitudes %}Agregar otra empresa{% else %}Pide acceso a tu empresa{% endif %}</summary>
+    <form method="post" class="lg-form" novalidate>
+        {% csrf_token %}
+        {% include 'portal_clientes/_campo.html' with campo=form.ruc ico='documento' %}
+        {% include 'portal_clientes/_campo.html' with campo=form.razon_social ico='empresa' %}
+        {% include 'portal_clientes/_campo.html' with campo=form.cargo ico='cargo' %}
+        <button type="submit" class="lg-boton"><span class="lg-boton__texto">Enviar solicitud</span></button>
+    </form>
+</details>
+<form method="post" action="{% url 'portal:salir' %}" class="pa-centro">{% csrf_token %}<button type="submit" class="pa-enlace pa-boton-texto">Cerrar sesión</button></form>
 {% endblock %}

@@ -1,16 +1,45 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Ingresar{% endblock %}
+{% block cabeza %}<h1>Bienvenido</h1><p>Ingresa al portal de clientes del laboratorio</p>{% endblock %}
 {% block contenido %}
-<h1 class="pt-h1">Ingresar</h1>
-<form method="post" class="pt-form" novalidate>
+{% if form.non_field_errors %}
+<div class="lg-error" role="alert">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    <span>{{ form.non_field_errors.0 }}</span>
+</div>
+{% endif %}
+{% include 'portal_clientes/_google.html' with texto="Ingresar con Google" %}
+<form method="post" class="lg-form" data-login{% if form.errors %} data-error{% endif %} novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}{% for e in form.non_field_errors %}<p class="pt-aviso pt-aviso--error">{{ e }}</p>{% endfor %}{% endif %}
-    {% include 'portal_clientes/_campo.html' with campo=form.username %}
-    {% include 'portal_clientes/_campo.html' with campo=form.password %}
     <input type="hidden" name="next" value="{{ next }}">
-    <a class="pt-enlace pt-derecha" href="{% url 'portal:clave_olvide' %}">¿Olvidaste tu clave?</a>
-    <button type="submit" class="pt-boton" data-enviando="Entrando…">Ingresar</button>
+    <div class="lg-campo">
+        <label for="lg-usuario">Correo</label>
+        <div class="lg-entrada">
+            {% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}
+            <input id="lg-usuario" type="email" name="username" value="{{ form.username.value|default_if_none:'' }}"
+                   placeholder="nombre@empresa.com" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+        </div>
+    </div>
+    <div class="lg-campo">
+        <label for="lg-clave">Clave</label>
+        <div class="lg-entrada">
+            {% include 'portal_clientes/_ico_campo.html' with nombre='clave' %}
+            <input id="lg-clave" type="password" name="password" placeholder="Tu clave" autocomplete="current-password" required>
+            <button type="button" class="lg-ojo" data-ojo aria-controls="lg-clave" aria-pressed="false" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                <svg class="lg-ojo__ver" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="lg-ojo__ocultar" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 4.24A9 9 0 0 1 12 4c6.5 0 10 8 10 8a18 18 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24M17.48 17.49A9.7 9.7 0 0 1 12 20c-6.5 0-10-8-10-8a18 18 0 0 1 4.52-5.48M2 2l20 20"/></svg>
+            </button>
+        </div>
+        <p class="lg-aviso" data-mayus hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 13h4v6h8v-6h4Z"/></svg>Bloq Mayús está activado</p>
+        <p class="pa-derecha"><a class="pa-enlace" href="{% url 'portal:clave_olvide' %}">¿Olvidaste tu clave?</a></p>
+    </div>
+    <button type="submit" class="lg-boton" data-enviando="Entrando…">
+        <span class="lg-boton__texto">Ingresar</span>
+        <svg class="lg-boton__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
 </form>
-<p class="pt-centro pt-suave">¿Primera vez? <a class="pt-enlace" href="{% url 'portal:registro' %}">Crear cuenta</a></p>
-<div class="pt-nota">{% include 'portal_clientes/_icono.html' with nombre='correo' %}<span>Usa el correo con el que te registraste. Si el laboratorio te invitó, sigue el enlace de su correo.</span></div>
+<div class="pa-crear">
+    <p>¿Tu empresa trabaja con el laboratorio y aún no tienes cuenta?</p>
+    <a class="pa-boton-borde" href="{% url 'portal:registro' %}">Crear cuenta de cliente</a>
+</div>
 {% endblock %}

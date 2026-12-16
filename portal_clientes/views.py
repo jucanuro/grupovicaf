@@ -1,7 +1,11 @@
 """Vistas del portal de clientes (host clientes.<dominio>, SITE_ROLE=clientes)."""
 import logging
+import secrets
 from datetime import timedelta
 from functools import wraps
+from urllib.parse import urlencode
+
+import requests
 
 from django.conf import settings
 from django.contrib import messages
@@ -18,6 +22,7 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.http import require_POST
 
 from clientes.models import Cliente
+from core.backends import puede_entrar_en_este_sitio
 from proyectos.models import InformeFinal, Proyecto
 from servicios.models import Cotizacion
 
@@ -25,7 +30,7 @@ from . import limites
 from .acceso import SESION_CLIENTE, clientes_de, cliente_actual, cuenta_de, exigir, membresias_activas
 from .correos import encolar
 from .forms import (IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
-                    SolicitudAccesoForm)
+                    SolicitudAccesoForm, ruc_de_dni)
 from .models import CuentaPortal, EventoPortal, MembresiaCliente, RespuestaCotizacion
 from .seguimiento import informes_de_clientes, proyectos_de_clientes, resumen_proyecto
 from .tokens import token_verificacion
@@ -92,6 +97,9 @@ class IngresarView(auth_views.LoginView):
     def get_default_redirect_url(self):
         return reverse('portal:inicio')
 
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(google_activo=google_configurado(), **kwargs)
+
 
 @require_POST
 def salir(request):
@@ -102,7 +110,8 @@ def salir(request):
 def registro(request):
     if request.user.is_authenticated:
         return redirect('portal:inicio')
-    form = RegistroForm(request.POST or None)
+    google = request.session.get(SESION_GOOGLE)
+    form = RegistroForm(request.POST or None, google=google)
     if request.method == 'POST':
         if limites.bloqueado('registro', request):
             messages.error(request, "Demasiados intentos. Espera 15 minutos y vuelve a probar.")
@@ -111,21 +120,137 @@ def registro(request):
         if form.is_valid():
             d = form.cleaned_data
             existente = User.objects.filter(Q(username__iexact=d['correo']) | Q(email__iexact=d['correo'])).first()
+            if google:
+                if existente is not None:
+                    messages.error(request, "Ese correo ya tiene una cuenta. Ingresa con tu clave o con Google.")
+                    return redirect('portal:ingresar')
+                with transaction.atomic():
+                    user = _crear_cuenta(d, google=google)
+                request.session.pop(SESION_GOOGLE, None)
+                login(request, user, backend='core.backends.UsuarioOCorreoBackend')
+                registrar(request, 'registro_google')
+                messages.success(request, "¡Cuenta creada! El laboratorio revisará tu acceso y te avisará por correo.")
+                return redirect('portal:acceso')
             if existente is None:
                 with transaction.atomic():
-                    user = User(username=d['correo'], email=d['correo'], first_name=d['nombres'].strip(),
-                                last_name=d['apellidos'].strip(), is_active=False)
-                    user.set_password(d['clave'])
-                    user.save()
-                    CuentaPortal.objects.create(user=user, dni=d['dni'], celular=d['celular'],
-                                                acepta_terminos_en=timezone.now())
+                    user = _crear_cuenta(d)
                     _enviar_verificacion(request, user)
             else:
                 # Mismo mensaje que un registro nuevo: no se revela que el correo exista.
                 logger.info("Registro en el portal con un correo que ya existe")
             request.session['portal_correo_registro'] = d['correo']
             return redirect('portal:registro_enviado')
-    return render(request, 'portal_clientes/registro.html', {'form': form})
+    return render(request, 'portal_clientes/registro.html', {
+        'form': form, 'google': google, 'google_activo': google_configurado()})
+
+
+def _crear_cuenta(d, google=None):
+    """Usuario + ficha del portal + su pedido de acceso (pendiente hasta que el laboratorio lo apruebe)."""
+    user = User(username=d['correo'], email=d['correo'], first_name=d['nombres'].strip(),
+                last_name=d['apellidos'].strip(), is_active=bool(google))
+    if google:
+        user.set_unusable_password()
+    else:
+        user.set_password(d['clave'])
+    user.save()
+    natural = d['tipo_persona'] == CuentaPortal.NATURAL
+    cuenta = CuentaPortal.objects.create(
+        user=user, tipo_persona=d['tipo_persona'], dni=d.get('dni', '') if natural else '',
+        celular=d['celular'], acepta_terminos_en=timezone.now(),
+        google_sub=(google or {}).get('sub', ''),
+        correo_verificado_en=timezone.now() if google else None)
+    if natural:
+        documento = d['dni']
+        cliente = Cliente.objects.filter(ruc__in=[ruc_de_dni(documento), documento]).only('id', 'razon_social').first()
+        nombre = f"{d['nombres']} {d['apellidos']}".strip()
+    else:
+        documento = d['ruc']
+        cliente = Cliente.objects.filter(ruc=documento).only('id', 'razon_social').first()
+        nombre = d['razon_social'].strip()
+    coincide = bool(cliente) and Cotizacion.objects.filter(cliente=cliente, correo_contacto__iexact=d['correo']).exists()
+    MembresiaCliente.objects.create(
+        cuenta=cuenta, cliente=cliente, ruc=documento,
+        tipo_documento=MembresiaCliente.DNI if natural else MembresiaCliente.RUC,
+        razon_social_declarada=cliente.razon_social if cliente else nombre,
+        cargo=d.get('cargo', ''), coincide_contacto=coincide)
+    return user
+
+
+# ── Google («Continuar con Google») ────────────────────────────────────────
+
+SESION_GOOGLE = 'portal_google'
+SESION_GOOGLE_ESTADO = 'portal_google_estado'
+GOOGLE_AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
+GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'
+GOOGLE_USUARIO = 'https://openidconnect.googleapis.com/v1/userinfo'
+
+
+def google_configurado():
+    return bool(settings.GOOGLE_OAUTH_CLIENT_ID and settings.GOOGLE_OAUTH_CLIENT_SECRET)
+
+
+def _google_volver_url(request):
+    return request.build_absolute_uri(reverse('portal:google_volver'))
+
+
+def google_iniciar(request):
+    if not google_configurado():
+        messages.info(request, "El ingreso con Google aún no está activado. Usa tu correo y clave.")
+        return redirect('portal:ingresar')
+    estado = secrets.token_urlsafe(24)
+    request.session[SESION_GOOGLE_ESTADO] = estado
+    parametros = urlencode({
+        'client_id': settings.GOOGLE_OAUTH_CLIENT_ID, 'redirect_uri': _google_volver_url(request),
+        'response_type': 'code', 'scope': 'openid email profile', 'state': estado, 'prompt': 'select_account',
+    })
+    return redirect(f'{GOOGLE_AUTORIZAR}?{parametros}')
+
+
+def google_volver(request):
+    estado = request.session.pop(SESION_GOOGLE_ESTADO, None)
+    if not estado or not secrets.compare_digest(estado, request.GET.get('state', '')) or 'code' not in request.GET:
+        messages.error(request, "No se pudo completar el ingreso con Google. Intenta de nuevo.")
+        return redirect('portal:ingresar')
+    try:
+        token = requests.post(GOOGLE_TOKEN, timeout=8, data={
+            'code': request.GET['code'], 'client_id': settings.GOOGLE_OAUTH_CLIENT_ID,
+            'client_secret': settings.GOOGLE_OAUTH_CLIENT_SECRET, 'redirect_uri': _google_volver_url(request),
+            'grant_type': 'authorization_code'})
+        token.raise_for_status()
+        info = requests.get(GOOGLE_USUARIO, timeout=8,
+                            headers={'Authorization': f"Bearer {token.json()['access_token']}"})
+        info.raise_for_status()
+        info = info.json()
+    except (requests.RequestException, KeyError, ValueError):
+        logger.exception("Portal: falló el intercambio con Google")
+        messages.error(request, "Google no respondió. Intenta de nuevo en un momento.")
+        return redirect('portal:ingresar')
+    correo = (info.get('email') or '').strip().lower()
+    if not correo or not info.get('email_verified'):
+        messages.error(request, "Tu cuenta de Google no tiene un correo verificado.")
+        return redirect('portal:ingresar')
+    user = (User.objects.filter(Q(username__iexact=correo) | Q(email__iexact=correo))
+            .select_related('cuenta_portal').first())
+    if user is None:
+        request.session[SESION_GOOGLE] = {'correo': correo, 'sub': info.get('sub', ''),
+                                          'nombres': info.get('given_name', ''), 'apellidos': info.get('family_name', '')}
+        messages.info(request, "Completa tus datos para terminar de crear tu cuenta.")
+        return redirect('portal:registro')
+    if not puede_entrar_en_este_sitio(user):
+        messages.error(request, "Esa cuenta no puede usarse en el portal de clientes.")
+        return redirect('portal:ingresar')
+    cuenta = user.cuenta_portal
+    if not cuenta.correo_verificado:
+        cuenta.correo_verificado_en = timezone.now()
+    if not cuenta.google_sub:
+        cuenta.google_sub = info.get('sub', '')
+    cuenta.save(update_fields=['correo_verificado_en', 'google_sub'])
+    if not user.is_active:
+        user.is_active = True
+        user.save(update_fields=['is_active'])
+    login(request, user, backend='core.backends.UsuarioOCorreoBackend')
+    registrar(request, 'ingreso_google')
+    return redirect('portal:inicio')
 
 
 def _enviar_verificacion(request, user):

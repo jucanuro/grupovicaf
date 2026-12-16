@@ -1,12 +1,15 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Recuperar clave{% endblock %}
+{% block cabeza %}<h1>Recupera tu clave</h1><p>Te enviaremos un enlace para crear una nueva</p>{% endblock %}
 {% block contenido %}
-<h1 class="pt-h1">Recupera tu clave</h1>
-<p class="pt-suave">Escribe tu correo y te enviaremos un enlace para crear una clave nueva.</p>
-<form method="post" class="pt-form" novalidate>
+<form method="post" class="lg-form" novalidate>
     {% csrf_token %}
-    <div class="pt-campo"><label for="id_email">Correo</label>{{ form.email }}{% for e in form.email.errors %}<small class="pt-error">{{ e }}</small>{% endfor %}</div>
-    <button type="submit" class="pt-boton">Enviar enlace</button>
+    <div class="lg-campo">
+        <label for="id_email">Correo</label>
+        <div class="lg-entrada">{% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}<input type="email" name="email" id="id_email" placeholder="nombre@empresa.com" autocomplete="email" required></div>
+        {% for e in form.email.errors %}<p class="pa-error">{{ e }}</p>{% endfor %}
+    </div>
+    <button type="submit" class="lg-boton"><span class="lg-boton__texto">Enviar enlace</span></button>
 </form>
-<p class="pt-centro"><a class="pt-enlace" href="{% url 'portal:ingresar' %}">Volver a ingresar</a></p>
+<p class="pa-centro"><a class="pa-enlace" href="{% url 'portal:ingresar' %}">Volver a ingresar</a></p>
 {% endblock %}

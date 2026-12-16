@@ -292,3 +292,95 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .pt-etapa--actual { color: var(--pt-acento-texto); font-weight: 800; }
 .pt-etapa--actual span { background: var(--pt-acento); }
 @media (min-width: 720px) { .pt-etapa { font-size: 13.5px; } }
+
+/* ══ Acceso del portal sobre login.css (body.lg.pa): ingresar, registro, clave, acceso ══ */
+.pa .pa-logo { font-size: clamp(44px, 4.6vw, 66px); }
+.pa .pt-mensajes { margin-bottom: 18px; }
+.pa .pt-aviso { border-radius: 14px; font-size: 13.5px; }
+.pa-tarjeta-ancha { max-width: 560px !important; }
+.pa-centro { text-align: center; margin-top: 18px !important; font-size: 14px; color: var(--lg-suave); }
+.pa-derecha { text-align: right; margin-top: 8px !important; }
+.pa-enlace { color: var(--lg-acento); font-weight: 600; text-decoration: none; font-size: 13.5px; }
+.pa-enlace:hover { text-decoration: underline; }
+.pa-boton-texto { background: none; border: 0; font: inherit; cursor: pointer; padding: 10px; }
+.pa-texto { font-size: 14.5px; line-height: 1.55; color: var(--lg-texto); margin-bottom: 14px !important; text-align: center; }
+.pa-suave { color: var(--lg-suave); }
+.pa-icono { width: 60px; height: 60px; margin: 0 auto 16px; border-radius: 18px; display: grid; place-items: center;
+    background: var(--lg-anillo); color: var(--lg-acento); }
+.pa-icono .lg-entrada__ico { position: static; transform: none; width: 28px; height: 28px; color: inherit; }
+.pa-icono--ok { background: rgba(16, 185, 129, .14); color: var(--lg-verde); }
+
+/* Google */
+.pa-google {
+    display: flex; align-items: center; justify-content: center; gap: 12px; height: 52px; width: 100%;
+    border: 1.5px solid var(--lg-borde); border-radius: 14px; background: var(--lg-tarjeta); color: var(--lg-texto);
+    font-weight: 600; font-size: 15px; text-decoration: none; transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.pa-google:hover { border-color: color-mix(in srgb, var(--lg-acento) 45%, var(--lg-borde)); box-shadow: 0 10px 22px -16px rgba(15, 23, 42, .45); }
+.pa-google:focus-visible { outline: 3px solid var(--lg-anillo); outline-offset: 2px; }
+.pa .pa-google svg { width: 20px; height: 20px; stroke: none; }
+.pa-separador { display: flex; align-items: center; gap: 12px; margin: 20px 0; font-size: 12.5px; color: var(--lg-tenue); }
+.pa-separador::before, .pa-separador::after { content: ''; flex: 1; height: 1px; background: var(--lg-borde); }
+
+/* Crear cuenta (debajo del ingreso) */
+.pa-crear { margin-top: 22px; padding: 16px; border-radius: 16px; background: var(--lg-panel); text-align: center; display: grid; gap: 10px; }
+.pa-crear p { font-size: 13.5px; color: var(--lg-suave); }
+.pa-boton-borde { display: inline-flex; align-items: center; justify-content: center; height: 46px; border-radius: 12px;
+    border: 1.5px solid var(--lg-acento); color: var(--lg-acento); font-weight: 700; font-size: 14.5px; text-decoration: none; background: var(--lg-tarjeta); }
+.pa-boton-borde:hover { background: var(--lg-anillo); }
+
+/* Formulario de registro */
+.pa-form { gap: 18px; }
+.pa-campo label em { font-style: normal; font-weight: 500; color: var(--lg-tenue); }
+.pa-campo input, .pa-campo select { width: 100%; }
+.pa-sin-ico input { padding-left: 16px !important; }
+.pa-campo .lg-entrada input { height: 50px; font-size: 15px; }
+.pa-campo input[type=password] { padding-right: 54px; }
+.pa-campo input:disabled { opacity: .75; cursor: not-allowed; }
+.pa-campo--error .lg-entrada input { border-color: var(--lg-error-borde); background: var(--lg-error-fondo); }
+.pa-error { margin: 6px 0 0 2px !important; font-size: 12.5px; font-weight: 600; color: var(--lg-error-texto); }
+.pa-fila2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pa-fila2 > [data-solo] > .lg-campo { height: 100%; }
+.pa-bloque { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--lg-borde); border-radius: 18px; background: var(--lg-campo); }
+.pa-bloque__titulo { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lg-acento); }
+.pa-bloque .lg-entrada input { background: var(--lg-tarjeta); }
+.pa-check { display: flex !important; gap: 10px; align-items: flex-start; margin: 0 !important; font-size: 13px !important; font-weight: 500 !important; line-height: 1.45; color: var(--lg-suave) !important; cursor: pointer; }
+.pa-check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--lg-acento); }
+.pa-nota-chica { font-size: 12.5px; color: var(--lg-tenue); text-align: center; line-height: 1.45; }
+@media (max-width: 480px) { .pa-fila2 { grid-template-columns: 1fr; } }
+
+/* Persona natural / empresa */
+.pa-tipo { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pa-tipo legend { padding: 0; margin: 0 0 8px 2px; font-size: 12.5px; font-weight: 600; color: var(--lg-suave); }
+.pa-tipo__opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pa-tipo__opcion { position: relative; cursor: pointer; }
+.pa-tipo__opcion input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pa-tipo__caja { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+    padding: 14px; border: 1.5px solid var(--lg-borde); border-radius: 16px; background: var(--lg-tarjeta);
+    transition: border-color .2s, box-shadow .2s, background .2s; min-height: 64px; }
+.pa-tipo__caja .lg-entrada__ico { position: static; transform: none; grid-row: 1 / span 2; width: 36px; height: 36px; padding: 8px;
+    border-radius: 11px; background: var(--lg-panel); color: var(--lg-suave); box-sizing: border-box; }
+.pa-tipo__caja b { font-size: 14.5px; }
+.pa-tipo__caja small { font-size: 12px; color: var(--lg-tenue); }
+.pa-tipo__opcion input:checked + .pa-tipo__caja { border-color: var(--lg-acento); box-shadow: 0 0 0 4px var(--lg-anillo); background: var(--lg-campo-foco); }
+.pa-tipo__opcion input:checked + .pa-tipo__caja .lg-entrada__ico { background: var(--lg-acento); color: #fff; }
+.pa-tipo__opcion input:focus-visible + .pa-tipo__caja { outline: 3px solid var(--lg-anillo); outline-offset: 2px; }
+
+/* Fuerza de la clave */
+.pa-fuerza { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px; align-items: center; margin-top: -6px; }
+.pa-fuerza span { height: 4px; border-radius: 2px; background: var(--lg-borde); transition: background .2s; }
+.pa-fuerza small { font-size: 12px; color: var(--lg-tenue); margin-left: 6px; }
+.pa-fuerza[data-nivel="1"] span:nth-child(1) { background: #f43f5e; }
+.pa-fuerza[data-nivel="2"] span:nth-child(-n+2) { background: #f59e0b; }
+.pa-fuerza[data-nivel="3"] span { background: var(--lg-verde); }
+
+/* Acceso: solicitudes */
+.pa-solicitudes { display: grid; gap: 10px; margin: 16px 0; }
+.pa .pt-solicitud { border-color: var(--lg-borde); background: var(--lg-campo); }
+.pa .pt-solicitud small { color: var(--lg-suave); }
+.pa .pt-solicitud .pt-ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pa-desplegable { border: 1px solid var(--lg-borde); border-radius: 16px; padding: 4px 16px; }
+.pa-desplegable summary { cursor: pointer; padding: 12px 0; font-weight: 700; font-size: 14.5px; color: var(--lg-acento); }
+.pa-desplegable[open] summary { margin-bottom: 8px; }
+.pa-desplegable form { padding-bottom: 16px; }
+.pa [hidden] { display: none !important; }

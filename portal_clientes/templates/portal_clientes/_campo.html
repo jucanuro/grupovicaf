@@ -1,12 +1,18 @@
-<div class="pt-campo{% if campo.errors %} pt-campo--error{% endif %}">
+<div class="lg-campo pa-campo{% if campo.errors %} pa-campo--error{% endif %}{% if clase %} {{ clase }}{% endif %}"{% if grupo %} data-grupo="{{ grupo }}"{% endif %}>
     {% if campo.field.widget.input_type == 'checkbox' %}
-    <label class="pt-check">{{ campo }}<span>{{ campo.label }}</span></label>
+    <label class="pa-check">{{ campo }}<span>{{ campo.label }}</span></label>
     {% else %}
-    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-    {% if campo.field.widget.input_type == 'password' %}
-    <div class="pt-clave">{{ campo }}<button type="button" class="pt-clave__ver" data-ver-clave aria-label="Mostrar clave">{% include 'portal_clientes/_icono.html' with nombre='ojo' %}</button></div>
-    {% else %}{{ campo }}{% endif %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if opcional %} <em>(opcional)</em>{% endif %}</label>
+    <div class="lg-entrada{% if not ico %} pa-sin-ico{% endif %}">
+        {% if ico %}{% include 'portal_clientes/_ico_campo.html' with nombre=ico %}{% endif %}
+        {{ campo }}
+        {% if campo.field.widget.input_type == 'password' %}
+        <button type="button" class="lg-ojo" data-ver-clave aria-pressed="false" aria-label="Mostrar clave" title="Mostrar clave">
+            <svg class="lg-ojo__ver" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="lg-ojo__ocultar" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 4.24A9 9 0 0 1 12 4c6.5 0 10 8 10 8a18 18 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24M17.48 17.49A9.7 9.7 0 0 1 12 20c-6.5 0-10-8-10-8a18 18 0 0 1 4.52-5.48M2 2l20 20"/></svg>
+        </button>
+        {% endif %}
+    </div>
     {% endif %}
-    {% if campo.help_text and not campo.errors %}<small class="pt-ayuda">{{ campo.help_text }}</small>{% endif %}
-    {% for e in campo.errors %}<small class="pt-error">{{ e }}</small>{% endfor %}
+    {% for e in campo.errors %}<p class="pa-error">{{ e }}</p>{% empty %}{% if campo.help_text %}<p class="lg-ayuda">{{ campo.help_text }}</p>{% endif %}{% endfor %}
 </div>

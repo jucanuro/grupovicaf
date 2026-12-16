@@ -1,9 +1,8 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Revisa tu correo{% endblock %}
+{% block cabeza %}<div class="pa-icono">{% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}</div><h1>Revisa tu correo</h1><p>Te enviamos un enlace para verificarlo</p>{% endblock %}
 {% block contenido %}
-<div class="pt-icono-grande">{% include 'portal_clientes/_icono.html' with nombre='correo' %}</div>
-<h1 class="pt-h1 pt-centro">Revisa tu correo</h1>
-<p class="pt-centro pt-suave">Si {% if correo %}<strong>{{ correo }}</strong>{% else %}tu correo{% endif %} es nuevo en el portal, te enviamos un enlace para verificarlo. Vale 24 horas.</p>
-<p class="pt-centro pt-suave">¿No llega? Revisa la carpeta de spam o <a class="pt-enlace" href="{% url 'portal:registro' %}">vuelve a intentarlo</a>.</p>
-<a class="pt-boton pt-boton--suave" href="{% url 'portal:ingresar' %}">Ir a ingresar</a>
+<p class="pa-texto">Si {% if correo %}<strong>{{ correo }}</strong>{% else %}tu correo{% endif %} es nuevo en el portal, te llegará un enlace que vale 24 horas. Después el laboratorio confirmará tu acceso.</p>
+<p class="pa-texto pa-suave">¿No llega? Revisa la carpeta de spam o <a class="pa-enlace" href="{% url 'portal:registro' %}">vuelve a intentarlo</a>.</p>
+<a class="lg-boton" href="{% url 'portal:ingresar' %}"><span class="lg-boton__texto">Ir a ingresar</span></a>
 {% endblock %}

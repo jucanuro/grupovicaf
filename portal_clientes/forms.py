@@ -32,25 +32,68 @@ class IngresarForm(AuthenticationForm):
         return self.cleaned_data['username'].strip().lower()
 
 
+def ruc_de_dni(dni):
+    """RUC 10 de una persona natural: 10 + DNI + dígito verificador."""
+    base = f'10{dni}'
+    pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+    resto = 11 - sum(int(d) * p for d, p in zip(base, pesos)) % 11
+    return base + str({10: 0, 11: 1}.get(resto, resto))
+
+
 class RegistroForm(forms.Form):
-    nombres = forms.CharField(label="Nombres", max_length=75)
-    apellidos = forms.CharField(label="Apellidos", max_length=75)
-    dni = forms.RegexField(label="DNI", regex=r'^\d{8}$', error_messages={'invalid': "El DNI tiene 8 dígitos."},
-                           widget=forms.TextInput(attrs={'inputmode': 'numeric', 'maxlength': 8, 'placeholder': '8 dígitos'}))
+    """Alta en el portal. Persona natural (DNI) o empresa (RUC); con Google no se pide correo ni clave."""
+
+    tipo_persona = forms.ChoiceField(choices=[('empresa', 'Empresa'), ('natural', 'Persona natural')],
+                                     initial='empresa', widget=forms.RadioSelect)
+    ruc = forms.CharField(label="RUC de la empresa", max_length=11, required=False, widget=forms.TextInput(attrs={
+        'inputmode': 'numeric', 'maxlength': 11, 'placeholder': '20XXXXXXXXX', 'autocomplete': 'off'}))
+    razon_social = forms.CharField(label="Razón social", max_length=255, required=False,
+                                   widget=forms.TextInput(attrs={'placeholder': 'Como figura en SUNAT', 'autocomplete': 'organization'}))
+    cargo = forms.CharField(label="Tu cargo", max_length=120, required=False,
+                            widget=forms.TextInput(attrs={'placeholder': 'Ej.: Residente de obra', 'autocomplete': 'organization-title'}))
+    nombres = forms.CharField(label="Nombres", max_length=75, widget=forms.TextInput(attrs={'autocomplete': 'given-name'}))
+    apellidos = forms.CharField(label="Apellidos", max_length=75, widget=forms.TextInput(attrs={'autocomplete': 'family-name'}))
+    dni = forms.CharField(label="DNI", max_length=8, required=False, widget=forms.TextInput(attrs={
+        'inputmode': 'numeric', 'maxlength': 8, 'placeholder': '8 dígitos', 'autocomplete': 'off'}))
     celular = forms.RegexField(label="Celular", regex=r'^9\d{8}$',
                                error_messages={'invalid': "Escribe un celular de 9 dígitos que empiece con 9."},
-                               widget=forms.TextInput(attrs={'inputmode': 'tel', 'maxlength': 9, 'placeholder': '9XXXXXXXX'}))
+                               widget=forms.TextInput(attrs={'inputmode': 'tel', 'maxlength': 9, 'placeholder': '9XX XXX XXX', 'autocomplete': 'tel-national'}))
     correo = forms.EmailField(label="Correo", widget=forms.EmailInput(attrs={
-        'autocomplete': 'email', 'placeholder': 'Usa el de tu trabajo'}))
-    clave = forms.CharField(label="Clave", strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
-                            help_text="Mínimo 10 caracteres; no solo números.")
+        'autocomplete': 'email', 'placeholder': 'nombre@empresa.com'}))
+    clave = forms.CharField(label="Clave", strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password',
+                                                                                         'placeholder': 'Mínimo 10 caracteres'}))
     acepta = forms.BooleanField(label="Acepto los términos de uso y el tratamiento de mis datos personales (Ley 29733).")
+
+    def __init__(self, *args, google=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.google = google
+        if google:
+            del self.fields['clave']
+            self.fields['correo'].disabled = True
+            self.fields['correo'].initial = google['correo']
+            self.initial.setdefault('nombres', google.get('nombres', ''))
+            self.initial.setdefault('apellidos', google.get('apellidos', ''))
 
     def clean_correo(self):
         return self.cleaned_data['correo'].strip().lower()
 
     def clean(self):
         datos = super().clean()
+        tipo = datos.get('tipo_persona')
+        if tipo == 'empresa':
+            ruc = (datos.get('ruc') or '').strip()
+            if not ruc:
+                self.add_error('ruc', "Escribe el RUC de la empresa.")
+            elif not ruc_valido(ruc):
+                self.add_error('ruc', "Ese RUC no es válido. Revisa los 11 dígitos.")
+            datos['ruc'] = ruc
+            if not (datos.get('razon_social') or '').strip():
+                self.add_error('razon_social', "Escribe la razón social.")
+        elif tipo == 'natural':
+            dni = (datos.get('dni') or '').strip()
+            if not (len(dni) == 8 and dni.isdigit()):
+                self.add_error('dni', "El DNI tiene 8 dígitos.")
+            datos['dni'] = dni
         clave = datos.get('clave')
         if clave:
             temporal = User(username=datos.get('correo') or '', email=datos.get('correo') or '',

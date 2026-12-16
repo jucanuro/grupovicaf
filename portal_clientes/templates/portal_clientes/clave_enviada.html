@@ -1,8 +1,4 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Revisa tu correo{% endblock %}
-{% block contenido %}
-<div class="pt-icono-grande">{% include 'portal_clientes/_icono.html' with nombre='correo' %}</div>
-<h1 class="pt-h1 pt-centro">Revisa tu correo</h1>
-<p class="pt-centro pt-suave">Si el correo tiene una cuenta en el portal, te llegará un enlace para crear tu clave nueva.</p>
-<a class="pt-boton pt-boton--suave" href="{% url 'portal:ingresar' %}">Ir a ingresar</a>
-{% endblock %}
+{% block cabeza %}<div class="pa-icono">{% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}</div><h1>Revisa tu correo</h1><p>Si el correo tiene cuenta, te llegará el enlace</p>{% endblock %}
+{% block contenido %}<a class="lg-boton" href="{% url 'portal:ingresar' %}"><span class="lg-boton__texto">Ir a ingresar</span></a>{% endblock %}

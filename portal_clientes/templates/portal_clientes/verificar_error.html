@@ -1,7 +1,7 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Enlace vencido{% endblock %}
+{% block cabeza %}<h1>El enlace ya no sirve</h1><p>Venció o ya se usó</p>{% endblock %}
 {% block contenido %}
-<h1 class="pt-h1 pt-centro">El enlace ya no sirve</h1>
-<p class="pt-centro pt-suave">Venció o ya se usó. Si ya verificaste tu correo, solo ingresa. Si no, regístrate otra vez para recibir uno nuevo.</p>
-<a class="pt-boton" href="{% url 'portal:ingresar' %}">Ingresar</a>
+<p class="pa-texto">Si ya verificaste tu correo, solo ingresa. Si no, regístrate otra vez para recibir uno nuevo.</p>
+<a class="lg-boton" href="{% url 'portal:ingresar' %}"><span class="lg-boton__texto">Ingresar</span></a>
 {% endblock %}

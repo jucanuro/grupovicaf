@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -50,8 +51,12 @@ class RucTests(TestCase):
 
 @override_settings(**PORTAL)
 class RegistroTests(TestCase):
-    datos = {'nombres': 'Ana', 'apellidos': 'Rojas', 'dni': '12345678', 'celular': '987654321',
+    datos = {'tipo_persona': 'empresa', 'ruc': '20131312955', 'razon_social': 'Constructora Uno SAC',
+             'nombres': 'Ana', 'apellidos': 'Rojas', 'celular': '987654321',
              'correo': 'Ana@Empresa.pe', 'clave': 'Cajamarca-ensayos-77', 'acepta': 'on'}
+
+    def setUp(self):
+        cache.clear()  # el límite de intentos vive en el cache
 
     def test_registro_crea_cuenta_inactiva_y_verifica(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -69,6 +74,52 @@ class RegistroTests(TestCase):
         # El enlace es de un solo uso.
         self.client.logout()
         self.assertEqual(self.client.get(enlace).status_code, 400)
+
+    def test_registro_empresa_pide_acceso_pendiente(self):
+        cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        self.client.post(reverse('portal:registro'), self.datos)
+        m = MembresiaCliente.objects.get()
+        self.assertEqual((m.cliente, m.tipo_documento, m.estado), (cliente, 'ruc', MembresiaCliente.PENDIENTE))
+
+    def test_empresa_exige_ruc_valido(self):
+        r = self.client.post(reverse('portal:registro'), {**self.datos, 'ruc': '20131312954'})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.filter(email='ana@empresa.pe').exists())
+
+    def test_persona_natural_con_dni_encuentra_su_ruc_10(self):
+        from .forms import ruc_de_dni
+        cliente = crear_cliente(ruc_de_dni('12345678'), 'Ana Rojas')
+        datos = {**self.datos, 'tipo_persona': 'natural', 'dni': '12345678', 'ruc': '', 'razon_social': ''}
+        r = self.client.post(reverse('portal:registro'), datos)
+        self.assertRedirects(r, reverse('portal:registro_enviado'))
+        m = MembresiaCliente.objects.get()
+        self.assertEqual((m.cliente, m.tipo_documento, m.ruc), (cliente, 'dni', '12345678'))
+        self.assertEqual(CuentaPortal.objects.get().tipo_persona, 'natural')
+
+    def test_persona_natural_exige_dni(self):
+        r = self.client.post(reverse('portal:registro'), {**self.datos, 'tipo_persona': 'natural', 'dni': '123'})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(User.objects.exists())
+
+    def test_completar_registro_con_google(self):
+        session = self.client.session
+        session['portal_google'] = {'correo': 'ana.google@gmail.com', 'sub': '123', 'nombres': 'Ana', 'apellidos': 'Rojas'}
+        session.save()
+        datos = {k: v for k, v in self.datos.items() if k not in ('correo', 'clave')}
+        r = self.client.post(reverse('portal:registro'), datos)
+        self.assertRedirects(r, reverse('portal:acceso'))
+        user = User.objects.get(email='ana.google@gmail.com')
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(user.cuenta_portal.google_sub, '123')
+
+    def test_google_sin_configurar_avisa(self):
+        with self.settings(GOOGLE_OAUTH_CLIENT_ID='', GOOGLE_OAUTH_CLIENT_SECRET=''):
+            self.assertRedirects(self.client.get(reverse('portal:google')), reverse('portal:ingresar'))
+
+    def test_google_rechaza_estado_falso(self):
+        r = self.client.get(reverse('portal:google_volver'), {'state': 'x', 'code': 'y'})
+        self.assertRedirects(r, reverse('portal:ingresar'))
 
     def test_correo_existente_no_se_revela(self):
         crear_cuenta('ana@empresa.pe')
@@ -162,6 +213,7 @@ class AislamientoTests(TestCase):
 
 class SeparacionLimsPortalTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.externo, _ = crear_cuenta('ana@empresa.pe')
         self.interno = User.objects.create_user('tecnico', 'tec@grupovicaf.com', 'Clave-interna-2026', is_staff=True)
 

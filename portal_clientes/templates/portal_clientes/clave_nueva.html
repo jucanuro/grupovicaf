@@ -1,17 +1,15 @@
 {% extends 'portal_clientes/base_publico.html' %}
 {% block titulo %}Clave nueva{% endblock %}
+{% block cabeza %}{% if validlink %}<h1>Crea tu clave nueva</h1><p>Mínimo 10 caracteres</p>{% else %}<h1>El enlace ya no sirve</h1><p>Venció o ya se usó</p>{% endif %}{% endblock %}
 {% block contenido %}
 {% if validlink %}
-<h1 class="pt-h1">Crea tu clave nueva</h1>
-<form method="post" class="pt-form" novalidate>
+<form method="post" class="lg-form" novalidate>
     {% csrf_token %}
-    {% include 'portal_clientes/_campo.html' with campo=form.new_password1 %}
-    {% include 'portal_clientes/_campo.html' with campo=form.new_password2 %}
-    <button type="submit" class="pt-boton">Guardar clave</button>
+    {% include 'portal_clientes/_campo.html' with campo=form.new_password1 ico='clave' %}
+    {% include 'portal_clientes/_campo.html' with campo=form.new_password2 ico='clave' %}
+    <button type="submit" class="lg-boton"><span class="lg-boton__texto">Guardar clave</span></button>
 </form>
 {% else %}
-<h1 class="pt-h1 pt-centro">El enlace ya no sirve</h1>
-<p class="pt-centro pt-suave">Venció o ya se usó. Pide uno nuevo.</p>
-<a class="pt-boton" href="{% url 'portal:clave_olvide' %}">Pedir otro enlace</a>
+<a class="lg-boton" href="{% url 'portal:clave_olvide' %}"><span class="lg-boton__texto">Pedir otro enlace</span></a>
 {% endif %}
 {% endblock %}

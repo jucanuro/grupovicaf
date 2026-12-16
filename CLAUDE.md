@@ -446,7 +446,11 @@ aprueba en el admin del LIMS (acción «Aprobar acceso»). `core.backends` separ
 cuentas del portal sin perfil de personal; LIMS, correo, admin y API rechazan las cuentas del portal. Toda consulta pasa por
 `portal_clientes/acceso.py` (404 si no es de su empresa); los estados para el cliente salen de `seguimiento.py` (5 etapas).
 Solo se ven cotizaciones Enviada/Aceptada/Rechazada; «Aceptar» deja `RespuestaCotizacion` y el estado lo sigue poniendo
-`aprobar_cotizacion`. Correos por Celery (`PORTAL_REMITENTE`; en dev el worker los manda a Mailpit). Datos de prueba:
+`aprobar_cotizacion`. Ingreso y registro usan la misma pantalla del login del LIMS (`login.css` + `.pa-*` en `portal.css`); el registro elige
+Empresa (RUC + razón social) o Persona natural (DNI; se busca su RUC 10) y crea ya el pedido de acceso. «Continuar con
+Google» es OAuth propio (`google_iniciar`/`google_volver`, sin librerías; `GOOGLE_OAUTH_CLIENT_ID/SECRET`, redirección
+`<PORTAL_URL>/google/volver/`); sin credenciales el botón avisa que no está activo. Correos por Celery (`PORTAL_REMITENTE`;
+en dev el worker los manda a Mailpit). Datos de prueba:
 `python manage.py seed_portal_demo [--clave …]` (cuenta demo@cliente.pe; imprime la clave; solo DEBUG).
 
 **El prefijo `web_` es obligatorio**: `core`, `clientes`, `trabajadores` y `servicios` ya

@@ -167,6 +167,10 @@ if SITE_ROLE == 'clientes':
 # Portal de clientes (portal_clientes): dirección pública para los enlaces de los
 # correos que se arman fuera de una petición (p. ej. al aprobar desde el admin del LIMS).
 PORTAL_URL = os.environ.get('PORTAL_URL') or 'http://clientes.localhost:8002'
+# «Continuar con Google» en el portal (Google Cloud → Credenciales → ID de cliente OAuth, tipo web).
+# URI de redirección autorizada: <PORTAL_URL>/google/volver/. Sin estas dos, el botón avisa que no está activo.
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get('GOOGLE_OAUTH_CLIENT_ID', '')
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET', '')
 # Host del LIMS: la validación pública del QR (/proyectos/v/<uuid>/) vive allí.
 LIMS_URL = os.environ.get('LIMS_URL') or SITE_URL
 PORTAL_REMITENTE = os.environ.get('PORTAL_REMITENTE') or 'Portal VICAF <portal@grupovicaf.com>'

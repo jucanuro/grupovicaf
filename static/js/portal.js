@@ -8,9 +8,48 @@
             var campo = boton.parentElement.querySelector('input');
             var ver = campo.type === 'password';
             campo.type = ver ? 'text' : 'password';
+            boton.setAttribute('aria-pressed', ver ? 'true' : 'false');
             boton.setAttribute('aria-label', ver ? 'Ocultar clave' : 'Mostrar clave');
         });
     });
+
+    // Registro: «Empresa» pide RUC y razón social; «Persona natural», DNI.
+    var registro = document.querySelector('[data-registro]');
+    if (registro) {
+        var titulo = registro.querySelector('[data-titulo-persona]');
+        var aplicar = function () {
+            var marcado = registro.querySelector('input[name="tipo_persona"]:checked');
+            var tipo = marcado ? marcado.value : 'empresa';
+            registro.querySelectorAll('[data-solo]').forEach(function (bloque) {
+                var ver = bloque.getAttribute('data-solo') === tipo;
+                bloque.hidden = !ver;
+                bloque.querySelectorAll('input').forEach(function (i) { i.disabled = !ver; });
+            });
+            if (titulo) titulo.textContent = tipo === 'empresa' ? 'Persona de contacto' : 'Tus datos';
+        };
+        registro.querySelectorAll('input[name="tipo_persona"]').forEach(function (r) { r.addEventListener('change', aplicar); });
+        aplicar();
+
+        // Solo dígitos en RUC, DNI y celular.
+        registro.querySelectorAll('input[inputmode="numeric"], input[inputmode="tel"]').forEach(function (i) {
+            i.addEventListener('input', function () { i.value = i.value.replace(/\D/g, ''); });
+        });
+
+        var clave = registro.querySelector('input[name="clave"]');
+        var fuerza = registro.querySelector('[data-fuerza]');
+        if (clave && fuerza) {
+            var texto = fuerza.querySelector('small');
+            clave.addEventListener('input', function () {
+                var v = clave.value, n = 0;
+                if (v.length >= 10) n++;
+                if (/[A-Za-z]/.test(v) && /\d/.test(v)) n++;
+                if (v.length >= 14 || /[^A-Za-z0-9]/.test(v)) n++;
+                if (v.length < 10) n = Math.min(n, 1);
+                fuerza.setAttribute('data-nivel', v ? String(Math.max(n, 1)) : '0');
+                texto.textContent = !v ? 'Mínimo 10 caracteres; mezcla letras y números.' : ['Débil', 'Débil', 'Aceptable', 'Fuerte'][n];
+            });
+        }
+    }
 
     document.querySelectorAll('form').forEach(function (form) {
         form.addEventListener('submit', function (ev) {
