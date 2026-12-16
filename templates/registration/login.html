@@ -19,7 +19,8 @@
         <svg class="lg-tema__luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
 
-    <main class="lg-marco">
+    {# Fondo: foto real del laboratorio (sala de equipos de ensayo), velo claro u oscuro según el tema. #}
+    <main class="lg-marco lg-marco--foto" style="--lg-foto: url('{% static 'img/login/fondo-laboratorio.webp' %}')">
         {# Ola del borde del panel (mismos puntos que el clip-path de .lg-marca). #}
         <svg class="lg-ola lg-ola--sombra" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 L83.82 0.00 L83.02 2.50 L82.29 5.00 L81.64 7.50 L81.09 10.00 L80.64 12.50 L80.31 15.00 L80.09 17.50 L80.00 20.00 L80.04 22.50 L80.19 25.00 L80.47 27.50 L80.87 30.00 L81.37 32.50 L81.97 35.00 L82.67 37.50 L83.44 40.00 L84.27 42.50 L85.15 45.00 L86.07 47.50 L87.00 50.00 L87.93 52.50 L88.85 55.00 L89.73 57.50 L90.56 60.00 L91.33 62.50 L92.03 65.00 L92.63 67.50 L93.13 70.00 L93.53 72.50 L93.81 75.00 L93.96 77.50 L94.00 80.00 L93.91 82.50 L93.69 85.00 L93.36 87.50 L92.91 90.00 L92.36 92.50 L91.71 95.00 L90.98 97.50 L90.18 100.00 L0 100Z"/></svg>
         {# ── Panel de marca (solo pantallas anchas) ── #}

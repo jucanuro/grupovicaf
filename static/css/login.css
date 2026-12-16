@@ -118,6 +118,15 @@ html.dark .lg .lg-ola--sombra path { fill: rgba(109, 140, 255, .4); }
         radial-gradient(600px 420px at 85% 10%, rgba(47, 91, 234, .16), transparent 70%),
         radial-gradient(520px 380px at 0% 100%, rgba(16, 185, 129, .12), transparent 70%);
 }
+/* Foto real del laboratorio detrás de toda la pantalla (como el portal de clientes): el panel de marca
+ * queda como un velo con la ola y la tarjeta de acceso flota sobre la foto. */
+.lg-marco--foto { background: linear-gradient(90deg, rgba(8, 20, 52, .10), rgba(8, 20, 52, .45)), var(--lg-foto) var(--lg-foto-pos, 70% 40%) / cover no-repeat; }
+.lg-marco--foto .lg-marca { background: rgba(238, 242, 251, .94); backdrop-filter: blur(2px); }
+html.dark .lg-marco--foto { background: linear-gradient(90deg, rgba(8, 14, 30, .55), rgba(8, 14, 30, .80)), var(--lg-foto) var(--lg-foto-pos, 70% 40%) / cover no-repeat; }
+html.dark .lg-marco--foto .lg-marca { background: linear-gradient(160deg, rgba(17, 26, 51, .96) 0%, rgba(13, 21, 40, .95) 60%, rgba(11, 19, 36, .95) 100%); }
+@media (max-width: 1024px) {
+    .lg-marco--foto { background: var(--lg-fondo); }
+}
 .lg-marca__fondo::after {
     content: ''; position: absolute; inset: 0;
     background-image: radial-gradient(rgba(47, 91, 234, .18) 1px, transparent 1px);
