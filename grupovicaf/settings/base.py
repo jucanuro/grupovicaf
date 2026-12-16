@@ -15,9 +15,9 @@ load_dotenv(BASE_DIR / '.env')
 # --- CONFIGURACIÓN DE SEGURIDAD Y ENTORNO ---
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
-# --- ROL DEL SITIO: 'lab' (LIMS) o 'web' (institucional pública) ---
+# --- ROL DEL SITIO: 'lab' (LIMS), 'web' (institucional pública) o 'clientes' (portal de clientes) ---
 SITE_ROLE = os.environ.get('SITE_ROLE', 'lab')
-if SITE_ROLE not in ('lab', 'web'):
+if SITE_ROLE not in ('lab', 'web', 'clientes'):
     raise ImproperlyConfigured(f"SITE_ROLE inválido: {SITE_ROLE}")
 ROOT_URLCONF = f'grupovicaf.urls_{SITE_ROLE}'
 SESSION_COOKIE_NAME = f'gv_{SITE_ROLE}_sessionid'
@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'web_acreditacion',
     'web_catalogo',
     'web_contacto',
+    'portal_clientes',
 ]
 
 SITE_ID = 1
@@ -82,6 +83,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+if SITE_ROLE == 'clientes':
+    MIDDLEWARE.append('portal_clientes.middleware.PortalCabecerasMiddleware')
 
 TEMPLATES = [
     {
@@ -154,6 +157,19 @@ LOGIN_REDIRECT_URL = 'inicio'
 AUTHENTICATION_BACKENDS = ['core.backends.UsuarioOCorreoBackend']
 LOGIN_URL = 'login'
 LOGOUT_REDIRECT_URL = 'login'
+if SITE_ROLE == 'clientes':
+    LOGIN_URL = 'portal:ingresar'
+    LOGOUT_REDIRECT_URL = 'portal:ingresar'
+    # Sesión del portal: 8 h sin uso.
+    SESSION_COOKIE_AGE = 8 * 60 * 60
+    SESSION_SAVE_EVERY_REQUEST = True
+
+# Portal de clientes (portal_clientes): dirección pública para los enlaces de los
+# correos que se arman fuera de una petición (p. ej. al aprobar desde el admin del LIMS).
+PORTAL_URL = os.environ.get('PORTAL_URL') or 'http://clientes.localhost:8002'
+# Host del LIMS: la validación pública del QR (/proyectos/v/<uuid>/) vive allí.
+LIMS_URL = os.environ.get('LIMS_URL') or SITE_URL
+PORTAL_REMITENTE = os.environ.get('PORTAL_REMITENTE') or 'Portal VICAF <portal@grupovicaf.com>'
 
 # Cache (Redis, DB 0). Usado por web_catalogo en las vistas de listado
 # (15 min, ver web_catalogo/cache.py); aún no se usa para sesiones.

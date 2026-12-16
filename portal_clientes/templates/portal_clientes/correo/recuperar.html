@@ -1,0 +1,6 @@
+{% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
+<p>Hola {{ user.first_name }}:</p>
+<p>Pediste crear una clave nueva para el portal de clientes.</p>
+<p style="margin:24px 0"><a href="{{ base }}{% url 'portal:clave_nueva' uidb64=uid token=token %}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Crear clave nueva</a></p>
+<p style="font-size:13px;color:#5b6478">Si no lo pediste, ignora este correo: tu clave sigue igual.</p>
+{% endblock %}

@@ -1,0 +1,8 @@
+<a class="pt-tarjeta pt-proyecto" href="{% url 'portal:proyecto' r.proyecto.id %}">
+    <div class="pt-proyecto__cab">
+        <strong>{{ r.proyecto.nombre_proyecto }}</strong>
+        {% if r.etapa == 4 %}{% include 'portal_clientes/_estado.html' with texto=r.etapa_nombre tono='ok' %}{% elif r.etapa >= 2 %}{% include 'portal_clientes/_estado.html' with texto=r.etapa_nombre tono='info' %}{% else %}{% include 'portal_clientes/_estado.html' with texto=r.etapa_nombre %}{% endif %}
+    </div>
+    <div class="pt-barra-avance" role="progressbar" aria-valuenow="{{ r.porcentaje }}" aria-valuemin="0" aria-valuemax="100" aria-label="Avance de ensayos"><span style="width: {{ r.porcentaje }}%"></span></div>
+    <small>{% if r.total %}{{ r.listos }} de {{ r.total }} ensayos{% else %}{{ r.n_muestras }} muestra{{ r.n_muestras|pluralize }}{% endif %}{% if r.proyecto.fecha_entrega_estimada %} · entrega estimada {{ r.proyecto.fecha_entrega_estimada|date:"j b" }}{% endif %}</small>
+</a>

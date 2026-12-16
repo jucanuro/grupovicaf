@@ -1,0 +1,7 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Clave actualizada{% endblock %}
+{% block contenido %}
+<div class="pt-icono-grande pt-icono-grande--ok">{% include 'portal_clientes/_icono.html' with nombre='ok' %}</div>
+<h1 class="pt-h1 pt-centro">Tu clave quedó guardada</h1>
+<a class="pt-boton" href="{% url 'portal:ingresar' %}">Ingresar</a>
+{% endblock %}

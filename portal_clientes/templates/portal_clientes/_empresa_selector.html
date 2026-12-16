@@ -1,0 +1,11 @@
+{% if membresias|length > 1 %}
+<form method="post" action="{% url 'portal:cambiar_empresa' %}" class="pt-empresa{% if movil %} pt-empresa--movil{% endif %}">
+    {% csrf_token %}
+    <label for="empresa-{{ movil|yesno:'m,d' }}">Empresa</label>
+    <select id="empresa-{{ movil|yesno:'m,d' }}" name="cliente" data-autoenviar>
+        {% for m in membresias %}<option value="{{ m.cliente_id }}" {% if m.cliente_id == cliente.id %}selected{% endif %}>{{ m.cliente.razon_social }}</option>{% endfor %}
+    </select>
+</form>
+{% else %}
+<div class="pt-empresa{% if movil %} pt-empresa--movil{% endif %}"><span>Empresa</span><strong>{{ cliente.razon_social }}</strong></div>
+{% endif %}

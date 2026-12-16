@@ -46,6 +46,7 @@ services:
       CORREO_SMTP_PUERTO: ${CORREO_SMTP_PUERTO:-1025}
       CORREO_SMTP_TLS: ${CORREO_SMTP_TLS:-False}
       CORREO_MAILPIT_URL: ${CORREO_MAILPIT_URL:-http://mailpit:8025}
+      PORTAL_URL: ${PORTAL_URL:-http://clientes.localhost:8002}
     env_file:
       - .env
     volumes:
@@ -80,6 +81,33 @@ services:
       redis:
         condition: service_started
 
+  # Portal de clientes (portal_clientes): http://clientes.localhost:8002
+  # Mismo código y misma base; su propio proceso, URLconf y cookie (SITE_ROLE=clientes).
+  # Sus correos (verificación, clave, acceso aprobado) salen por el worker hacia Mailpit.
+  clientes:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    command: python manage.py runserver 0.0.0.0:8002
+    user: root
+    environment:
+      SITE_ROLE: clientes
+      DJANGO_SETTINGS_MODULE: grupovicaf.settings.dev
+      PORTAL_URL: ${PORTAL_URL:-http://clientes.localhost:8002}
+      LIMS_URL: ${LIMS_URL:-http://localhost:8000}
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    ports:
+      - "${CLIENTES_HOST_PORT:-8002}:8002"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   worker:
     build:
       context: .
@@ -90,6 +118,11 @@ services:
     environment:
       SITE_ROLE: lab
       DJANGO_SETTINGS_MODULE: grupovicaf.settings.dev
+      # Avisos del sistema y del portal de clientes: en local van a Mailpit (http://localhost:8025).
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+      PORTAL_URL: ${PORTAL_URL:-http://clientes.localhost:8002}
       # Correo real en local: lo que se envía va a Mailpit y lo que llega a las
       # cuentas VICAF vuelve a las bandejas (ver correo/mailpit.py).
       CORREO_ENVIO: ${CORREO_ENVIO:-smtp}

@@ -1,0 +1,15 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% block titulo %}Mi empresa{% endblock %}
+{% block contenido %}
+<div class="pt-cabecera"><h1 class="pt-h1">{{ cliente.razon_social }}</h1><p class="pt-suave">Personas con acceso al portal de esta empresa.</p></div>
+<div class="pt-lista">
+{% for m in miembros %}
+<div class="pt-tarjeta pt-fila">
+    <div class="pt-fila__texto"><strong>{{ m.cuenta.user.get_full_name }}</strong><small class="pt-suave">{{ m.cuenta.user.email }}{% if m.cargo %} · {{ m.cargo }}{% endif %}</small></div>
+    <div class="pt-fila__lado">{% include 'portal_clientes/_estado.html' with texto=m.get_rol_display %}</div>
+</div>
+{% endfor %}
+</div>
+<p class="pt-nota">{% include 'portal_clientes/_icono.html' with nombre='correo' %}<span>¿Un colega necesita acceso? Que cree su cuenta y pida acceso con el RUC de la empresa; el laboratorio lo confirma.</span></p>
+<p><a class="pt-enlace" href="{% url 'portal:acceso' %}">Agregar otra empresa a mi cuenta</a></p>
+{% endblock %}

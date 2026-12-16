@@ -1,0 +1,22 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% load portal %}{% block titulo %}Cotizaciones{% endblock %}
+{% block contenido %}
+<div class="pt-cabecera"><h1 class="pt-h1">Cotizaciones</h1><p class="pt-suave">Las ofertas que el laboratorio envió a {{ cliente.razon_social }}.</p></div>
+<div class="pt-lista">
+{% for c in cotizaciones %}
+<a class="pt-tarjeta pt-fila" href="{% url 'portal:cotizacion' c.id %}">
+    <div class="pt-fila__texto">
+        <strong>{{ c.numero_oferta|default:"Cotización" }}</strong>
+        <small class="pt-suave">{{ c.asunto_servicio }}{% if c.proyecto_asociado %} · {{ c.proyecto_asociado }}{% endif %}</small>
+        <small class="pt-suave">Emitida {{ c.fecha_generacion|date:"j M Y" }}</small>
+    </div>
+    <div class="pt-fila__lado">
+        <strong class="pt-nowrap">{{ c.monto_total|soles }}</strong>
+        {% include 'portal_clientes/_estado.html' with texto=c.etiqueta tono=c.tono %}
+    </div>
+</a>
+{% empty %}
+<p class="pt-vacio">Todavía no hay cotizaciones enviadas a tu empresa.</p>
+{% endfor %}
+</div>
+{% endblock %}

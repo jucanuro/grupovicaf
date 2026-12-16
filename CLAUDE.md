@@ -9,6 +9,7 @@ Proyecto Django único que sirve **dos sitios** desde el mismo código y la mism
 | Web institucional pública | `www.grupovicaf.com` | `web` | `grupovicaf/urls_web.py` |
 | LIMS (sistema de laboratorio) | `laboratorio.grupovicaf.com` | `lab` | `grupovicaf/urls_lab.py` |
 | Correo (módulo del LIMS) | `email.grupovicaf.com` | `lab` | `grupovicaf/urls_correo.py` |
+| Portal de clientes | `clientes.grupovicaf.com` | `clientes` | `grupovicaf/urls_clientes.py` |
 
 Se ejecutan como **dos procesos gunicorn separados** con distinta variable de entorno
 `SITE_ROLE`, para que un informe PDF pesado del laboratorio nunca frene la web pública.
@@ -436,7 +437,17 @@ Si cambia la versión del Word, actualizar `FORMATO` en `oferta_pdf.py` y el see
 | `web_zonas` | **Descartada** (D-VCF-002): no se crean landing pages por ciudad |
 | `web_contacto` | Mensajes y solicitud de cotización pública |
 | `web_empleo` | Convocatorias y postulaciones |
-| `web_portal` | Portal del cliente + validación pública de informes por QR |
+| `web_portal` | **Reemplazada** por `portal_clientes` en su propio subdominio (abajo) |
+
+**Portal de clientes (`portal_clientes`, VCF-WEB_PROPUESTA-PORTAL_v1).** Tercer rol `SITE_ROLE=clientes`
+(`urls_clientes.py`, sin admin; en dev `http://clientes.localhost:8002`, servicio `clientes` del compose). Cuenta =
+`auth.User` + `CuentaPortal`; el vínculo con la empresa es `MembresiaCliente` y no da acceso hasta que el laboratorio la
+aprueba en el admin del LIMS (acción «Aprobar acceso»). `core.backends` separa internos y externos: el portal solo admite
+cuentas del portal sin perfil de personal; LIMS, correo, admin y API rechazan las cuentas del portal. Toda consulta pasa por
+`portal_clientes/acceso.py` (404 si no es de su empresa); los estados para el cliente salen de `seguimiento.py` (5 etapas).
+Solo se ven cotizaciones Enviada/Aceptada/Rechazada; «Aceptar» deja `RespuestaCotizacion` y el estado lo sigue poniendo
+`aprobar_cotizacion`. Correos por Celery (`PORTAL_REMITENTE`; en dev el worker los manda a Mailpit). Datos de prueba:
+`python manage.py seed_portal_demo [--clave …]` (cuenta demo@cliente.pe; imprime la clave; solo DEBUG).
 
 **El prefijo `web_` es obligatorio**: `core`, `clientes`, `trabajadores` y `servicios` ya
 existen en la capa LIMS y Django no admite dos apps con el mismo label.

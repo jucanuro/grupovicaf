@@ -1,0 +1,61 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% load portal %}{% block titulo %}Cotización {{ c.numero_oferta }}{% endblock %}
+{% block contenido %}
+<a class="pt-volver" href="{% url 'portal:cotizaciones' %}">{% include 'portal_clientes/_icono.html' with nombre='atras' %}Cotizaciones</a>
+<div class="pt-cabecera pt-cabecera--fila">
+    <div>
+        <h1 class="pt-h1">{{ c.numero_oferta|default:"Cotización" }}</h1>
+        <p class="pt-suave">{{ c.asunto_servicio }}{% if c.proyecto_asociado %} · {{ c.proyecto_asociado }}{% endif %}</p>
+        <p class="pt-suave pt-chico">Emitida {{ c.fecha_generacion|date:"j M Y" }} · válida hasta {{ c.vence|date:"j M Y" }} · pago {{ c.get_forma_pago_display|lower }} · plazo {{ c.plazo_entrega_dias }} días</p>
+    </div>
+    {% include 'portal_clientes/_estado.html' with texto=c.etiqueta tono=c.tono %}
+</div>
+
+<div class="pt-columnas pt-columnas--detalle">
+    <section class="pt-tarjeta pt-items">
+        {% for g in grupos %}
+        {% if grupos|length > 1 %}<h2 class="pt-items__grupo">{{ g.nombre }}</h2>{% endif %}
+        {% for it in g.items %}
+        <div class="pt-item">
+            <div><strong>{{ it.nombre }}</strong><small class="pt-suave">{% if it.norma %}{{ it.norma }} · {% endif %}{{ it.cantidad }} × {{ it.precio|soles }}</small></div>
+            <strong class="pt-nowrap">{{ it.total|soles }}</strong>
+        </div>
+        {% endfor %}
+        {% endfor %}
+        <div class="pt-totales">
+            <div><span>Subtotal</span><span>{{ c.subtotal|soles }}</span></div>
+            <div><span>IGV</span><span>{{ c.impuesto_igv|soles }}</span></div>
+            <div class="pt-totales__total"><span>Total</span><span>{{ c.monto_total|soles }}</span></div>
+        </div>
+    </section>
+
+    <aside class="pt-tarjeta pt-responder">
+        <a class="pt-boton pt-boton--suave" href="{% url 'portal:cotizacion_pdf' c.id %}">{% include 'portal_clientes/_icono.html' with nombre='descargar' %}Descargar oferta en PDF</a>
+        {% if c.por_responder %}
+        <h2>¿Aceptas esta cotización?</h2>
+        <p class="pt-suave pt-chico">Al aceptar, el laboratorio confirma el proyecto y te dice cuándo llevar tus muestras.</p>
+        <form method="post" action="{% url 'portal:responder_cotizacion' c.id %}" enctype="multipart/form-data" class="pt-form" data-responder>
+            {% csrf_token %}
+            <div class="pt-campo">
+                <label for="id_orden_compra">{% include 'portal_clientes/_icono.html' with nombre='clip' %} Orden de compra o voucher (opcional)</label>
+                <input type="file" name="orden_compra" id="id_orden_compra" accept=".pdf,.jpg,.jpeg,.png">
+            </div>
+            <div class="pt-campo" data-motivo hidden>
+                <label for="id_motivo">Motivo del rechazo</label>
+                <textarea name="motivo" id="id_motivo" rows="3" placeholder="Ej.: precio, plazo, cambiamos de alcance…"></textarea>
+            </div>
+            <div class="pt-botones">
+                <button type="submit" name="decision" value="rechaza" class="pt-boton pt-boton--peligro" data-rechazar>Rechazar</button>
+                <button type="submit" name="decision" value="acepta" class="pt-boton">Aceptar cotización</button>
+            </div>
+        </form>
+        {% elif c.respuesta %}
+        <div class="pt-aviso pt-aviso--{% if c.respuesta.decision == 'acepta' %}success{% else %}info{% endif %}">
+            {% if c.respuesta.decision == 'acepta' %}Aceptaste esta cotización el {{ c.respuesta.creado_en|date:"j M Y, H:i" }}. El laboratorio te confirmará el proyecto.{% else %}La rechazaste el {{ c.respuesta.creado_en|date:"j M Y" }}{% if c.respuesta.motivo %}: «{{ c.respuesta.motivo }}»{% endif %}.{% endif %}
+        </div>
+        {% elif not c.vigente and c.estado == 'Enviada' %}
+        <p class="pt-aviso pt-aviso--info">Esta oferta venció. Escríbenos para actualizarla.</p>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}

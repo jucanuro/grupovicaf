@@ -1,0 +1,7 @@
+Hola {{ user.first_name }}:
+
+Pediste crear una clave nueva para el portal de clientes de Grupo VICAF. Abre este enlace:
+
+{{ base }}{% url 'portal:clave_nueva' uidb64=uid token=token %}
+
+Si no lo pediste, ignora este correo: tu clave sigue igual.

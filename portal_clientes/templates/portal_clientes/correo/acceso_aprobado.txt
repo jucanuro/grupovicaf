@@ -1,0 +1,5 @@
+Hola {{ nombre }}:
+
+El laboratorio aprobó tu acceso a {{ empresa }} en el portal de clientes de Grupo VICAF.
+
+Entra aquí: {{ enlace }}

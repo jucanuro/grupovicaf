@@ -1,0 +1,12 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Recuperar clave{% endblock %}
+{% block contenido %}
+<h1 class="pt-h1">Recupera tu clave</h1>
+<p class="pt-suave">Escribe tu correo y te enviaremos un enlace para crear una clave nueva.</p>
+<form method="post" class="pt-form" novalidate>
+    {% csrf_token %}
+    <div class="pt-campo"><label for="id_email">Correo</label>{{ form.email }}{% for e in form.email.errors %}<small class="pt-error">{{ e }}</small>{% endfor %}</div>
+    <button type="submit" class="pt-boton">Enviar enlace</button>
+</form>
+<p class="pt-centro"><a class="pt-enlace" href="{% url 'portal:ingresar' %}">Volver a ingresar</a></p>
+{% endblock %}

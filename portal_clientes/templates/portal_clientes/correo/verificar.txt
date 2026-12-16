@@ -1,0 +1,7 @@
+Hola {{ nombre }}:
+
+Para activar tu cuenta del portal de clientes de Grupo VICAF, abre este enlace (vale 24 horas):
+
+{{ enlace }}
+
+Si no creaste una cuenta, ignora este correo.

@@ -1,0 +1,35 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% block titulo %}{{ r.proyecto.nombre_proyecto }}{% endblock %}
+{% block contenido %}
+<a class="pt-volver" href="{% url 'portal:proyectos' %}">{% include 'portal_clientes/_icono.html' with nombre='atras' %}Proyectos</a>
+<div class="pt-cabecera">
+    <h1 class="pt-h1">{{ r.proyecto.nombre_proyecto }}</h1>
+    <p class="pt-suave">{{ r.proyecto.codigo_proyecto }}{% if r.proyecto.fecha_entrega_estimada %} · entrega estimada {{ r.proyecto.fecha_entrega_estimada|date:"j M Y" }}{% endif %}</p>
+</div>
+<ol class="pt-tarjeta pt-etapas" aria-label="Etapas del proyecto">
+    {% for e in r.etapas %}<li class="pt-etapa pt-etapa--{{ e.estado }}"{% if e.estado == 'actual' %} aria-current="step"{% endif %}><span></span>{{ e.nombre }}</li>{% endfor %}
+</ol>
+<div class="pt-columnas pt-columnas--detalle">
+    <section class="pt-seccion">
+        <div class="pt-seccion__cab"><h2>Muestras ({{ r.n_muestras }})</h2>{% if r.total %}<span class="pt-suave pt-chico">{{ r.listos }} de {{ r.total }} ensayos listos</span>{% endif %}</div>
+        {% for m in r.muestras %}
+        <div class="pt-tarjeta pt-fila">
+            <div class="pt-fila__texto">
+                <strong>{{ m.codigo }}</strong>
+                <small class="pt-suave">{{ m.tipo }} · {{ m.descripcion }}</small>
+                {% if m.ensayos %}<small class="pt-suave">{{ m.ensayos|join:", " }}</small>{% endif %}
+                <small class="pt-suave">Recibida {{ m.recibida|date:"j M Y" }}</small>
+            </div>
+            <div class="pt-fila__lado">{% include 'portal_clientes/_estado.html' with texto=m.estado tono=m.tono %}</div>
+        </div>
+        {% empty %}
+        <p class="pt-vacio">El laboratorio aún no registra muestras de este proyecto.</p>
+        {% endfor %}
+    </section>
+    <section class="pt-seccion">
+        <div class="pt-seccion__cab"><h2>Informes</h2></div>
+        {% for i in r.informes %}{% include 'portal_clientes/_informe_fila.html' %}{% empty %}
+        <p class="pt-vacio">El informe aparecerá aquí cuando se emita.</p>{% endfor %}
+    </section>
+</div>
+{% endblock %}

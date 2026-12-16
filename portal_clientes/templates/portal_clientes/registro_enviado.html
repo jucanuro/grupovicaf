@@ -1,0 +1,9 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Revisa tu correo{% endblock %}
+{% block contenido %}
+<div class="pt-icono-grande">{% include 'portal_clientes/_icono.html' with nombre='correo' %}</div>
+<h1 class="pt-h1 pt-centro">Revisa tu correo</h1>
+<p class="pt-centro pt-suave">Si {% if correo %}<strong>{{ correo }}</strong>{% else %}tu correo{% endif %} es nuevo en el portal, te enviamos un enlace para verificarlo. Vale 24 horas.</p>
+<p class="pt-centro pt-suave">¿No llega? Revisa la carpeta de spam o <a class="pt-enlace" href="{% url 'portal:registro' %}">vuelve a intentarlo</a>.</p>
+<a class="pt-boton pt-boton--suave" href="{% url 'portal:ingresar' %}">Ir a ingresar</a>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
+<p>Hola {{ nombre }}:</p>
+<p>El laboratorio aprobó tu acceso a <strong>{{ empresa }}</strong>. Ya puedes ver sus cotizaciones, muestras e informes.</p>
+<p style="margin:24px 0"><a href="{{ enlace }}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Entrar al portal</a></p>
+{% endblock %}

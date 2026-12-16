@@ -1,0 +1,23 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Crear cuenta{% endblock %}
+{% block marca %}<p class="pt-marca__titulo">Crea tu cuenta</p><p class="pt-marca__texto">Paso 1 de 2: tus datos. Luego pedirás acceso a tu empresa y el laboratorio lo confirmará.</p>{% endblock %}
+{% block contenido %}
+<div class="pt-pasos" aria-label="Paso 1 de 2"><span class="pt-pasos__on"></span><span></span></div>
+<h1 class="pt-h1">Crea tu cuenta</h1>
+<form method="post" class="pt-form" novalidate>
+    {% csrf_token %}
+    <div class="pt-fila2">
+        {% include 'portal_clientes/_campo.html' with campo=form.nombres %}
+        {% include 'portal_clientes/_campo.html' with campo=form.apellidos %}
+    </div>
+    <div class="pt-fila2">
+        {% include 'portal_clientes/_campo.html' with campo=form.dni %}
+        {% include 'portal_clientes/_campo.html' with campo=form.celular %}
+    </div>
+    {% include 'portal_clientes/_campo.html' with campo=form.correo %}
+    {% include 'portal_clientes/_campo.html' with campo=form.clave %}
+    {% include 'portal_clientes/_campo.html' with campo=form.acepta %}
+    <button type="submit" class="pt-boton" data-enviando="Creando…">Crear cuenta</button>
+</form>
+<p class="pt-centro pt-suave">¿Ya tienes cuenta? <a class="pt-enlace" href="{% url 'portal:ingresar' %}">Ingresar</a></p>
+{% endblock %}

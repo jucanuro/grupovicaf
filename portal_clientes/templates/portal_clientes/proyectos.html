@@ -1,0 +1,9 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% block titulo %}Proyectos y muestras{% endblock %}
+{% block contenido %}
+<div class="pt-cabecera"><h1 class="pt-h1">Proyectos y muestras</h1><p class="pt-suave">Cada proyecto nace de una cotización aceptada.</p></div>
+<div class="pt-rejilla">
+{% for r in proyectos %}{% include 'portal_clientes/_proyecto_tarjeta.html' %}{% empty %}
+<p class="pt-vacio">Aún no hay proyectos.</p>{% endfor %}
+</div>
+{% endblock %}

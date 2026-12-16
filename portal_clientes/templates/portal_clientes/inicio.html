@@ -1,0 +1,37 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% load portal %}{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<div class="pt-cabecera">
+    <h1 class="pt-h1">Hola, {{ user.first_name }}</h1>
+    <p class="pt-suave">Esto es lo que pasa con los ensayos de {{ cliente.razon_social }}.</p>
+</div>
+
+{% for c in por_responder|slice:":2" %}
+<a class="pt-tarjeta pt-accion" href="{% url 'portal:cotizacion' c.id %}">
+    {% include 'portal_clientes/_estado.html' with texto='Necesita tu respuesta' tono='aviso' %}
+    <div class="pt-accion__cab"><strong>Cotización {{ c.numero_oferta }}</strong><strong class="pt-nowrap">{{ c.monto_total|soles }}</strong></div>
+    <small class="pt-suave">{{ c.asunto_servicio }} · vence el {{ c.vence|date:"j M" }}</small>
+    <span class="pt-enlace pt-flecha">Revisar y responder {% include 'portal_clientes/_icono.html' with nombre='siguiente' %}</span>
+</a>
+{% endfor %}
+
+<div class="pt-cifras">
+    <a class="pt-tarjeta pt-cifra{% if por_responder %} pt-cifra--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}"><span>Por responder</span><strong>{{ por_responder|length }}</strong><small>cotización{{ por_responder|length|pluralize:"es" }}</small></a>
+    <a class="pt-tarjeta pt-cifra" href="{% url 'portal:proyectos' %}"><span>Proyectos en curso</span><strong>{{ n_en_curso }}</strong><small>en el laboratorio</small></a>
+    <a class="pt-tarjeta pt-cifra" href="{% url 'portal:proyectos' %}"><span>Muestras</span><strong>{{ n_muestras }}</strong><small>en proyectos en curso</small></a>
+    <a class="pt-tarjeta pt-cifra pt-cifra--ok" href="{% url 'portal:informes' %}"><span>Informes nuevos</span><strong>{{ n_informes_nuevos }}</strong><small>últimos 30 días</small></a>
+</div>
+
+<div class="pt-columnas">
+    <section class="pt-seccion">
+        <div class="pt-seccion__cab"><h2>Tus proyectos</h2><a class="pt-enlace" href="{% url 'portal:proyectos' %}">Ver todos</a></div>
+        {% for r in proyectos %}{% include 'portal_clientes/_proyecto_tarjeta.html' %}{% empty %}
+        <p class="pt-vacio">Aún no hay proyectos. Aparecen cuando el laboratorio confirma una cotización aceptada.</p>{% endfor %}
+    </section>
+    <section class="pt-seccion">
+        <div class="pt-seccion__cab"><h2>Últimos informes</h2><a class="pt-enlace" href="{% url 'portal:informes' %}">Ver todos</a></div>
+        {% for i in informes %}{% include 'portal_clientes/_informe_fila.html' %}{% empty %}
+        <p class="pt-vacio">Todavía no hay informes emitidos.</p>{% endfor %}
+    </section>
+</div>
+{% endblock %}

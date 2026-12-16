@@ -1,0 +1,1 @@
+{% if messages %}<div class="pt-mensajes" role="status">{% for m in messages %}<p class="pt-aviso pt-aviso--{{ m.tags|default:'info' }}">{{ m }}</p>{% endfor %}</div>{% endif %}

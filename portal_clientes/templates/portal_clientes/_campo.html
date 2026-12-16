@@ -1,0 +1,12 @@
+<div class="pt-campo{% if campo.errors %} pt-campo--error{% endif %}">
+    {% if campo.field.widget.input_type == 'checkbox' %}
+    <label class="pt-check">{{ campo }}<span>{{ campo.label }}</span></label>
+    {% else %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {% if campo.field.widget.input_type == 'password' %}
+    <div class="pt-clave">{{ campo }}<button type="button" class="pt-clave__ver" data-ver-clave aria-label="Mostrar clave">{% include 'portal_clientes/_icono.html' with nombre='ojo' %}</button></div>
+    {% else %}{{ campo }}{% endif %}
+    {% endif %}
+    {% if campo.help_text and not campo.errors %}<small class="pt-ayuda">{{ campo.help_text }}</small>{% endif %}
+    {% for e in campo.errors %}<small class="pt-error">{{ e }}</small>{% endfor %}
+</div>

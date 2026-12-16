@@ -1,0 +1,16 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Ingresar{% endblock %}
+{% block contenido %}
+<h1 class="pt-h1">Ingresar</h1>
+<form method="post" class="pt-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}{% for e in form.non_field_errors %}<p class="pt-aviso pt-aviso--error">{{ e }}</p>{% endfor %}{% endif %}
+    {% include 'portal_clientes/_campo.html' with campo=form.username %}
+    {% include 'portal_clientes/_campo.html' with campo=form.password %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <a class="pt-enlace pt-derecha" href="{% url 'portal:clave_olvide' %}">¿Olvidaste tu clave?</a>
+    <button type="submit" class="pt-boton" data-enviando="Entrando…">Ingresar</button>
+</form>
+<p class="pt-centro pt-suave">¿Primera vez? <a class="pt-enlace" href="{% url 'portal:registro' %}">Crear cuenta</a></p>
+<div class="pt-nota">{% include 'portal_clientes/_icono.html' with nombre='correo' %}<span>Usa el correo con el que te registraste. Si el laboratorio te invitó, sigue el enlace de su correo.</span></div>
+{% endblock %}

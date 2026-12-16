@@ -8,7 +8,9 @@ from django.urls import reverse
 
 def url_verificacion(cotizacion):
     """Página pública mínima: solo confirma el número y la fecha; nunca muestra montos, RUC ni cliente."""
-    return f"{settings.SITE_URL.rstrip('/')}{reverse('servicios:verificar_cotizacion', args=[cotizacion.numero_oferta])}"
+    # La página vive en el LIMS: se resuelve con su URLconf aunque el PDF se arme en el portal de clientes.
+    ruta = reverse('servicios:verificar_cotizacion', args=[cotizacion.numero_oferta], urlconf='grupovicaf.urls_lab')
+    return f"{settings.SITE_URL.rstrip('/')}{ruta}"
 
 
 def qr_data_uri(texto):
