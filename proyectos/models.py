@@ -483,6 +483,44 @@ class IncidenciaSolicitud(models.Model):
         self.fecha_autorizacion = timezone.now()
         self.save()
                 
+class AlmacenInformes(FileSystemStorage):
+    """Carpeta privada de los PDF de informes (fuera de MEDIA_ROOT: nginx no la sirve).
+
+    Los informes se entregan solo por vistas con sesión (LIMS y portal de clientes). La ubicación se lee de
+    ``settings.INFORMES_PRIVADO_DIR`` en cada uso. Mientras un informe antiguo siga en MEDIA_ROOT (antes de correr
+    ``mover_informes_privados``), se lee de allí: el despliegue no depende del orden de los pasos.
+    """
+
+    @property
+    def base_location(self):
+        return settings.INFORMES_PRIVADO_DIR
+
+    @property
+    def location(self):
+        return os.path.abspath(self.base_location)
+
+    def _antiguo(self, name):
+        ruta = os.path.join(os.path.abspath(settings.MEDIA_ROOT), name)
+        return ruta if name and os.path.isfile(ruta) else None
+
+    def exists(self, name):
+        return super().exists(name) or bool(self._antiguo(name))
+
+    def _open(self, name, mode='rb'):
+        if not super().exists(name) and self._antiguo(name):
+            return File(open(self._antiguo(name), mode))
+        return super()._open(name, mode)
+
+    def size(self, name):
+        if not super().exists(name) and self._antiguo(name):
+            return os.path.getsize(self._antiguo(name))
+        return super().size(name)
+
+
+def _almacen_informes():
+    return AlmacenInformes()
+
+
 class InformeFinal(models.Model):
     ESTADOS_ENVIO = [
         ('pendiente', 'Pendiente de Envío'),
@@ -495,7 +533,7 @@ class InformeFinal(models.Model):
         related_name='informe_final'
     )
     codigo_informe = models.CharField(max_length=50, unique=True, editable=False)
-    archivo_pdf = models.FileField(upload_to='informes_finales/pdfs/%Y/%m/')
+    archivo_pdf = models.FileField(upload_to='informes_finales/pdfs/%Y/%m/', storage=_almacen_informes)
     fecha_emision = models.DateTimeField(default=now)
     
     estado_envio = models.CharField(max_length=20, choices=ESTADOS_ENVIO, default='pendiente')

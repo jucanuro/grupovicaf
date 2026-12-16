@@ -36,9 +36,17 @@ if [ -d "$ENSAYOS_DIR" ]; then
         -C "$(dirname "$ENSAYOS_DIR")" "$(basename "$ENSAYOS_DIR")"
 fi
 
+# PDF de informes: carpeta privada, fuera de mediafiles (los entregan las vistas con sesión).
+INFORMES_DIR="${INFORMES_PRIVADO_DIR:-$PROJECT_DIR/informes_privado}"
+if [ -d "$INFORMES_DIR" ]; then
+    echo "[backup] $(date -Iseconds) — empaquetando informes privados..."
+    tar -czf "$BACKUP_DIR/informes_${FECHA}.tar.gz" \
+        -C "$(dirname "$INFORMES_DIR")" "$(basename "$INFORMES_DIR")"
+fi
+
 echo "[backup] $(date -Iseconds) — purgando backups de más de ${RETENTION_DIAS} días..."
 find "$BACKUP_DIR" -maxdepth 1 -type f \
-    \( -name 'grupovicaf_*.dump' -o -name 'mediafiles_*.tar.gz' -o -name 'ensayos_*.tar.gz' \) \
+    \( -name 'grupovicaf_*.dump' -o -name 'mediafiles_*.tar.gz' -o -name 'ensayos_*.tar.gz' -o -name 'informes_*.tar.gz' \) \
     -mtime "+${RETENTION_DIAS}" -delete
 
 echo "[backup] $(date -Iseconds) — listo: $BACKUP_DIR/grupovicaf_${FECHA}.dump, $BACKUP_DIR/mediafiles_${FECHA}.tar.gz"

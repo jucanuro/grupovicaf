@@ -128,3 +128,4 @@ playwright-report/
 correo_privado/
 # Fotos de los ensayos (privadas), nunca se versionan
 ensayos_privado/
+informes_privado/

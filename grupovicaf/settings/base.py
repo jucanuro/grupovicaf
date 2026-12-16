@@ -248,6 +248,8 @@ CORREO_ALMACEN_DIR = os.environ.get('CORREO_ALMACEN_DIR') or str(BASE_DIR / 'cor
 # Fotos de los ensayos (HU-LIMS-14). Carpeta privada, fuera de MEDIA_ROOT:
 # nginx nunca la sirve; se descargan por una vista con sesión y permiso.
 ENSAYOS_FOTOS_DIR = os.environ.get('ENSAYOS_FOTOS_DIR') or str(BASE_DIR / 'ensayos_privado')
+# PDF de informes: carpeta privada, fuera de MEDIA_ROOT (los entregan las vistas con sesión; ver AlmacenInformes).
+INFORMES_PRIVADO_DIR = os.environ.get('INFORMES_PRIVADO_DIR') or str(BASE_DIR / 'informes_privado')
 # Modo 'r2': bucket, endpoint S3 de la cuenta (https://<id>.r2.cloudflarestorage.com)
 # y un token de API de R2 con permiso solo sobre ese bucket.
 CORREO_R2_BUCKET = os.environ.get('CORREO_R2_BUCKET', '')

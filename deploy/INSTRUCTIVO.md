@@ -452,3 +452,18 @@ Una sola vez en el servidor (después, `deploy/deploy.sh` lo reinicia y lo revis
 Los PDF de informes y ofertas se descargan por la vista autenticada del portal; el bloque nginx del portal no tiene
 `/media/`. Ojo: `laboratorio.` y `www.` sí sirven `/media/` (incluida `informes_finales/`) sin sesión: pendiente de mover
 los informes a un almacén privado.
+
+### Informes PDF privados (INFORMES_PRIVADO_DIR)
+
+Desde esta versión los PDF de informes se guardan en `informes_privado/` (fuera de `mediafiles/`) y solo los entregan las
+vistas con sesión. Pasos al desplegar (el código sigue leyendo los informes antiguos desde `mediafiles/` mientras no se
+copien, así que el orden no corta nada):
+
+1. Respaldo (`systemctl start vicafbackup.service`; ahora también empaqueta `informes_privado/`).
+2. `deploy/deploy.sh main` (migración 0021: solo estado, sin SQL).
+3. `python manage.py mover_informes_privados` (simulación) y luego `--aplicar`: copia y verifica cada PDF (tamaño y SHA-256).
+   **No borra los originales.**
+4. nginx: `location /media/informes_finales/pdfs/ { return 404; }` en `laboratorio.` y `www.` (ya está en
+   `deploy/nginx/grupovicaf.conf`; en el servidor cada sitio tiene su propio archivo). Comprobar que un informe abre desde el
+   LIMS y desde el portal.
+5. Solo cuando el Gerente lo decida, y con respaldo reciente: quitar a mano los originales de `mediafiles/informes_finales/pdfs/`.
