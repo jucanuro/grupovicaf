@@ -192,19 +192,11 @@ html.dark .lg-arco { border-right-color: rgba(56, 189, 248, .55); filter: drop-s
 .lg-flujo b { display: block; font-size: 15px; font-weight: 700; color: var(--lg-texto); }
 .lg-flujo small { display: block; font-size: 13px; color: var(--lg-tenue); margin-top: 2px; }
 
-/* Reloj */
-.lg-reloj {
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
-    max-width: 460px; padding: 20px 24px; border-radius: 20px;
-    background: color-mix(in srgb, var(--lg-tarjeta) 75%, transparent);
-    border: 1px solid var(--lg-borde);
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-}
 .lg-reloj__hora {
-    font-size: 40px; font-weight: 800; letter-spacing: .02em; line-height: 1;
+    font-size: 30px; font-weight: 800; letter-spacing: .02em; line-height: 1;
     font-variant-numeric: tabular-nums; color: var(--lg-texto);
 }
-.lg-reloj__fecha { margin-top: 6px !important; font-size: 13px; color: var(--lg-suave); }
+.lg-reloj__fecha { font-size: 13px; color: var(--lg-suave); }
 .lg-reloj__fecha::first-letter { text-transform: uppercase; }
 .lg-reloj__estado {
     display: flex; align-items: center; gap: 8px;
@@ -214,6 +206,60 @@ html.dark .lg-arco { border-right-color: rgba(56, 189, 248, .55); filter: drop-s
     width: 8px; height: 8px; border-radius: 50%; background: var(--lg-verde);
     box-shadow: 0 0 0 0 rgba(16, 185, 129, .5); animation: lg-pulso 2s infinite;
 }
+
+/* Flujo + probeta lado a lado */
+.lg-cuerpo { display: flex; align-items: center; gap: clamp(24px, 4vw, 64px); }
+.lg-cuerpo .lg-flujo { flex: 1 1 auto; min-width: 0; }
+
+/* Probeta de concreto: la hora va en su etiqueta. */
+.lg-probeta {
+    --pb-c1: #b7bfcb; --pb-c2: #eef1f5; --pb-c3: #a9b2c0;
+    --pb-t1: #f7f9fb; --pb-t2: #cfd6e0; --pb-borde: #9aa4b4;
+    --pb-poro: #7d8798; --pb-grieta: #475266; --pb-placa: #2f5bea;
+    flex: none; margin: 0; width: clamp(160px, 13vw, 200px);
+    position: relative; text-align: center;
+    animation: lg-flota 6s ease-in-out infinite;
+}
+html.dark .lg-probeta {
+    --pb-c1: #2a3550; --pb-c2: #4a5878; --pb-c3: #222c44;
+    --pb-t1: #5b6a8c; --pb-t2: #34405c; --pb-borde: #6d7c9c;
+    --pb-poro: #0f1729; --pb-grieta: #0b1120; --pb-placa: #6d8cff;
+    filter: drop-shadow(0 0 22px rgba(109, 140, 255, .22));
+}
+.lg-probeta__dibujo { display: block; width: 100%; height: auto; overflow: visible; }
+.lg .lg-probeta__dibujo * { stroke: none; }
+.pb-c1 { stop-color: var(--pb-c1); } .pb-c2 { stop-color: var(--pb-c2); } .pb-c3 { stop-color: var(--pb-c3); }
+.pb-t1 { stop-color: var(--pb-t1); } .pb-t2 { stop-color: var(--pb-t2); }
+.lg .pb-cuerpo { fill: url(#pb-cuerpo); }
+.lg .pb-tapa { fill: url(#pb-tapa); stroke: var(--pb-borde); stroke-width: 1; }
+.lg .pb-tapa-borde { fill: none; stroke: var(--pb-borde); stroke-width: .8; opacity: .45; }
+.lg .pb-poros circle { fill: var(--pb-poro); opacity: .35; }
+.lg .pb-brillo { fill: none; stroke: #fff; stroke-width: 10; opacity: .22; }
+html.dark .lg .pb-brillo { opacity: .07; }
+.lg .pb-grieta { fill: none; stroke: var(--pb-grieta); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+.lg .pb-sombra { fill: rgba(15, 23, 42, .12); }
+html.dark .lg .pb-sombra { fill: rgba(0, 0, 0, .45); }
+.lg .pb-placa { fill: var(--pb-placa); opacity: .9; }
+.lg .pb-flecha { fill: none; stroke: var(--pb-placa); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; animation: lg-carga 2.4s ease-in-out infinite; }
+
+.lg-probeta__etiqueta {
+    position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+    width: 72%; padding: 8px 6px 7px; border-radius: 8px;
+    background: #fff; border: 1px solid #dfe4ec;
+    box-shadow: 0 6px 14px -8px rgba(15, 23, 42, .35);
+}
+html.dark .lg-probeta__etiqueta { background: #0f1729; border-color: rgba(109, 140, 255, .35); }
+.lg-probeta__codigo {
+    margin-top: 3px !important; font-size: 9px; font-weight: 700; letter-spacing: .18em; color: var(--lg-acento);
+}
+.lg-probeta figcaption {
+    margin-top: 12px; display: grid; gap: 6px; justify-items: center;
+    width: max-content; position: relative; left: 50%; transform: translateX(-50%); white-space: nowrap;
+}
+.lg-probeta .lg-reloj__estado { font-size: 10px; letter-spacing: .14em; }
+
+@keyframes lg-flota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes lg-carga { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 
 /* ── Acceso ── */
 .lg-acceso {
@@ -239,7 +285,6 @@ html.dark .lg-tarjeta {
     border-color: rgba(148, 163, 184, .14);
 }
 html.dark .lg-flujo__ico { background: rgba(109, 140, 255, .08); border-color: rgba(109, 140, 255, .22); box-shadow: none; }
-html.dark .lg-reloj { background: rgba(255, 255, 255, .03); border-color: rgba(148, 163, 184, .14); }
 html.dark .lg-entrada input { border-color: #2a3654; }
 html.dark .lg-entrada input:focus { border-color: var(--lg-acento); }
 html.dark .lg-boton { box-shadow: 0 12px 26px -16px rgba(14, 165, 233, .8); }
