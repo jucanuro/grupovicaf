@@ -490,3 +490,17 @@ copien, así que el orden no corta nada):
 - **Recomendado fuera del código (no hecho):** `server_tokens off;` en el `http {}` de nginx; fail2ban para SSH; llave SSH solo para
   personas autorizadas y rotación periódica; respaldos copiados fuera de la EC2; HSTS subido a 1 año (`SECURE_HSTS_SECONDS`) cuando
   todo funcione por HTTPS.
+
+## Respaldo externo en Cloudflare R2 (solo copia, nunca borra)
+
+Copia diaria (03:40 America/Lima, después del respaldo de las 03:00) de **(1)** los adjuntos y .eml del bucket `vicaf-correo` y
+**(2)** los `.dump`/`.tar.gz` recientes de `/var/backups/grupovicaf` a un bucket **aparte** `vicaf-correo-respaldo`, con
+*bucket lock* de 90 días en Cloudflare (nadie, ni con la llave, puede borrar ni sobrescribir antes). `deploy/scripts/respaldo_externo.sh`
+usa solo `rclone copy --ignore-existing` (sin sync/delete), verifica con `rclone check --one-way` y, si algo falla, avisa por correo
+(`manage.py avisar_respaldo`). El estado queda en `/var/backups/grupovicaf/respaldo_externo.estado`.
+
+**Instalación (una vez, con permiso):** `sudo apt install rclone`; crear `/var/www/projects/grupovicaf/.respaldo_externo.env` desde
+`deploy/respaldo_externo.env.example` (`chmod 600`); copiar `deploy/systemd/vicafrespaldoexterno.{service,timer}` a `/etc/systemd/system/`,
+`systemctl daemon-reload && systemctl enable --now vicafrespaldoexterno.timer`. Primera corrida a mano: `sudo systemctl start vicafrespaldoexterno.service`
+y `journalctl -u vicafrespaldoexterno -n 30`. **Prueba de restauración:** `deploy/scripts/restaurar_prueba.sh` (solo lee).
+El token de R2 debe tener lectura/escritura de objetos solo sobre los dos buckets; la llave nunca va al repositorio ni al chat.

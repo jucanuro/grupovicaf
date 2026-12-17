@@ -1,0 +1,10 @@
+[Unit]
+Description=Grupo VICAF - respaldo externo a R2 (timer diario, después del backup de las 03:00)
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 America/Lima
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

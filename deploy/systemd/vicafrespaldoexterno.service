@@ -1,0 +1,19 @@
+# Grupo VICAF — copia diaria de los adjuntos del correo y de los respaldos a un bucket R2 aparte (solo copia, no borra).
+# Instalar en /etc/systemd/system/ junto con vicafrespaldoexterno.timer — ver deploy/INSTRUCTIVO.md.
+[Unit]
+Description=Grupo VICAF - respaldo externo a R2 (solo copia)
+After=network-online.target vicafbackup.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=www-data
+EnvironmentFile=/var/www/projects/grupovicaf/.respaldo_externo.env
+ExecStart=/var/www/projects/grupovicaf/deploy/scripts/respaldo_externo.sh
+# El servidor tiene poca memoria: baja prioridad y tope.
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=400M
+NoNewPrivileges=yes
+PrivateTmp=yes
