@@ -275,6 +275,18 @@ CORREO_SMTP_PUERTO = int(os.environ.get('CORREO_SMTP_PUERTO') or 587)
 CORREO_SMTP_USUARIO = os.environ.get('CORREO_SMTP_USUARIO', '')
 CORREO_SMTP_CLAVE = os.environ.get('CORREO_SMTP_CLAVE', '')
 CORREO_SMTP_TLS = os.environ.get('CORREO_SMTP_TLS', 'True') == 'True'
+
+# Los correos automáticos del sistema (formulario de contacto, avisos de informes y de la agenda) usan el SMTP común de
+# Django (EMAIL_*). Sin EMAIL_HOST propio salen por el mismo SMTP del módulo de correo (Amazon SES en producción, Mailpit en
+# local): antes, sin EMAIL_HOST se imprimían en consola y no llegaban a nadie. Un EMAIL_HOST explícito sigue mandando.
+if not EMAIL_HOST and CORREO_ENVIO == 'smtp' and CORREO_SMTP_HOST:
+    EMAIL_HOST = CORREO_SMTP_HOST
+    EMAIL_PORT = CORREO_SMTP_PUERTO
+    EMAIL_HOST_USER = CORREO_SMTP_USUARIO
+    EMAIL_HOST_PASSWORD = CORREO_SMTP_CLAVE
+    EMAIL_USE_TLS = CORREO_SMTP_TLS
+    if 'EMAIL_BACKEND' not in os.environ:
+        EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 # Solo desarrollo: API de Mailpit. Con valor, beat trae cada 15 s lo que llegó
 # a las cuentas VICAF (hace las veces de Cloudflare Email Routing).
 CORREO_MAILPIT_URL = os.environ.get('CORREO_MAILPIT_URL', '').rstrip('/')

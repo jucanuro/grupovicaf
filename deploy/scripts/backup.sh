@@ -7,7 +7,7 @@ set -euo pipefail
 
 PROJECT_DIR="/var/www/projects/grupovicaf"
 BACKUP_DIR="/var/backups/grupovicaf"
-RETENTION_DIAS=7
+RETENTION_DIAS="${RETENTION_DIAS:-30}"   # 30 días (antes 7): los correos y la base son lo más valioso
 FECHA="$(date +%Y%m%d_%H%M%S)"
 
 mkdir -p "$BACKUP_DIR"
