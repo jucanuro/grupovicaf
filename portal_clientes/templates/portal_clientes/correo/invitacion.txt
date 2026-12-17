@@ -1,0 +1,8 @@
+Hola:
+
+{{ empresa }} te invitó al portal de clientes de Grupo VICAF (cotizaciones, muestras e informes).
+
+Acepta la invitación y crea tu clave aquí (vale {{ dias }} días, un solo uso):
+{{ enlace }}
+
+Si no lo esperabas, ignora este correo.

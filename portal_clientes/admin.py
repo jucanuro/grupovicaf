@@ -1,9 +1,8 @@
 """Revisión de accesos del portal desde el LIMS (admin de laboratorio.)."""
-from django.conf import settings
 from django.contrib import admin, messages
 
-from .correos import encolar
-from .models import CuentaPortal, EventoPortal, MembresiaCliente, RespuestaCotizacion
+from . import gestion
+from .models import CuentaPortal, EventoPortal, InvitacionPortal, MembresiaCliente, RespuestaCotizacion
 
 
 @admin.register(MembresiaCliente)
@@ -33,10 +32,7 @@ class MembresiaClienteAdmin(admin.ModelAdmin):
             if m.cliente_id is None:
                 messages.warning(request, f"{m.ruc}: primero elige el cliente (el RUC aún no es cliente).")
                 continue
-            m.aprobar(request.user)
-            encolar(m.cuenta.user.email, "Tu acceso al portal VICAF está activo", 'acceso_aprobado', {
-                'nombre': m.cuenta.user.first_name, 'empresa': m.cliente.razon_social,
-                'enlace': settings.PORTAL_URL.rstrip('/') + '/'})
+            gestion.aprobar(m, request.user)
             aprobadas += 1
         if aprobadas:
             messages.success(request, f"{aprobadas} acceso(s) aprobado(s).")
@@ -78,3 +74,11 @@ class EventoPortalAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(InvitacionPortal)
+class InvitacionPortalAdmin(admin.ModelAdmin):
+    list_display = ('correo', 'cliente', 'rol', 'estado', 'invitado_por', 'creado_en', 'vence_en')
+    list_filter = ('rol', 'cancelada')
+    search_fields = ('correo', 'cliente__razon_social')
+    readonly_fields = ('token', 'creado_en', 'usada_en')

@@ -14,6 +14,7 @@ urlpatterns = [
     path('google/volver/', views.google_volver, name='google_volver'),
     path('registro/enviado/', views.registro_enviado, name='registro_enviado'),
     path('verificar/<uidb64>/<token>/', views.verificar, name='verificar'),
+    path('invitacion/<str:token>/', views.invitacion, name='invitacion'),
     path('acceso/', views.acceso, name='acceso'),
     path('empresa/cambiar/', views.cambiar_empresa, name='cambiar_empresa'),
     path('clave/olvide/', views.RecuperarClaveView.as_view(), name='clave_olvide'),

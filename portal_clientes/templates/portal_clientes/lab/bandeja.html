@@ -1,0 +1,118 @@
+{% extends "base_vicafpro.html" %}
+{% block content %}
+<style>
+.pl{--pl-borde:#e3e8f2;--pl-suave:#5b6478;--pl-acento:#2f5bea;--pl-fondo:#fff;max-width:1200px;margin:0 auto;padding:16px;font-family:Inter,system-ui,sans-serif}
+html.dark .pl{--pl-borde:#24304a;--pl-suave:#a3aec4;--pl-fondo:#131c2f}
+.pl h1{font-size:24px;font-weight:800;margin:0}.pl .sub{color:var(--pl-suave);font-size:14px;margin:4px 0 16px}
+.pl-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--pl-borde);margin-bottom:16px}
+.pl-tab{padding:10px 14px;font-weight:700;font-size:14px;color:var(--pl-suave);text-decoration:none;border-bottom:3px solid transparent;display:flex;gap:8px;align-items:center}
+.pl-tab[aria-current=page]{color:var(--pl-acento);border-bottom-color:var(--pl-acento)}
+.pl-n{background:#f59e0b;color:#fff;border-radius:10px;padding:1px 7px;font-size:11.5px}
+.pl-card{background:var(--pl-fondo);border:1px solid var(--pl-borde);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.pl-fila{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.pl b{font-weight:700}.pl-card b{font-size:15px}.pl-card small{display:block;color:var(--pl-suave);font-size:12.5px;margin-top:2px}
+.pl-pill{display:inline-block;border-radius:20px;padding:2px 10px;font-size:11.5px;font-weight:700;background:#eef1f5;color:#334155}
+.pl-pill--ok{background:#e7f8f1;color:#047857}.pl-pill--aviso{background:#fff4e0;color:#92400e}.pl-pill--info{background:#e8eefe;color:#1e40af}
+.pl form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pl select,.pl input[type=text],.pl input[type=email]{height:38px;border:1px solid var(--pl-borde);border-radius:10px;padding:0 10px;background:var(--pl-fondo);color:inherit;font:inherit;font-size:13.5px}
+.pl button,.pl .btn{height:38px;border:0;border-radius:10px;padding:0 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--pl-acento);color:#fff}
+.pl .btn--sec{background:#eef1f5;color:#334155}html.dark .pl .btn--sec{background:#1d2740;color:#cbd5e1}
+.pl .btn--peligro{background:#fff1f2;color:#be123c}
+.pl-aviso{border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;background:#e8eefe;color:#1e40af}
+.pl-aviso--success{background:#e7f8f1;color:#047857}.pl-aviso--error{background:#fff1f2;color:#be123c}
+.pl-vacio{padding:26px;text-align:center;color:var(--pl-suave);border:1px dashed var(--pl-borde);border-radius:16px}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.pl-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+<div class="pl">
+    <h1>Portal de clientes</h1>
+    <p class="sub">Aprueba quién entra a ver los datos de cada empresa. Nada se borra: un acceso se rechaza o se revoca.
+        El portal vive en <a href="{{ portal_url }}" target="_blank" rel="noopener">{{ portal_url }}</a>.</p>
+    {% for m in messages %}<p class="pl-aviso pl-aviso--{{ m.tags }}">{{ m }}</p>{% endfor %}
+    <nav class="pl-tabs" aria-label="Secciones">
+        <a class="pl-tab" href="?tab=pendientes" {% if tab == 'pendientes' %}aria-current="page"{% endif %}>Por aprobar{% if n_pendientes %}<span class="pl-n">{{ n_pendientes }}</span>{% endif %}</a>
+        <a class="pl-tab" href="?tab=activos" {% if tab == 'activos' %}aria-current="page"{% endif %}>Con acceso ({{ activos|length }})</a>
+        <a class="pl-tab" href="?tab=invitaciones" {% if tab == 'invitaciones' %}aria-current="page"{% endif %}>Invitaciones</a>
+        <a class="pl-tab" href="?tab=historial" {% if tab == 'historial' %}aria-current="page"{% endif %}>Historial</a>
+    </nav>
+
+    {% if tab == 'pendientes' %}
+    {% for m in pendientes %}
+    <div class="pl-card">
+        <div class="pl-fila">
+            <div>
+                <b>{{ m.cuenta.user.get_full_name }}</b> <span class="pl-pill pl-pill--info">{{ m.cuenta.get_tipo_persona_display }}</span>
+                {% if m.coincide_contacto %}<span class="pl-pill pl-pill--ok">Su correo coincide con un contacto de la empresa</span>{% endif %}
+                {% if not m.cuenta.correo_verificado_en %}<span class="pl-pill pl-pill--aviso">Correo sin verificar</span>{% endif %}
+                <small>{{ m.cuenta.user.email }} · cel. {{ m.cuenta.celular }}{% if m.cargo %} · {{ m.cargo }}{% endif %}</small>
+                <small>Pide acceso a: <b>{{ m.cliente.razon_social|default:m.razon_social_declarada }}</b> · {{ m.get_tipo_documento_display }} {{ m.ruc }}{% if not m.cliente %} · <span class="pl-pill pl-pill--aviso">no está en la cartera</span>{% endif %} · {{ m.creado_en|date:"d/m/Y H:i" }}</small>
+            </div>
+        </div>
+        <div class="pl-acciones">
+            <form method="post" action="{% url 'portal_lab:aprobar' m.id %}">{% csrf_token %}
+                {% if not m.cliente %}
+                <select name="cliente" required aria-label="Cliente de la cartera">
+                    <option value="">Elige el cliente…</option>
+                    {% for c in m.candidatos %}<option value="{{ c.id }}">★ {{ c.razon_social }} ({{ c.ruc }})</option>{% endfor %}
+                    {% for c in clientes %}<option value="{{ c.id }}">{{ c.razon_social }} ({{ c.ruc }})</option>{% endfor %}
+                </select>
+                {% endif %}
+                <select name="rol" aria-label="Rol">{% for v, n in roles %}<option value="{{ v }}" {% if v == 'consulta' %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+                <button type="submit">Aprobar</button>
+            </form>
+            <form method="post" action="{% url 'portal_lab:rechazar' m.id %}">{% csrf_token %}
+                <input type="text" name="motivo" placeholder="Motivo (opcional)" aria-label="Motivo del rechazo" maxlength="200">
+                <button type="submit" class="btn--peligro">Rechazar</button>
+            </form>
+        </div>
+    </div>
+    {% empty %}<div class="pl-vacio"><b>No hay solicitudes por aprobar.</b><br>Cuando un cliente se registre y pida acceso, aparece aquí y te llega un aviso en la bandeja.</div>
+    {% endfor %}
+    {% endif %}
+
+    {% if tab == 'activos' %}
+    {% for m in activos %}
+    <div class="pl-card pl-fila">
+        <div><b>{{ m.cuenta.user.get_full_name }}</b> <span class="pl-pill pl-pill--ok">{{ m.get_rol_display }}</span>
+            <small>{{ m.cuenta.user.email }}{% if m.cargo %} · {{ m.cargo }}{% endif %}</small>
+            <small>{{ m.cliente.razon_social }} · desde {{ m.aprobado_en|date:"d/m/Y" }}</small></div>
+        <form method="post" action="{% url 'portal_lab:revocar' m.id %}" onsubmit="return confirm('¿Revocar el acceso de {{ m.cuenta.user.get_full_name|escapejs }}? Dejará de ver los datos de la empresa.')">{% csrf_token %}
+            <button type="submit" class="btn--peligro">Revocar acceso</button></form>
+    </div>
+    {% empty %}<div class="pl-vacio">Todavía nadie tiene acceso al portal.</div>{% endfor %}
+    {% endif %}
+
+    {% if tab == 'invitaciones' %}
+    <div class="pl-card">
+        <b>Invitar a una persona de un cliente</b>
+        <small>Recibe un enlace por correo y solo crea su clave: entra directo, sin aprobación. Vale {{ 7 }} días.</small>
+        <form method="post" action="{% url 'portal_lab:invitar' %}" style="margin-top:10px">{% csrf_token %}
+            <select name="cliente" required aria-label="Cliente"><option value="">Cliente…</option>
+                {% for c in clientes %}<option value="{{ c.id }}">{{ c.razon_social }} ({{ c.ruc }})</option>{% endfor %}</select>
+            <input type="email" name="correo" placeholder="correo@empresa.com" required aria-label="Correo">
+            <select name="rol" aria-label="Rol">{% for v, n in roles %}<option value="{{ v }}">{{ n }}</option>{% endfor %}</select>
+            <button type="submit">Enviar invitación</button>
+        </form>
+    </div>
+    {% for i in invitaciones %}
+    <div class="pl-card pl-fila">
+        <div><b>{{ i.correo }}</b> <span class="pl-pill {% if i.estado == 'aceptada' %}pl-pill--ok{% elif i.estado == 'vigente' %}pl-pill--info{% endif %}">{{ i.estado|capfirst }}</span>
+            <small>{{ i.cliente.razon_social }} · {{ i.get_rol_display }} · enviada {{ i.creado_en|date:"d/m/Y H:i" }}{% if i.invitado_por %} por {{ i.invitado_por.username }}{% endif %}</small></div>
+        {% if i.vigente %}<form method="post" action="{% url 'portal_lab:cancelar_invitacion' i.id %}">{% csrf_token %}<button type="submit" class="btn--sec">Cancelar</button></form>{% endif %}
+    </div>
+    {% empty %}<div class="pl-vacio">Aún no enviaste invitaciones.</div>{% endfor %}
+    {% endif %}
+
+    {% if tab == 'historial' %}
+    <h2 style="font-size:15px;font-weight:800;margin:0 0 8px">Accesos cerrados</h2>
+    {% for m in cerrados %}
+    <div class="pl-card"><b>{{ m.cuenta.user.get_full_name }}</b> <span class="pl-pill">{{ m.get_estado_display }}</span>
+        <small>{{ m.cuenta.user.email }} · {{ m.cliente.razon_social|default:m.razon_social_declarada }}{% if m.motivo_rechazo %} · {{ m.motivo_rechazo }}{% endif %}</small></div>
+    {% empty %}<div class="pl-vacio">Sin accesos cerrados.</div>{% endfor %}
+    <h2 style="font-size:15px;font-weight:800;margin:18px 0 8px">Actividad reciente del portal</h2>
+    {% for e in actividad %}
+    <div class="pl-card"><b>{{ e.accion }}</b> <small>{{ e.detalle }} · {{ e.cliente.razon_social|default:"—" }} · {{ e.creado_en|date:"d/m/Y H:i" }}</small></div>
+    {% empty %}<div class="pl-vacio">Sin actividad todavía.</div>{% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

@@ -11,6 +11,7 @@ def permisos_usuario(request):
         'puede_ver_dashboard': trabajador_tiene_permiso(user, 'dashboard.ver'),
         'puede_ver_administracion': trabajador_tiene_permiso(user, 'administracion.ver'),
         'puede_ver_clientes': trabajador_tiene_permiso(user, 'clientes.ver'),
+        'puede_aprobar_portal': trabajador_tiene_permiso(user, 'clientes.aprobar'),
         'puede_ver_trabajadores': trabajador_tiene_permiso(user, 'trabajadores.ver'),
         'puede_ver_roles': trabajador_tiene_permiso(user, 'roles.ver'),
         'puede_ver_permisos': trabajador_tiene_permiso(user, 'roles.permisos'),

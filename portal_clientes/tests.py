@@ -258,3 +258,101 @@ class SeparacionLimsPortalTests(TestCase):
         r = self.client.post(url, {'username': 'ana@empresa.pe', 'password': 'Clave-segura-2026'})
         self.assertRedirects(r, url)
         self.assertNotIn('_auth_user_id', self.client.session)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab',
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class PantallaLaboratorioTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.jefe = User.objects.create_superuser('jefe', 'jefe@grupovicaf.com', 'Clave-jefe-2026')
+        self.cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        self.user, self.cuenta = crear_cuenta('ana@empresa.pe')
+        self.m = MembresiaCliente.objects.create(cuenta=self.cuenta, cliente=self.cliente, ruc=self.cliente.ruc)
+        self.client.force_login(self.jefe)
+
+    def test_bandeja_lista_la_solicitud(self):
+        r = self.client.get(reverse('portal_lab:bandeja'))
+        self.assertContains(r, 'Ana Rojas')
+        self.assertContains(r, 'Constructora Uno SAC')
+
+    def test_sin_permiso_no_entra(self):
+        tecnico = User.objects.create_user('tec', 'tec@grupovicaf.com', 'Clave-tec-2026')
+        self.client.force_login(tecnico)
+        self.assertIn(self.client.get(reverse('portal_lab:bandeja')).status_code, (302, 403))
+
+    def test_aprobar_activa_avisa_y_deja_bitacora(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('portal_lab:aprobar', args=[self.m.pk]), {'rol': 'administrador'})
+        self.m.refresh_from_db()
+        self.assertEqual((self.m.estado, self.m.rol, self.m.aprobado_por), (MembresiaCliente.ACTIVA, 'administrador', self.jefe))
+        self.assertEqual(len(mail.outbox), 1)
+        from .models import EventoPortal
+        self.assertTrue(EventoPortal.objects.filter(accion='acceso_aprobado').exists())
+
+    def test_aprobar_un_ruc_sin_cliente_exige_elegirlo(self):
+        m2 = MembresiaCliente.objects.create(cuenta=self.cuenta, ruc='20100047218', razon_social_declarada='Otra SAC')
+        self.client.post(reverse('portal_lab:aprobar', args=[m2.pk]), {'rol': 'consulta'})
+        m2.refresh_from_db()
+        self.assertEqual(m2.estado, MembresiaCliente.PENDIENTE)
+        self.client.post(reverse('portal_lab:aprobar', args=[m2.pk]), {'rol': 'consulta', 'cliente': self.cliente.pk})
+        m2.refresh_from_db()
+        self.assertEqual((m2.estado, m2.cliente), (MembresiaCliente.ACTIVA, self.cliente))
+
+    def test_rechazar_y_revocar_no_borran(self):
+        self.client.post(reverse('portal_lab:rechazar', args=[self.m.pk]), {'motivo': 'No es de la empresa'})
+        self.m.refresh_from_db()
+        self.assertEqual((self.m.estado, self.m.motivo_rechazo), (MembresiaCliente.RECHAZADA, 'No es de la empresa'))
+        self.assertTrue(MembresiaCliente.objects.filter(pk=self.m.pk).exists())
+        self.m.estado = MembresiaCliente.ACTIVA
+        self.m.save()
+        self.client.post(reverse('portal_lab:revocar', args=[self.m.pk]))
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.estado, MembresiaCliente.REVOCADA)
+
+    def test_invitar_envia_el_enlace(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('portal_lab:invitar'), {'cliente': self.cliente.pk, 'correo': 'Nuevo@Empresa.pe', 'rol': 'consulta'})
+        from .models import InvitacionPortal
+        inv = InvitacionPortal.objects.get()
+        self.assertEqual((inv.correo, inv.vigente), ('nuevo@empresa.pe', True))
+        self.assertIn('/invitacion/', mail.outbox[0].body)
+
+
+@override_settings(**PORTAL)
+class InvitacionTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        from . import gestion
+        self.jefe = User.objects.create_superuser('jefe', 'jefe@grupovicaf.com', 'Clave-jefe-2026')
+        self.cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        self.inv = gestion.invitar(self.cliente, 'nuevo@empresa.pe', 'administrador', self.jefe)
+
+    datos = {'nombres': 'Luis', 'apellidos': 'Quispe', 'celular': '912345678', 'clave': 'Cajamarca-ensayos-77', 'acepta': 'on'}
+
+    def test_aceptar_crea_cuenta_con_acceso_directo(self):
+        r = self.client.post(reverse('portal:invitacion', args=[self.inv.token]), self.datos)
+        self.assertRedirects(r, reverse('portal:inicio'))
+        m = MembresiaCliente.objects.get()
+        self.assertEqual((m.estado, m.rol, m.cliente), (MembresiaCliente.ACTIVA, 'administrador', self.cliente))
+        self.inv.refresh_from_db()
+        self.assertIsNotNone(self.inv.usada_en)
+
+    def test_un_solo_uso(self):
+        self.client.post(reverse('portal:invitacion', args=[self.inv.token]), self.datos)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('portal:invitacion', args=[self.inv.token])).status_code, 410)
+
+    def test_vencida_o_cancelada(self):
+        from datetime import timedelta
+        self.inv.vence_en = timezone.now() - timedelta(minutes=1)
+        self.inv.save()
+        self.assertEqual(self.client.get(reverse('portal:invitacion', args=[self.inv.token])).status_code, 410)
+        self.assertEqual(self.client.get(reverse('portal:invitacion', args=['inventado'])).status_code, 410)
+
+    def test_reinvitar_cancela_la_anterior(self):
+        from . import gestion
+        nueva = gestion.invitar(self.cliente, 'nuevo@empresa.pe', 'consulta', self.jefe)
+        self.inv.refresh_from_db()
+        self.assertTrue(self.inv.cancelada)
+        self.assertTrue(nueva.vigente)

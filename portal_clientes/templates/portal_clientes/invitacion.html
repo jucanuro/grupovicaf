@@ -1,0 +1,17 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Aceptar invitación{% endblock %}
+{% block cabeza %}<h1>Te invitaron</h1><p><strong>{{ inv.cliente.razon_social }}</strong> te dio acceso al portal. Solo crea tu clave.</p>{% endblock %}
+{% block contenido %}
+<form method="post" class="lg-form" novalidate>
+    {% csrf_token %}
+    <div class="lg-campo"><label>Tu correo</label><div class="lg-entrada">{% include 'portal_clientes/_ico_campo.html' with nombre='correo' %}<input type="email" value="{{ inv.correo }}" disabled></div></div>
+    <div class="pa-fila2">
+        {% include 'portal_clientes/_campo.html' with campo=form.nombres ico='persona' %}
+        {% include 'portal_clientes/_campo.html' with campo=form.apellidos %}
+    </div>
+    {% include 'portal_clientes/_campo.html' with campo=form.celular ico='celular' %}
+    {% include 'portal_clientes/_campo.html' with campo=form.clave ico='clave' %}
+    {% include 'portal_clientes/_campo.html' with campo=form.acepta %}
+    <button type="submit" class="lg-boton" data-enviando="Creando tu cuenta…"><span class="lg-boton__texto">Crear mi clave y entrar</span><svg class="lg-boton__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</form>
+{% endblock %}

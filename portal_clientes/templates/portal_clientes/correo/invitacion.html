@@ -1,0 +1,6 @@
+{% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
+<p>Hola:</p>
+<p><strong>{{ empresa }}</strong> te invitó al portal de clientes de Grupo VICAF para que sigas sus cotizaciones, muestras e informes.</p>
+<p style="margin:24px 0"><a href="{{ enlace }}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Aceptar invitación</a></p>
+<p style="font-size:13px;color:#5b6478">Solo creas tu clave. El enlace vale {{ dias }} días y se usa una sola vez. Si no lo esperabas, ignóralo.</p>
+{% endblock %}

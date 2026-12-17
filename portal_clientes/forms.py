@@ -165,3 +165,31 @@ class RecuperarClaveForm(PasswordResetForm):
 
 
 ROLES_INVITABLES = MembresiaCliente.ROLES
+
+
+class AceptarInvitacionForm(forms.Form):
+    """La persona invitada solo completa su nombre, celular y clave (el correo y la empresa vienen de la invitación)."""
+    nombres = forms.CharField(label="Nombres", max_length=75, widget=forms.TextInput(attrs={'autocomplete': 'given-name'}))
+    apellidos = forms.CharField(label="Apellidos", max_length=75, widget=forms.TextInput(attrs={'autocomplete': 'family-name'}))
+    celular = forms.RegexField(label="Celular", regex=r'^9\d{8}$',
+                               error_messages={'invalid': "Escribe un celular de 9 dígitos que empiece con 9."},
+                               widget=forms.TextInput(attrs={'inputmode': 'tel', 'maxlength': 9, 'placeholder': '9XX XXX XXX', 'autocomplete': 'tel-national'}))
+    clave = forms.CharField(label="Crea tu clave", strip=False, widget=forms.PasswordInput(attrs={
+        'autocomplete': 'new-password', 'placeholder': 'Mínimo 10 caracteres'}))
+    acepta = forms.BooleanField(label="Acepto los términos de uso y el tratamiento de mis datos personales (Ley 29733).")
+
+    def __init__(self, *args, correo='', **kwargs):
+        super().__init__(*args, **kwargs)
+        self.correo = correo
+
+    def clean(self):
+        datos = super().clean()
+        clave = datos.get('clave')
+        if clave:
+            temporal = User(username=self.correo, email=self.correo, first_name=datos.get('nombres') or '',
+                            last_name=datos.get('apellidos') or '')
+            try:
+                password_validation.validate_password(clave, temporal)
+            except forms.ValidationError as e:
+                self.add_error('clave', e)
+        return datos

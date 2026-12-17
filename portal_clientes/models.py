@@ -157,3 +157,43 @@ class EventoPortal(models.Model):
 
     def __str__(self):
         return f"{self.creado_en:%Y-%m-%d %H:%M} {self.accion} {self.detalle}"
+
+
+class InvitacionPortal(models.Model):
+    """Invitación del laboratorio (o del administrador de la empresa) a una persona de un cliente.
+
+    Quien la recibe solo crea su clave: la cuenta nace verificada y con acceso activo a esa empresa,
+    con el rol indicado. El enlace vale 7 días y un solo uso.
+    """
+    VIGENCIA_DIAS = 7
+
+    cliente = models.ForeignKey('clientes.Cliente', on_delete=models.CASCADE, related_name='invitaciones_portal')
+    correo = models.EmailField()
+    rol = models.CharField(max_length=20, choices=MembresiaCliente.ROLES, default=MembresiaCliente.ROL_CONSULTA)
+    token = models.CharField(max_length=64, unique=True, editable=False)
+    invitado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='+')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    vence_en = models.DateTimeField()
+    usada_en = models.DateTimeField(null=True, blank=True)
+    cancelada = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Invitación al portal"
+        verbose_name_plural = "Invitaciones al portal"
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"{self.correo} → {self.cliente_id} ({self.estado})"
+
+    @property
+    def vigente(self):
+        return not self.usada_en and not self.cancelada and self.vence_en > timezone.now()
+
+    @property
+    def estado(self):
+        if self.usada_en:
+            return 'aceptada'
+        if self.cancelada:
+            return 'cancelada'
+        return 'vigente' if self.vence_en > timezone.now() else 'vencida'

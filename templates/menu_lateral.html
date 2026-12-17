@@ -37,6 +37,7 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
             </button>
             <div class="menu-lateral__items" data-titulo="Clientes">
                 {% if puede_ver_clientes %}{% url 'clientes:lista_clientes' as u %}{% include 'menu_lateral_item.html' with url=u icono='users' label='Clientes' buscar='cartera contactos ruc razon social' %}{% endif %}
+                {% if puede_aprobar_portal %}{% url 'portal_lab:bandeja' as u %}{% include 'menu_lateral_item.html' with url=u icono='user-check' label='Portal de clientes' buscar='portal accesos invitar aprobar clientes' %}{% endif %}
             </div>
         </section>
         {% elif modulo_actual == 'personal' %}

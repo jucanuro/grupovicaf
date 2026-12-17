@@ -1,0 +1,7 @@
+{% extends 'portal_clientes/base_publico.html' %}
+{% block titulo %}Invitación no válida{% endblock %}
+{% block cabeza %}<h1>La invitación ya no sirve</h1><p>Venció, se usó o fue cancelada</p>{% endblock %}
+{% block contenido %}
+<p class="pa-texto">Pide al laboratorio que te envíe una nueva. Si ya creaste tu clave, solo ingresa.</p>
+<a class="lg-boton" href="{% url 'portal:ingresar' %}"><span class="lg-boton__texto">Ir a ingresar</span></a>
+{% endblock %}

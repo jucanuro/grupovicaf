@@ -12,6 +12,8 @@ urlpatterns = [
     path('', include('core.urls')),
     path('inicio/', correo_views.inicio, name='inicio'),
     path('correo/', include('correo.urls_lab', namespace='correo')),
+    # Accesos del portal de clientes (aprobar, invitar, revocar): antes que clientes/ para que no lo capture.
+    path('clientes/portal/', include('portal_clientes.urls_lab', namespace='portal_lab')),
     path('clientes/', include('clientes.urls', namespace='clientes')),
     # Personal es un módulo propio (HU-LIMS-59): /personal/. Las direcciones viejas redirigen con 301.
     path('personal/', include('trabajadores.urls', namespace='trabajadores')),

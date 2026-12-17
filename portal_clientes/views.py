@@ -26,13 +26,13 @@ from core.backends import puede_entrar_en_este_sitio
 from proyectos.models import InformeFinal, Proyecto
 from servicios.models import Cotizacion
 
-from . import limites
+from . import gestion, limites
 from .acceso import (SESION_CLIENTE, clientes_de, cliente_actual, cuenta_de, es_vista_laboratorio, exigir,
                      membresias_activas)
 from .correos import encolar
-from .forms import (IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
+from .forms import (AceptarInvitacionForm, IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
                     SolicitudAccesoForm, ruc_de_dni)
-from .models import CuentaPortal, EventoPortal, MembresiaCliente, RespuestaCotizacion
+from .models import CuentaPortal, EventoPortal, InvitacionPortal, MembresiaCliente, RespuestaCotizacion
 from .seguimiento import informes_de_clientes, proyectos_de_clientes, resumen_proyecto
 from .tablero import tablero
 from .tokens import token_verificacion
@@ -287,6 +287,32 @@ def verificar(request, uidb64, token):
     registrar(request, 'correo_verificado')
     messages.success(request, "¡Listo! Tu correo quedó verificado.")
     return redirect('portal:acceso')
+
+
+def invitacion(request, token):
+    """Enlace de invitación del laboratorio: la persona solo crea su clave y entra directo a la empresa."""
+    inv = InvitacionPortal.objects.select_related('cliente').only(
+        'id', 'correo', 'rol', 'vence_en', 'usada_en', 'cancelada', 'invitado_por_id', 'cliente__id', 'cliente__razon_social',
+        'cliente__ruc').filter(token=token).first()
+    if inv is None or not inv.vigente:
+        return render(request, 'portal_clientes/invitacion_error.html', status=410)
+    form = AceptarInvitacionForm(request.POST or None, correo=inv.correo)
+    if request.method == 'POST':
+        if limites.bloqueado('invitacion', request):
+            messages.error(request, "Demasiados intentos. Espera 15 minutos y vuelve a probar.")
+            return redirect('portal:invitacion', token=token)
+        limites.sumar('invitacion', request)
+        if form.is_valid():
+            try:
+                user, _ = gestion.aceptar_invitacion(inv, form.cleaned_data)
+            except ValueError as e:
+                messages.error(request, str(e))
+                return redirect('portal:ingresar')
+            login(request, user, backend='core.backends.UsuarioOCorreoBackend')
+            registrar(request, 'invitacion_aceptada', inv.cliente.razon_social, inv.cliente_id)
+            messages.success(request, f"¡Bienvenid@! Ya tienes acceso a {inv.cliente.razon_social}.")
+            return redirect('portal:inicio')
+    return render(request, 'portal_clientes/invitacion.html', {'form': form, 'inv': inv})
 
 
 def acceso(request):
