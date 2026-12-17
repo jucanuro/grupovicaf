@@ -285,6 +285,9 @@ def verificar(request, uidb64, token):
     user.save(update_fields=['is_active'])
     login(request, user, backend='core.backends.UsuarioOCorreoBackend')
     registrar(request, 'correo_verificado')
+    from .avisos import aviso_solicitud_acceso
+    for pendiente in cuenta.membresias.filter(estado=MembresiaCliente.PENDIENTE).select_related('cuenta__user'):
+        transaction.on_commit(lambda m=pendiente: aviso_solicitud_acceso(m))
     messages.success(request, "¡Listo! Tu correo quedó verificado.")
     return redirect('portal:acceso')
 

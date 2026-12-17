@@ -1,0 +1,5 @@
+{% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
+<p>Hola {{ nombre }}:</p>
+<p>Recibimos <strong>{{ n }} muestra{{ n|pluralize }}</strong> de <strong>{{ proyecto }}</strong> en el laboratorio. Ya puedes seguir su avance en el portal.</p>
+<p style="margin:24px 0"><a href="{{ enlace }}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Ver mis muestras</a></p>
+{% endblock %}

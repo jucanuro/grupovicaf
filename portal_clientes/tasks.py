@@ -30,3 +30,18 @@ def enviar_correo_portal(self, destinatario, asunto, texto, html=''):
     except Exception as exc:  # SMTP caído: reintenta
         logger.warning("No se pudo enviar el correo del portal a %s: %s", destinatario, exc)
         raise self.retry(exc=exc)
+
+
+@shared_task
+def avisar_muestras_recibidas(recepcion_id):
+    """Un momento después de guardar la recepción (ya con todas sus muestras)."""
+    from .avisos import aviso_muestras_recibidas
+    return aviso_muestras_recibidas(recepcion_id)
+
+
+@shared_task
+def avisar_informe_listo(informe_id):
+    from proyectos.models import InformeFinal
+    from .avisos import aviso_informe_listo
+    informe = InformeFinal.objects.select_related('solicitud__cotizacion').filter(pk=informe_id).first()
+    return aviso_informe_listo(informe) if informe else 0

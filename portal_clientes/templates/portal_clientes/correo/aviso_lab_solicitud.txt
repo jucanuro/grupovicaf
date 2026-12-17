@@ -1,0 +1,4 @@
+{{ persona }} ({{ correo }}) pidió acceso al portal de clientes.
+Empresa: {{ empresa }} · documento {{ documento }}.{% if coincide %} Su correo coincide con un contacto de la empresa.{% endif %}
+
+Revisa la solicitud: {{ enlace }}

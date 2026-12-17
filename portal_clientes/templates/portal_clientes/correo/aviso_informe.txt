@@ -1,0 +1,4 @@
+Hola {{ nombre }}:
+
+Tu informe {{ codigo }} de "{{ proyecto }}" ya está listo. Descárgalo aquí:
+{{ enlace }}

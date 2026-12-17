@@ -1,0 +1,5 @@
+{% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
+<p><strong>{{ persona }}</strong> ({{ correo }}) pidió acceso al portal de clientes.</p>
+<p>Empresa: <strong>{{ empresa }}</strong> · documento {{ documento }}.{% if coincide %} Su correo coincide con un contacto de la empresa.{% endif %}</p>
+<p style="margin:24px 0"><a href="{{ enlace }}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Revisar solicitud</a></p>
+{% endblock %}

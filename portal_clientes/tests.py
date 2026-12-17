@@ -356,3 +356,63 @@ class InvitacionTests(TestCase):
         self.inv.refresh_from_db()
         self.assertTrue(self.inv.cancelada)
         self.assertTrue(nueva.vigente)
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', CELERY_TASK_ALWAYS_EAGER=True,
+                   ROOT_URLCONF='grupovicaf.urls_clientes', SITE_ROLE='clientes')
+class AvisosTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        self.user, self.cuenta = crear_cuenta('ana@empresa.pe')
+        MembresiaCliente.objects.create(cuenta=self.cuenta, cliente=self.cliente, ruc=self.cliente.ruc).aprobar(por=None)
+        from siteconfig.models import NegocioConfig
+        NegocioConfig.objects.all().delete()
+        NegocioConfig.objects.create(nombre='Grupo VICAF SAC', descripcion='x', direccion_calle='x', telefono='1',
+                                     correo='informes@grupovicaf.com')
+
+    def test_nueva_solicitud_avisa_al_laboratorio(self):
+        otra, cuenta = crear_cuenta('luis@empresa.pe')
+        with self.captureOnCommitCallbacks(execute=True):
+            MembresiaCliente.objects.create(cuenta=cuenta, cliente=self.cliente, ruc=self.cliente.ruc)
+        self.assertEqual([m.to for m in mail.outbox], [['informes@grupovicaf.com']])
+        self.assertIn('pidió acceso', mail.outbox[0].body)
+
+    def test_solicitud_sin_verificar_espera_al_correo_verificado(self):
+        user = User.objects.create_user('sin@empresa.pe', 'sin@empresa.pe', 'Clave-segura-2026', is_active=False, first_name='Sin')
+        cuenta = CuentaPortal.objects.create(user=user, dni='11112222', celular='999000111', acepta_terminos_en=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            MembresiaCliente.objects.create(cuenta=cuenta, cliente=self.cliente, ruc=self.cliente.ruc)
+        self.assertEqual(len(mail.outbox), 0)
+        enlace = reverse('portal:verificar', args=[urlsafe_base64_encode(str(user.pk).encode()), token_verificacion.make_token(user)])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.get(enlace)
+        self.assertEqual([m.to for m in mail.outbox], [['informes@grupovicaf.com']])
+
+    def test_respuesta_a_cotizacion_avisa_al_laboratorio(self):
+        cot = crear_cotizacion(self.cliente, numero='OF-RESP')
+        with self.captureOnCommitCallbacks(execute=True):
+            RespuestaCotizacion.objects.create(cotizacion=cot, cuenta=self.cuenta, decision='acepta')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('aceptó', mail.outbox[0].subject)
+
+    def test_informe_listo_avisa_al_cliente_una_sola_vez(self):
+        from .avisos import aviso_informe_listo
+        from unittest import mock
+        informe = mock.Mock(archivo_pdf='x.pdf', pdf_estado='listo', codigo_informe='INF-9')
+        informe.solicitud.cotizacion = crear_cotizacion(self.cliente)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(aviso_informe_listo(informe), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(aviso_informe_listo(informe), 0)   # no se repite
+        self.assertEqual([m.to for m in mail.outbox], [['ana@empresa.pe']])
+
+    def test_sin_personas_con_acceso_no_marca_como_avisado(self):
+        from .avisos import aviso_informe_listo
+        from .models import EventoPortal
+        from unittest import mock
+        otro = crear_cliente('20100047218', 'Otra Empresa SAC')
+        informe = mock.Mock(archivo_pdf='x.pdf', pdf_estado='listo', codigo_informe='INF-10')
+        informe.solicitud.cotizacion = crear_cotizacion(otro, numero='OF-OTRA')
+        self.assertEqual(aviso_informe_listo(informe), 0)
+        self.assertFalse(EventoPortal.objects.filter(accion='aviso_informe').exists())

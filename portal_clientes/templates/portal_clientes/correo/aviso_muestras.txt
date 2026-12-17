@@ -1,0 +1,4 @@
+Hola {{ nombre }}:
+
+Recibimos {{ n }} muestra(s) de "{{ proyecto }}" en el laboratorio. Sigue su avance aquí:
+{{ enlace }}
