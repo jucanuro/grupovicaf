@@ -193,3 +193,16 @@ class AceptarInvitacionForm(forms.Form):
             except forms.ValidationError as e:
                 self.add_error('clave', e)
         return datos
+
+
+ROLES_QUE_APRUEBAN = ('administrador', 'facturacion')
+
+
+class AprobarCotizacionForm(forms.Form):
+    """El cliente aprueba él mismo: voucher de pago y oferta firmada (las mismas reglas que valida el laboratorio)."""
+    codigo_voucher = forms.CharField(label="Código de operación del voucher", max_length=100,
+                                     widget=forms.TextInput(attrs={'placeholder': 'N.º de operación'}))
+    monto_pagado = forms.CharField(label="Monto pagado (S/)", max_length=14,
+                                   widget=forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': '0.00'}))
+    imagen_voucher = forms.FileField(label="Voucher de depósito (foto o PDF)")
+    documento_firmado = forms.FileField(label="Oferta firmada (PDF)")

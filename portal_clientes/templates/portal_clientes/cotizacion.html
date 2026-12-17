@@ -58,6 +58,30 @@
         {% elif not c.vigente and c.estado == 'Enviada' %}
         <p class="pt-aviso pt-aviso--info">Esta oferta venció. Escríbenos para actualizarla.</p>
         {% endif %}
+
+        {% if c.estado == 'Enviada' and c.vigente and not vista_lab %}
+        <div class="pt-aprobar">
+            <h2>Aprobar cotización</h2>
+            <p class="pt-suave pt-chico">¿Ya hiciste el pago? Aprueba tú mismo con tu voucher y la oferta firmada, y el laboratorio crea tu proyecto de inmediato. No es obligatorio: el laboratorio también puede aprobarla con tus documentos.</p>
+            {% if puede_aprobar %}
+            <details class="pt-aprobar__det">
+                <summary class="pt-boton pt-boton--suave">Aprobar con mi voucher</summary>
+                <form method="post" action="{% url 'portal:aprobar_cotizacion' c.id %}" enctype="multipart/form-data" class="pt-form">
+                    {% csrf_token %}
+                    <div class="pt-fila2">
+                        <div class="pt-campo"><label for="ap_codigo">{{ form_aprobar.codigo_voucher.label }}</label>{{ form_aprobar.codigo_voucher }}</div>
+                        <div class="pt-campo"><label for="ap_monto">{{ form_aprobar.monto_pagado.label }}</label>{{ form_aprobar.monto_pagado }}<small class="pt-suave">Total de la oferta: {{ c.monto_total|soles }}</small></div>
+                    </div>
+                    <div class="pt-campo"><label>{% include 'portal_clientes/_icono.html' with nombre='clip' %} {{ form_aprobar.imagen_voucher.label }}</label><input type="file" name="imagen_voucher" accept=".pdf,.jpg,.jpeg,.png,.gif" required></div>
+                    <div class="pt-campo"><label>{% include 'portal_clientes/_icono.html' with nombre='clip' %} {{ form_aprobar.documento_firmado.label }}</label><input type="file" name="documento_firmado" accept=".pdf" required></div>
+                    <button type="submit" class="pt-boton" data-enviando="Aprobando…">Aprobar y crear mi proyecto</button>
+                </form>
+            </details>
+            {% else %}
+            <p class="pt-aviso pt-aviso--info">Solo el administrador de la empresa o facturación pueden aprobar. Si no, el laboratorio la aprueba con tus documentos.</p>
+            {% endif %}
+        </div>
+        {% endif %}
     </aside>
 </div>
 {% endblock %}

@@ -1335,8 +1335,10 @@ def puede_aprobar_interno(user):
 @login_required
 @transaction.atomic 
 def aprobar_cotizacion(request, pk):
+    from .aprobacion import aceptar_y_crear_proyecto, registrar_voucher, validar_voucher
+
     cotizacion = get_object_or_404(Cotizacion, pk=pk)
-    
+
     if cotizacion.estado == 'Aceptada':
         messages.warning(request, f'La cotización {cotizacion.numero_oferta} ya fue aprobada anteriormente.')
         return redirect('proyectos:lista_proyectos_pendientes')
@@ -1349,46 +1351,11 @@ def aprobar_cotizacion(request, pk):
         monto_pagado_str = request.POST.get('monto_pagado', '0').strip()
         imagen_voucher = request.FILES.get('imagen_voucher')
         documento_firmado_cliente = request.FILES.get('documento_firmado_cliente')
-        
-        # Validaciones adicionales (solo para aprobación del cliente)
-        errores = []
-        
-        if not codigo_voucher or len(codigo_voucher) < 3:
-            errores.append('El código de voucher debe tener al menos 3 caracteres.')
-        
-        if not monto_pagado_str:
-            errores.append('El monto pagado es obligatorio.')
-        else:
-            try:
-                monto_pagado = Decimal(monto_pagado_str.replace(',', ''))
-                if monto_pagado <= 0:
-                    errores.append('El monto pagado debe ser mayor a 0.')
-                elif monto_pagado > cotizacion.monto_total * Decimal('1.1'):
-                    errores.append('El monto pagado no puede exceder el 10% del monto cotizado.')
-            except (TypeError, InvalidOperation, ValueError):
-                errores.append('El monto pagado debe ser un número válido.')
-        
-        if not imagen_voucher:
-            errores.append('El voucher de depósito es obligatorio.')
-        else:
-            # Validar tamaño del archivo (máx 10MB)
-            if imagen_voucher.size > 10 * 1024 * 1024:
-                errores.append('El voucher de depósito no puede exceder 10MB.')
-            # Validar tipo de archivo
-            allowed_types = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf']
-            if hasattr(imagen_voucher, 'content_type') and imagen_voucher.content_type not in allowed_types:
-                errores.append('El voucher debe ser una imagen (JPG, PNG, GIF) o PDF.')
-        
-        if not documento_firmado_cliente:
-            errores.append('El documento firmado es obligatorio.')
-        else:
-            # Validar tamaño del archivo (máx 10MB)
-            if documento_firmado_cliente.size > 10 * 1024 * 1024:
-                errores.append('El documento firmado no puede exceder 10MB.')
-            # Validar que sea PDF
-            if hasattr(documento_firmado_cliente, 'content_type') and documento_firmado_cliente.content_type != 'application/pdf':
-                errores.append('El documento firmado debe ser un archivo PDF.')
-        
+
+        # Validaciones (solo para la aprobación con los documentos del cliente); las comparte el portal de clientes.
+        errores, monto_pagado = validar_voucher(cotizacion, codigo_voucher, monto_pagado_str,
+                                                imagen_voucher, documento_firmado_cliente)
+
         if interno:
             errores = []
             codigo_voucher = codigo_voucher or 'INTERNO'
@@ -1413,47 +1380,19 @@ def aprobar_cotizacion(request, pk):
                 'puede_interno': puede_interno,
                     'monto_pagado_value': monto_pagado_str,
                 })
-            
-            if not interno:
-                Voucher.objects.create(
-                    cotizacion=cotizacion,
-                    codigo=codigo_voucher,
-                    monto_pagado=monto_pagado,
-                    imagen=imagen_voucher,
-                    documento_firmado=documento_firmado_cliente
-                )
-            
-            cotizacion.estado = 'Aceptada'
-            cotizacion.save()
 
-            total_muestras = CotizacionDetalle.objects.filter(
-                grupo__cotizacion=cotizacion
-            ).aggregate(total=Sum('cantidad'))['total'] or 0
-            
-            nombre_proyecto = f"{cotizacion.cliente.razon_social} ({cotizacion.numero_oferta})"
-            codigo_proyecto = f"P-{cotizacion.numero_oferta}" 
-            
-            proyecto, created = Proyecto.objects.get_or_create(
-                cotizacion=cotizacion,
-                defaults={
-                    'nombre_proyecto': nombre_proyecto,
-                    'codigo_proyecto': codigo_proyecto, 
-                    'cliente': cotizacion.cliente,
-                    'estado': 'PENDIENTE',
-                    'descripcion_proyecto': f"Proyecto generado automáticamente desde cotización {cotizacion.numero_oferta}.",
-                    'monto_cotizacion': cotizacion.monto_total,
-                    'codigo_voucher': codigo_voucher,
-                    'numero_muestras': total_muestras,
-                }
-            )
-            
+            if not interno:
+                registrar_voucher(cotizacion, codigo_voucher, monto_pagado, imagen_voucher, documento_firmado_cliente)
+
+            proyecto, created = aceptar_y_crear_proyecto(cotizacion, codigo_voucher)
+
             if created:
                 messages.success(request, f'Proyecto "{proyecto.nombre_proyecto}" creado exitosamente.')
             else:
                 messages.info(request, f'Proyecto ya existía, se actualizó la información.')
-            
+
             return redirect('proyectos:lista_proyectos_pendientes')
-    
+
         except Exception as e:
             logger.error(f"Error en aprobación de cotización {pk}: {str(e)}", exc_info=True)
             return render(request, 'servicios/aprobar_cotizacion.html', {
@@ -1463,7 +1402,7 @@ def aprobar_cotizacion(request, pk):
                 'puede_interno': puede_interno,
                 'monto_pagado_value': monto_pagado_str,
             })
-    
+
     return render(request, 'servicios/aprobar_cotizacion.html', {'cotizacion': cotizacion, 'puede_interno': puede_interno})
 
 @login_required

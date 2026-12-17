@@ -62,9 +62,11 @@ def aviso_respuesta_cotizacion(respuesta):
     cot = respuesta.cotizacion
     enlace = settings.LIMS_URL.rstrip('/') + '/servicios/cotizaciones/'
     for correo in correos_laboratorio(cot):
-        encolar(correo, f"{cot.cliente.razon_social} {'aceptó' if respuesta.decision == 'acepta' else 'rechazó'} la cotización {cot.numero_oferta}",
+        verbo = 'aprobó' if respuesta.aprobada_con_voucher else ('aceptó' if respuesta.decision == 'acepta' else 'rechazó')
+        encolar(correo, f"{cot.cliente.razon_social} {verbo} la cotización {cot.numero_oferta}",
                 'aviso_lab_respuesta', {
                     'empresa': cot.cliente.razon_social, 'oferta': cot.numero_oferta, 'acepta': respuesta.decision == 'acepta',
+                    'aprobada': respuesta.aprobada_con_voucher,
                     'motivo': respuesta.motivo, 'persona': respuesta.cuenta.user.get_full_name(), 'enlace': enlace})
 
 

@@ -1,6 +1,6 @@
 {% extends 'portal_clientes/correo/_base.html' %}{% block cuerpo %}
-<p><strong>{{ empresa }}</strong> {% if acepta %}<strong style="color:#047857">aceptó</strong>{% else %}<strong style="color:#be123c">rechazó</strong>{% endif %} la cotización <strong>{{ oferta }}</strong> desde el portal ({{ persona }}).</p>
+<p><strong>{{ empresa }}</strong> {% if aprobada %}<strong style="color:#047857">aprobó</strong>{% elif acepta %}<strong style="color:#047857">aceptó</strong>{% else %}<strong style="color:#be123c">rechazó</strong>{% endif %} la cotización <strong>{{ oferta }}</strong> desde el portal ({{ persona }}).</p>
 {% if motivo %}<p>Motivo: «{{ motivo }}»</p>{% endif %}
-{% if acepta %}<p>El estado de la cotización no cambia solo: revísala y apruébala para generar el proyecto.</p>{% endif %}
+{% if aprobada %}<p>Subió su voucher y la oferta firmada: la cotización ya quedó <strong>Aceptada</strong> y se creó el proyecto. Revisa el voucher en la cotización.</p>{% elif acepta %}<p>El estado de la cotización no cambia solo: revísala y apruébala para generar el proyecto.</p>{% endif %}
 <p style="margin:24px 0"><a href="{{ enlace }}" style="background:#2f5bea;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block">Ir a cotizaciones</a></p>
 {% endblock %}

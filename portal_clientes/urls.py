@@ -28,6 +28,7 @@ urlpatterns = [
     path('cotizaciones/', views.cotizaciones, name='cotizaciones'),
     path('cotizaciones/<int:pk>/', views.cotizacion, name='cotizacion'),
     path('cotizaciones/<int:pk>/responder/', views.responder_cotizacion, name='responder_cotizacion'),
+    path('cotizaciones/<int:pk>/aprobar/', views.aprobar_cotizacion, name='aprobar_cotizacion'),
     path('cotizaciones/<int:pk>/pdf/', views.cotizacion_pdf, name='cotizacion_pdf'),
     path('proyectos/', views.proyectos, name='proyectos'),
     path('proyectos/<int:pk>/', views.proyecto, name='proyecto'),

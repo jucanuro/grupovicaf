@@ -117,6 +117,22 @@
             </div>
             {% endif %}
 
+            {# Si el cliente ya se involucró desde el portal, se ve aquí; aprobar sigue siendo posible desde el LIMS (no es determinante). #}
+            {% with respuesta_portal=cotizacion.respuestas_portal.first %}
+            {% if respuesta_portal %}
+            <div class="bg-sky-50 border border-sky-100 rounded-xl p-4 mb-8 flex items-start gap-4">
+                <i data-lucide="mouse-pointer-click" class="w-5 h-5 text-sky-600 mt-0.5"></i>
+                <p class="text-sky-800 text-[11px] font-bold tracking-wide leading-relaxed">
+                    Desde el portal de clientes, {{ respuesta_portal.cuenta.user.get_full_name }}
+                    {% if respuesta_portal.decision == 'acepta' %}<span class="text-emerald-700">{% if respuesta_portal.aprobada_con_voucher %}aprobó con su voucher{% else %}aceptó{% endif %}</span>{% else %}<span class="text-rose-700">rechazó</span>{% endif %}
+                    esta cotización el {{ respuesta_portal.creado_en|date:"d/m/Y H:i" }}.
+                    {% if respuesta_portal.motivo %}Motivo: «{{ respuesta_portal.motivo }}».{% endif %}
+                    {% if respuesta_portal.decision == 'acepta' and not respuesta_portal.aprobada_con_voucher %}Falta el voucher y la oferta firmada: puedes aprobarla aquí con sus documentos.{% endif %}
+                </p>
+            </div>
+            {% endif %}
+            {% endwith %}
+
             <form method="post" enctype="multipart/form-data" id="approvalForm" class="space-y-8">
                 {% csrf_token %}
 

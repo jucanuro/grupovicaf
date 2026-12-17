@@ -128,6 +128,8 @@ class RespuestaCotizacion(models.Model):
     motivo = models.CharField(max_length=500, blank=True, default='')
     orden_compra = models.FileField(upload_to=ruta_orden_compra, storage=_almacen_privado, blank=True, null=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
+    # El cliente aprobó él mismo con su voucher y su oferta firmada: la cotización quedó «Aceptada» y se creó el proyecto.
+    aprobada_con_voucher = models.BooleanField(default=False)
     revisada = models.BooleanField(default=False, help_text="El laboratorio ya la atendió.")
     creado_en = models.DateTimeField(auto_now_add=True)
 

@@ -1,4 +1,5 @@
 """Pruebas del portal de clientes: registro, acceso, aislamiento entre empresas y separación LIMS/portal."""
+import tempfile
 from decimal import Decimal
 
 from django.contrib.auth import authenticate
@@ -416,3 +417,93 @@ class AvisosTests(TestCase):
         informe.solicitud.cotizacion = crear_cotizacion(otro, numero='OF-OTRA')
         self.assertEqual(aviso_informe_listo(informe), 0)
         self.assertFalse(EventoPortal.objects.filter(accion='aviso_informe').exists())
+
+
+@override_settings(**PORTAL)
+class AprobarConVoucherTests(TestCase):
+    """El cliente puede aprobar él mismo (voucher + oferta firmada); no es obligatorio y respeta el rol."""
+
+    def setUp(self):
+        import shutil as _sh
+        cache.clear()
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(_sh.rmtree, self.media, True)
+        self.cliente = crear_cliente('20131312955', 'Constructora Uno SAC')
+        self.user, self.cuenta = crear_cuenta('ana@empresa.pe')
+        self.m = MembresiaCliente.objects.create(cuenta=self.cuenta, cliente=self.cliente, ruc=self.cliente.ruc)
+        self.m.aprobar(por=None, rol='administrador')
+        self.cot = crear_cotizacion(self.cliente, numero='OF-APR')
+        from servicios.models import CotizacionDetalle, CotizacionGrupo, Servicio
+        servicio = Servicio.objects.create(codigo_facturacion='T-001', nombre='Compresión de probetas')
+        grupo = CotizacionGrupo.objects.create(cotizacion=self.cot, nombre_grupo='Ensayos', orden=1)
+        CotizacionDetalle.objects.create(grupo=grupo, servicio=servicio, descripcion_especifica='x', cantidad=1,
+                                         precio_unitario=Decimal('1000.00'))
+        self.cot.refresh_from_db()   # total real: 1 000 + IGV = 1 180
+        self.client.force_login(self.user)
+
+    def _datos(self, **extra):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        datos = {'codigo_voucher': 'OP-12345', 'monto_pagado': '1180.00',
+                 'imagen_voucher': SimpleUploadedFile('voucher.pdf', b'%PDF-1.4 v', content_type='application/pdf'),
+                 'documento_firmado': SimpleUploadedFile('oferta.pdf', b'%PDF-1.4 o', content_type='application/pdf')}
+        datos.update(extra)
+        return datos
+
+    def _post(self, **extra):
+        with override_settings(MEDIA_ROOT=self.media):
+            with self.captureOnCommitCallbacks(execute=True):
+                return self.client.post(reverse('portal:aprobar_cotizacion', args=[self.cot.pk]), self._datos(**extra))
+
+    def test_el_administrador_aprueba_y_se_crea_el_proyecto(self):
+        from proyectos.models import Proyecto
+        from servicios.models import Voucher
+        self._post()
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Aceptada')
+        self.assertEqual(Voucher.objects.get().codigo, 'OP-12345')
+        self.assertEqual(Proyecto.objects.get().cotizacion, self.cot)
+        self.assertTrue(RespuestaCotizacion.objects.get().aprobada_con_voucher)
+
+    def test_avisa_al_laboratorio_que_aprobo(self):
+        from siteconfig.models import NegocioConfig
+        NegocioConfig.objects.all().delete()
+        NegocioConfig.objects.create(nombre='Grupo VICAF SAC', descripcion='x', direccion_calle='x', telefono='1',
+                                     correo='informes@grupovicaf.com')
+        self._post()
+        self.assertTrue(any('aprobó' in m.subject for m in mail.outbox))
+
+    def test_rol_consulta_no_aprueba(self):
+        MembresiaCliente.objects.update(rol='consulta')
+        self._post()
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')
+
+    def test_datos_invalidos_no_aprueban(self):
+        self._post(monto_pagado='99999.00')   # pasa del 110 % de lo cotizado
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')
+
+    def test_no_aprueba_cotizacion_ajena_ni_dos_veces(self):
+        otro = crear_cliente('20100047218', 'Otra Empresa SAC')
+        ajena = crear_cotizacion(otro, numero='OF-AJ')
+        r = self.client.post(reverse('portal:aprobar_cotizacion', args=[ajena.pk]), self._datos())
+        self.assertEqual(r.status_code, 404)
+        self._post()
+        self._post()
+        from servicios.models import Voucher
+        self.assertEqual(Voucher.objects.count(), 1)
+
+    def test_aceptar_sin_voucher_sigue_funcionando_y_luego_puede_aprobar(self):
+        self.client.post(reverse('portal:responder_cotizacion', args=[self.cot.pk]), {'decision': 'acepta'})
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')   # la intención no la aprueba
+        self._post()
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Aceptada')  # y luego puede aprobar con su voucher
+
+    def test_vista_del_laboratorio_no_aprueba_por_el_cliente(self):
+        jefe = User.objects.create_superuser('jefe', 'jefe@grupovicaf.com', 'Clave-jefe-2026')
+        self.client.force_login(jefe)
+        self._post()
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')

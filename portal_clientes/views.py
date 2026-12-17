@@ -30,7 +30,7 @@ from . import gestion, limites
 from .acceso import (SESION_CLIENTE, clientes_de, cliente_actual, cuenta_de, es_vista_laboratorio, exigir,
                      membresias_activas)
 from .correos import encolar
-from .forms import (AceptarInvitacionForm, IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
+from .forms import (ROLES_QUE_APRUEBAN, AceptarInvitacionForm, AprobarCotizacionForm, IngresarForm, RecuperarClaveForm, RegistroForm, RespuestaCotizacionForm,
                     SolicitudAccesoForm, ruc_de_dni)
 from .models import CuentaPortal, EventoPortal, InvitacionPortal, MembresiaCliente, RespuestaCotizacion
 from .seguimiento import informes_de_clientes, proyectos_de_clientes, resumen_proyecto
@@ -441,7 +441,9 @@ def cotizacion(request, pk):
         if items:
             grupos.append({'nombre': g.nombre_grupo, 'items': items})
     return render(request, 'portal_clientes/cotizacion.html', _ctx(
-        request, seccion='cotizaciones', c=c, grupos=grupos, form=RespuestaCotizacionForm()))
+        request, seccion='cotizaciones', c=c, grupos=grupos, form=RespuestaCotizacionForm(),
+        form_aprobar=AprobarCotizacionForm(), vista_lab=request.portal['vista_lab'],
+        puede_aprobar=request.portal['membresia'].rol in ROLES_QUE_APRUEBAN and not request.portal['vista_lab']))
 
 
 @con_empresa
@@ -469,6 +471,52 @@ def responder_cotizacion(request, pk):
     else:
         messages.success(request, "Gracias por avisarnos. El laboratorio revisará tu comentario.")
     return redirect('portal:cotizacion', pk=pk)
+
+
+@con_empresa
+@require_POST
+@transaction.atomic
+def aprobar_cotizacion(request, pk):
+    """Aprobación hecha por el propio cliente (administrador o facturación) con su voucher y su oferta firmada.
+
+    No es obligatoria: el personal de VICAF puede aprobar igual desde el LIMS con los mismos documentos. Si el cliente ya
+    se involucró, la cotización pasa a «Aceptada» y se crea el proyecto con la misma lógica del laboratorio.
+    """
+    from servicios.aprobacion import aceptar_y_crear_proyecto, registrar_voucher, validar_voucher
+    from servicios.models import Voucher
+
+    c = _decorar_cotizacion(_cotizacion_del_cliente(request, pk))
+    destino = redirect('portal:cotizacion', pk=pk)
+    if request.portal['vista_lab']:
+        messages.info(request, "Estás viendo el portal como laboratorio: solo lectura, no puedes aprobar por el cliente.")
+        return destino
+    if request.portal['membresia'].rol not in ROLES_QUE_APRUEBAN:
+        messages.error(request, "Solo el administrador de la empresa o facturación pueden aprobar una cotización.")
+        return destino
+    if c.estado != 'Enviada' or not c.vigente:
+        messages.info(request, "Esta cotización ya no se puede aprobar desde el portal.")
+        return destino
+    form = AprobarCotizacionForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, "Completa el voucher y la oferta firmada.")
+        return destino
+    d = form.cleaned_data
+    completa = Cotizacion.objects.select_for_update().get(pk=c.pk)
+    if completa.estado != 'Enviada' or Voucher.objects.filter(cotizacion=completa).exists():
+        messages.info(request, "Esta cotización ya fue aprobada.")
+        return destino
+    errores, monto = validar_voucher(completa, d['codigo_voucher'].strip(), d['monto_pagado'].strip(),
+                                     d['imagen_voucher'], d['documento_firmado'])
+    if errores:
+        messages.error(request, ' '.join(errores))
+        return destino
+    registrar_voucher(completa, d['codigo_voucher'].strip(), monto, d['imagen_voucher'], d['documento_firmado'])
+    proyecto, _ = aceptar_y_crear_proyecto(completa, d['codigo_voucher'].strip())
+    RespuestaCotizacion.objects.create(cotizacion_id=completa.id, cuenta=cuenta_de(request.user), decision='acepta',
+                                       aprobada_con_voucher=True, ip=limites.ip_de(request))
+    registrar(request, 'cotizacion_aprobada', completa.numero_oferta or str(completa.id), completa.cliente_id)
+    messages.success(request, "¡Cotización aprobada! El laboratorio ya creó tu proyecto y te avisará cuando reciba tus muestras.")
+    return destino
 
 
 @con_empresa

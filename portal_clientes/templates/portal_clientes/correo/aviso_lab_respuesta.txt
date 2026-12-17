@@ -1,4 +1,4 @@
-{{ empresa }} {% if acepta %}aceptó{% else %}rechazó{% endif %} la cotización {{ oferta }} desde el portal ({{ persona }}).
+{{ empresa }} {% if aprobada %}aprobó{% elif acepta %}aceptó{% else %}rechazó{% endif %} la cotización {{ oferta }} desde el portal ({{ persona }}).
 {% if motivo %}Motivo: {{ motivo }}{% endif %}
-{% if acepta %}El estado no cambia solo: revísala y apruébala para generar el proyecto.{% endif %}
+{% if aprobada %}Subió su voucher y la oferta firmada: la cotización quedó Aceptada y se creó el proyecto. Revisa el voucher.{% elif acepta %}El estado no cambia solo: revísala y apruébala para generar el proyecto.{% endif %}
 Cotizaciones: {{ enlace }}
