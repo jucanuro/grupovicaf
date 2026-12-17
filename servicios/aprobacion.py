@@ -13,6 +13,25 @@ from proyectos.models import Proyecto
 from .models import CotizacionDetalle, Voucher
 
 TIPOS_VOUCHER = ('image/jpeg', 'image/png', 'image/gif', 'application/pdf')
+FIRMAS = {  # cabecera real del archivo → tipo; el nombre o el Content-Type que manda el navegador se pueden falsear
+    b'%PDF-': 'pdf', b'\x89PNG\r\n\x1a\n': 'imagen', b'\xff\xd8\xff': 'imagen', b'GIF87a': 'imagen', b'GIF89a': 'imagen',
+}
+
+
+def contenido_real(archivo):
+    """'pdf', 'imagen' o None según los primeros bytes del archivo (no según su nombre)."""
+    try:
+        posicion = archivo.tell()
+        cabecera = archivo.read(1024)
+        archivo.seek(posicion)
+    except (AttributeError, OSError, ValueError):
+        return None
+    if b'%PDF-' in cabecera:   # un PDF válido puede traer unos bytes antes de la cabecera
+        return 'pdf'
+    for firma, tipo in FIRMAS.items():
+        if cabecera.startswith(firma):
+            return tipo
+    return None
 MAXIMO_BYTES = 10 * 1024 * 1024
 
 
@@ -38,14 +57,14 @@ def validar_voucher(cotizacion, codigo, monto_texto, imagen, documento):
     else:
         if imagen.size > MAXIMO_BYTES:
             errores.append('El voucher de depósito no puede exceder 10MB.')
-        if hasattr(imagen, 'content_type') and imagen.content_type not in TIPOS_VOUCHER:
+        if (hasattr(imagen, 'content_type') and imagen.content_type not in TIPOS_VOUCHER) or contenido_real(imagen) is None:
             errores.append('El voucher debe ser una imagen (JPG, PNG, GIF) o PDF.')
     if not documento:
         errores.append('El documento firmado es obligatorio.')
     else:
         if documento.size > MAXIMO_BYTES:
             errores.append('El documento firmado no puede exceder 10MB.')
-        if hasattr(documento, 'content_type') and documento.content_type != 'application/pdf':
+        if (hasattr(documento, 'content_type') and documento.content_type != 'application/pdf') or contenido_real(documento) != 'pdf':
             errores.append('El documento firmado debe ser un archivo PDF.')
     return errores, monto
 

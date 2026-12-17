@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from .dashboard import construir_dashboard, resolver_periodo
 from .notificaciones import avisos_de
+from . import limites
 
 
 class CoreLoginView(LoginView):
@@ -17,16 +18,23 @@ class CoreLoginView(LoginView):
     redirect_authenticated_user = False
 
     def get_success_url(self):
-        next_url = self.request.POST.get('next') or self.request.GET.get('next')
+        # get_redirect_url valida que `next` sea de este mismo sitio (antes se aceptaba cualquier dirección: redirección abierta).
+        return self.get_redirect_url() or super().get_success_url()
 
-        if next_url:
-            return next_url
-
-        return super().get_success_url()
+    def post(self, request, *args, **kwargs):
+        if limites.bloqueado('lims', 'login', request, request.POST.get('username', '')):
+            messages.error(request, 'Demasiados intentos. Espera 15 minutos y vuelve a probar.')
+            return self.render_to_response(self.get_context_data(form=self.get_form(), bloqueado=True), status=429)
+        return super().post(request, *args, **kwargs)
 
     def form_invalid(self, form):
+        limites.sumar('lims', 'login', self.request, self.request.POST.get('username', ''))
         messages.error(self.request, 'Usuario o contraseña incorrectos. Intente de nuevo.')
         return super().form_invalid(form)
+
+    def form_valid(self, form):
+        limites.limpiar('lims', 'login', self.request, self.request.POST.get('username', ''))
+        return super().form_valid(form)
 
 @login_required
 def dashboard_view(request):

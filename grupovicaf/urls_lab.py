@@ -6,6 +6,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from correo import views as correo_views
+from core.views_media import media as media_protegida
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -25,5 +26,5 @@ urlpatterns = [
     # API REST para la app móvil (Flutter). Solo en el LIMS, nunca en la web pública.
     path('api/v1/', include('api.urls', namespace='api')),
 ]
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Media protegida (core/views_media.py): solo con sesión, salvo correo/firmas/ (la cargan los clientes de correo).
+urlpatterns += [re_path(rf'^{settings.MEDIA_URL.lstrip("/")}(?P<ruta>.+)$', media_protegida, name='media')]

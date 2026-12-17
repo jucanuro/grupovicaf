@@ -108,7 +108,12 @@
                     <p>Ingresa con tu usuario del laboratorio</p>
                 </div>
 
-                {% if form.errors %}
+                {% if bloqueado %}
+                    <div class="lg-error" role="alert">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                        <span>Demasiados intentos. Espera 15 minutos y vuelve a probar.</span>
+                    </div>
+                {% elif form.errors %}
                     <div class="lg-error" role="alert">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
                         <span>Usuario o contraseña incorrectos. Revisa e intenta de nuevo.</span>

@@ -148,6 +148,8 @@ STATICFILES_DIRS = [
 
 # Archivos media
 MEDIA_URL = '/media/'
+# Prefijo interno de nginx (X-Accel-Redirect) para entregar la media protegida; vacío = la entrega Django (local).
+MEDIA_ACCEL_PREFIX = os.environ.get('MEDIA_ACCEL_PREFIX', '')
 MEDIA_ROOT = BASE_DIR / 'mediafiles'
 
 # Login / Logout

@@ -124,6 +124,7 @@ html.dark .text-emerald-700:not(.tema-claro *) { color: rgb(110 231 183); }
 html.dark .text-emerald-800:not(.tema-claro *) { color: rgb(167 243 208); }
 html.dark .text-cyan-300:not(.tema-claro *) { color: rgb(103 232 249); }
 html.dark .text-sky-600:not(.tema-claro *) { color: rgb(56 189 248); }
+html.dark .text-sky-800:not(.tema-claro *) { color: rgb(186 230 253); }
 html.dark .text-blue-300:not(.tema-claro *) { color: rgb(147 197 253); }
 html.dark .text-blue-400:not(.tema-claro *) { color: rgb(96 165 250); }
 html.dark .text-blue-500:not(.tema-claro *) { color: rgb(96 165 250); }

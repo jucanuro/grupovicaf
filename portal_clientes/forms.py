@@ -137,6 +137,9 @@ class RespuestaCotizacionForm(forms.Form):
                 raise forms.ValidationError("Sube un PDF o una foto (JPG o PNG).")
             if archivo.size > self.MAX_BYTES:
                 raise forms.ValidationError("El archivo pasa de 10 MB.")
+            from servicios.aprobacion import contenido_real
+            if contenido_real(archivo) is None:   # el contenido real manda, no el nombre
+                raise forms.ValidationError("Sube un PDF o una foto (JPG o PNG) válidos.")
         return archivo
 
     def clean(self):

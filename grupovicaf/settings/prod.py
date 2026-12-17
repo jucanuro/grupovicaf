@@ -24,6 +24,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Obliga a cambiar la contraseña temporal (HU de claves): estaba en base.py pero faltaba en esta lista.
+    'core.middleware.ClaveTemporalMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -33,6 +35,7 @@ if SITE_ROLE == 'clientes':
 CORREO_HOST = os.environ.get('CORREO_HOST') or 'email.grupovicaf.com'
 LAB_HOST = os.environ.get('LAB_HOST') or 'laboratorio.grupovicaf.com'
 # Portal de clientes (portal_clientes, SITE_ROLE=clientes): enlaces de sus correos y de la validación por QR.
+MEDIA_ACCEL_PREFIX = os.environ.get('MEDIA_ACCEL_PREFIX') or '/_protegido/'   # location interna de nginx (deploy/nginx)
 CLIENTES_HOST = os.environ.get('CLIENTES_HOST') or 'clientes.grupovicaf.com'
 PORTAL_URL = os.environ.get('PORTAL_URL') or f'https://{CLIENTES_HOST}'
 LIMS_URL = os.environ.get('LIMS_URL') or f'https://{LAB_HOST}'

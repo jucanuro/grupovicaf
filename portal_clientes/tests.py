@@ -483,6 +483,13 @@ class AprobarConVoucherTests(TestCase):
         self.cot.refresh_from_db()
         self.assertEqual(self.cot.estado, 'Enviada')
 
+    def test_un_archivo_disfrazado_de_pdf_se_rechaza(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        falso = SimpleUploadedFile('oferta.pdf', b'<?php system($_GET["x"]); ?>', content_type='application/pdf')
+        self._post(documento_firmado=falso)
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')
+
     def test_no_aprueba_cotizacion_ajena_ni_dos_veces(self):
         otro = crear_cliente('20100047218', 'Otra Empresa SAC')
         ajena = crear_cotizacion(otro, numero='OF-AJ')
@@ -507,3 +514,26 @@ class AprobarConVoucherTests(TestCase):
         self._post()
         self.cot.refresh_from_db()
         self.assertEqual(self.cot.estado, 'Enviada')
+
+
+@override_settings(**PORTAL, MIDDLEWARE=__import__('django.conf', fromlist=['settings']).settings.MIDDLEWARE + ['portal_clientes.middleware.PortalCabecerasMiddleware'])
+class CabecerasSeguridadTests(TestCase):
+    def test_politica_de_seguridad_y_cabeceras(self):
+        r = self.client.get(reverse('portal:ingresar'))
+        csp = r['Content-Security-Policy']
+        self.assertIn("script-src 'self'", csp)
+        self.assertNotIn("'unsafe-inline'", csp.split('style-src')[0])      # ningún script en línea
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertEqual(r['X-Content-Type-Options'], 'nosniff')
+        self.assertIn('noindex', r['X-Robots-Tag'])
+
+    def test_las_paginas_no_traen_scripts_en_linea(self):
+        import re
+        user, cuenta = crear_cuenta('csp@empresa.pe')
+        cli = crear_cliente('20131312955', 'Constructora Uno SAC')
+        MembresiaCliente.objects.create(cuenta=cuenta, cliente=cli, ruc=cli.ruc).aprobar(por=None)
+        self.client.force_login(user)
+        for nombre in ('portal:inicio', 'portal:cotizaciones', 'portal:proyectos', 'portal:informes', 'portal:empresa'):
+            html = self.client.get(reverse(nombre)).content.decode()
+            self.assertFalse(re.search(r'<script(?![^>]*\bsrc=)[^>]*>', html), f'script en línea en {nombre}')
+            self.assertFalse(re.search(r'\son[a-z]+="', html), f'manejador en línea en {nombre}')

@@ -467,3 +467,26 @@ copien, así que el orden no corta nada):
    `deploy/nginx/grupovicaf.conf`; en el servidor cada sitio tiene su propio archivo). Comprobar que un informe abre desde el
    LIMS y desde el portal.
 5. Solo cuando el Gerente lo decida, y con respaldo reciente: quitar a mano los originales de `mediafiles/informes_finales/pdfs/`.
+
+## Seguridad del sistema (medidas vigentes)
+
+- **Media protegida** (`core/views_media.py`): `/media/<ruta>` en el LIMS exige sesión (404 sin ella); en producción Django solo
+  autoriza y nginx envía el archivo desde `location /_protegido/ { internal; }` (`MEDIA_ACCEL_PREFIX`). Única carpeta pública en
+  laboratorio.: `correo/firmas/` (las firmas de los correos la cargan los clientes de correo). www. sirve solo sus carpetas públicas
+  (lista de bloqueo de `vouchers`, `correo`, `firmas`, `clientes/firmas` e `informes_finales/pdfs`).
+  **Al desplegarla:** (1) `deploy.sh main`; (2) en el nginx de laboratorio reemplazar `location /media/ { alias …/media/; }` por el
+  bloque de `deploy/nginx/grupovicaf.conf` (`/_protegido/` interna, `/media/correo/firmas/` pública y `/media/` hacia Django);
+  `nginx -t` y recargar; (3) comprobar un voucher o logo desde el LIMS con sesión y que sin sesión da 404. La carpeta antigua `media/`
+  deja de servirse (no se borra).
+- **Login del LIMS** y del portal: máximo 5 intentos fallidos por IP y por usuario cada 15 min (`core/limites.py`). La IP sale de
+  `X-Real-IP` que pone nginx: gunicorn escucha en un socket unix y `REMOTE_ADDR` llega vacío.
+- **`next` del login** validado (antes admitía cualquier dirección: redirección abierta).
+- **`ClaveTemporalMiddleware`** también en producción (`prod.py` lo había perdido de la lista): quien tiene clave temporal debe cambiarla.
+- **Archivos que suben los clientes** (voucher, oferta firmada, orden de compra): se valida el contenido real (cabecera PDF/PNG/JPG/GIF),
+  no solo el nombre ni el `Content-Type`.
+- **Portal de clientes:** política de seguridad de contenido (CSP) sin scripts en línea, `frame-ancestors 'none'`, `form-action 'self'`,
+  `Permissions-Policy`, `COOP`, `nosniff`, sin caché de páginas con datos del cliente, `noindex`. Prueba que impide scripts en línea.
+- **Django `check --deploy`:** sin avisos para los roles lab y clientes.
+- **Recomendado fuera del código (no hecho):** `server_tokens off;` en el `http {}` de nginx; fail2ban para SSH; llave SSH solo para
+  personas autorizadas y rotación periódica; respaldos copiados fuera de la EC2; HSTS subido a 1 año (`SECURE_HSTS_SECONDS`) cuando
+  todo funcione por HTTPS.
