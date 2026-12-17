@@ -1,0 +1,128 @@
+/* portal_panel.css — interior del portal con el diseño del LIMS: menú lateral azul que se pliega, encabezado con
+ * accesos en color y ola, lienzo con cuadrícula suave y tarjetas de indicadores. Se carga después de portal.css. */
+
+:root {
+    --lk-menu-1: #1c4fa3; --lk-menu-2: #163f86;
+    --lk-grid: rgba(203, 213, 225, .35);
+}
+html.dark { --lk-menu-1: #14336b; --lk-menu-2: #0f2a58; --lk-grid: rgba(148, 163, 184, .07); }
+
+body.pt--panel { background-color: var(--pt-fondo); }
+.pt-app { min-height: 100dvh; }
+.pt-contenido { background-image: linear-gradient(var(--lk-grid) 1px, transparent 1px), linear-gradient(90deg, var(--lk-grid) 1px, transparent 1px);
+    background-size: 40px 40px; background-attachment: fixed; }
+
+/* ── Menú lateral ── */
+.pt-side { display: none; }
+@media (min-width: 960px) {
+    .pt-side { display: flex; flex-direction: column; flex: none; width: 15rem; height: 100dvh; position: sticky; top: 0;
+        background: linear-gradient(180deg, var(--lk-menu-1), var(--lk-menu-2)); color: #dbe7ff; z-index: 45; transition: width .2s ease; }
+    .pt-lateral { display: none !important; }
+}
+.pt-side__cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: 4.5rem; padding: 0 .9rem 0 1rem; flex: none; }
+.pt-side__marca { display: flex; align-items: center; gap: .6rem; text-decoration: none; min-width: 0; }
+.pt-side__logo { background: #fff; border-radius: .6rem; padding: 4px 6px; display: flex; flex: none; }
+.pt-side__logo img { width: 77px; height: 32px; object-fit: contain; display: block; }
+.pt-side__nombre { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
+.pt-side__plegar { width: 2.1rem; height: 2.1rem; border-radius: .7rem; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .08);
+    color: #dbe7ff; display: grid; place-items: center; cursor: pointer; flex: none; }
+.pt-side__plegar:hover { background: rgba(255, 255, 255, .16); }
+.pt-side__plegar .pt-ico { width: 18px; height: 18px; }
+.pt-side__empresa { padding: 0 .9rem .6rem; flex: none; }
+.pt-side__empresa .pt-empresa { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; padding: 8px 12px; }
+.pt-side__empresa .pt-empresa span, .pt-side__empresa .pt-empresa label { color: #b9cdf5; font-size: 11px; }
+.pt-side__empresa .pt-empresa strong { color: #fff; font-size: 13.5px; }
+.pt-side__empresa .pt-empresa select { background: rgba(255, 255, 255, .12); color: #fff; border-color: rgba(255, 255, 255, .25); min-height: 34px; font-size: 13px; }
+.pt-side__nav { flex: 1; overflow-y: auto; padding: .4rem .7rem; display: flex; flex-direction: column; gap: 2px; }
+.pt-side__grupo { margin: 14px 8px 6px !important; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #9dbbf0; }
+.pt-side__item { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; color: #dbe7ff !important; text-decoration: none;
+    font-size: 14px; font-weight: 600; position: relative; transition: background .15s; }
+.pt-side__item .pt-ico { width: 19px; height: 19px; flex: none; }
+.pt-side__item:hover { background: rgba(255, 255, 255, .1); }
+.pt-side__item[aria-current=page] { background: #fff; color: #1c4fa3 !important; box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .55); }
+html.dark .pt-side__item[aria-current=page] { background: var(--pt-fondo); color: #9db8ff !important; }
+.pt-side__n { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #f59e0b; color: #fff; font-size: 11.5px; display: grid; place-items: center; }
+.pt-side__pie { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px .9rem 14px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.pt-side__usuario { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pt-side__avatar { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #1c4fa3; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; text-transform: uppercase; }
+.pt-side__quien { display: flex; flex-direction: column; min-width: 0; }
+.pt-side__quien b { color: #fff; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-side__quien small { color: #b9cdf5; font-size: 11.5px; }
+.pt-side__salir { width: 34px; height: 34px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, .1); color: #ffd6d6; display: grid; place-items: center; cursor: pointer; flex: none; }
+.pt-side__salir:hover { background: rgba(255, 99, 99, .3); }
+
+/* Menú plegado: solo íconos (se recuerda en el navegador) */
+@media (min-width: 960px) {
+    html[data-menu=plegado] .pt-side { width: 4.6rem; }
+    html[data-menu=plegado] .pt-side__nombre, html[data-menu=plegado] .pt-side__empresa, html[data-menu=plegado] .pt-side__grupo,
+    html[data-menu=plegado] .pt-side__item span, html[data-menu=plegado] .pt-side__quien, html[data-menu=plegado] .pt-side__n { display: none; }
+    html[data-menu=plegado] .pt-side__cab { flex-direction: column; height: auto; padding: 12px 0; gap: 10px; }
+    html[data-menu=plegado] .pt-side__logo { padding: 3px 4px; }
+    html[data-menu=plegado] .pt-side__logo img { width: 40px; height: 24px; }
+    html[data-menu=plegado] .pt-side__item { justify-content: center; padding: 0; }
+    html[data-menu=plegado] .pt-side__pie { flex-direction: column; padding: 12px 0; }
+    html[data-menu=plegado] .pt-side__plegar .pt-ico { transform: scaleX(-1); }
+}
+
+/* ── Encabezado ── */
+.pt-top { position: relative; z-index: 30; background: var(--pt-tarjeta); padding: 0 20px 22px; margin-bottom: 4px; }
+.pt-top__fila { display: flex; align-items: center; gap: 16px; min-height: 4.5rem; }
+.pt-top__tit { min-width: 0; }
+.pt-top__h { font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.pt-top__ruta { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pt-suave); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.pt-top__chip { background: var(--pt-info-fondo); color: var(--pt-info-texto); border-radius: 20px; padding: 1px 10px; letter-spacing: .04em; text-transform: none; font-size: 11.5px; }
+.pt-top__accesos { display: none; gap: 10px; margin-left: 6px; }
+.pt-acc { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; text-decoration: none; transition: transform .15s, box-shadow .2s; }
+.pt-acc:hover { transform: translateY(-2px); box-shadow: 0 12px 20px -14px rgba(15, 23, 42, .5); }
+.pt-acc--verde { background: #e1f7ec; color: #059669; } .pt-acc--azul { background: #e3edfd; color: #2563eb; }
+.pt-acc--morado { background: #f1e8fd; color: #7c3aed; } .pt-acc--cian { background: #e0f5fb; color: #0891b2; }
+html.dark .pt-acc--verde { background: rgba(16, 185, 129, .16); color: #6ee7b7; } html.dark .pt-acc--azul { background: rgba(59, 130, 246, .18); color: #93c5fd; }
+html.dark .pt-acc--morado { background: rgba(139, 92, 246, .2); color: #c4b5fd; } html.dark .pt-acc--cian { background: rgba(6, 182, 212, .18); color: #67e8f9; }
+.pt-top__der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.pt-top__btn { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 0; background: transparent; color: var(--pt-suave); display: grid; place-items: center; cursor: pointer; text-decoration: none; }
+.pt-top__btn:hover { background: var(--pt-fondo); color: var(--pt-acento); }
+.pt-top__punto { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f43f5e; color: #fff; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; }
+.pt-top__usuario { display: flex; align-items: center; gap: 10px; padding-left: 14px; margin-left: 4px; border-left: 1px solid var(--pt-borde); }
+.pt-top__quien { display: none; flex-direction: column; text-align: right; line-height: 1.2; }
+.pt-top__quien b { font-size: 14px; } .pt-top__quien small { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pt-suave); }
+.pt-top__avatar { width: 40px; height: 40px; border-radius: 12px; background: var(--pt-info-fondo); color: var(--pt-info-texto); display: grid; place-items: center; font-weight: 800; font-size: 14px; text-transform: uppercase; }
+.pt-top__movil { display: block; margin: 0 -4px; }
+.pt-top__movil .pt-empresa { background: var(--pt-fondo); border: 1px solid var(--pt-borde); border-radius: 12px; padding: 6px 12px; flex-direction: row; align-items: center; gap: 8px; }
+.pt-top__movil .pt-empresa span, .pt-top__movil .pt-empresa label { color: var(--pt-suave); font-size: 11px; }
+.pt-top__movil .pt-empresa strong { color: var(--pt-texto); font-size: 13.5px; }
+.pt-top__movil .pt-empresa select { background: transparent; color: var(--pt-texto); border: 0; min-height: 32px; font-size: 13.5px; font-weight: 700; }
+.pt-top__ola { position: absolute; left: 0; right: 0; bottom: -17px; width: 100%; height: 18px; display: block; pointer-events: none; }
+.pt-top__ola path { fill: var(--pt-tarjeta); }
+.pt-top { box-shadow: 0 1px 0 var(--pt-borde); }
+@media (min-width: 960px) { .pt-top__movil { display: none; } .pt-top { padding: 0 32px 22px; } }
+@media (min-width: 1100px) { .pt-top__accesos { display: flex; } .pt-top__quien { display: flex; } }
+@media (max-width: 959px) { .pt-top__h { font-size: 18px; } .pt-top__ruta { display: none; } .pt-top { padding: 0 14px 20px; } .pt-top__fila { min-height: 3.6rem; } }
+.pt-principal { padding-top: 22px; }
+
+/* ── Tarjetas de indicadores (como las del dashboard del LIMS) ── */
+.lk-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .lk-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+.lk-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--pt-tarjeta); border: 1px solid var(--pt-borde);
+    text-decoration: none; transition: transform .15s, box-shadow .2s, border-color .2s; min-width: 0; }
+.lk-card:hover { transform: translateY(-2px); border-color: var(--pt-acento); box-shadow: 0 16px 30px -22px rgba(47, 91, 234, .55); }
+.lk-card__lab { font-size: 13px; color: var(--pt-suave); font-weight: 500; }
+.lk-card__fila { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.lk-card__num { font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.lk-card__spark { width: 46%; max-width: 110px; height: 34px; overflow: visible; }
+.lk-card__spark polyline { fill: none; stroke: var(--pt-acento); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lk-card__spark circle { fill: var(--pt-acento); }
+.lk-card--ok .lk-card__spark polyline { stroke: #10b981; } .lk-card--ok .lk-card__spark circle { fill: #10b981; }
+.lk-card__sub { font-size: 12px; color: var(--pt-suave); display: flex; align-items: center; gap: 5px; }
+.lk-card__sub--ok { color: #059669; font-weight: 600; } .lk-card__sub--aviso { color: #d97706; font-weight: 600; }
+html.dark .lk-card__sub--ok { color: #6ee7b7; } html.dark .lk-card__sub--aviso { color: #fcd34d; }
+.lk-card--aviso { border-color: var(--pt-aviso-borde); }
+html.dark .lk-card { background: linear-gradient(180deg, rgba(255, 255, 255, .04), transparent 45%), var(--pt-tarjeta); border-color: rgba(148, 163, 184, .16); }
+html.dark .lk-card:hover { border-color: rgba(109, 140, 255, .6); box-shadow: 0 0 0 1px rgba(109, 140, 255, .25), 0 20px 40px -22px rgba(47, 91, 234, .55); }
+html.dark .lk-card--aviso { border-color: rgba(251, 191, 36, .45); }
+html.dark .lk-card__num { background: linear-gradient(180deg, #fff, #b7c6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Encabezados de sección del tablero (como «Comercial» / «Operación del laboratorio») */
+.lk-seccion { font-size: 17px; font-weight: 700; margin: 6px 0 -4px; letter-spacing: -.01em; }
+.db-panel { border-radius: 14px; }
+.db-hero { border-radius: 18px; min-height: 170px; padding: 24px 28px; }
+@media (min-width: 960px) { .pt-principal { max-width: 1400px; } }

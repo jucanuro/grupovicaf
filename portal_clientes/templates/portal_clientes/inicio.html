@@ -23,25 +23,33 @@
     </div>
 </section>
 
-{# ── Indicadores ── #}
-<section class="db-kpis" aria-label="Resumen">
-    <a class="db-kpi{% if t.kpi.por_responder %} db-kpi--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}">
-        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='cotizaciones' %}</span>
-        <span class="db-kpi__num" data-cuenta>{{ t.kpi.por_responder }}</span><span class="db-kpi__txt">Cotizaciones por responder</span>
+{# ── Indicadores (tarjetas como las del dashboard del LIMS) ── #}
+<section class="lk-kpis" aria-label="Resumen">
+    <a class="lk-card{% if t.kpi.por_responder %} lk-card--aviso{% endif %}" href="{% url 'portal:cotizaciones' %}">
+        <span class="lk-card__lab">Cotizaciones por responder</span>
+        <div class="lk-card__fila"><strong class="lk-card__num" data-cuenta>{{ t.kpi.por_responder }}</strong></div>
+        {% if t.kpi.por_responder %}<small class="lk-card__sub lk-card__sub--aviso">Esperan tu respuesta</small>{% else %}<small class="lk-card__sub lk-card__sub--ok">Todo al día</small>{% endif %}
     </a>
-    <a class="db-kpi" href="{% url 'portal:proyectos' %}">
-        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='proyectos' %}</span>
-        <span class="db-kpi__num" data-cuenta>{{ t.kpi.en_curso }}</span><span class="db-kpi__txt">Proyectos en el laboratorio</span>
+    <a class="lk-card" href="{% url 'portal:proyectos' %}">
+        <span class="lk-card__lab">Proyectos en el laboratorio</span>
+        <div class="lk-card__fila"><strong class="lk-card__num" data-cuenta>{{ t.kpi.en_curso }}</strong></div>
+        <small class="lk-card__sub">{% if t.kpi.ensayos_total %}{{ t.kpi.ensayos_listos }} de {{ t.kpi.ensayos_total }} ensayos listos{% else %}Sin ensayos en curso{% endif %}</small>
     </a>
-    <a class="db-kpi" href="{% url 'portal:proyectos' %}">
-        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='matraz' %}</span>
-        <span class="db-kpi__num" data-cuenta>{{ t.kpi.muestras }}</span><span class="db-kpi__txt">Muestras en proceso</span>
+    <a class="lk-card" href="{% url 'portal:proyectos' %}">
+        <span class="lk-card__lab">Muestras en proceso</span>
+        <div class="lk-card__fila"><strong class="lk-card__num" data-cuenta>{{ t.kpi.muestras }}</strong>
+            {% if t.spark_ensayos.puntos %}<svg class="lk-card__spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ t.spark_ensayos.puntos }}"/></svg>{% endif %}</div>
+        <small class="lk-card__sub">{{ t.ensayos_mes }} ensayo{{ t.ensayos_mes|pluralize }} este mes</small>
     </a>
-    <a class="db-kpi db-kpi--ok" href="{% url 'portal:informes' %}">
-        <span class="db-kpi__ico">{% include 'portal_clientes/_icono.html' with nombre='informes' %}</span>
-        <span class="db-kpi__num" data-cuenta>{{ t.kpi.informes }}</span><span class="db-kpi__txt">Informes emitidos{% if t.kpi.informes_mes %} · {{ t.kpi.informes_mes }} este mes{% endif %}</span>
+    <a class="lk-card lk-card--ok" href="{% url 'portal:informes' %}">
+        <span class="lk-card__lab">Informes emitidos</span>
+        <div class="lk-card__fila"><strong class="lk-card__num" data-cuenta>{{ t.kpi.informes }}</strong>
+            {% if t.spark_informes.puntos %}<svg class="lk-card__spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ t.spark_informes.puntos }}"/></svg>{% endif %}</div>
+        <small class="lk-card__sub {% if t.kpi.informes_mes %}lk-card__sub--ok{% endif %}">{% if t.kpi.informes_mes %}+{{ t.kpi.informes_mes }} este mes{% else %}Ninguno este mes{% endif %}</small>
     </a>
 </section>
+
+<h2 class="lk-seccion">Tu operación con el laboratorio</h2>
 
 <div class="db-rejilla">
     <div class="db-col">

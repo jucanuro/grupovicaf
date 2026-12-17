@@ -94,4 +94,14 @@
             requestAnimationFrame(paso);
         });
     }
+
+    // Menú lateral: plegar a íconos y recordarlo.
+    document.querySelectorAll('[data-plegar-menu]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var raiz = document.documentElement;
+            var plegado = raiz.getAttribute('data-menu') === 'plegado';
+            if (plegado) raiz.removeAttribute('data-menu'); else raiz.setAttribute('data-menu', 'plegado');
+            try { localStorage.setItem('portal-menu', plegado ? '0' : '1'); } catch (e) { /* sin almacenamiento */ }
+        });
+    });
 })();

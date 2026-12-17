@@ -29,6 +29,16 @@ def _meses_atras(hoy, n):
     return list(reversed(meses))
 
 
+def _spark(valores, ancho=100, alto=30):
+    """Puntos de una mini línea (sparkline) para un SVG de ancho×alto; vacío si no hay nada que mostrar."""
+    if not valores or not any(valores):
+        return {'puntos': '', 'ultimo': None}
+    tope = max(valores)
+    paso = ancho / (len(valores) - 1) if len(valores) > 1 else 0
+    pts = [(round(i * paso, 1), round(alto - 3 - (v / tope) * (alto - 8), 1)) for i, v in enumerate(valores)]
+    return {'puntos': ' '.join(f'{x},{y}' for x, y in pts), 'ultimo': pts[-1]}
+
+
 def tablero(cliente_id, cuenta, cotizaciones):
     """`cotizaciones`: las ya decoradas por la vista (estado visible para el cliente)."""
     hoy = timezone.localdate()
@@ -107,6 +117,8 @@ def tablero(cliente_id, cuenta, cotizaciones):
                 'actual': (a, m) == (hoy.year, hoy.month)} for a, m in meses]
 
     inicio_mes = hoy.replace(day=1)
+    spark_ensayos = _spark([g['ensayos'] for g in grafico])
+    spark_informes = _spark([g['informes'] for g in grafico])
     return {
         'kpi': {
             'por_responder': len(por_responder),
@@ -121,6 +133,8 @@ def tablero(cliente_id, cuenta, cotizaciones):
         'proyectos': en_curso[:4] or proyectos[:2],
         'actividad': actividad[:8],
         'grafico': grafico,
+        'spark_ensayos': spark_ensayos, 'spark_informes': spark_informes,
+        'ensayos_mes': grafico[-1]['ensayos'] if grafico else 0,
         'hay_grafico': any(g['ensayos'] or g['informes'] for g in grafico),
         'ultimo_informe': informes[0] if informes else None,
     }

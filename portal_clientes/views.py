@@ -61,7 +61,15 @@ def con_empresa(vista):
         cliente, membresia, membresias = cliente_actual(request)
         if cliente is None:
             return redirect('portal:acceso')
-        request.portal = {'cliente': cliente, 'membresia': membresia, 'membresias': membresias, 'vista_lab': vista_lab}
+        rol_texto = 'Vista del laboratorio' if vista_lab else dict(MembresiaCliente.ROLES).get(membresia.rol, '')
+        # Cotizaciones enviadas sin respuesta del cliente: el punto de la campana del encabezado.
+        hoy = timezone.localdate()
+        n_por_responder = sum(
+            1 for fecha, dias in Cotizacion.objects.filter(cliente_id=cliente.id, es_plantilla=False, estado='Enviada')
+            .exclude(respuestas_portal__isnull=False).values_list('fecha_generacion', 'validez_oferta_dias')
+            if fecha + timedelta(days=dias) >= hoy)
+        request.portal = {'cliente': cliente, 'membresia': membresia, 'membresias': membresias, 'vista_lab': vista_lab,
+                          'rol_texto': rol_texto, 'n_por_responder': n_por_responder}
         return vista(request, *args, **kwargs)
     return envoltura
 
