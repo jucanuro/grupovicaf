@@ -1604,3 +1604,31 @@ body:has(.flotante-doc) { overflow: hidden; background: var(--blanco); backgroun
 .flotante-doc .redactor__barra > .comando { width: 32px; padding: 0; justify-content: center; }
 .flotante-doc .redactor__firma { max-width: 104px; }
 .flotante-doc .redactor__barra .boton--primario { border-radius: 999px; padding: 0 18px; }
+
+/* Barra de formato abajo, junto a Enviar (pedido del Gerente 2026-12-18): una fila tipo Gmail; «⌄» muestra el resto. */
+.flotante-doc .redactor__pie { order: 10; position: sticky; bottom: 0; z-index: 5; display: grid; gap: 4px; padding: 6px 12px 0; border-top: 1px solid var(--linea); background: var(--blanco); }
+.flotante-doc .redactor__pie .redactor__barra { position: static; order: 0; border-top: 0; padding-left: 0; padding-right: 0; }
+.flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0;
+    padding: 2px 34px 2px 6px; border: 0; border-radius: 999px; background: #F1F5F9; }
+.flotante-doc .redactor__pie .editor__barra--abierta.ql-toolbar.ql-snow { border-radius: 14px; }
+.flotante-doc .redactor__pie .editor__barra .ql-formats { margin-right: 6px; padding-right: 6px; border-right: 1px solid var(--linea); }
+.flotante-doc .redactor__pie .editor__barra .ql-formats:nth-last-child(2) { border-right: 0; }
+.flotante-doc .redactor__pie .editor__barra .ql-formats:nth-child(3), .flotante-doc .redactor__pie .editor__barra .ql-formats:nth-child(4) { display: none; }
+.flotante-doc .redactor__pie .editor__barra--abierta .ql-formats:nth-child(3), .flotante-doc .redactor__pie .editor__barra--abierta .ql-formats:nth-child(4) { display: inline-flex; }
+.flotante-doc .redactor__pie .ql-snow .ql-picker.ql-font { width: 132px; }
+.flotante-doc .redactor__pie .ql-snow .ql-picker.ql-size { width: 80px; }
+.flotante-doc .redactor__pie .ql-snow .ql-picker.ql-font .ql-picker-label, .flotante-doc .redactor__pie .ql-snow .ql-picker.ql-size .ql-picker-label { padding-left: 4px; padding-right: 18px; text-overflow: ellipsis; }
+.flotante-doc .redactor__pie .ql-snow .ql-picker-options { top: auto; bottom: 100%; }
+.editor__mas { position: absolute; right: 4px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border: 0; border-radius: 6px; background: transparent; color: var(--tinta-2); cursor: pointer; }
+.editor__mas::before { content: ''; display: block; width: 7px; height: 7px; margin: 7px auto 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.editor__mas[aria-expanded="true"]::before { margin-top: 11px; transform: rotate(-135deg); }
+.editor__mas:hover { background: var(--hover); }
+@media (min-width: 900px) {
+    .flotante-doc .redactor__pie .editor__barra .ql-formats:nth-child(3), .flotante-doc .redactor__pie .editor__barra .ql-formats:nth-child(4) { display: inline-flex; }
+    .flotante-doc .redactor__pie .editor__mas { display: none; }
+    .flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow { padding-right: 6px; }
+}
+html.dark .flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow { background: #1C2940; }
+/* La firma: tarjeta del tamaño de la firma sobre el fondo del tema (redactar.js, ajustarMarco). */
+.firma-bloque__marco { background: transparent; }
+.flotante-doc .firma-bloque { margin: 8px 12px 12px; }
