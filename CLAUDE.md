@@ -90,6 +90,15 @@ y quejas de SES (`procesar_evento_ses`: rebote permanente = «Falló el envío»
 `CORREO_SES_CONFIG_SET` añade la cabecera de conjunto de configuración. Guía:
 `deploy/cloudflare/README.md`.
 
+**Redactar flotante y divisoria (HU-LIMS-60/61, escritorio ≥ 1024 px).** «Nuevo correo», «Responder…», «Reenviar» y los
+borradores abren el mismo redactor (`correo/_redactor.html`) en una ventana flotante abajo a la derecha
+(`static/correo/js/redactar_flotante.js`): un marco con `/redactar/<pk>/?flotante=1` (`redactar_flotante.html`, única vista con
+`frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN`; el resto sigue con `'none'`). Minimizar, expandir, cerrar (guarda y queda en
+Borradores), hasta 3 abiertas; se recuerdan en `sessionStorage` y vuelven al cambiar de página. Enviar/descartar con `flotante=1`
+responden `redactar_flotante_listo.html`, que avisa a la bandeja por `postMessage`. Un borrador abierto por enlace directo pasa a
+ventana sobre la bandeja de su cuenta (`?completo=1` sigue a pantalla completa). En el celular nada cambia. La línea entre lista y
+lectura se arrastra (`static/correo/js/divisoria.js`, `--ancho-lista`, `localStorage` `correo.ancho_lista`, doble clic restablece).
+
 **Resultados de ensayo (fase 1).** Cada línea de la solicitud
 (`DetalleSolicitudEnsayo`) tiene un `ResultadoEnsayo` (antes `EnsayoCompresion`)
 con `plantilla`: «compresion» (ASTM C39 / EC001, lo de abajo) o «general»

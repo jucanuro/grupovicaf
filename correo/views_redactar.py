@@ -41,9 +41,36 @@ from . import seguimiento
 from .models import Adjunto, AccesoCuenta, CuentaCorreo, EventoMensaje, Firma, Mensaje, PlantillaRespuesta
 from .sanitizar import reemplazar_cid, sanitizar_html
 from .tasks import adjuntar_cotizacion, enviar_mensaje
+from .middleware import CSP_CORREO
 from .views_correo import _csp_cuerpo, contexto_bandeja_cuenta, correo_requerido
 
+# Ventana flotante (HU-LIMS-60): solo estas respuestas se dejan mostrar dentro de
+# un marco, y solo del mismo origen; el resto del correo sigue con 'none'.
+CSP_FLOTANTE = CSP_CORREO.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+
 MAX_BYTES = settings.CORREO_MAX_ADJUNTOS_BYTES
+
+
+def _es_flotante(request):
+    return (request.POST.get('flotante') or request.GET.get('flotante')) == '1'
+
+
+def _enmarcable(respuesta):
+    respuesta['Content-Security-Policy'] = CSP_FLOTANTE
+    respuesta['X-Frame-Options'] = 'SAMEORIGIN'
+    return respuesta
+
+
+def _ir_al_borrador(request, b):
+    url = reverse('borrador', args=[b.pk])
+    return redirect(url + '?flotante=1' if _es_flotante(request) else url)
+
+
+def _flotante_listo(request, accion, texto, cuenta, pk):
+    """Fin de una ventana flotante: la página avisa a la bandeja (redactar_flotante_listo.js)."""
+    return _enmarcable(render(request, 'correo/redactar_flotante_listo.html', {
+        'accion': accion, 'texto': texto, 'pk': pk, 'volver': reverse('bandeja_cuenta', args=[cuenta.slug]),
+    }))
 
 
 PARTE = re.compile(r'(?:"[^"]*"|<[^>]*>|[^,;"<])+')
@@ -97,7 +124,7 @@ def redactar(request):
             message_id=nuevo_message_id(cuenta),
         )
         copiar_adjuntos(borrador, adjuntos)
-    return redirect('borrador', borrador.pk)
+    return _ir_al_borrador(request, borrador)
 
 
 def _exigir_borrador(user, pk):
@@ -124,6 +151,41 @@ def _html_para_editor(borrador):
 
 _URL_ADJ = re.compile(r'src="[^"]*/a/([^"/]+)/"')
 
+# Enlaces escritos o pegados como texto: al guardar quedan como enlace (como en Gmail).
+_URL_SUELTA = re.compile(r'(?<![\w/@.])((?:https?://|www\.)[^\s<>"]+)', re.IGNORECASE)
+_ETIQUETA = re.compile(r'(<[^>]+>)')
+
+
+def enlazar_urls(html):
+    """Convierte en <a href> las direcciones web sueltas del texto (no toca las que ya son enlace)."""
+    partes = _ETIQUETA.split(html or '')
+    dentro_de_a = 0
+    for i, parte in enumerate(partes):
+        if i % 2:
+            etiqueta = parte.lower()
+            if re.match(r'<a[\s>]', etiqueta):
+                dentro_de_a += 1
+            elif etiqueta.startswith('</a'):
+                dentro_de_a = max(0, dentro_de_a - 1)
+            continue
+        if dentro_de_a or ('http' not in parte.lower() and 'www.' not in parte.lower()):
+            continue
+
+        def enlace(m):
+            url = m.group(1)
+            cola = ''
+            while url and url[-1] in '.,;:!?)]}\'':
+                if url[-1] == ')' and url.count('(') >= url.count(')'):
+                    break
+                cola = url[-1] + cola
+                url = url[:-1]
+            if url.endswith('&amp') or not url:
+                return m.group(0)
+            href = url if url.lower().startswith('http') else 'https://' + url
+            return f'<a href="{href}">{url}</a>{cola}'
+        partes[i] = _URL_SUELTA.sub(enlace, parte)
+    return ''.join(partes)
+
 
 def _html_desde_editor(borrador, html):
     """Enlaces firmados de imágenes propias -> cid: (los enlaces vencen)."""
@@ -134,7 +196,7 @@ def _html_desde_editor(borrador, html):
         if pk in propios:
             return f'src="cid:{propios[pk].content_id}"'
         return m.group(0)
-    return _URL_ADJ.sub(cambiar, sanitizar_html(html))
+    return _URL_ADJ.sub(cambiar, sanitizar_html(enlazar_urls(html)))
 
 
 def _actualizar_firma_vieja(user, b):
@@ -156,10 +218,24 @@ def borrador(request, pk):
     _actualizar_firma_vieja(request.user, b)
     original = _original(b)
     puede_cotizar = trabajador_tiene_permiso(request.user, 'cotizaciones.ver')
+    if _es_flotante(request):
+        return _enmarcable(render(request, 'correo/redactar_flotante.html', {
+            **_contexto_redactor(request, b, disponibles, original, puede_cotizar), 'flotante': True,
+        }))
     # Como en Outlook: la lista de la cuenta a la izquierda y el correo nuevo en el
     # panel de lectura. ?completo=1 lo abre a pantalla completa.
     contexto = contexto_bandeja_cuenta(request, b.cuenta)
+    contexto.update(_contexto_redactor(request, b, disponibles, original, puede_cotizar))
     contexto.update({
+        'completo': request.GET.get('completo') == '1',
+        'redactando': True,
+    })
+    return render(request, 'correo/redactar.html', contexto)
+
+
+def _contexto_redactor(request, b, disponibles, original, puede_cotizar):
+    """Lo que necesita correo/_redactor.html (pantalla y ventana flotante)."""
+    return {
         'b': b,
         'cuentas_envio': disponibles,
         'cuenta_actual': b.cuenta,
@@ -173,10 +249,7 @@ def borrador(request, pk):
         'hilo_borrador': b.hilo_id,
         'adjuntos': _adjuntos_json(b),
         'puede_cotizar': puede_cotizar,
-        'completo': request.GET.get('completo') == '1',
-        'redactando': True,
-    })
-    return render(request, 'correo/redactar.html', contexto)
+    }
 
 
 @require_POST
@@ -258,7 +331,7 @@ def guardar(request, pk):
     if request.headers.get('x-requested-with') == 'fetch':
         return JsonResponse({'ok': True, 'guardado': hora, 'avisos': errores})
     messages.success(request, f'Borrador guardado a las {hora}.')
-    return redirect('borrador', b.pk)
+    return _ir_al_borrador(request, b)
 
 
 @require_POST
@@ -274,9 +347,11 @@ def enviar(request, pk):
     if errores:
         for e in errores:
             messages.error(request, e)
-        return redirect('borrador', b.pk)
+        return _ir_al_borrador(request, b)
 
     encolar_envio(b, request.user, _cita_html(b, _original(b)))
+    if _es_flotante(request):
+        return _flotante_listo(request, 'enviado', 'Mensaje en la Bandeja de salida. Se enviará en unos segundos.', b.cuenta, b.pk)
     messages.success(request, 'Mensaje en la Bandeja de salida. Se enviará en unos segundos.')
     return redirect('bandeja_cuenta', b.cuenta.slug)
 
@@ -286,7 +361,10 @@ def enviar(request, pk):
 def descartar(request, pk):
     b = _exigir_borrador(request.user, pk)
     cuenta = b.cuenta
+    pk = b.pk
     b.delete()
+    if _es_flotante(request):
+        return _flotante_listo(request, 'descartado', 'Borrador descartado.', cuenta, pk)
     messages.success(request, 'Borrador descartado.')
     return redirect('bandeja_cuenta', cuenta.slug)
 

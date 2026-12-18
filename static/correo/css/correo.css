@@ -1378,7 +1378,8 @@ body:has(.app), body:has(.completo) { overflow: hidden; }
 .respuesta-rapida .boton svg { width: 14px; height: 14px; }
 
 /* Tres columnas: lista · lectura · inspector */
-.paneles { --ancho-inspector: 0px; grid-template-columns: minmax(300px, 350px) minmax(0, 1fr) var(--ancho-inspector); transition: grid-template-columns 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* --ancho-lista: lo fija la divisoria arrastrable (HU-LIMS-61, static/correo/js/divisoria.js). */
+.paneles { --ancho-inspector: 0px; grid-template-columns: var(--ancho-lista, minmax(300px, 350px)) minmax(0, 1fr) var(--ancho-inspector); transition: grid-template-columns 280ms cubic-bezier(0.16, 1, 0.3, 1); }
 .paneles--con-inspector { --ancho-inspector: 320px; }
 .paneles--con-inspector.paneles--plegado { --ancho-inspector: 48px; }
 .paneles--completo { grid-template-columns: minmax(0, 1fr) var(--ancho-inspector); }
@@ -1541,3 +1542,65 @@ button.tarea-nueva:hover, button.tarea-nueva:focus-visible { border-style: solid
 .buscador__op--elegida { font-weight: 700; }
 .buscador__vacio { padding: 8px 10px; font-size: 12.5px; color: var(--tinta-3); }
 html.dark .buscador__op small { color: #6EE7B7; }
+
+/* ══════════════ HU-LIMS-61 · Divisoria arrastrable entre la lista y la lectura ══════════════ */
+.paneles--arrastrando { transition: none; user-select: none; cursor: col-resize; }
+.paneles--sin-animar { transition: none; }
+.paneles--arrastrando iframe { pointer-events: none; }
+.lista { position: relative; }
+.divisoria { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; }
+.divisoria::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: transparent; transition: background-color .15s, width .15s; }
+.divisoria:hover::after, .divisoria:focus-visible::after, .paneles--arrastrando .divisoria::after { width: 3px; background: var(--acento); }
+.divisoria__agarre { position: absolute; top: 50%; right: -5px; width: 12px; height: 36px; margin-top: -18px; border: 1px solid var(--borde); border-radius: 6px; background: var(--blanco); box-shadow: 0 2px 6px rgba(15, 23, 42, .14); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.divisoria__agarre::before { content: ""; position: absolute; inset: 9px 3px; border-left: 1.5px solid var(--tinta-3); border-right: 1.5px solid var(--tinta-3); }
+.divisoria:hover .divisoria__agarre, .divisoria:focus-visible .divisoria__agarre, .paneles--arrastrando .divisoria__agarre { opacity: 1; }
+.app--completo .divisoria, .paneles--completo .divisoria { display: none; }
+@media (max-width: 1024px) { .divisoria { display: none; } }
+
+/* ══════════════ HU-LIMS-60 · Redactar en ventanas flotantes (static/correo/js/redactar_flotante.js) ══════════════ */
+.flotantes { position: fixed; right: 16px; bottom: 0; z-index: 70; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 12px; pointer-events: none; }
+.flotante {
+    pointer-events: auto; display: flex; flex-direction: column; width: 560px; height: min(620px, calc(100vh - var(--alto-barra) - 16px));
+    background: var(--blanco); border: 1px solid var(--linea); border-bottom: 0; border-radius: 12px 12px 0 0; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(15, 23, 42, .22), 0 2px 6px rgba(15, 23, 42, .08);
+}
+.flotante__cab { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px 0 4px; flex: none; background: #1E293B; color: #F8FAFC; }
+.flotante__titulo { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.flotante__titulo strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.flotante__titulo small { flex: none; font-size: 11px; opacity: .7; white-space: nowrap; }
+.flotante__boton { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.flotante__boton:hover, .flotante__boton:focus-visible { background: rgba(255, 255, 255, .16); outline: none; }
+.flotante__boton svg { width: 16px; height: 16px; }
+.flotante__marco { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--blanco); }
+.flotante--min { width: 280px; height: auto; }
+.flotante--min .flotante__marco { display: none; }
+.flotante--min .flotante__titulo small { display: none; }
+.flotante--expandida {
+    position: fixed; z-index: 71; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(1100px, calc(100vw - 64px)); height: calc(100vh - 64px); border-bottom: 1px solid var(--linea); border-radius: 12px;
+}
+.flotantes__velo { position: fixed; inset: 0; z-index: 69; background: rgba(15, 23, 42, .4); }
+.avisos--izq { right: auto; left: 20px; z-index: 72; }
+html.dark .flotante { border-color: #2A3A52; box-shadow: 0 12px 40px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .4); }
+html.dark .flotante__cab { background: #1C2940; color: #E2E8F0; }
+html.dark .flotantes__velo { background: rgba(2, 6, 23, .6); }
+@media (max-width: 1023px) { .flotantes, .flotantes__velo { display: none; } }
+
+/* Dentro del marco: el redactor ocupa toda la ventana y la barra (Enviar…) va abajo, como en Gmail. */
+body:has(.flotante-doc) { overflow: hidden; background: var(--blanco); background-image: none; }
+.flotante-doc { display: flex; flex-direction: column; height: 100vh; background: var(--blanco); }
+.flotante-doc .redactor { overflow-y: auto; }
+.flotante-doc .redactor__barra { order: 10; position: sticky; bottom: 0; z-index: 5; border-top: 1px solid var(--linea); border-bottom: 0; background: var(--blanco); }
+.flotante-doc .redactor__campos { padding: 0 12px; grid-template-columns: 56px minmax(0, 1fr) auto; }
+.flotante-doc .redactor__editor { min-height: 200px; padding: 4px 12px 12px; }
+.flotante-doc .redactor .editor .ql-editor { min-height: 160px; }
+.flotante-doc .redactor__adjuntos { padding: 8px 12px 0; }
+.flotante-doc .redactor .cita { margin: 0 12px 12px; }
+.flotante-doc__avisos { display: grid; gap: 6px; padding: 8px 12px 0; }
+.flotante-doc__avisos .avisos__item { box-shadow: none; }
+.flotante-doc--listo { justify-content: center; align-items: center; gap: 4px; color: var(--tinta-2); text-align: center; }
+/* En la ventana (560 px) la barra cabe completa: Adjuntar y Cotización solo con icono, menús angostos. */
+.flotante-doc .redactor__barra > .comando > span { display: none; }
+.flotante-doc .redactor__barra > .comando { width: 32px; padding: 0; justify-content: center; }
+.flotante-doc .redactor__firma { max-width: 104px; }
+.flotante-doc .redactor__barra .boton--primario { border-radius: 999px; padding: 0 18px; }
