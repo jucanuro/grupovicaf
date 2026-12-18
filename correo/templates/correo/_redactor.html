@@ -16,14 +16,14 @@
             {% if plantillas %}
             <label class="solo-lector" for="r-plantilla">Insertar plantilla de respuesta</label>
             <select id="r-plantilla" class="redactor__firma" data-insertar-plantilla data-url-plantilla="{% url 'api_plantilla' 0 %}" data-hilo="{{ hilo_borrador|default_if_none:'' }}">
-                <option value="">Plantilla…</option>
+                <option value="">{% if flotante %}Plantillas{% else %}Plantilla…{% endif %}</option>
                 {% for p in plantillas %}<option value="{{ p.pk }}">{{ p.nombre }}</option>{% endfor %}
             </select>
             {% endif %}
             {% if firmas %}
             <label class="solo-lector" for="r-firma">Insertar firma</label>
             <select id="r-firma" class="redactor__firma" data-insertar-firma>
-                <option value="">Firma…</option>
+                <option value="">{% if flotante %}Firma{% else %}Firma…{% endif %}</option>
                 {% for f in firmas %}<option value="{{ f.pk }}"{% if f.es_bloque %} data-rica="1"{% endif %}>{{ f.nombre }}{% if f.cuenta %} ({{ f.cuenta.nombre }}){% endif %}</option>{% endfor %}
             </select>
             {% endif %}
@@ -50,7 +50,7 @@
             <label for="r-para">Para</label>
             <div class="autocompletar">
                 <input id="r-para" name="para" value="{{ para }}" autocomplete="off" data-autocompletar
-                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug-para" placeholder="Escribe un nombre o correo">
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug-para" placeholder="{% if flotante %}Destinatarios{% else %}Escribe un nombre o correo{% endif %}">
                 <ul id="sug-para" class="sugerencias" role="listbox" hidden></ul>
             </div>
             <span class="redactor__copias">

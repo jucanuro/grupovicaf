@@ -158,13 +158,6 @@
         var barraAcciones = form.querySelector('.redactor__barra');
         if (form.classList.contains('redactor--flotante') && barraAcciones) {
             var pie = crear('div', { 'class': 'redactor__pie' });
-            var mas = crear('button', { type: 'button', 'class': 'editor__mas', 'aria-expanded': 'false',
-                'aria-label': 'Más opciones de formato', title: 'Más opciones de formato', 'data-mas-formato': '' });
-            mas.addEventListener('click', function () {
-                var abierta = herramientas.classList.toggle('editor__barra--abierta');
-                mas.setAttribute('aria-expanded', abierta ? 'true' : 'false');
-            });
-            herramientas.appendChild(mas);
             pie.appendChild(herramientas);
             pie.appendChild(barraAcciones);
             form.appendChild(pie);
