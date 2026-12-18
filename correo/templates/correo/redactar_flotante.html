@@ -1,0 +1,22 @@
+{% extends 'correo/base.html' %}
+{% load static %}
+{# Ventana flotante (HU-LIMS-60): el mismo redactor, sin barra ni paneles, dentro del marco de static/correo/js/redactar_flotante.js. #}
+{% block title %}{{ b.asunto|default:'Nuevo correo' }} · Correo VICAF{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'vendor/quill-2.0.3/quill.snow.css' %}">
+<script src="{% static 'correo/js/correo.js' %}?v=5" defer></script>
+<script src="{% static 'vendor/quill-2.0.3/quill.js' %}" defer></script>
+<script src="{% static 'correo/js/redactar.js' %}?v=flotante2" defer></script>
+{% endblock %}
+{% block body %}
+<main class="flotante-doc" data-redactar-flotante data-pk="{{ b.pk }}"
+      data-titulo="{% if modo == 'responder' %}Responder{% elif modo == 'reenviar' %}Reenviar{% else %}Mensaje nuevo{% endif %}"
+      data-url-completa="{% url 'borrador' b.pk %}?completo=1">
+    {% if messages %}
+    <div class="flotante-doc__avisos" role="alert">
+        {% for m in messages %}<p class="avisos__item avisos__item--{{ m.tags }}">{{ m }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% include 'correo/_redactor.html' %}
+</main>
+{% endblock %}

@@ -88,18 +88,20 @@ test.describe('plataforma de correo', () => {
         await page.locator('.fila__enlace', { hasText: 'Solicitud de cotización' }).first().click();
         await page.locator('.mensaje--ultimo').getByRole('link', { name: 'Responder', exact: true }).click();
 
-        await expect(page).toHaveURL(/\/redactar\/\d+\/$/);
-        await expect(page.locator('#r-asunto')).toHaveValue(/^RE: /);
-        await expect(page.locator('.ql-editor')).toContainText('Área de Informes');  // firma de la cuenta
-        await page.locator('.ql-editor').click();
+        // En escritorio la respuesta se abre en una ventana flotante sobre el correo (HU-LIMS-60).
+        const ventana = page.frameLocator('[data-flotante-marco]');
+        await expect(ventana.locator('#r-asunto')).toHaveValue(/^RE: /);
+        await expect(ventana.locator('.ql-editor')).toContainText('Área de Informes');  // firma de la cuenta
+        await ventana.locator('.ql-editor').click();
         await page.keyboard.press('Control+Home');
         await page.keyboard.type('Gracias, Ana. Adjuntamos lo solicitado.');
 
-        await page.setInputFiles('[data-subir]', { name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
-        await expect(page.locator('[data-lista-adjuntos] li')).toHaveCount(1);
+        await ventana.locator('[data-subir]').setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
+        await expect(ventana.locator('[data-lista-adjuntos] li')).toHaveCount(1);
 
-        await page.getByRole('button', { name: 'Enviar' }).click();
+        await ventana.getByRole('button', { name: 'Enviar' }).click();
         await expect(page.locator('.avisos')).toContainText('Bandeja de salida');
+        await expect(page.locator('[data-flotante]')).toHaveCount(0);
 
         await page.locator('.grupo-cuenta[data-cuenta="informes"]').getByRole('link', { name: 'Enviados' }).click();
         await expect(page.locator('.fila__asunto', { hasText: 'RE: Solicitud de cotización' }).first()).toBeVisible();
@@ -109,7 +111,8 @@ test.describe('plataforma de correo', () => {
     test('destinatarios: sugerencias al entrar, fichas y quitar', async ({ page }) => {
         const violaciones = vigilarCsp(page);
         const origen = await abrirCorreo(page, 'informes');
-        await page.goto(`${origen}/redactar/?cuenta=informes`);
+        // El redactor tal cual (la página de la ventana flotante, sin la bandeja detrás).
+        await page.goto(`${origen}/redactar/?cuenta=informes&flotante=1`);
         const para = page.locator('#r-para');
         const sugerencias = page.locator('#sug-para');
 
