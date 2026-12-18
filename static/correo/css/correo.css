@@ -1604,3 +1604,57 @@ body:has(.flotante-doc) { overflow: hidden; background: var(--blanco); backgroun
 .flotante-doc .redactor__barra > .comando { width: 32px; padding: 0; justify-content: center; }
 .flotante-doc .redactor__firma { max-width: 104px; }
 .flotante-doc .redactor__barra .boton--primario { border-radius: 999px; padding: 0 18px; }
+
+/* ══ Ventana flotante, diseño compacto (pedido del Gerente 2026-12-18): formato en una sola fila abajo, como Gmail ══ */
+.flotante-doc .redactor { font-size: 13.5px; }
+.flotante-doc .redactor__campos { padding: 0 16px; grid-template-columns: 52px minmax(0, 1fr) auto; }
+.flotante-doc .redactor__campos > * { min-height: 38px; }
+.flotante-doc .redactor__campos > label { font-size: 12px; font-weight: 500; color: var(--tinta-3); }
+.flotante-doc .redactor .redactor__campos > select, .flotante-doc .redactor .redactor__campos > input[name] { min-height: 38px; font-size: 13.5px; }
+.flotante-doc .redactor .destinatarios { min-height: 38px; }
+.flotante-doc #r-asunto { font-size: 14px; }
+.flotante-doc .redactor__copias .comando { min-height: 24px; padding: 0 6px; font-size: 12px; color: var(--tinta-3); }
+.flotante-doc .redactor .editor.ql-container.ql-snow { font-size: 14px; }
+.flotante-doc .redactor .editor .ql-editor { padding: 12px 4px; line-height: 1.5; }
+.flotante-doc .redactor .editor .ql-editor.ql-blank::before { left: 4px; font-style: normal; color: var(--tinta-3); }
+
+.flotante-doc .redactor__pie { order: 10; position: sticky; bottom: 0; z-index: 5; display: grid; gap: 6px; padding: 8px 12px 10px; background: var(--blanco); box-shadow: 0 -1px 0 var(--linea); }
+.flotante-doc .redactor__pie .redactor__barra { position: static; order: 0; min-height: 0; padding: 0; gap: 2px; border: 0; }
+
+/* Barra de formato: una fila, iconos de 16 px. */
+.flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow {
+    display: flex; flex-wrap: nowrap; align-items: center; height: 32px; padding: 0 6px; border: 0; border-radius: 999px;
+    background: #F1F5F9; font-size: 12.5px; overflow: visible;
+}
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-formats { display: inline-flex; align-items: center; margin: 0; padding: 0 4px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-formats + .ql-formats { border-left: 1px solid var(--linea); }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow button { width: 24px; height: 24px; padding: 4px; border-radius: 6px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow button:hover, .flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker-label:hover { background: var(--hover); }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker { height: 24px; font-size: 12.5px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker-label { display: flex; align-items: center; border-radius: 6px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-color-picker, .flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-icon-picker { width: 24px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-color-picker .ql-picker-label, .flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-icon-picker .ql-picker-label { padding: 3px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-font { width: 98px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-size { width: 70px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label,
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label { padding: 0 16px 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker:not(.ql-color-picker):not(.ql-icon-picker) svg { right: 0; width: 14px; margin-top: -7px; }
+.flotante-doc .redactor__pie .ql-snow .ql-picker-options { top: auto; bottom: calc(100% + 6px); border-radius: 10px; }
+html.dark .flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow { background: #1C2940; }
+
+/* Acciones: Enviar como píldora, iconos y menús discretos, estado del guardado en gris. */
+.flotante-doc .redactor__pie .redactor__barra .boton--primario { min-height: 34px; padding: 0 20px; margin-right: 6px; border-radius: 999px; font-size: 13.5px; font-weight: 600; }
+.flotante-doc .redactor__pie .redactor__barra > .comando { width: 30px; height: 30px; min-height: 30px; padding: 0; justify-content: center; border-radius: 8px; color: var(--tinta-2); }
+.flotante-doc .redactor__pie .redactor__barra > .comando svg { width: 17px; height: 17px; }
+.flotante-doc .redactor__pie .redactor__firma { max-width: 92px; min-height: 30px !important; padding: 0 6px !important; border-radius: 8px; font-size: 12.5px; color: var(--tinta-2); }
+.flotante-doc .redactor__pie .comandos__fin { gap: 4px; }
+.flotante-doc .redactor__pie .estado-guardado { font-size: 11.5px; color: var(--tinta-3); }
+.flotante-doc .redactor__pie .comandos__fin > .comando:not(.comando--icono) { min-height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; color: var(--tinta-2); }
+.flotante-doc .redactor__pie .comandos__fin > .comando--icono { width: 30px; height: 30px; min-height: 30px; padding: 0; justify-content: center; border-radius: 8px; }
+.flotante-doc .redactor__pie .comandos__fin > .comando--icono svg { width: 17px; height: 17px; }
+/* La firma: tarjeta del tamaño de la firma sobre el fondo del tema (redactar.js, ajustarMarco). */
+.firma-bloque__marco { background: transparent; }
+.flotante-doc .firma-bloque { margin: 8px 12px 12px; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label::before,
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label::before { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flotante-doc .redactor__pie .redactor__firma { field-sizing: content; }

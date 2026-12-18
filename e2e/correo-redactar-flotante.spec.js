@@ -64,6 +64,14 @@ test.describe('HU-LIMS-60 · redactar en ventana flotante', () => {
         await editor.pressSequentially('Carpeta: https://1drv.ms/f/c/9710f6c2a80a3eb0/abc. Saludos');
         await expect(editor.locator('a[href="https://1drv.ms/f/c/9710f6c2a80a3eb0/abc"]')).toHaveText(
             'https://1drv.ms/f/c/9710f6c2a80a3eb0/abc');
+        // La barra de formato va abajo, junto a Enviar; todo en una fila.
+        const barra = marco.locator('.redactor__pie .editor__barra');
+        expect((await barra.boundingBox()).y).toBeGreaterThan((await editor.boundingBox()).y);
+        await expect(marco.locator('.redactor__pie').getByRole('button', { name: 'Enviar' })).toBeVisible();
+        // Todo el formato en una sola fila (con la lista y el enlace a la vista).
+        await expect(barra.locator('.ql-list').first()).toBeVisible();
+        await expect(barra.locator('.ql-link')).toBeVisible();
+        expect((await barra.boundingBox()).height).toBeLessThanOrEqual(34);
     });
 
     test('minimizar, abrir, expandir y Esc', async ({ page }) => {

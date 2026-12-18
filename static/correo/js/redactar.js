@@ -154,6 +154,14 @@
         quill.root.setAttribute('aria-multiline', 'true');
         respaldo.hidden = true;
         respaldo.classList.add('oculto');
+        // En la ventana flotante la barra de formato va abajo, junto a Enviar (como Gmail).
+        var barraAcciones = form.querySelector('.redactor__barra');
+        if (form.classList.contains('redactor--flotante') && barraAcciones) {
+            var pie = crear('div', { 'class': 'redactor__pie' });
+            pie.appendChild(herramientas);
+            pie.appendChild(barraAcciones);
+            form.appendChild(pie);
+        }
         quill.on('text-change', function (delta, antes, fuente) {
             sucio = true;
             if (fuente === 'user') { window.setTimeout(function () { enlazar(false); }, 0); }
@@ -362,9 +370,40 @@
     var selFirma = document.querySelector('[data-insertar-firma]');
     var bloqueFirma = document.querySelector('[data-firma-bloque]');
     var marcoFirma = bloqueFirma && bloqueFirma.querySelector('[data-firma-marco]');
+    // La firma se ve como una tarjeta del tamaño de la firma (sin el recuadro blanco a todo el ancho),
+    // sobre el fondo del tema, y se achica si no cabe. Lo que se envía no cambia.
     var ajustarMarco = function () {
-        try { marcoFirma.style.height = (marcoFirma.contentDocument.documentElement.scrollHeight + 8) + 'px'; } catch (e) { /* otro origen */ }
+        var d;
+        try { d = marcoFirma.contentDocument; } catch (e) { return; /* otro origen */ }
+        if (!d || !d.body) { return; }
+        var raiz = d.documentElement;
+        var cuerpo = d.body;
+        var oscuro = document.documentElement.classList.contains('dark');
+        // Mismo esquema de color que la página: si no, el navegador pinta el marco de blanco.
+        raiz.style.colorScheme = oscuro ? 'dark' : 'light';
+        // El fondo de <html> debe ser el de la página: si queda transparente, toma el blanco del <body>.
+        var fondo = 'transparent';
+        for (var el = bloqueFirma; el && el.nodeType === 1; el = el.parentNode) {
+            var c = window.getComputedStyle(el).backgroundColor;
+            if (c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c)) { fondo = c; break; }
+        }
+        raiz.style.background = fondo;
+        cuerpo.style.color = '#0F172A';
+        cuerpo.style.display = 'inline-block';
+        cuerpo.style.margin = '0';
+        cuerpo.style.padding = '4px 12px 12px';
+        cuerpo.style.background = '#ffffff';
+        cuerpo.style.borderRadius = '10px';
+        cuerpo.style.boxShadow = oscuro ? '0 0 0 1px #2A3A52' : '0 0 0 1px #E2E8F0';
+        raiz.style.zoom = '';
+        var ancho = cuerpo.offsetWidth + 2;
+        var disponible = marcoFirma.clientWidth;
+        var escala = ancho > disponible ? Math.max(0.5, disponible / ancho) : 1;
+        if (escala < 1) { raiz.style.zoom = escala.toFixed(3); }
+        marcoFirma.style.height = Math.ceil((cuerpo.offsetHeight + 4) * escala) + 'px';
     };
+    document.addEventListener('vicaf:tema', function () { if (marcoFirma) { ajustarMarco(); } });
+    window.addEventListener('resize', function () { if (marcoFirma) { ajustarMarco(); } });
     var cambiarBloque = function (datos, alTerminar) {
         var cuerpo = new FormData();
         Object.keys(datos).forEach(function (k) { cuerpo.append(k, datos[k]); });
