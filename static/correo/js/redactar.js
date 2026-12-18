@@ -145,22 +145,43 @@
     // ------------------------------------------------------- autoguardado
     var estado = document.querySelector('[data-estado-guardado]');
     form.addEventListener('input', function () { sucio = true; });
+    // Ventana flotante (HU-LIMS-60): el marco cuenta a la bandeja el asunto y el estado de guardado.
+    var flotante = document.querySelector('[data-redactar-flotante]');
+    var avisarMarco = function () {
+        if (!flotante || window.parent === window) { return; }
+        var asunto = form.querySelector('input[name="asunto"]');
+        window.parent.postMessage({
+            tipo: 'vicaf-redactar', evento: 'estado', pk: form.dataset.pk,
+            asunto: asunto ? asunto.value : '', estado: estado ? estado.textContent : ''
+        }, window.location.origin);
+    };
     var guardar = function (alSalir) {
-        if (!sucio) { return; }
+        if (!sucio) { return Promise.resolve(); }
         sincronizar();
         sucio = false;
         if (estado) { estado.textContent = 'Guardando…'; }
-        pedir(form.dataset.guardar, { method: 'POST', body: new FormData(form), keepalive: !!alSalir })
+        avisarMarco();
+        return pedir(form.dataset.guardar, { method: 'POST', body: new FormData(form), keepalive: !!alSalir })
             .then(function (r) {
                 if (estado) { estado.textContent = 'Guardado ' + r.guardado; }
+                avisarMarco();
             })
             .catch(function () {
                 sucio = true;
                 if (estado) { estado.textContent = 'Sin guardar'; }
+                avisarMarco();
             });
     };
     window.setInterval(guardar, 15000);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { guardar(true); } });
+    // Al cambiar de página (o cerrar la ventana flotante) se guarda lo último escrito.
+    window.addEventListener('pagehide', function () { guardar(true); });
+    window.vicafRedactar = { guardar: function () { return guardar(false); }, pk: form.dataset.pk };
+    if (flotante) {
+        var campoAsunto = form.querySelector('input[name="asunto"]');
+        if (campoAsunto) { campoAsunto.addEventListener('input', avisarMarco); }
+        avisarMarco();
+    }
 
     // ---------------------------------------------------------- adjuntos
     var aviso = document.querySelector('[data-aviso-adjuntos]');
