@@ -151,6 +151,41 @@ def _html_para_editor(borrador):
 
 _URL_ADJ = re.compile(r'src="[^"]*/a/([^"/]+)/"')
 
+# Enlaces escritos o pegados como texto: al guardar quedan como enlace (como en Gmail).
+_URL_SUELTA = re.compile(r'(?<![\w/@.])((?:https?://|www\.)[^\s<>"]+)', re.IGNORECASE)
+_ETIQUETA = re.compile(r'(<[^>]+>)')
+
+
+def enlazar_urls(html):
+    """Convierte en <a href> las direcciones web sueltas del texto (no toca las que ya son enlace)."""
+    partes = _ETIQUETA.split(html or '')
+    dentro_de_a = 0
+    for i, parte in enumerate(partes):
+        if i % 2:
+            etiqueta = parte.lower()
+            if re.match(r'<a[\s>]', etiqueta):
+                dentro_de_a += 1
+            elif etiqueta.startswith('</a'):
+                dentro_de_a = max(0, dentro_de_a - 1)
+            continue
+        if dentro_de_a or ('http' not in parte.lower() and 'www.' not in parte.lower()):
+            continue
+
+        def enlace(m):
+            url = m.group(1)
+            cola = ''
+            while url and url[-1] in '.,;:!?)]}\'':
+                if url[-1] == ')' and url.count('(') >= url.count(')'):
+                    break
+                cola = url[-1] + cola
+                url = url[:-1]
+            if url.endswith('&amp') or not url:
+                return m.group(0)
+            href = url if url.lower().startswith('http') else 'https://' + url
+            return f'<a href="{href}">{url}</a>{cola}'
+        partes[i] = _URL_SUELTA.sub(enlace, parte)
+    return ''.join(partes)
+
 
 def _html_desde_editor(borrador, html):
     """Enlaces firmados de imágenes propias -> cid: (los enlaces vencen)."""
@@ -161,7 +196,7 @@ def _html_desde_editor(borrador, html):
         if pk in propios:
             return f'src="cid:{propios[pk].content_id}"'
         return m.group(0)
-    return _URL_ADJ.sub(cambiar, sanitizar_html(html))
+    return _URL_ADJ.sub(cambiar, sanitizar_html(enlazar_urls(html)))
 
 
 def _actualizar_firma_vieja(user, b):

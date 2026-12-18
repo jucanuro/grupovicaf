@@ -65,3 +65,31 @@ class RedactarFlotanteTests(BasePlataforma):
     def test_sin_flotante_todo_sigue_igual(self):
         r = self.post('borrador_descartar', self.b.pk)
         self.assertEqual(r.status_code, 302)
+
+
+class EnlacesTests(BasePlataforma):
+    """Un enlace pegado como texto sale como enlace (pedido de Raquel, 17/12)."""
+
+    def test_url_suelta_pasa_a_enlace(self):
+        from .views_redactar import enlazar_urls
+        html = enlazar_urls('<p>Acceda aquí: https://1drv.ms/f/c/9710?e=cpCZv5. Gracias</p>')
+        self.assertIn('<a href="https://1drv.ms/f/c/9710?e=cpCZv5">https://1drv.ms/f/c/9710?e=cpCZv5</a>. Gracias', html)
+
+    def test_www_y_parentesis(self):
+        from .views_redactar import enlazar_urls
+        self.assertIn('<a href="https://www.grupovicaf.com">www.grupovicaf.com</a>)', enlazar_urls('(ver www.grupovicaf.com)'))
+
+    def test_no_toca_los_enlaces_ni_los_atributos(self):
+        from .views_redactar import enlazar_urls
+        html = '<p><a href="https://a.example/x">https://a.example/x</a> <img src="https://b.example/i.png"></p>'
+        self.assertEqual(enlazar_urls(html), html)
+
+    def test_al_guardar_el_borrador_queda_con_el_enlace(self):
+        b = crear_mensaje(
+            self.informes, 'borradores', de=self.informes.direccion, de_nombre='Informes', para=[],
+            asunto='x', html='<p>x</p>', estado=Mensaje.BORRADOR, creado_por=self.gestor,
+            message_id=nuevo_message_id(self.informes), leido=True)
+        self.entrar(self.gestor)
+        self.post('borrador_guardar', b.pk, cuerpo_html='<p>Link: https://1drv.ms/f/abc&amp;d=1</p>')
+        b.refresh_from_db()
+        self.assertIn('href="https://1drv.ms/f/abc&amp;d=1"', b.cuerpo_html)

@@ -82,7 +82,26 @@
         salida = salida.replace(/&nbsp;/g, ' ').replace(/<p><\/p>/g, '<p><br></p>');
         return salida;
     };
-    var sincronizar = function () { respaldo.value = html(); };
+    // Un enlace pegado o escrito queda como link (pedido de Raquel, 2026-12-17): Quill no lo hace solo.
+    var URL_SUELTA = /(^|[\s(\[<"'])((?:https?:\/\/|www\.)[^\s<>"]+)/gi;
+    var enlazar = function (todo) {
+        if (!quill) { return; }
+        var texto = quill.getText();
+        var sel = quill.getSelection();
+        var m;
+        URL_SUELTA.lastIndex = 0;
+        while ((m = URL_SUELTA.exec(texto)) !== null) {
+            var url = m[2].replace(/[.,;:!?)\]}'"]+$/, '');
+            var inicio = m.index + m[1].length;
+            var fin = inicio + url.length;
+            // Mientras se escribe, la URL que termina en el cursor todavía puede crecer.
+            if (!todo && sel && sel.length === 0 && sel.index === fin) { continue; }
+            if (quill.getFormat(inicio, url.length).link) { continue; }
+            var destino = /^www\./i.test(url) ? 'https://' + url : url;
+            quill.formatText(inicio, url.length, 'link', destino, 'silent');
+        }
+    };
+    var sincronizar = function () { enlazar(true); respaldo.value = html(); };
 
     var subirImagen = function () {
         var input = crear('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp' });
@@ -135,7 +154,10 @@
         quill.root.setAttribute('aria-multiline', 'true');
         respaldo.hidden = true;
         respaldo.classList.add('oculto');
-        quill.on('text-change', function () { sucio = true; });
+        quill.on('text-change', function (delta, antes, fuente) {
+            sucio = true;
+            if (fuente === 'user') { window.setTimeout(function () { enlazar(false); }, 0); }
+        });
     }
 
     form.addEventListener('submit', function () { sincronizar(); sucio = false; });

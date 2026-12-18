@@ -55,6 +55,17 @@ test.describe('HU-LIMS-60 · redactar en ventana flotante', () => {
         expect(violaciones).toEqual([]);
     });
 
+    test('un enlace escrito o pegado queda como link', async ({ page }) => {
+        await abrirCorreo(page, 'informes');
+        await page.locator('.lateral').getByRole('link', { name: 'Nuevo correo' }).click();
+        const marco = page.frameLocator('[data-flotante-marco]');
+        const editor = marco.locator('.ql-editor');
+        await editor.click();
+        await editor.pressSequentially('Carpeta: https://1drv.ms/f/c/9710f6c2a80a3eb0/abc. Saludos');
+        await expect(editor.locator('a[href="https://1drv.ms/f/c/9710f6c2a80a3eb0/abc"]')).toHaveText(
+            'https://1drv.ms/f/c/9710f6c2a80a3eb0/abc');
+    });
+
     test('minimizar, abrir, expandir y Esc', async ({ page }) => {
         await abrirCorreo(page, 'informes');
         await page.locator('.lateral').getByRole('link', { name: 'Nuevo correo' }).click();
