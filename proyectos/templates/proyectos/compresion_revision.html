@@ -40,6 +40,44 @@
                     {% elif informe.pdf_estado == 'error' %}<small class="rv-rojo">{{ informe.pdf_error|default:"No se pudo generar el PDF." }}</small>{% endif %}</div>
                 {% if informe.pdf_estado == 'listo' %}<a href="{% url 'proyectos:pdf_informe_compresion' informe.pk %}" target="_blank" rel="noopener" class="rv-btn"><i data-lucide="file-text" class="w-4 h-4"></i> Ver PDF</a>{% endif %}
             </section>
+
+            {# HU-LIMS-70: reemisión con versión y anulación del informe anterior. #}
+            {% if reemision_abierta %}
+            <section class="rv-reemision rv-reemision--abierta" data-reemision-abierta>
+                <div><b>Corrección R{{ reemision_abierta.numero }} en curso</b>
+                    <small>{{ reemision_abierta.get_error_de_display }} · {{ reemision_abierta.motivo }}{% if reemision_abierta.cargo %} · Cargo al cliente S/ {{ reemision_abierta.cargo }}{% endif %}. {{ informe.codigo_informe }} sigue vigente hasta emitir la versión nueva.</small></div>
+                <div class="rv-reemision__acc">
+                    <a href="{% url 'proyectos:editor_informe' solicitud.pk %}" class="rv-btn rv-btn--p"><i data-lucide="file-pen-line" class="w-4 h-4"></i> Seguir con la corrección</a>
+                    <form method="post" action="{% url 'proyectos:cancelar_reemision' reemision_abierta.pk %}">{% csrf_token %}<button type="submit" class="rv-btn" data-cancelar-reemision>Cancelar corrección</button></form>
+                </div>
+            </section>
+            {% elif informe.pdf_estado == 'listo' and borrador and borrador.estado == 'emitido' %}
+            <details class="rv-reemision" data-reemitir>
+                <summary><i data-lucide="file-diff" class="w-4 h-4"></i> <b>Reemitir informe</b> <small>Corrige un informe ya emitido: se crea una versión nueva y el QR del actual pasará a decir «reemplazado».</small></summary>
+                <form method="post" action="{% url 'proyectos:reemitir_informe' informe.pk %}" class="rv-reemision__form">{% csrf_token %}
+                    <label>Motivo de la reemisión
+                        <textarea name="motivo" rows="3" required minlength="10" maxlength="2000" placeholder="Qué se corrige y por qué"></textarea></label>
+                    <fieldset><legend>¿De quién fue el error?</legend>
+                        <label><input type="radio" name="error_de" value="cliente" required> Del cliente o un cambio que pidió (se anota el cargo de la oferta: S/ 10; S/ 30 en consultoría)</label>
+                        <label><input type="radio" name="error_de" value="laboratorio"> Del laboratorio (sin cargo)</label>
+                    </fieldset>
+                    <button type="submit" class="rv-btn rv-btn--p" data-confirmar-reemision><i data-lucide="file-pen-line" class="w-4 h-4"></i> Abrir corrección en el editor</button>
+                </form>
+            </details>
+            {% endif %}
+
+            {% if reemisiones %}
+            <details class="rv-reemision rv-reemision--historial" data-historial-versiones>
+                <summary><i data-lucide="history" class="w-4 h-4"></i> <b>Versiones del informe</b> <small>{{ reemisiones|length }} reemisi{{ reemisiones|length|pluralize:"ón,ones" }}</small></summary>
+                <ol>
+                    {% for r in reemisiones %}
+                    <li><b>R{{ r.numero }}</b> · {{ r.get_estado_display }} · {{ r.solicitado_en|date:"d/m/Y H:i" }}{% if r.solicitado_por %} · {{ r.solicitado_por.nombre_completo }}{% endif %}<br>
+                        <small>{{ r.get_error_de_display }}: {{ r.motivo }}{% if r.cargo %} · Cargo S/ {{ r.cargo }}{% if r.cargo_cobrado %} (cobrado){% else %} (por cobrar){% endif %}{% endif %}</small>
+                        {% if r.estado == 'emitida' %}<br><small>{{ r.anterior_codigo }} → {{ r.nuevo_codigo }}{% if r.anterior_pdf %} · <a href="{% url 'proyectos:pdf_informe_reemplazado' r.pk %}" target="_blank" rel="noopener">PDF reemplazado</a>{% endif %}</small>{% endif %}</li>
+                    {% endfor %}
+                </ol>
+            </details>
+            {% endif %}
             {% endif %}
 
             <details class="rv-traza" data-trazabilidad>

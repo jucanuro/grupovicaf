@@ -25,6 +25,7 @@
         dl { margin: 8px 24px 20px; }
         dt { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); margin-top: 14px; }
         dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; }
+        .estado--reemplazado { background: #fef2f2; color: #b91c1c; }
         .pie { border-top: 1px solid var(--borde); padding: 14px 24px; font-size: 13px; color: var(--gris); }
         .pie a { color: var(--azul); }
     </style>
@@ -39,6 +40,22 @@
             </div>
         </div>
 
+        {% if reemplazado %}
+        <div class="estado estado--reemplazado" role="status">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            Informe reemplazado: ya no es válido
+        </div>
+
+        <h1>Informe {{ informe.codigo }}</h1>
+        <dl>
+            <dt>Fecha de emisión</dt>
+            <dd>{{ informe.fecha_emision|date:"d/m/Y" }}</dd>
+            <dt>Reemplazado el</dt>
+            <dd>{{ informe.reemplazado_en|date:"d/m/Y" }}</dd>
+            <dt>Informe vigente</dt>
+            <dd>{{ informe.vigente }}</dd>
+        </dl>
+        {% else %}
         <div class="estado" role="status">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
             Informe válido emitido por el laboratorio
@@ -55,6 +72,7 @@
             <dt>Responsable</dt>
             <dd>{{ informe.responsable }}</dd>
         </dl>
+        {% endif %}
 
         <div class="pie">
             Si los datos no coinciden con el informe impreso, comuníquese con el laboratorio en

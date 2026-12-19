@@ -23,7 +23,8 @@ from .informe_editor import (
     bloques_disponibles, bloques_editados, bloques_faltantes, documento_inicial, html_de_bloques, html_informe,
     validar_contenido,
 )
-from .models import BorradorInforme, InformeFinal, SolicitudEnsayo, VersionInforme
+from .models import BorradorInforme, InformeFinal, ReemisionInforme, SolicitudEnsayo, VersionInforme
+from .reemision import ReemisionNoPermitida, cancelar_reemision, pedir_reemision, preparar_emision, reemision_abierta
 from .tasks import generar_informe_editor
 from .views_informe_compresion import PERMISO_APROBAR, _perfil
 
@@ -86,6 +87,7 @@ def editor_informe(request, solicitud_id):
         'faltan': bloques_faltantes(borrador.contenido, solicitud, lineas),
         'versiones': borrador.versiones.select_related('autor')[:15],
         'solo_lectura': borrador.emitido,
+        'reemision': reemision_abierta(informe),
         'puede_editar_datos': trabajador_tiene_permiso(request.user, PERMISO_EDITAR_DATOS),
         'bloques_convertibles': list(BLOQUES_CONVERTIBLES),
     })
@@ -234,17 +236,23 @@ def emitir_informe(request, solicitud_id):
             return url_editor
 
         informe = InformeFinal.objects.select_for_update().filter(solicitud=solicitud).first()
-        if informe and informe.pdf_estado == InformeFinal.PDF_LISTO:
+        reemision = reemision_abierta(informe)
+        if informe and informe.pdf_estado == InformeFinal.PDF_LISTO and reemision is None:
             messages.error(request, f"La solicitud ya tiene el informe {informe.codigo_informe}.")
             return url_editor
         ahora = timezone.now()
         if informe is None:
             informe = InformeFinal(solicitud=solicitud)
+        if reemision is not None:
+            # HU-LIMS-70: el informe vigente queda congelado y este pasa a ser <base>-R<n>.
+            preparar_emision(informe, reemision, borrador.html_emitido)
         informe.responsable_firma = perfil
         informe.fecha_emision = ahora
         informe.pdf_estado = InformeFinal.PDF_GENERANDO
         informe.pdf_error = ''
         informe.save()
+        if reemision is not None:
+            reemision.save()
 
         borrador.html_emitido = html_informe(borrador, MODO_PDF, informe=informe, firmante=perfil)
         borrador.estado = BorradorInforme.ESTADO_EMITIDO
@@ -263,3 +271,34 @@ def hay_borrador_emitido(solicitud):
         solicitud=solicitud, estado=BorradorInforme.ESTADO_EMITIDO,
     ).exists()
 
+
+
+@login_required
+@permiso_requerido(PERMISO_APROBAR)
+@require_POST
+def reemitir_informe(request, informe_id):
+    """HU-LIMS-70: reabre el informe emitido para corregirlo; el actual sigue vigente hasta emitir."""
+    informe = get_object_or_404(InformeFinal, pk=informe_id)
+    try:
+        reemision = pedir_reemision(informe, _perfil(request.user), request.POST.get('motivo'),
+                                    request.POST.get('error_de'))
+    except ReemisionNoPermitida as exc:
+        messages.error(request, str(exc))
+        return redirect('proyectos:revision_compresion', solicitud_id=informe.solicitud_id)
+    messages.success(request, f"Corrección R{reemision.numero} abierta. {informe.codigo_informe} sigue vigente "
+                              "hasta que emitas la versión nueva.")
+    return redirect('proyectos:editor_informe', solicitud_id=informe.solicitud_id)
+
+
+@login_required
+@permiso_requerido(PERMISO_APROBAR)
+@require_POST
+def cancelar_reemision_informe(request, reemision_id):
+    reemision = get_object_or_404(ReemisionInforme.objects.select_related('informe'), pk=reemision_id)
+    try:
+        cancelar_reemision(reemision, _perfil(request.user))
+    except ReemisionNoPermitida as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Se canceló la corrección; {reemision.informe.codigo_informe} sigue vigente.")
+    return redirect('proyectos:revision_compresion', solicitud_id=reemision.informe.solicitud_id)

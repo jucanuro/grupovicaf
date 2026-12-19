@@ -73,6 +73,9 @@ urlpatterns = [
     path('resultados/informe/<int:solicitud_id>/vista-previa/', views_informe_editor.vista_previa_informe, name='vista_previa_informe'),
     path('resultados/informe/<int:solicitud_id>/version/<int:version_id>/restaurar/', views_informe_editor.restaurar_version, name='restaurar_version_informe'),
     path('resultados/informe/<int:solicitud_id>/emitir/', views_informe_editor.emitir_informe, name='emitir_informe'),
+    path('informe/<int:informe_id>/reemitir/', views_informe_editor.reemitir_informe, name='reemitir_informe'),
+    path('informe/reemision/<int:reemision_id>/cancelar/', views_informe_editor.cancelar_reemision_informe, name='cancelar_reemision'),
+    path('informe/reemision/<int:reemision_id>/pdf/', views_informe_compresion.pdf_informe_reemplazado, name='pdf_informe_reemplazado'),
 
     # --- INFORMES FINALES Y CERTIFICACIÓN ---
     path('informes/', views.lista_informes_finales, name='lista_informes'),

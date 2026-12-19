@@ -101,7 +101,7 @@
             <div class="v-cabecera__icono"><i data-lucide="file-pen-line"></i></div>
             <div class="min-w-0">
                 <h1>Informe de {{ solicitud.codigo_solicitud }}</h1>
-                <p>{{ solicitud.cotizacion.cliente.razon_social }}{% if informe %} · {{ informe.codigo_informe }}{% endif %}</p>
+                <p>{{ solicitud.cotizacion.cliente.razon_social }}{% if informe %} · {{ informe.codigo_informe }}{% endif %}{% if reemision %} · <strong class="text-amber-600" data-reemision-editor>Corrección R{{ reemision.numero }}: {{ reemision.motivo|truncatechars:80 }}</strong>{% endif %}</p>
             </div>
         </div>
         <div class="flex items-center gap-2">

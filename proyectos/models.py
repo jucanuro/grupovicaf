@@ -1520,3 +1520,70 @@ class VersionInforme(models.Model):
         verbose_name = "Versión de informe"
         verbose_name_plural = "Versiones de informe"
         ordering = ['-numero']
+
+
+class ReemisionInforme(models.Model):
+    """Reemisión de un informe ya emitido (HU-LIMS-70).
+
+    El `InformeFinal` de la solicitud sigue siendo uno solo (el vigente). Al pedir
+    la reemisión se reabre el borrador del editor; el informe anterior sigue vigente
+    hasta que se emite la versión nueva. Al emitir, aquí quedan congelados el código,
+    el QR, el PDF y el HTML del informe reemplazado, y el `InformeFinal` pasa a llevar
+    el código `<base>-R<n>` con un QR nuevo. El QR viejo muestra «reemplazado».
+    """
+    ESTADO_ABIERTA = 'abierta'
+    ESTADO_EMITIDA = 'emitida'
+    ESTADO_CANCELADA = 'cancelada'
+    ESTADOS = [
+        (ESTADO_ABIERTA, 'En corrección'),
+        (ESTADO_EMITIDA, 'Emitida'),
+        (ESTADO_CANCELADA, 'Cancelada'),
+    ]
+    ERROR_CLIENTE = 'cliente'
+    ERROR_LABORATORIO = 'laboratorio'
+    ERRORES = [
+        (ERROR_CLIENTE, 'Error o pedido del cliente'),
+        (ERROR_LABORATORIO, 'Error del laboratorio'),
+    ]
+
+    informe = models.ForeignKey(InformeFinal, on_delete=models.CASCADE, related_name='reemisiones')
+    numero = models.PositiveSmallIntegerField(verbose_name="N.º de reemisión")
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=ESTADO_ABIERTA)
+    motivo = models.TextField(verbose_name="Motivo")
+    error_de = models.CharField(max_length=12, choices=ERRORES, verbose_name="Origen del error")
+    # Oferta FOR-001 v7: modificar un informe por error del cliente cuesta S/ 10 (S/ 30 en consultoría).
+    cargo = models.DecimalField(max_digits=8, decimal_places=2, default=0, verbose_name="Cargo al cliente (S/)")
+    cargo_cobrado = models.BooleanField(default=False, verbose_name="Cargo cobrado")
+    solicitado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    solicitado_en = models.DateTimeField(auto_now_add=True)
+    cerrado_en = models.DateTimeField(null=True, blank=True)
+    # Copia del borrador al reabrirlo: «Cancelar» lo deja como estaba.
+    contenido_previo = models.JSONField(default=dict, blank=True)
+    # El informe reemplazado, congelado al emitir la versión nueva.
+    anterior_codigo = models.CharField(max_length=50, blank=True, default='')
+    anterior_slug = models.UUIDField(null=True, blank=True, unique=True)
+    anterior_pdf = models.CharField(max_length=255, blank=True, default='')
+    anterior_qr = models.CharField(max_length=255, blank=True, default='')
+    anterior_fecha_emision = models.DateTimeField(null=True, blank=True)
+    anterior_firma = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    anterior_html = models.TextField(blank=True, default='')
+    nuevo_codigo = models.CharField(max_length=50, blank=True, default='')
+
+    class Meta:
+        verbose_name = "Reemisión de informe"
+        verbose_name_plural = "Reemisiones de informe"
+        ordering = ['-numero']
+        constraints = [
+            models.UniqueConstraint(fields=['informe', 'numero'], name='reemision_unica_por_numero'),
+        ]
+
+    def __str__(self):
+        return f"{self.informe.codigo_informe} · reemisión {self.numero}"
+
+    @property
+    def abierta(self):
+        return self.estado == self.ESTADO_ABIERTA

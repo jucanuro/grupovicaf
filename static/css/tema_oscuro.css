@@ -393,3 +393,10 @@ html.dark .fc .fc-more-link { background: rgba(59, 130, 246, 0.16); color: #93c5
 html.dark .fc-theme-standard td, html.dark .fc-theme-standard th, html.dark .fc .fc-theme-standard th { border-color: var(--tema-borde); }
 html.dark .actividad-sticky-footer { background: var(--tema-superficie); }
 
+
+/* ---------- Reemisión de informe (HU-LIMS-70) ---------- */
+html.dark .rv-reemision { background: #111a2b; border-color: #27354b; color: #e2e8f0; }
+html.dark .rv-reemision--abierta { background: #2a2110; border-left-color: #f59e0b; }
+html.dark .rv-reemision small { color: #94a3b8; }
+html.dark .rv-reemision__form textarea { background: #0b1220; border-color: #27354b; color: #e2e8f0; }
+html.dark .rv-reemision a { color: #93c5fd; }
