@@ -157,6 +157,7 @@
 
         {# 3. Lateral: sesión de ensayo, datos del cliente que faltan y notas del informe #}
         <aside class="rs-lateral">
+        {% if puede_reportar_nc %}<a href="{% url 'calidad:nueva_nc' %}?solicitud={{ solicitud.pk }}" class="v-btn v-btn--secundario v-btn--sm" data-reportar-nc><i data-lucide="triangle-alert"></i> Reportar no conformidad</a>{% endif %}
         {% if sesiones and puede_registrar and paso_actual != 1 %}
         <section class="v-tarjeta" data-sesiones>
             <div class="px-4 pt-4 pb-2">

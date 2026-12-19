@@ -190,6 +190,7 @@
         <p class="rv-barra__nota">{% if informe and informe.pdf_estado == 'listo' %}{% if correo_cliente %}Contacto del cliente: {{ correo_cliente }}.{% else %}El cliente no tiene correo registrado.{% endif %}{% elif informe and informe.pdf_estado == 'generando' %}El informe se está generando.{% elif informe and informe.pdf_estado == 'error' %}No se pudo generar el PDF.{% elif aprobadas %}Resultados aprobados: revisa el informe, fírmalo y emítelo.{% elif todas_terminadas %}Al aprobar pasas al editor del informe para revisarlo y emitirlo.{% else %}Faltan ensayos por terminar.{% endif %}</p>
         <div class="rv-barra__fila">
             {% if puede_exportar %}<a href="{% url 'proyectos:excel_compresion' %}?solicitud={{ solicitud.pk }}" class="rv-btn"><i data-lucide="sheet" class="w-4 h-4"></i> Excel</a>{% endif %}
+            {% if puede_reportar_nc %}<a href="{% url 'calidad:nueva_nc' %}?solicitud={{ solicitud.pk }}" class="rv-btn" data-reportar-nc><i data-lucide="triangle-alert" class="w-4 h-4"></i> Reportar no conformidad</a>{% endif %}
             {% if informe and informe.pdf_estado == 'listo' %}
                 <form method="post">{% csrf_token %}
                     <button type="submit" name="accion" value="enviar" class="rv-btn rv-btn--p" data-enviar-cliente>

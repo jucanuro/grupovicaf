@@ -1,0 +1,58 @@
+{% extends "base_vicafpro.html" %}
+{% block title %}Calidad | VICAF LIMS{% endblock %}
+{% block extra_css %}{% include "calidad/_cab.html" %}{% endblock %}
+{% block content %}
+<div class="cl-pagina max-w-6xl mx-auto w-full px-4 py-3" data-calidad-inicio>
+    <div class="cl-cab">
+        <div class="v-cabecera min-w-0">
+            <div class="v-cabecera__icono"><i data-lucide="shield-check"></i></div>
+            <div class="min-w-0">
+                <h1 class="text-base font-bold leading-tight">Calidad</h1>
+                <p class="text-xs text-slate-500">No conformidades, acciones correctivas{% if puede_ver %} y quejas de clientes{% endif %} (ISO/IEC 17025, 7.9 y 7.10).</p>
+            </div>
+        </div>
+        <div class="cl-acc">
+            <a href="{% url 'calidad:nueva_nc' %}" class="v-btn v-btn--primario v-btn--sm" data-nueva-nc><i data-lucide="triangle-alert"></i> Reportar no conformidad</a>
+            {% if puede_ver %}<a href="{% url 'calidad:nueva_queja' %}" class="v-btn v-btn--secundario v-btn--sm" data-nueva-queja><i data-lucide="message-square-warning"></i> Registrar queja</a>{% endif %}
+        </div>
+    </div>
+    {% include "calidad/_mensajes.html" %}
+    <div class="cl-cab">
+        <div class="cl-tabs">
+            <a href="?vista=nc&estado={{ estado }}" class="cl-tab{% if vista == 'nc' %} cl-tab--activa{% endif %}">No conformidades · {{ n_nc }} abiertas</a>
+            {% if puede_ver %}<a href="?vista=quejas&estado={{ estado }}" class="cl-tab{% if vista == 'quejas' %} cl-tab--activa{% endif %}">Quejas · {{ n_quejas }} abiertas</a>{% endif %}
+        </div>
+        <div class="cl-tabs">
+            <a href="?vista={{ vista }}&estado=abiertas" class="cl-tab{% if estado == 'abiertas' %} cl-tab--activa{% endif %}">Abiertas</a>
+            <a href="?vista={{ vista }}&estado=cerradas" class="cl-tab{% if estado == 'cerradas' %} cl-tab--activa{% endif %}">Cerradas</a>
+            <a href="?vista={{ vista }}&estado=todas" class="cl-tab{% if estado == 'todas' %} cl-tab--activa{% endif %}">Todas</a>
+        </div>
+    </div>
+    <section class="cl-card overflow-x-auto">
+    {% if vista == 'quejas' %}
+        <table class="cl-tabla" data-lista-quejas>
+            <thead><tr><th>Código</th><th>Cliente</th><th>Canal</th><th>Recibida</th><th>Estado</th><th>Días</th></tr></thead>
+            <tbody>
+            {% for q in filas %}
+            <tr><td><a href="{% url 'calidad:detalle_queja' q.pk %}">{{ q.codigo }}</a></td><td>{{ q.cliente.razon_social }}</td><td>{{ q.get_canal_display }}</td>
+                <td>{{ q.fecha_recepcion|date:"d/m/Y" }}</td><td><span class="cl-pill cl-pill--{{ q.estado }}">{{ q.get_estado_display }}</span></td>
+                <td>{% if q.abierta %}<span class="{% if q.atrasada %}cl-rojo{% endif %}">{{ q.dias }}{% if q.atrasada %} (más de {{ dias_queja }}){% endif %}</span>{% else %}—{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="6" class="cl-vacio">No hay quejas en esta vista.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <table class="cl-tabla" data-lista-nc>
+            <thead><tr><th>Código</th><th>Origen</th><th>Descripción</th><th>Detectada</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>
+            {% for nc in filas %}
+            <tr><td><a href="{% url 'calidad:detalle_nc' nc.pk %}">{{ nc.codigo }}</a></td><td>{{ nc.get_origen_display }}</td><td>{{ nc.descripcion|truncatechars:80 }}</td>
+                <td>{{ nc.fecha_deteccion|date:"d/m/Y" }}</td><td><span class="cl-pill cl-pill--{{ nc.estado }}">{{ nc.get_estado_display }}</span></td>
+                <td>{{ nc.acciones.all|length }}{% if nc.vencidas %} · <b class="cl-rojo">{{ nc.vencidas }} vencida{{ nc.vencidas|pluralize }}</b>{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="6" class="cl-vacio">No hay no conformidades en esta vista.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% if not puede_ver %}<p class="cl-nota mt-2">Ves las no conformidades que reportaste o en las que tienes una acción asignada.</p>{% endif %}
+    {% endif %}
+    </section>
+</div>
+{% endblock %}

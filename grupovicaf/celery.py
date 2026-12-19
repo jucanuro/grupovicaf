@@ -23,6 +23,11 @@ app.conf.beat_schedule = {
         'task': 'proyectos.tasks.notificar_proyectos_vencidos',
         'schedule': crontab(hour=7, minute=30),
     },
+    # HU-LIMS-71/72/73: equipos por vencer, acciones de NC vencidas y quejas con más de 15 días.
+    'calidad-avisos-diario': {
+        'task': 'calidad.tasks.avisos_diarios_calidad',
+        'schedule': crontab(hour=7, minute=0),
+    },
 }
 
 # Solo en desarrollo (docker-compose.dev.yml define CORREO_MAILPIT_URL): trae a

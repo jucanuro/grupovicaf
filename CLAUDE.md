@@ -364,6 +364,24 @@ el PDF antiguo (`informe_compresion_pdf.html`, `generar_informe_compresion`)
 solo queda para regenerar informes emitidos antes del editor. Excel con openpyxl (`informes.exportar`); envío al cliente con
 `enviar_informe_cliente`.
 
+**Reemisión de informe (HU-LIMS-70).** `proyectos/reemision.py` + `ReemisionInforme`: «Reemitir informe» en la revisión (motivo,
+error del cliente o del laboratorio; cargo S/10, S/30 si hay un ensayo CN) reabre el borrador; al emitir, el informe toma el código
+`<base>-R<n>`, un slug y QR nuevos, y el anterior queda archivado (PDF, QR, firma, HTML). Su QR viejo muestra «reemplazado» en
+`/proyectos/v/<slug>/` solo con códigos y fechas. Quien ejecutó un ensayo no reemite.
+
+**Equipos con plan (HU-LIMS-71).** `Equipo.estado` (operativo/calibración/mantenimiento/fuera de servicio), responsable, ubicación y
+frecuencias en meses; `EventoEquipo` (verificación, mantenimiento, cambio de estado; adjunto privado). `proyectos/equipos.py`:
+`registrar_evento` corre la próxima fecha y, si es no conforme, saca el equipo de servicio y abre una NC; `vencimientos` y
+`programa_anual`. Pantallas `equipos/<id>/hoja-de-vida/` y `equipos/programa/` (con Excel). La sesión de ensayo no acepta equipos que
+no estén operativos. Avisos 30/15/7/1/0 días (tarea `calidad.tasks.avisos_diarios_calidad`, 07:00) y en la campana.
+
+**Calidad: no conformidades y quejas (HU-LIMS-72/73, app `calidad`).** `/calidad/`. Toda persona del laboratorio reporta una NC
+(`?detalle=`, `?solicitud=`, `?equipo=`) y ve las suyas; `calidad.gestionar` evalúa impacto → causa → acciones (corrección/correctiva
+con responsable y fecha) → verificación de eficacia (no eficaz vuelve a análisis). Quejas: las registra `calidad.ver/gestionar` o el
+cliente desde el portal (`portal:queja`, canal «portal»); quien ejecutó los ensayos cuestionados no decide ni responde (imparcialidad);
+si procede se abre una NC. Reglas en `calidad/servicios.py`; bitácora en `BitacoraCalidad`. Permisos `calidad.ver`/`calidad.gestionar`
+(migración trabajadores 0015, sin rol por defecto).
+
 **Cotización y tareas desde el correo (HU-LIMS-50).** «+ Req. Ensayo» se quitó (el ensayo siempre sale de una cotización);
 en su lugar «+ Cotización» (barra y panel Lab / Tareas, solo con `cotizaciones.crear` y rol «gestiona») abre una ventana con lo que
 `correo/cotizacion.py` leyó del correo: cliente (contacto guardado → correo del cliente → cotización anterior → RUC → participante →

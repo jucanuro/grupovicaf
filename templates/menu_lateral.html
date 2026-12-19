@@ -83,7 +83,7 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
         </section>
         {% endif %}
 
-        {% if puede_ver_proyectos or puede_ver_muestras or puede_ver_ensayos or puede_registrar_ensayos or puede_aprobar_informes or puede_ver_equipos or puede_ver_informes %}
+        {% if puede_ver_proyectos or puede_ver_muestras or puede_ver_ensayos or puede_registrar_ensayos or puede_aprobar_informes or puede_ver_equipos or puede_ver_informes or puede_ver_calidad or puede_reportar_nc %}
         <section class="menu-lateral__grupo" data-menu-grupo="laboratorio">
             <button type="button" class="menu-lateral__titulo" aria-expanded="true" title="Laboratorio">
                 <i data-lucide="flask-conical" class="menu-lateral__gicono"></i>
@@ -99,6 +99,7 @@ sigue el menú de pantalla completa (#mobile-menu en header.html).
                 {% if puede_aprobar_informes %}{% url 'proyectos:revision_compresion_lista' as u %}{% include 'menu_lateral_item.html' with url=u icono='clipboard-check' label='Revisión resultados' buscar='aprobar emitir informe editor firmar' %}{% endif %}
                 {% if puede_ver_informes %}{% url 'proyectos:lista_informes' as u %}{% include 'menu_lateral_item.html' with url=u icono='file-check-2' label='Informes' buscar='certificados documentos finales' %}{% endif %}
                 {% if puede_ver_equipos %}{% url 'proyectos:lista_equipos' as u %}{% include 'menu_lateral_item.html' with url=u icono='gauge' label='Equipos' buscar='calibracion prensa balanza vernier' %}{% endif %}
+                {% if puede_ver_calidad or puede_reportar_nc %}{% url 'calidad:inicio' as u %}{% include 'menu_lateral_item.html' with url=u icono='shield-check' label='Calidad' buscar='no conformidad accion correctiva queja reclamo iso 17025' %}{% endif %}
             </div>
         </section>
         {% endif %}

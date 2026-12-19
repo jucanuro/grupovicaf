@@ -1,7 +1,7 @@
 {% extends 'portal_clientes/base_panel.html' %}
 {% block titulo %}Informes{% endblock %}
 {% block contenido %}
-<div class="pt-cabecera"><h1 class="pt-h1">Informes</h1><p class="pt-suave">«Verificar» abre la validación pública del QR. Cada descarga queda registrada.</p></div>
+<div class="pt-cabecera"><h1 class="pt-h1">Informes</h1><p class="pt-suave">«Verificar» abre la validación pública del QR. Cada descarga queda registrada. ¿Algo no está bien? <a href="{% url 'portal:queja' %}" data-presentar-queja>Presentar una queja</a>.</p></div>
 <div class="pt-rejilla">
 {% for i in informes %}{% include 'portal_clientes/_informe_fila.html' %}{% empty %}
 <p class="pt-vacio">Todavía no hay informes emitidos.</p>{% endfor %}

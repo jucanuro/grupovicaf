@@ -1,0 +1,28 @@
+{% extends "base_vicafpro.html" %}
+{% block title %}Reportar no conformidad | VICAF LIMS{% endblock %}
+{% block extra_css %}{% include "calidad/_cab.html" %}{% endblock %}
+{% block content %}
+<div class="cl-pagina max-w-3xl mx-auto w-full px-4 py-3" data-nc-nueva>
+    <a href="{% url 'calidad:inicio' %}" class="v-volver text-sm"><i data-lucide="arrow-left"></i> Calidad</a>
+    <div class="v-cabecera min-w-0">
+        <div class="v-cabecera__icono"><i data-lucide="triangle-alert"></i></div>
+        <div class="min-w-0"><h1 class="text-base font-bold leading-tight">Reportar no conformidad</h1>
+            <p class="text-xs text-slate-500">Cualquier persona del laboratorio puede reportarla. Quien gestiona la calidad recibe el aviso.</p></div>
+    </div>
+    <section class="cl-card">
+        {% if detalle or solicitud or equipo %}
+        <dl class="cl-dl mb-3">
+            {% if solicitud %}<dt>Solicitud</dt><dd>{{ solicitud.codigo_solicitud|default:solicitud.pk }}</dd>{% endif %}
+            {% if detalle %}<dt>Ensayo</dt><dd>{{ detalle }}</dd>{% endif %}
+            {% if equipo %}<dt>Equipo</dt><dd>{{ equipo.codigo }} · {{ equipo.nombre }}</dd>{% endif %}
+        </dl>
+        {% endif %}
+        <form method="post" class="cl-form">{% csrf_token %}
+            {% if detalle %}<input type="hidden" name="detalle" value="{{ detalle.pk }}">{% elif solicitud %}<input type="hidden" name="solicitud" value="{{ solicitud.pk }}">{% endif %}
+            {% if equipo %}<input type="hidden" name="equipo" value="{{ equipo.pk }}">{% endif %}
+            {% include "calidad/_campos.html" %}
+            <div><button class="v-btn v-btn--primario v-btn--sm" type="submit">Registrar</button></div>
+        </form>
+    </section>
+</div>
+{% endblock %}

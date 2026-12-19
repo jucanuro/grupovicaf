@@ -1,0 +1,58 @@
+{% extends "base_vicafpro.html" %}
+{% block title %}{{ queja.codigo }} | VICAF LIMS{% endblock %}
+{% block extra_css %}{% include "calidad/_cab.html" %}{% endblock %}
+{% block content %}
+<div class="cl-pagina max-w-6xl mx-auto w-full px-4 py-3" data-queja-detalle data-estado="{{ queja.estado }}">
+    <a href="{% url 'calidad:inicio' %}?vista=quejas" class="v-volver text-sm"><i data-lucide="arrow-left"></i> Quejas</a>
+    <div class="cl-cab">
+        <div class="v-cabecera min-w-0">
+            <div class="v-cabecera__icono"><i data-lucide="message-square-warning"></i></div>
+            <div class="min-w-0"><h1 class="text-base font-bold leading-tight">Queja {{ queja.codigo }}</h1>
+                <p class="text-xs text-slate-500">{{ queja.cliente.razon_social }} · {{ queja.get_canal_display }} · recibida el {{ queja.fecha_recepcion|date:"d/m/Y" }}</p></div>
+        </div>
+        <div class="cl-acc"><span class="cl-pill cl-pill--{{ queja.estado }}">{{ queja.get_estado_display }}</span>
+            {% if queja.abierta %}<span class="cl-pill{% if dias > dias_queja %} cl-pill--abierta{% endif %}">{{ dias }} día{{ dias|pluralize }} abierta</span>{% endif %}</div>
+    </div>
+    {% include "calidad/_mensajes.html" %}
+    <div class="cl-cols">
+        <section class="cl-card">
+            <h2>Queja</h2>
+            <p class="text-sm whitespace-pre-line">{{ queja.descripcion }}</p>
+            <dl class="cl-dl mt-3">
+                {% if queja.contacto %}<dt>Presentó</dt><dd>{{ queja.contacto }}</dd>{% endif %}
+                {% if queja.correo_contacto %}<dt>Correo</dt><dd>{{ queja.correo_contacto }}</dd>{% endif %}
+                {% if queja.proyecto %}<dt>Proyecto</dt><dd>{{ queja.proyecto }}</dd>{% endif %}
+                {% if queja.informe %}<dt>Informe</dt><dd>{{ queja.informe.codigo_informe }}</dd>{% endif %}
+                {% if queja.responsable %}<dt>Responsable</dt><dd>{{ queja.responsable.nombre_completo }}</dd>{% endif %}
+            </dl>
+            {% if no_conformidades %}<h2 class="mt-4">No conformidades</h2>
+            <ul class="cl-lista">{% for nc in no_conformidades %}<li><a href="{% url 'calidad:detalle_nc' nc.pk %}">{{ nc.codigo }}</a> · {{ nc.get_estado_display }}</li>{% endfor %}</ul>{% endif %}
+        </section>
+        <section class="cl-card">
+            <h2>Decisión</h2>
+            {% if queja.procede is not None %}
+            <dl class="cl-dl"><dt>¿Procede?</dt><dd>{{ queja.procede|yesno:"Sí,No" }}</dd><dt>Motivo</dt><dd class="whitespace-pre-line">{{ queja.motivo_decision }}</dd></dl>
+            {% elif not gestiona %}<p class="cl-vacio">Pendiente de decisión.</p>
+            {% elif not imparcial %}<p class="cl-msg cl-msg--warning" data-no-imparcial>Ejecutaste un ensayo de este trabajo: la decisión la toma otra persona (imparcialidad, ISO 17025 7.9.6).</p>
+            {% else %}
+            <form method="post" class="cl-form" data-form-decidir>{% csrf_token %}<input type="hidden" name="accion" value="decidir">
+                {% with form=decision %}{% include "calidad/_campos.html" %}{% endwith %}
+                <p class="cl-nota">Si procede, se abre una no conformidad ligada a la queja.</p>
+                <div><button class="v-btn v-btn--primario v-btn--sm">Registrar decisión</button></div></form>
+            {% endif %}
+
+            <h2 class="mt-4">Respuesta al cliente</h2>
+            {% if queja.respuesta %}<p class="text-sm whitespace-pre-line">{{ queja.respuesta }}</p><p class="cl-nota">Respondida el {{ queja.respondida_en|date:"d/m/Y H:i" }}</p>
+            {% elif gestiona and imparcial and queja.procede is not None %}
+            <form method="post" class="cl-form" data-form-responder>{% csrf_token %}<input type="hidden" name="accion" value="responder">
+                {% with form=respuesta %}{% include "calidad/_campos.html" %}{% endwith %}
+                <div><button class="v-btn v-btn--primario v-btn--sm">Responder y cerrar</button></div></form>
+            {% else %}<p class="cl-vacio">Se responde después de la decisión.</p>{% endif %}
+        </section>
+    </div>
+    <section class="cl-card">
+        <h2>Bitácora</h2>
+        <ol class="cl-tl">{% for b in bitacora %}<li><b>{{ b.accion }}</b><small>{{ b.fecha|date:"d/m/Y H:i" }}{% if b.usuario %} · {{ b.usuario.get_full_name|default:b.usuario.username }}{% endif %}{% if b.detalle %} · {{ b.detalle|truncatechars:140 }}{% endif %}</small></li>{% empty %}<li class="cl-vacio">Sin movimientos.</li>{% endfor %}</ol>
+    </section>
+</div>
+{% endblock %}
