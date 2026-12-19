@@ -1,7 +1,7 @@
 """HU-LIMS-71: estado del equipo, hoja de vida, programa anual y avisos de vencimiento."""
 from datetime import date, timedelta
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,6 +12,7 @@ from proyectos.models import Equipo, EventoEquipo
 from trabajadores.testing import crear_trabajador, rol_con_permisos
 
 
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab')
 class EquiposPlanTests(TestCase):
 
     def setUp(self):
