@@ -73,24 +73,75 @@ class EquipoForm(forms.ModelForm):
     class Meta:
         model = Equipo
         fields = [
-            'codigo', 'nombre', 'tipo', 'marca', 'modelo', 'serie',
-            'fecha_calibracion', 'vence_calibracion', 'certificado', 'activo',
+            'codigo', 'nombre', 'tipo', 'marca', 'modelo', 'serie', 'ubicacion', 'responsable', 'estado',
+            'fecha_calibracion', 'vence_calibracion', 'certificado',
+            'frecuencia_calibracion_meses', 'frecuencia_verificacion_meses', 'frecuencia_mantenimiento_meses',
+            'proxima_verificacion', 'proximo_mantenimiento', 'activo',
         ]
         widgets = {
             'fecha_calibracion': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'vence_calibracion': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'proxima_verificacion': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'proximo_mantenimiento': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _estilar(self)
         self.fields['activo'].widget.attrs['class'] = 'h-5 w-5 rounded border-slate-300'
+        if 'estado' in self.fields:
+            self.fields['estado'].required = False  # vacío = se conserva (o «operativo» si es nuevo)
 
     def clean(self):
         datos = super().clean()
+        if 'estado' in self.fields and not datos.get('estado'):
+            datos['estado'] = self.instance.estado or 'operativo'
         cal, vence = datos.get('fecha_calibracion'), datos.get('vence_calibracion')
         if cal and vence and vence < cal:
             self.add_error('vence_calibracion', "El vencimiento no puede ser anterior a la calibración.")
+        # HU-LIMS-71: con frecuencia y sin vencimiento, se calcula desde la última calibración.
+        frecuencia = datos.get('frecuencia_calibracion_meses')
+        if cal and frecuencia and not vence:
+            from .models import _sumar_meses
+            datos['vence_calibracion'] = _sumar_meses(cal, frecuencia)
+        return datos
+
+
+class EventoEquipoForm(forms.ModelForm):
+    """HU-LIMS-71: verificación, mantenimiento o cambio de estado en la hoja de vida."""
+    class Meta:
+        from .models import EventoEquipo
+        model = EventoEquipo
+        fields = ['tipo', 'fecha', 'resultado', 'estado_nuevo', 'descripcion', 'adjunto']
+        widgets = {
+            'fecha': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'descripcion': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    EXTENSIONES = ('.pdf', '.jpg', '.jpeg', '.png', '.xlsx', '.xls', '.docx')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _estilar(self)
+        self.fields['tipo'].choices = [c for c in self.fields['tipo'].choices if c[0] != 'calibracion']
+
+    def clean_adjunto(self):
+        archivo = self.cleaned_data.get('adjunto')
+        if archivo and hasattr(archivo, 'name'):
+            import os
+            if os.path.splitext(archivo.name)[1].lower() not in self.EXTENSIONES:
+                raise forms.ValidationError("Sube un PDF, una imagen, un Excel o un Word.")
+            if archivo.size > 15 * 1024 * 1024:
+                raise forms.ValidationError("El archivo pasa de 15 MB.")
+        return archivo
+
+    def clean(self):
+        datos = super().clean()
+        tipo = datos.get('tipo')
+        if tipo in ('verificacion', 'mantenimiento') and not datos.get('resultado'):
+            self.add_error('resultado', "Indica si resultó conforme o no conforme.")
+        if tipo == 'estado' and not datos.get('estado_nuevo'):
+            self.add_error('estado_nuevo', "Elige el estado nuevo del equipo.")
         return datos
 
 
@@ -167,6 +218,9 @@ class AbrirSesionForm(forms.ModelForm):
                 equipo = datos.get(campo)
                 if equipo and equipo.vencido(fecha):
                     self.add_error(campo, f"{equipo.codigo} tiene la calibración vencida para esa fecha.")
+                elif equipo and not equipo.operativo:
+                    # HU-LIMS-71: fuera de servicio, en calibración o en mantenimiento.
+                    self.add_error(campo, f"{equipo.codigo} está {equipo.get_estado_display().lower()}: no se puede usar.")
             termo = datos.get('termohigrometro')
             if termo and not self.errors and not _tiene_ajuste_ambiente(termo, fecha):
                 # REQ-LIMS-R10: sin puntos de calibración no se abre la sesión.

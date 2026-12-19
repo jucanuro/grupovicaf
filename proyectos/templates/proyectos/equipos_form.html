@@ -5,7 +5,7 @@
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}">
 <style>
   /* Formulario en una sola pantalla, sin scroll. */
-  .eqf-pagina { height: calc(100dvh - 6.5rem); min-height: 380px; display: flex; flex-direction: column; gap: .75rem; overflow: hidden; }
+  .eqf-pagina { min-height: 380px; display: flex; flex-direction: column; gap: .75rem; }
   .eqf-form { background: #fff; border: 1px solid var(--v-borde, #e2e8f0); border-radius: 1rem; padding: 1rem;
               display: flex; flex-direction: column; gap: .9rem; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
   .eqf-grid { display: grid; gap: .75rem .9rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -21,7 +21,7 @@
     <a href="{% url 'proyectos:lista_equipos' %}" class="v-volver text-sm">
         <i data-lucide="arrow-left"></i> Equipos
     </a>
-    <div class="v-cabecera"><div class="v-cabecera__icono"><i data-lucide="gauge"></i></div><div><h1 class="text-base">{% if equipo %}Editar {{ equipo.codigo }}{% else %}Nuevo equipo{% endif %}</h1><p class="text-xs">Código, calibración y certificado del equipo.</p></div></div>
+    <div class="v-cabecera"><div class="v-cabecera__icono"><i data-lucide="gauge"></i></div><div><h1 class="text-base">{% if equipo %}Editar {{ equipo.codigo }}{% else %}Nuevo equipo{% endif %}</h1><p class="text-xs">Código, ubicación, responsable, calibración y frecuencias de verificación y mantenimiento. Si pones la frecuencia de calibración y dejas vacío el vencimiento, se calcula solo.</p></div></div>
 
     <form method="post" class="eqf-form">
         {% csrf_token %}

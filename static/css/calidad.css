@@ -1,0 +1,47 @@
+/* Calidad (HU-LIMS-72/73) y hoja de vida / programa de equipos (HU-LIMS-71). */
+.cl-pagina { display: flex; flex-direction: column; gap: .85rem; }
+.cl-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.cl-acc { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cl-msg { border-radius: .75rem; padding: .6rem .9rem; font-size: .85rem; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+.cl-msg--success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.cl-msg--error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.cl-msg--warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.cl-cols { display: grid; gap: .85rem; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .cl-cols { grid-template-columns: 1fr 1fr; } }
+.cl-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: .9rem 1rem; min-width: 0; }
+.cl-card > h2 { font-size: .9rem; font-weight: 700; margin-bottom: .6rem; color: #0f172a; }
+.cl-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .9rem; font-size: .85rem; }
+.cl-dl dt { color: #64748b; }
+.cl-dl dd { color: #0f172a; min-width: 0; overflow-wrap: anywhere; }
+.cl-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: .1rem .55rem; font-size: .72rem; font-weight: 600; background: #f1f5f9; color: #334155; }
+.cl-pill--operativo, .cl-pill--cerrada, .cl-pill--eficaz { background: #dcfce7; color: #166534; }
+.cl-pill--calibracion, .cl-pill--mantenimiento, .cl-pill--analisis, .cl-pill--accion, .cl-pill--verificacion, .cl-pill--tratamiento { background: #fef3c7; color: #92400e; }
+.cl-pill--fuera_servicio, .cl-pill--abierta, .cl-pill--recibida { background: #fee2e2; color: #991b1b; }
+.cl-form { display: flex; flex-direction: column; gap: .6rem; font-size: .85rem; }
+.cl-form label { display: flex; flex-direction: column; gap: .25rem; }
+.cl-form label > span { font-weight: 600; color: #334155; font-size: .8rem; }
+.cl-form .cl-check { flex-direction: row; align-items: center; gap: .5rem; }
+.cl-nota { font-size: .78rem; color: #64748b; }
+.cl-tl { list-style: none; display: flex; flex-direction: column; gap: .5rem; font-size: .85rem; border-left: 2px solid #e2e8f0; padding-left: .8rem; }
+.cl-tl li small { display: block; color: #64748b; }
+.cl-lista { list-style: none; display: flex; flex-direction: column; gap: .35rem; font-size: .85rem; }
+.cl-lista a, .cl-card a:not(.v-btn) { color: #1d4ed8; }
+.cl-vacio { color: #94a3b8; font-style: italic; }
+.cl-rojo { color: #b91c1c; }
+.cl-verde { color: #15803d; }
+.cl-ambar { color: #b45309; }
+.cl-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.cl-tab { border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; border: 1px solid #e2e8f0; background: #fff; color: #334155; }
+.cl-tab--activa { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.cl-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.cl-tabla th { text-align: left; font-size: .72rem; text-transform: uppercase; color: #64748b; padding: .4rem .5rem; border-bottom: 1px solid #e2e8f0; }
+.cl-tabla td { padding: .5rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.cl-tabla tr:hover td { background: #f8fafc; }
+.cl-pasos { display: flex; flex-wrap: wrap; gap: .35rem; font-size: .75rem; }
+.cl-paso { border-radius: 999px; padding: .2rem .6rem; background: #f1f5f9; color: #64748b; }
+.cl-paso--hecho { background: #dcfce7; color: #166534; }
+.cl-paso--actual { background: #1d4ed8; color: #fff; }
+.cl-meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .6rem; }
+.cl-mes { border: 1px solid #e2e8f0; border-radius: .75rem; padding: .6rem; font-size: .8rem; }
+.cl-mes h3 { font-weight: 700; font-size: .8rem; margin-bottom: .3rem; }
+.cl-mes--actual { border-color: #1d4ed8; box-shadow: 0 0 0 2px rgba(29, 78, 216, .15); }

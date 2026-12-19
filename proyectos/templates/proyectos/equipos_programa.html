@@ -1,0 +1,47 @@
+{% extends "base_vicafpro.html" %}
+{% load static %}
+{% block title %}Programa de equipos {{ anio }} | VICAF LIMS{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}"><link rel="stylesheet" href="{% static 'css/calidad.css' %}">{% endblock %}
+
+{% block content %}
+<div class="cl-pagina max-w-6xl mx-auto w-full px-4 py-3" data-programa-anual>
+    <a href="{% url 'proyectos:lista_equipos' %}" class="v-volver text-sm"><i data-lucide="arrow-left"></i> Equipos</a>
+    <div class="cl-cab">
+        <div class="v-cabecera min-w-0">
+            <div class="v-cabecera__icono"><i data-lucide="calendar-range"></i></div>
+            <div class="min-w-0">
+                <h1 class="text-base font-bold leading-tight">Programa de calibración, verificación y mantenimiento {{ anio }}</h1>
+                <p class="text-xs text-slate-500">Sale de las próximas fechas y frecuencias de cada equipo.</p>
+            </div>
+        </div>
+        <div class="cl-acc">
+            <a href="?anio={{ anio|add:'-1' }}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="chevron-left"></i> {{ anio|add:'-1' }}</a>
+            <a href="?anio={{ anio|add:'1' }}" class="v-btn v-btn--secundario v-btn--sm">{{ anio|add:'1' }} <i data-lucide="chevron-right"></i></a>
+            <a href="?anio={{ anio }}&excel=1" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="sheet"></i> Excel</a>
+        </div>
+    </div>
+
+    <section class="cl-card">
+        <h2>Vencidos o por vencer en 30 días</h2>
+        <ul class="cl-lista" data-por-vencer>
+            {% for equipo, clave, etiqueta, fecha, dias in por_vencer %}
+            <li><a href="{% url 'proyectos:hoja_vida_equipo' equipo.pk %}">{{ equipo.codigo }}</a> · {{ etiqueta }} · {{ fecha|date:"d/m/Y" }} · {% if dias < 0 %}<b class="cl-rojo">vencido hace {{ dias|stringformat:"d"|slice:"1:" }} día{{ dias|pluralize }}</b>{% elif dias == 0 %}<b class="cl-rojo">hoy</b>{% else %}<span class="cl-ambar">en {{ dias }} día{{ dias|pluralize }}</span>{% endif %}</li>
+            {% empty %}<li class="cl-vacio">Nada vence en los próximos 30 días.</li>{% endfor %}
+        </ul>
+    </section>
+
+    <div class="cl-meses">
+        {% for nombre, numero, filas in meses %}
+        <section class="cl-card cl-mes{% if anio == hoy.year and numero == hoy.month %} cl-mes--actual{% endif %}">
+            <h2>{{ nombre }}</h2>
+            <ul class="cl-lista">
+                {% for equipo, etiqueta, fecha in filas %}
+                <li><b>{{ fecha|date:"d" }}</b> · <a href="{% url 'proyectos:hoja_vida_equipo' equipo.pk %}">{{ equipo.codigo }}</a> · {{ etiqueta }}</li>
+                {% empty %}<li class="cl-vacio">—</li>{% endfor %}
+            </ul>
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

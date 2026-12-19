@@ -1,0 +1,77 @@
+{% extends "base_vicafpro.html" %}
+{% load static %}
+{% block title %}Hoja de vida {{ equipo.codigo }} | VICAF LIMS{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/ensayos.css' %}"><link rel="stylesheet" href="{% static 'css/calidad.css' %}">{% endblock %}
+
+{% block content %}
+<div class="cl-pagina max-w-6xl mx-auto w-full px-4 py-3" data-hoja-vida-equipo>
+    <a href="{% url 'proyectos:lista_equipos' %}" class="v-volver text-sm"><i data-lucide="arrow-left"></i> Equipos</a>
+    <div class="cl-cab">
+        <div class="v-cabecera min-w-0">
+            <div class="v-cabecera__icono"><i data-lucide="notebook-tabs"></i></div>
+            <div class="min-w-0">
+                <h1 class="text-base font-bold leading-tight">Hoja de vida · {{ equipo.codigo }}</h1>
+                <p class="text-xs text-slate-500">{{ equipo.nombre }} · {{ equipo.get_tipo_display }}{% if equipo.marca or equipo.modelo %} · {{ equipo.marca }} {{ equipo.modelo }}{% endif %}{% if equipo.serie %} · serie {{ equipo.serie }}{% endif %}</p>
+            </div>
+        </div>
+        <div class="cl-acc">
+            <a href="?excel=1" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="sheet"></i> Excel</a>
+            {% if puede_reportar_nc %}<a href="{% url 'calidad:nueva_nc' %}?equipo={{ equipo.pk }}" class="v-btn v-btn--secundario v-btn--sm" data-reportar-nc><i data-lucide="triangle-alert"></i> Reportar no conformidad</a>{% endif %}
+            {% if puede_editar %}<a href="{% url 'proyectos:editar_equipo' equipo.pk %}" class="v-btn v-btn--secundario v-btn--sm"><i data-lucide="pencil"></i> Editar</a>{% endif %}
+        </div>
+    </div>
+
+    {% if messages %}{% for message in messages %}
+    <div class="cl-msg cl-msg--{{ message.tags }}" role="status">{{ message }}</div>
+    {% endfor %}{% endif %}
+
+    <div class="cl-cols">
+        <section class="cl-card">
+            <h2>Datos y programa</h2>
+            <dl class="cl-dl">
+                <dt>Estado</dt><dd><span class="cl-pill cl-pill--{{ equipo.estado }}" data-estado-equipo>{{ equipo.get_estado_display }}</span></dd>
+                <dt>Ubicación</dt><dd>{{ equipo.ubicacion|default:"—" }}</dd>
+                <dt>Responsable</dt><dd>{{ equipo.responsable.nombre_completo|default:"—" }}</dd>
+                <dt>Calibración</dt><dd>{% if equipo.vence_calibracion %}vence {{ equipo.vence_calibracion|date:"d/m/Y" }}{% if equipo.vence_calibracion < hoy %} <b class="cl-rojo">vencida</b>{% endif %}{% else %}—{% endif %}{% if equipo.frecuencia_calibracion_meses %} · cada {{ equipo.frecuencia_calibracion_meses }} meses{% endif %}</dd>
+                <dt>Verificación intermedia</dt><dd>{{ equipo.proxima_verificacion|date:"d/m/Y"|default:"—" }}{% if equipo.frecuencia_verificacion_meses %} · cada {{ equipo.frecuencia_verificacion_meses }} meses{% endif %}</dd>
+                <dt>Mantenimiento</dt><dd>{{ equipo.proximo_mantenimiento|date:"d/m/Y"|default:"—" }}{% if equipo.frecuencia_mantenimiento_meses %} · cada {{ equipo.frecuencia_mantenimiento_meses }} meses{% endif %}</dd>
+            </dl>
+        </section>
+
+        {% if puede_editar %}
+        <section class="cl-card">
+            <h2>Registrar en la hoja de vida</h2>
+            <form method="post" enctype="multipart/form-data" class="cl-form" data-form-evento>
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {% for campo in form %}
+                <label><span>{{ campo.label }}</span>{{ campo }}{% for e in campo.errors %}<small class="cl-rojo">{{ e }}</small>{% endfor %}</label>
+                {% endfor %}
+                <p class="cl-nota">Una verificación o mantenimiento <b>no conforme</b> deja el equipo fuera de servicio y abre una no conformidad. La calibración se registra en «Certificados».</p>
+                <button type="submit" class="v-btn v-btn--primario v-btn--sm"><i data-lucide="save"></i> Registrar</button>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+
+    <section class="cl-card">
+        <h2>Historial</h2>
+        <ol class="cl-tl">
+            {% for e in eventos %}
+            <li data-evento="{{ e.tipo }}"><b>{{ e.fecha|date:"d/m/Y" }} · {{ e.get_tipo_display }}</b>{% if e.resultado %} · <span class="{% if e.resultado == 'no_conforme' %}cl-rojo{% else %}cl-verde{% endif %}">{{ e.get_resultado_display }}</span>{% endif %}{% if e.estado_nuevo %} → {{ e.get_estado_nuevo_display }}{% endif %}
+                {% if e.descripcion %}<br><small>{{ e.descripcion }}</small>{% endif %}
+                <br><small>{{ e.registrado_por.nombre_completo|default:"" }}{% if e.adjunto %} · <a href="{% url 'proyectos:adjunto_evento_equipo' e.pk %}">Adjunto</a>{% endif %}</small></li>
+            {% empty %}<li class="cl-vacio">Aún no hay verificaciones ni mantenimientos registrados.</li>{% endfor %}
+        </ol>
+        {% if certificados %}
+        <h3>Certificados de calibración</h3>
+        <ul class="cl-lista">{% for c in certificados %}<li>{{ c.numero }} · emitido {{ c.fecha_emision|date:"d/m/Y" }} · vigente {{ c.vigente_desde|date:"d/m/Y" }}{% if c.vigente_hasta %} al {{ c.vigente_hasta|date:"d/m/Y" }}{% endif %}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if no_conformidades %}
+        <h3>No conformidades</h3>
+        <ul class="cl-lista">{% for nc in no_conformidades %}<li><a href="{% url 'calidad:detalle_nc' nc.pk %}">{{ nc.codigo }}</a> · {{ nc.get_estado_display }} · {{ nc.descripcion|truncatechars:90 }}</li>{% endfor %}</ul>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
