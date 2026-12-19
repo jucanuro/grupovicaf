@@ -958,7 +958,24 @@ def validar_informe_publico(request, slug_validacion):
         .first()
     )
     if informe is None:
-        raise Http404("Informe no encontrado.")
+        # HU-LIMS-70: el QR de una versión reemplazada avisa cuál es la vigente.
+        from .models import ReemisionInforme
+        anterior = (
+            ReemisionInforme.objects.filter(anterior_slug=slug_validacion, estado=ReemisionInforme.ESTADO_EMITIDA)
+            .values('anterior_codigo', 'anterior_fecha_emision', 'cerrado_en', 'informe__codigo_informe')
+            .first()
+        )
+        if anterior is None:
+            raise Http404("Informe no encontrado.")
+        return render(request, 'proyectos/validar_publico.html', {
+            'reemplazado': True,
+            'informe': {
+                'codigo': anterior['anterior_codigo'],
+                'fecha_emision': anterior['anterior_fecha_emision'],
+                'reemplazado_en': anterior['cerrado_en'],
+                'vigente': anterior['informe__codigo_informe'],
+            },
+        })
 
     titulo = informe['responsable_firma__titulo_profesional']
     nombre = informe['responsable_firma__nombre_completo']

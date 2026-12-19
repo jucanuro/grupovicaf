@@ -54,3 +54,21 @@ class PlantillaFormularioAdmin(admin.ModelAdmin):
     @admin.display(description='Campos')
     def total_campos(self, obj):
         return len(obj.campos or [])
+
+
+from .models import ReemisionInforme  # noqa: E402
+
+
+@admin.register(ReemisionInforme)
+class ReemisionInformeAdmin(admin.ModelAdmin):
+    """HU-LIMS-70: historial de reemisiones; solo se marca el cargo como cobrado."""
+    list_display = ('informe', 'numero', 'estado', 'error_de', 'cargo', 'cargo_cobrado', 'solicitado_en')
+    list_filter = ('estado', 'error_de', 'cargo_cobrado')
+    search_fields = ('informe__codigo_informe', 'anterior_codigo', 'nuevo_codigo')
+    readonly_fields = [f.name for f in ReemisionInforme._meta.fields if f.name != 'cargo_cobrado']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

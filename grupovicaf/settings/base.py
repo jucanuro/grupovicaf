@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'proyectos',
     'actividades',
     'analisis',
+    'calidad',
     'correo',
     'api',
     'siteconfig',

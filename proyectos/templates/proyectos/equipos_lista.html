@@ -43,9 +43,10 @@
             <div class="v-cabecera__icono"><i data-lucide="gauge"></i></div>
             <div class="min-w-0">
                 <h1 class="text-base font-bold text-slate-800 leading-tight">Equipos del laboratorio</h1>
-                <p class="text-xs text-slate-500">Un equipo con la calibración vencida no se puede elegir en una sesión de ensayo.</p>
+                <p class="text-xs text-slate-500">Un equipo vencido o fuera de servicio no se puede elegir en una sesión de ensayo. Avisos 30 días antes.</p>
             </div>
         </div>
+        <a href="{% url 'proyectos:programa_equipos' %}" class="v-btn v-btn--secundario v-btn--sm flex-shrink-0" data-programa-equipos><i data-lucide="calendar-range"></i> Programa anual</a>
         <a href="{% url 'proyectos:repetibilidad' %}" class="v-btn v-btn--secundario v-btn--sm flex-shrink-0"><i data-lucide="activity"></i> Repetibilidad</a>
         {% if puede_editar %}
         <a href="{% url 'proyectos:crear_equipo' %}" class="v-btn v-btn--primario v-btn--sm flex-shrink-0">
@@ -70,14 +71,16 @@
                     <p class="eq-nombre">{{ e.nombre }} · {{ e.get_tipo_display }}{% if e.marca or e.modelo %} · {{ e.marca }} {{ e.modelo }}{% endif %}</p>
                 </div>
                 {% if not e.activo %}<span class="eq-pill">Inactivo</span>
+                {% elif e.estado != 'operativo' %}<span class="eq-pill vencido">{{ e.get_estado_display }}</span>
                 {% elif e.esta_vencido %}<span class="eq-pill vencido">Vencido</span>
                 {% elif e.vence_pronto %}<span class="eq-pill pronto">Vence pronto</span>
                 {% elif e.vence_calibracion %}<span class="eq-pill ok">Vigente</span>
                 {% else %}<span class="eq-pill">Sin calibración</span>{% endif %}
             </div>
             <div class="eq-pie">
-                <span class="eq-meta">{% if e.vence_calibracion %}Vence {{ e.vence_calibracion|date:"d/m/Y" }}{% if e.certificado %} · cert. {{ e.certificado }}{% endif %}{% else %}Calibración por registrar{% endif %}</span>
+                <span class="eq-meta">{% if e.vence_calibracion %}Vence {{ e.vence_calibracion|date:"d/m/Y" }}{% if e.certificado %} · cert. {{ e.certificado }}{% endif %}{% else %}Calibración por registrar{% endif %}{% if e.proxima_verificacion %}<br>Verificación {{ e.proxima_verificacion|date:"d/m/Y" }}{% endif %}{% if e.proximo_mantenimiento %}{% if e.proxima_verificacion %} · {% else %}<br>{% endif %}Mant. {{ e.proximo_mantenimiento|date:"d/m/Y" }}{% endif %}{% if e.ubicacion %}<br>{{ e.ubicacion }}{% endif %}</span>
                 <span class="eq-acciones">
+                    <a href="{% url 'proyectos:hoja_vida_equipo' e.pk %}" data-hoja-vida><i data-lucide="notebook-tabs"></i> Hoja de vida</a>
                     <a href="{% url 'proyectos:certificados_equipo' e.pk %}"><i data-lucide="file-check"></i> Certificados</a>
                     {% if puede_editar %}<a href="{% url 'proyectos:editar_equipo' e.pk %}"><i data-lucide="pencil"></i> Editar</a>{% endif %}
                 </span>

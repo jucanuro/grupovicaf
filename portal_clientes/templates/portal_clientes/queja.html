@@ -1,0 +1,22 @@
+{% extends 'portal_clientes/base_panel.html' %}
+{% block titulo %}Presentar una queja{% endblock %}
+{% block contenido %}
+<div class="pt-cabecera"><h1 class="pt-h1">Presentar una queja</h1>
+    <p class="pt-suave">Cuéntanos qué pasó. La revisa una persona que no participó en tus ensayos y te respondemos por correo{% if user.email %} a {{ user.email }}{% endif %}.</p></div>
+<div class="pt-tarjeta">
+    {% if error %}<p class="pa-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="pt-form" data-queja>{% csrf_token %}
+        <div class="pt-campo"><label for="q_informe">Informe (opcional)</label>
+            <select id="q_informe" name="informe">
+                <option value="">— Sin informe en particular —</option>
+                {% for i in informes %}<option value="{{ i.id }}"{% if informe and informe.id == i.id %} selected{% endif %}>{{ i.codigo_informe }} · {{ i.fecha_emision|date:"j M Y" }}</option>{% endfor %}
+            </select></div>
+        <div class="pt-campo"><label for="q_descripcion">Tu queja</label>
+            <textarea id="q_descripcion" name="descripcion" rows="6" minlength="10" required>{{ descripcion }}</textarea></div>
+        <div class="pt-botones">
+            <a class="pt-boton pt-boton--suave" href="{% url 'portal:informes' %}">Cancelar</a>
+            {% if not vista_lab %}<button type="submit" class="pt-boton" data-enviando="Enviando…">Enviar queja</button>{% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}

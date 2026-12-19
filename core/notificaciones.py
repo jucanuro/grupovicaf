@@ -131,6 +131,41 @@ def _actividades_hoy(user):
     )
 
 
+def _equipos_por_vencer(user):
+    """Calibración, verificación o mantenimiento vencido o en los próximos 7 días (HU-LIMS-71)."""
+    from proyectos.equipos import vencimientos
+
+    filas = vencimientos(hasta_dias=7)
+    equipos = {f[0].pk for f in filas}
+    if not equipos:
+        return None
+    vencidos = sum(1 for f in filas if f[4] < 0)
+    return _aviso(
+        'equipos_por_vencer', len(equipos),
+        'Equipos con calibración o mantenimiento por vencer',
+        f'{vencidos} fecha(s) ya vencida(s).' if vencidos else 'Vence en los próximos 7 días.',
+        reverse('proyectos:programa_equipos'),
+        'gauge', 'amber',
+    )
+
+
+def _calidad_pendiente(user):
+    """No conformidades abiertas y quejas sin cerrar (HU-LIMS-72/73)."""
+    from calidad.models import NoConformidad, Queja
+
+    n_nc = NoConformidad.objects.exclude(estado=NoConformidad.ESTADO_CERRADA).count()
+    n_q = Queja.objects.exclude(estado=Queja.ESTADO_CERRADA).count()
+    if not (n_nc or n_q):
+        return None
+    return _aviso(
+        'calidad_pendiente', n_nc + n_q,
+        'No conformidades y quejas abiertas',
+        f'{n_nc} no conformidad(es) · {n_q} queja(s).',
+        reverse('calidad:inicio') + ('?vista=quejas' if n_q and not n_nc else ''),
+        'shield-alert', 'rose',
+    )
+
+
 # (permiso que hace falta, función que arma el aviso)
 _FUENTES = (
     ('cotizaciones.ver', _cotizaciones_pendientes),
@@ -139,6 +174,8 @@ _FUENTES = (
     ('ensayos.registrar', _ensayos_por_registrar),
     ('informes.aprobar', _resultados_por_revisar),
     ('calendario.ver', _actividades_hoy),
+    ('equipos.ver', _equipos_por_vencer),
+    ('calidad.gestionar', _calidad_pendiente),
 )
 
 

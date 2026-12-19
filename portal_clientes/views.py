@@ -582,6 +582,46 @@ def informe_pdf(request, pk):
 
 
 @con_empresa
+def queja(request):
+    """El cliente presenta una queja (HU-LIMS-73, ISO 17025 7.9): entra a Calidad del LIMS con canal «portal»."""
+    from calidad import servicios as calidad
+
+    cliente = request.portal['cliente']
+    informes = list(informes_de_clientes([cliente.id]))
+    informe = None
+    elegido = request.POST.get('informe') or request.GET.get('informe')
+    if elegido:
+        try:
+            informe = exigir(informes_de_clientes([cliente.id]), request.user,
+                             'solicitud__cotizacion__cliente_id', pk=int(elegido))
+        except (TypeError, ValueError):
+            raise Http404
+    descripcion = (request.POST.get('descripcion') or '').strip()
+    error = ''
+    if request.method == 'POST':
+        if request.portal['vista_lab']:
+            messages.info(request, "Estás viendo el portal como laboratorio: solo lectura.")
+            return redirect('portal:informes')
+        if limites.bloqueado('queja', request, str(request.user.pk)):
+            error = "Enviaste varias quejas seguidas. Intenta de nuevo en un rato."
+        else:
+            limites.sumar('queja', request, str(request.user.pk))
+            user = request.user
+            try:
+                q = calidad.registrar_queja(cliente, 'portal', descripcion, informe=informe,
+                                            contacto=(user.get_full_name() or user.username),
+                                            correo_contacto=user.email or '')
+            except calidad.ReglaCalidad as exc:
+                error = str(exc)
+            else:
+                registrar(request, 'queja', q.codigo, cliente.id)
+                messages.success(request, f"Recibimos tu queja ({q.codigo}). Te responderemos por correo.")
+                return redirect('portal:informes')
+    return render(request, 'portal_clientes/queja.html', _ctx(
+        request, seccion='informes', informes=informes, informe=informe, descripcion=descripcion, error=error))
+
+
+@con_empresa
 def empresa(request):
     cliente = request.portal['cliente']
     miembros = (MembresiaCliente.objects.filter(cliente_id=cliente.id, estado=MembresiaCliente.ACTIVA)

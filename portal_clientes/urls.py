@@ -34,5 +34,6 @@ urlpatterns = [
     path('proyectos/<int:pk>/', views.proyecto, name='proyecto'),
     path('informes/', views.informes, name='informes'),
     path('informes/<int:pk>/pdf/', views.informe_pdf, name='informe_pdf'),
+    path('quejas/nueva/', views.queja, name='queja'),
     path('empresa/', views.empresa, name='empresa'),
 ]

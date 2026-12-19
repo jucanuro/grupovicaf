@@ -1,0 +1,21 @@
+{% extends "base_vicafpro.html" %}
+{% block title %}Registrar queja | VICAF LIMS{% endblock %}
+{% block extra_css %}{% include "calidad/_cab.html" %}{% endblock %}
+{% block content %}
+<div class="cl-pagina max-w-3xl mx-auto w-full px-4 py-3" data-queja-nueva>
+    <a href="{% url 'calidad:inicio' %}?vista=quejas" class="v-volver text-sm"><i data-lucide="arrow-left"></i> Quejas</a>
+    <div class="v-cabecera min-w-0">
+        <div class="v-cabecera__icono"><i data-lucide="message-square-warning"></i></div>
+        <div class="min-w-0"><h1 class="text-base font-bold leading-tight">Registrar queja de cliente</h1>
+            <p class="text-xs text-slate-500">Para quejas recibidas por correo, teléfono, WhatsApp o en persona. Las del portal entran solas.</p></div>
+    </div>
+    <section class="cl-card">
+        {% if informe %}<p class="cl-nota mb-2">Sobre el informe {{ informe.codigo_informe }}.</p>{% endif %}
+        <form method="post" class="cl-form">{% csrf_token %}
+            {% if informe %}<input type="hidden" name="informe" value="{{ informe.pk }}">{% endif %}
+            {% include "calidad/_campos.html" %}
+            <div><button class="v-btn v-btn--primario v-btn--sm" type="submit">Registrar</button></div>
+        </form>
+    </section>
+</div>
+{% endblock %}

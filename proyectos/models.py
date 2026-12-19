@@ -675,6 +675,18 @@ class Equipo(models.Model):
     TIPO_ANILLOS = 'ARE'
     TIPO_NEOPRENO = 'NEO'
     TIPO_OTRO = 'OTR'
+    # HU-LIMS-71: el resto del laboratorio (suelos, agregados, rocas, campo).
+    TIPO_HORNO = 'HOR'
+    TIPO_TAMICES = 'TAM'
+    TIPO_CASAGRANDE = 'CAS'
+    TIPO_MOLDES = 'MOL'
+    TIPO_PISON = 'PIS'
+    TIPO_CORTE = 'COR'
+    TIPO_CBR = 'CBR'
+    TIPO_TERMOMETRO = 'TER'
+    TIPO_CRONOMETRO = 'CRO'
+    TIPO_CONO_ARENA = 'CON'
+    TIPO_SPEEDY = 'SPE'
     TIPOS = [
         (TIPO_PRENSA, 'Prensa'),
         (TIPO_BALANZA, 'Balanza'),
@@ -684,7 +696,28 @@ class Equipo(models.Model):
         (TIPO_ESCUADRA, 'Escuadra'),
         (TIPO_ANILLOS, 'Anillos retenedores'),
         (TIPO_NEOPRENO, 'Neoprenos'),
+        (TIPO_HORNO, 'Horno'),
+        (TIPO_TAMICES, 'Tamices'),
+        (TIPO_CASAGRANDE, 'Copa de Casagrande'),
+        (TIPO_MOLDES, 'Moldes (Proctor, probetas)'),
+        (TIPO_PISON, 'Pisón'),
+        (TIPO_CORTE, 'Equipo de corte directo'),
+        (TIPO_CBR, 'Equipo CBR'),
+        (TIPO_TERMOMETRO, 'Termómetro'),
+        (TIPO_CRONOMETRO, 'Cronómetro'),
+        (TIPO_CONO_ARENA, 'Cono de arena'),
+        (TIPO_SPEEDY, 'Speedy'),
         (TIPO_OTRO, 'Otro'),
+    ]
+    ESTADO_OPERATIVO = 'operativo'
+    ESTADO_CALIBRACION = 'calibracion'
+    ESTADO_MANTENIMIENTO = 'mantenimiento'
+    ESTADO_FUERA = 'fuera_servicio'
+    ESTADOS = [
+        (ESTADO_OPERATIVO, 'Operativo'),
+        (ESTADO_CALIBRACION, 'En calibración'),
+        (ESTADO_MANTENIMIENTO, 'En mantenimiento'),
+        (ESTADO_FUERA, 'Fuera de servicio'),
     ]
 
     codigo = models.CharField(max_length=40, unique=True, verbose_name="Código interno")
@@ -697,6 +730,21 @@ class Equipo(models.Model):
     vence_calibracion = models.DateField(null=True, blank=True, verbose_name="Vencimiento de la calibración")
     certificado = models.CharField(max_length=80, blank=True, default='', verbose_name="N.º de certificado")
     activo = models.BooleanField(default=True)
+    # HU-LIMS-71: hoja de vida y programa de calibración, verificación y mantenimiento.
+    estado = models.CharField(max_length=15, choices=ESTADOS, default=ESTADO_OPERATIVO)
+    ubicacion = models.CharField(max_length=120, blank=True, default='', verbose_name="Ubicación")
+    responsable = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='equipos_a_cargo',
+        verbose_name="Responsable",
+    )
+    frecuencia_calibracion_meses = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Calibración cada (meses)")
+    frecuencia_verificacion_meses = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Verificación intermedia cada (meses)")
+    frecuencia_mantenimiento_meses = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Mantenimiento cada (meses)")
+    proxima_verificacion = models.DateField(null=True, blank=True, verbose_name="Próxima verificación")
+    proximo_mantenimiento = models.DateField(null=True, blank=True, verbose_name="Próximo mantenimiento")
 
     class Meta:
         verbose_name = "Equipo"
@@ -711,12 +759,80 @@ class Equipo(models.Model):
         fecha = fecha or timezone.localdate()
         return bool(self.vence_calibracion and self.vence_calibracion < fecha)
 
+    @property
+    def operativo(self):
+        return self.estado == self.ESTADO_OPERATIVO
+
+    def puede_usarse(self, fecha=None):
+        """HU-LIMS-71: activo, operativo y con la calibración al día."""
+        return self.activo and self.operativo and not self.vencido(fecha)
+
+    def proximas_fechas(self):
+        """[(clave, etiqueta, fecha)] de lo programado, sin vacíos."""
+        fechas = [
+            ('calibracion', 'Calibración', self.vence_calibracion),
+            ('verificacion', 'Verificación intermedia', self.proxima_verificacion),
+            ('mantenimiento', 'Mantenimiento', self.proximo_mantenimiento),
+        ]
+        return [f for f in fechas if f[2]]
+
     @classmethod
     def disponibles(cls, tipo, fecha=None):
         fecha = fecha or timezone.localdate()
-        return cls.objects.filter(tipo=tipo, activo=True).filter(
+        return cls.objects.filter(tipo=tipo, activo=True, estado=cls.ESTADO_OPERATIVO).filter(
             models.Q(vence_calibracion__isnull=True) | models.Q(vence_calibracion__gte=fecha)
         )
+
+
+def _sumar_meses(fecha, meses):
+    """fecha + meses (el día se ajusta al último del mes si hace falta)."""
+    import calendar
+    mes = fecha.month - 1 + meses
+    anio, mes = fecha.year + mes // 12, mes % 12 + 1
+    return fecha.replace(year=anio, month=mes, day=min(fecha.day, calendar.monthrange(anio, mes)[1]))
+
+
+def ruta_adjunto_equipo(instance, filename):
+    extension = os.path.splitext(filename)[1].lower()[:6]
+    return f"equipos/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}"
+
+
+class EventoEquipo(models.Model):
+    """Hoja de vida del equipo (HU-LIMS-71): verificaciones, mantenimientos, calibraciones y cambios de estado."""
+    TIPO_VERIFICACION = 'verificacion'
+    TIPO_MANTENIMIENTO = 'mantenimiento'
+    TIPO_CALIBRACION = 'calibracion'
+    TIPO_ESTADO = 'estado'
+    TIPOS = [
+        (TIPO_VERIFICACION, 'Verificación intermedia'),
+        (TIPO_MANTENIMIENTO, 'Mantenimiento'),
+        (TIPO_CALIBRACION, 'Calibración'),
+        (TIPO_ESTADO, 'Cambio de estado'),
+    ]
+    RESULTADO_CONFORME = 'conforme'
+    RESULTADO_NO_CONFORME = 'no_conforme'
+    RESULTADOS = [(RESULTADO_CONFORME, 'Conforme'), (RESULTADO_NO_CONFORME, 'No conforme')]
+
+    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='eventos')
+    tipo = models.CharField(max_length=15, choices=TIPOS)
+    fecha = models.DateField()
+    resultado = models.CharField(max_length=12, choices=RESULTADOS, blank=True, default='')
+    descripcion = models.TextField(blank=True, default='', verbose_name="Detalle")
+    estado_nuevo = models.CharField(max_length=15, choices=Equipo.ESTADOS, blank=True, default='')
+    adjunto = models.FileField(upload_to=ruta_adjunto_equipo, storage=_almacen_fotos_ensayo, blank=True,
+                               verbose_name="Adjunto (informe, certificado)")
+    registrado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Evento de equipo"
+        verbose_name_plural = "Hoja de vida de equipos"
+        ordering = ['-fecha', '-pk']
+
+    def __str__(self):
+        return f"{self.equipo.codigo} · {self.get_tipo_display()} {self.fecha:%d/%m/%Y}"
 
 
 class CertificadoCalibracion(models.Model):
@@ -1520,3 +1636,70 @@ class VersionInforme(models.Model):
         verbose_name = "Versión de informe"
         verbose_name_plural = "Versiones de informe"
         ordering = ['-numero']
+
+
+class ReemisionInforme(models.Model):
+    """Reemisión de un informe ya emitido (HU-LIMS-70).
+
+    El `InformeFinal` de la solicitud sigue siendo uno solo (el vigente). Al pedir
+    la reemisión se reabre el borrador del editor; el informe anterior sigue vigente
+    hasta que se emite la versión nueva. Al emitir, aquí quedan congelados el código,
+    el QR, el PDF y el HTML del informe reemplazado, y el `InformeFinal` pasa a llevar
+    el código `<base>-R<n>` con un QR nuevo. El QR viejo muestra «reemplazado».
+    """
+    ESTADO_ABIERTA = 'abierta'
+    ESTADO_EMITIDA = 'emitida'
+    ESTADO_CANCELADA = 'cancelada'
+    ESTADOS = [
+        (ESTADO_ABIERTA, 'En corrección'),
+        (ESTADO_EMITIDA, 'Emitida'),
+        (ESTADO_CANCELADA, 'Cancelada'),
+    ]
+    ERROR_CLIENTE = 'cliente'
+    ERROR_LABORATORIO = 'laboratorio'
+    ERRORES = [
+        (ERROR_CLIENTE, 'Error o pedido del cliente'),
+        (ERROR_LABORATORIO, 'Error del laboratorio'),
+    ]
+
+    informe = models.ForeignKey(InformeFinal, on_delete=models.CASCADE, related_name='reemisiones')
+    numero = models.PositiveSmallIntegerField(verbose_name="N.º de reemisión")
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=ESTADO_ABIERTA)
+    motivo = models.TextField(verbose_name="Motivo")
+    error_de = models.CharField(max_length=12, choices=ERRORES, verbose_name="Origen del error")
+    # Oferta FOR-001 v7: modificar un informe por error del cliente cuesta S/ 10 (S/ 30 en consultoría).
+    cargo = models.DecimalField(max_digits=8, decimal_places=2, default=0, verbose_name="Cargo al cliente (S/)")
+    cargo_cobrado = models.BooleanField(default=False, verbose_name="Cargo cobrado")
+    solicitado_por = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    solicitado_en = models.DateTimeField(auto_now_add=True)
+    cerrado_en = models.DateTimeField(null=True, blank=True)
+    # Copia del borrador al reabrirlo: «Cancelar» lo deja como estaba.
+    contenido_previo = models.JSONField(default=dict, blank=True)
+    # El informe reemplazado, congelado al emitir la versión nueva.
+    anterior_codigo = models.CharField(max_length=50, blank=True, default='')
+    anterior_slug = models.UUIDField(null=True, blank=True, unique=True)
+    anterior_pdf = models.CharField(max_length=255, blank=True, default='')
+    anterior_qr = models.CharField(max_length=255, blank=True, default='')
+    anterior_fecha_emision = models.DateTimeField(null=True, blank=True)
+    anterior_firma = models.ForeignKey(
+        TrabajadorProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    anterior_html = models.TextField(blank=True, default='')
+    nuevo_codigo = models.CharField(max_length=50, blank=True, default='')
+
+    class Meta:
+        verbose_name = "Reemisión de informe"
+        verbose_name_plural = "Reemisiones de informe"
+        ordering = ['-numero']
+        constraints = [
+            models.UniqueConstraint(fields=['informe', 'numero'], name='reemision_unica_por_numero'),
+        ]
+
+    def __str__(self):
+        return f"{self.informe.codigo_informe} · reemisión {self.numero}"
+
+    @property
+    def abierta(self):
+        return self.estado == self.ESTADO_ABIERTA

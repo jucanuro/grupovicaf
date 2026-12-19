@@ -23,6 +23,7 @@ urlpatterns = [
     path('proyectos/', include('proyectos.urls',namespace='proyectos')),
     path('actividades/', include('actividades.urls',namespace='actividades')),
     path('analisis/', include('analisis.urls', namespace='analisis')),
+    path('calidad/', include('calidad.urls', namespace='calidad')),
     # API REST para la app móvil (Flutter). Solo en el LIMS, nunca en la web pública.
     path('api/v1/', include('api.urls', namespace='api')),
 ]

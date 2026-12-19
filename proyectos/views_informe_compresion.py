@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from trabajadores.models import TrabajadorProfile
 from trabajadores.permissions import permiso_requerido, trabajador_tiene_permiso
 
+from .reemision import reemision_abierta
 from .informe_compresion import ensayos_para_excel, exportar_excel, lineas_resultados
 from .plazos import estado_plazo, plazo_probeta
 from .models import BorradorInforme, CambioResultado, ResultadoEnsayo, InformeFinal, SolicitudEnsayo
@@ -137,6 +138,8 @@ def revision_compresion(request, solicitud_id):
         'borrador': BorradorInforme.objects.filter(solicitud=solicitud).only('estado', 'actualizado_en').first(),
         'puede_exportar': trabajador_tiene_permiso(request.user, PERMISO_EXPORTAR),
         'correo_cliente': _correo_cliente(solicitud),
+        'reemisiones': list(informe.reemisiones.select_related('solicitado_por')) if informe else [],
+        'reemision_abierta': reemision_abierta(informe),
     })
 
 
@@ -358,6 +361,24 @@ def pdf_informe_compresion(request, informe_id):
         raise Http404("El PDF aún no está disponible.")
     return FileResponse(informe.archivo_pdf.open('rb'), content_type='application/pdf',
                         filename=f"Informe_{informe.codigo_informe}.pdf")
+
+
+@login_required
+def pdf_informe_reemplazado(request, reemision_id):
+    """PDF de una versión ya reemplazada (HU-LIMS-70): solo personal, para el historial."""
+    from .models import ReemisionInforme
+    if not (trabajador_tiene_permiso(request.user, PERMISO_APROBAR)
+            or trabajador_tiene_permiso(request.user, 'informes.ver')):
+        return HttpResponseForbidden("No tienes permiso para ver informes.")
+    reemision = get_object_or_404(ReemisionInforme.objects.select_related('informe'), pk=reemision_id,
+                                  estado=ReemisionInforme.ESTADO_EMITIDA)
+    if not reemision.anterior_pdf:
+        raise Http404("No hay PDF guardado de esa versión.")
+    almacen = reemision.informe.archivo_pdf.storage
+    if not almacen.exists(reemision.anterior_pdf):
+        raise Http404("No hay PDF guardado de esa versión.")
+    return FileResponse(almacen.open(reemision.anterior_pdf, 'rb'), content_type='application/pdf',
+                        filename=f"Informe_{reemision.anterior_codigo}_reemplazado.pdf")
 
 
 @login_required

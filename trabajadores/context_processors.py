@@ -27,6 +27,7 @@ def permisos_usuario(request):
         'puede_ver_calendario': trabajador_tiene_permiso(user, 'calendario.ver'),
         'puede_ver_gantt': trabajador_tiene_permiso(user, 'gantt.ver'),
         'puede_ver_reportes': trabajador_tiene_permiso(user, 'reportes.ver'),
+        'puede_ver_calidad': trabajador_tiene_permiso(user, 'calidad.ver') or trabajador_tiene_permiso(user, 'calidad.gestionar'),
     }
 
     # Módulo en el que está la persona: Clientes y Personal son sistemas propios (HU-LIMS-59).
@@ -40,5 +41,8 @@ def permisos_usuario(request):
     # Acceso directo al correo en la barra superior (no cuenta como módulo del sistema).
     from correo.permisos import puede_entrar_correo
     permisos['puede_ver_correo'] = puede_entrar_correo(user)
+
+    # Todo el personal reporta no conformidades (HU-LIMS-72); no cuenta como módulo.
+    permisos['puede_reportar_nc'] = hasattr(user, 'trabajadorprofile') or user.is_superuser
 
     return permisos

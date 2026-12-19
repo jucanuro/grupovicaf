@@ -1,0 +1,4 @@
+{% if form.non_field_errors %}<div class="cl-msg cl-msg--error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% for campo in form %}{% if campo.is_hidden %}{{ campo }}{% else %}
+<label{% if campo.widget_type == 'checkbox' %} class="cl-check"{% endif %}>{% if campo.widget_type == 'checkbox' %}{{ campo }} <span>{{ campo.label }}</span>{% else %}<span>{{ campo.label }}</span>{{ campo }}{% endif %}{% for e in campo.errors %}<small class="cl-rojo">{{ e }}</small>{% endfor %}</label>
+{% endif %}{% endfor %}

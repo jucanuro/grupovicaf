@@ -1,7 +1,7 @@
 # proyectos/urls.py
 from django.urls import path, re_path
 from . import views
-from . import views_certificados, views_repetibilidad
+from . import views_certificados, views_equipos, views_repetibilidad
 from . import views_compresion
 from . import views_informe_compresion
 from . import views_informe_editor
@@ -58,6 +58,9 @@ urlpatterns = [
     path('resultados/<int:detalle_id>/video/subir/', views_compresion.subir_video_ensayo, name='subir_video_ensayo'),
     path('equipos/<int:equipo_id>/', views_compresion.editar_equipo, name='editar_equipo'),
     path('equipos/repetibilidad/', views_repetibilidad.repetibilidad, name='repetibilidad'),
+    path('equipos/programa/', views_equipos.programa_equipos, name='programa_equipos'),
+    path('equipos/<int:equipo_id>/hoja-de-vida/', views_equipos.hoja_vida_equipo, name='hoja_vida_equipo'),
+    path('equipos/evento/<int:evento_id>/adjunto/', views_equipos.adjunto_evento_equipo, name='adjunto_evento_equipo'),
     path('equipos/<int:equipo_id>/certificados/', views_certificados.certificados_equipo, name='certificados_equipo'),
     path('resultados/revision/', views_informe_compresion.revision_compresion_lista, name='revision_compresion_lista'),
     path('resultados/revision/<int:solicitud_id>/', views_informe_compresion.revision_compresion, name='revision_compresion'),
@@ -73,6 +76,9 @@ urlpatterns = [
     path('resultados/informe/<int:solicitud_id>/vista-previa/', views_informe_editor.vista_previa_informe, name='vista_previa_informe'),
     path('resultados/informe/<int:solicitud_id>/version/<int:version_id>/restaurar/', views_informe_editor.restaurar_version, name='restaurar_version_informe'),
     path('resultados/informe/<int:solicitud_id>/emitir/', views_informe_editor.emitir_informe, name='emitir_informe'),
+    path('informe/<int:informe_id>/reemitir/', views_informe_editor.reemitir_informe, name='reemitir_informe'),
+    path('informe/reemision/<int:reemision_id>/cancelar/', views_informe_editor.cancelar_reemision_informe, name='cancelar_reemision'),
+    path('informe/reemision/<int:reemision_id>/pdf/', views_informe_compresion.pdf_informe_reemplazado, name='pdf_informe_reemplazado'),
 
     # --- INFORMES FINALES Y CERTIFICACIÓN ---
     path('informes/', views.lista_informes_finales, name='lista_informes'),

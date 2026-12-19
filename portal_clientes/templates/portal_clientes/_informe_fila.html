@@ -7,5 +7,6 @@
     <div class="pt-informe__acciones">
         <a class="pt-boton pt-boton--chico" href="{% url 'portal:informe_pdf' i.id %}">{% include 'portal_clientes/_icono.html' with nombre='descargar' %}Descargar PDF</a>
         <a class="pt-boton pt-boton--chico pt-boton--suave" href="{{ url_lab }}/proyectos/v/{{ i.slug_validacion }}/" target="_blank" rel="noopener">{% include 'portal_clientes/_icono.html' with nombre='escudo' %}Verificar</a>
+        <a class="pt-boton pt-boton--chico pt-boton--suave" href="{% url 'portal:queja' %}?informe={{ i.id }}">Queja</a>
     </div>
 </div>
