@@ -1,0 +1,19 @@
+{% extends 'capacitaciones/base.html' %}{% load static %}
+{% block titulo %}Código de acceso{% endblock %}
+{% block cuerpo %}
+<main class="ingreso">
+  <img class="logo" src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="190" height="79">
+  <section class="hero"><small>Capacitaciones</small><h1>Escribe tu código</h1><p>Si {{ correo }} está registrado, ahí llegó. Vence en pocos minutos y sirve una sola vez.</p></section>
+  {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  <section>
+    <form method="post" novalidate>{% csrf_token %}
+      {{ form.non_field_errors }}
+      <label for="id_codigo">{{ form.codigo.label }}</label>
+      <input class="codigo-input" type="text" name="codigo" id="id_codigo" maxlength="12" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      {{ form.codigo.errors }}
+      <p><button class="on" type="submit">Ingresar</button></p>
+    </form>
+    <p><a href="{% url 'ingresar' %}">Usar otro correo o pedir un código nuevo</a></p>
+  </section>
+</main>
+{% endblock %}

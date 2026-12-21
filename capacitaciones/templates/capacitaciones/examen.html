@@ -1,0 +1,35 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Evaluación · {{ cap.tema }}{% endblock %}
+{% block contenido %}
+<section class="hero"><small>{% if previa %}Vista previa · versión {{ examen.version }} ({{ examen.get_estado_display|lower }}){% else %}Evaluación de eficacia{% endif %}</small>
+  <h1>{{ cap.tema }}</h1>
+  <p>{% if info %}Disponible hasta el {{ info.fin|date:"d/m/Y" }}. {% endif %}Se envía una sola vez.</p></section>
+{% if previa %}<p><a class="btn" href="{% url 'examen' cap.pk %}">← Volver al editor</a></p>{% endif %}
+<form method="post" {% if not previa %}data-un-envio data-confirmar="¿Enviar tu evaluación? No podrás cambiarla."{% endif %}>{% csrf_token %}
+  <input type="hidden" name="version" value="{{ examen.version }}">
+  <section><h2>1. Reacción · {{ peso }} %</h2>
+    <p class="muted">Del 1 (nada satisfecho) al 5 (muy satisfecho).</p>
+    {% for clave, texto in criterios %}
+    <div class="criterio"><span>{{ texto }}</span>
+      <div class="escala" role="radiogroup" aria-label="{{ texto }}">
+        {% for n, etiqueta in escala %}<label title="{{ etiqueta }}"><input type="radio" name="reaccion_{{ forloop.parentloop.counter }}" value="{{ n }}" required {% if previa %}disabled{% endif %}>{{ n }}</label>{% endfor %}
+      </div></div>
+    {% endfor %}
+  </section>
+  <h2>2. Conocimiento · {{ peso_conocimiento }} %</h2>
+  {% for p in preguntas %}
+  <section class="pregunta"><h3>{{ p.orden }}. {{ p.texto|linebreaksbr }}</h3>
+    {% if p.tipo == 'corta' %}
+      <input type="text" name="p_{{ p.pk }}" maxlength="1000" required {% if previa %}disabled placeholder="Respuesta esperada: {{ p.respuesta_corta }}"{% endif %}>
+    {% else %}
+      {% for o in p.opciones.all %}<label class="eleccion"><input type="radio" name="p_{{ p.pk }}" value="{{ o.pk }}" required {% if previa %}disabled{% endif %}> {{ o.texto }}{% if previa and o.correcta %} <span class="etq verde">Correcta</span>{% endif %}</label>{% endfor %}
+    {% endif %}
+  </section>
+  {% endfor %}
+  <section><h2>3. Implementación · Sin puntaje</h2>
+    <label for="id_impl">¿Cómo aplicarás lo aprendido en tu trabajo?</label>
+    <textarea id="id_impl" name="implementacion" maxlength="3000" required {% if previa %}disabled{% endif %}></textarea>
+  </section>
+  {% if not previa %}<p><button class="on" type="submit">Enviar evaluación</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a></p>{% endif %}
+</form>
+{% endblock %}

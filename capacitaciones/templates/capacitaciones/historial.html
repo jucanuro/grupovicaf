@@ -1,0 +1,16 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Historial{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Trazabilidad</small><h1>Historial y trazabilidad</h1><p>Cada acción con quién, cuándo y qué cambió.</p></section>
+<form method="get" class="filtros"><input type="search" name="q" value="{{ q }}" placeholder="Acción, capacitación o persona" aria-label="Buscar"><button type="submit">Buscar</button></form>
+<div class="lista">
+  <div class="linea c4 cabeza"><span>Acción</span><span>Capacitación</span><span>Quién</span><span>Cuándo</span></div>
+  {% for e in pagina %}
+  <div class="linea c4"><span><b>{{ e.accion }}</b>{% for campo, par in e.cambios.items %}<br><small>{{ campo }}: {% if par.0 %}{{ par.0 }} → {% endif %}{{ par.1 }}</small>{% endfor %}</span>
+    <span>{% if e.capacitacion %}<a href="{% url 'capacitacion' e.capacitacion.pk %}">{{ e.capacitacion.tema }}</a>{% else %}—{% endif %}</span>
+    <span>{% if e.actor %}{{ e.actor.trabajadorprofile.nombre_completo|default:e.actor.username }}{% else %}Sistema{% endif %}</span>
+    <span><small>{{ e.momento|date:"d/m/Y H:i" }}</small></span></div>
+  {% empty %}<div class="vacio">Sin eventos.</div>{% endfor %}
+</div>
+{% if pagina.has_other_pages %}<p class="acciones">{% if pagina.has_previous %}<a class="btn" href="?p={{ pagina.previous_page_number }}&q={{ q|urlencode }}">← Anteriores</a>{% endif %}{% if pagina.has_next %}<a class="btn" href="?p={{ pagina.next_page_number }}&q={{ q|urlencode }}">Siguientes →</a>{% endif %}</p>{% endif %}
+{% endblock %}

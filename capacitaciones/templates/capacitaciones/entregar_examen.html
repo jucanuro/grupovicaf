@@ -1,0 +1,9 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Entregar examen{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Capacitador · Entregar examen</small><h1>{{ cap.tema }}</h1><p>RR. HH. prepara con él las 10 preguntas. Solo RR. HH. lo ve.</p></section>
+<form method="post" enctype="multipart/form-data"><section>{% csrf_token %}
+  {% include 'capacitaciones/_campo.html' with campo=form.examen %}
+  <button class="on" type="submit">Entregar</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a>
+</section></form>
+{% endblock %}

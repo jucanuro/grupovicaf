@@ -1,0 +1,89 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}{{ cap.tema }}{% endblock %}
+{% block contenido %}
+<section class="hero"><small>{{ cap.get_tipo_display }} · {{ cap.get_estado_display }}</small><h1>{{ cap.tema }}</h1>
+  <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
+  {% if cap.origen %} · Nuevo dictado de <a href="{% url 'capacitacion' cap.origen.pk %}">{{ cap.origen.tema }}</a>{% endif %}</p></section>
+
+<div class="acciones">
+  <a class="btn" href="{% url 'plan' %}">← Plan anual</a>
+  {% if es_admin %}
+    {% if cap.estado == 'programada' %}
+      <a class="btn" href="{% url 'capacitacion_editar' cap.pk %}">Editar</a>
+      <a class="btn" href="{% url 'reprogramar' cap.pk %}">Reprogramar</a>
+      <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">Registrar ejecución</a>
+      <button class="peligro" type="button" data-abrir="dlg-cancelar">Cancelar</button>
+    {% elif cap.estado == 'ejecutada' %}
+      <a class="btn on" href="{% url 'examen' cap.pk %}">{% if examen or borrador %}Editar examen{% else %}Crear examen{% endif %}</a>
+      {% if promedio is not None and not eficaz %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}?origen={{ cap.pk }}">Volver a dictar</a>{% endif %}
+    {% endif %}
+  {% endif %}
+</div>
+
+{% if cap.estado == 'ejecutada' %}
+<section class="fila">
+  <div><h2>Evaluación</h2>
+    {% if examen %}<span class="etq verde">Examen publicado · versión {{ examen.version }}</span>{% else %}<span class="etq">Sin examen publicado</span>{% endif %}
+    {% if borrador %}<span class="etq azul">Borrador versión {{ borrador.version }}</span>{% endif %}
+    {% if anulados %}<small class="muted"> · {{ anulados }} respuesta{{ anulados|pluralize }} archivada{{ anulados|pluralize }} por cambio de versión</small>{% endif %}
+  </div>
+  <div>{% if promedio is not None %}<span class="nota-grande">{{ promedio }}</span> <small>/ 5 promedio</small>
+    {% if eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz (umbral {{ cap.umbral }})</span>{% endif %}{% else %}<small class="muted">Sin respuestas aún</small>{% endif %}</div>
+</section>
+{% endif %}
+
+{% if reaperturas %}
+<section><h2>Solicitudes de reapertura</h2>
+  {% for s in reaperturas %}
+  <div class="fila"><span>{{ s.convocatoria.perfil.nombre }} · pedida el {{ s.creado|date:"d/m/Y" }}</span>
+    {% if es_admin %}<span class="acciones">
+      <form method="post" action="{% url 'resolver_reapertura' s.pk %}" data-confirmar="Se abre una ventana nueva de {{ cap.dias_ventana }} días desde hoy. ¿Aprobar?">{% csrf_token %}<input type="hidden" name="accion" value="aprobar"><button class="chico on" type="submit">Aprobar</button></form>
+      <form method="post" action="{% url 'resolver_reapertura' s.pk %}" data-confirmar="¿Rechazar la reapertura?">{% csrf_token %}<input type="hidden" name="accion" value="rechazar"><button class="chico peligro" type="submit">Rechazar</button></form>
+    </span>{% endif %}</div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section><h2>Personal convocado y asistencia</h2>
+<div class="scroll-x"><table class="tabla">
+  <thead><tr><th>Persona</th><th>Asistencia original</th><th>Recuperación</th><th>Evaluación</th><th>Nota</th><th></th></tr></thead>
+  <tbody>
+  {% for i in personas %}
+  <tr><td>{{ i.conv.perfil.nombre }}{% if not i.conv.perfil.activo %} <span class="etq gris">Baja</span>{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</td>
+    <td>{% if i.conv.asistio %}Asistió{% elif i.conv.asistio is False %}<span class="etq rojo">No asistió</span>{% else %}—{% endif %}</td>
+    <td>{% if i.recuperacion %}<span class="etq {% if i.recuperacion.estado == 'recuperada' %}verde{% elif i.recuperacion.estado == 'exonerada' %}gris{% endif %}">{{ i.recuperacion.get_estado_display }}</span>
+        {% if i.recuperacion.modalidad %}<br><small>{{ i.recuperacion.get_modalidad_display }}{% if i.recuperacion.responsable %} · {{ i.recuperacion.responsable.nombre }}{% endif %}</small>{% endif %}
+        {% if es_admin %}<br><a href="{% url 'recuperacion' i.recuperacion.pk %}">Gestionar</a>{% endif %}{% else %}—{% endif %}</td>
+    <td>{% include 'capacitaciones/_estado_persona.html' %}</td>
+    <td>{% if i.resultado %}<a href="{% url 'resultado' i.resultado.pk %}"><b>{{ i.resultado.nota }}</b></a>{% if i.resultado.eficaz %} <span class="etq verde">Eficaz</span>{% else %} <span class="etq rojo">Bajo umbral</span>{% endif %}{% else %}—{% endif %}</td>
+    <td>{% if es_admin and i.inicio and not i.resultado %}<button class="chico" type="button" data-ampliar="{% url 'ampliar' i.conv.pk %}" data-persona="{{ i.conv.perfil.nombre }}">Ampliar plazo</button>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+
+{% if evidencias %}
+<section><h2>Evidencias</h2>
+  {% for e in evidencias %}<div class="fila"><span>{{ e.get_tipo_display }} · <a href="{% url 'evidencia' e.pk %}">{{ e.nombre }}</a></span><small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.tamano|filesizeformat }}</small></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if reprogramaciones %}
+<section><h2>Reprogramaciones</h2>
+  {% for r in reprogramaciones %}<div><b>{{ r.fecha_anterior|date:"d/m/Y" }} → {{ r.fecha_nueva|date:"d/m/Y" }}</b> · {{ r.get_categoria_display }} · {{ r.motivo }}{% if r.detalle %}<br><small>{{ r.detalle }}</small>{% endif %}<br><small class="muted">{{ r.momento|date:"d/m/Y H:i" }}</small></div>{% endfor %}
+</section>
+{% endif %}
+
+<details class="caja"><summary>Historial de esta capacitación</summary>
+  {% for e in eventos %}<div><small>{{ e.momento|date:"d/m/Y H:i" }}</small> · {{ e.accion }}{% if e.actor %} · <small>{{ e.actor.get_full_name|default:e.actor.username }}</small>{% endif %}</div>{% empty %}<p class="muted">Sin eventos.</p>{% endfor %}
+</details>
+
+{% if es_admin %}
+<dialog id="dlg-cancelar"><form method="post" action="{% url 'cancelar' cap.pk %}">{% csrf_token %}
+  <h2>Cancelar capacitación</h2>{% include 'capacitaciones/_campo.html' with campo=cancelar_form.motivo %}
+  <p class="acciones"><button class="peligro" type="submit">Cancelar capacitación</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
+<dialog id="dlg-ampliar"><form method="post" action="">{% csrf_token %}
+  <h2>Ampliar plazo</h2><p>Para <b data-nombre></b>: la evaluación se abre desde esta fecha por {{ cap.dias_ventana }} días.</p>
+  {% include 'capacitaciones/_campo.html' with campo=ampliar_form.desde %}
+  <p class="acciones"><button class="on" type="submit">Ampliar</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Recuperación{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Inasistencia y recuperación</small><h1>{{ rec.convocatoria.perfil.nombre }}</h1>
+  <p>{{ rec.convocatoria.capacitacion.tema }} · dictada el {{ rec.convocatoria.capacitacion.fecha_real|date:"d/m/Y" }} · falta original conservada.</p></section>
+<form method="post" enctype="multipart/form-data"><section>{% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="grid2">{% for campo in form %}{% include 'capacitaciones/_campo.html' %}{% endfor %}</div>
+  {% if rec.evidencia %}<p>Evidencia actual: <a href="{% url 'evidencia' rec.evidencia.pk %}">{{ rec.evidencia.nombre }}</a></p>{% endif %}
+  {% if rec.recurso_url %}<p>Material: <a href="{{ rec.recurso_url }}" rel="noopener noreferrer" target="_blank">{{ rec.recurso_url }}</a></p>{% endif %}
+  <p class="muted"><small>Al marcarla «Recuperada» con su fecha y evidencia, se abre la evaluación de esta persona según esa fecha.</small></p>
+  <button class="on" type="submit">{% if admin %}Guardar{% else %}Confirmar recuperación{% endif %}</button>
+  <a class="btn" href="{% if admin %}{% url 'capacitacion' rec.convocatoria.capacitacion_id %}{% else %}{% url 'portal' %}{% endif %}">Volver</a>
+</section></form>
+{% endblock %}

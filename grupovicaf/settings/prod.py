@@ -20,6 +20,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'correo.middleware.CorreoHostMiddleware',
+    'capacitaciones.middleware.CapacitacionesHostMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -41,10 +42,14 @@ PORTAL_URL = os.environ.get('PORTAL_URL') or f'https://{CLIENTES_HOST}'
 LIMS_URL = os.environ.get('LIMS_URL') or f'https://{LAB_HOST}'
 CORREO_BASE_URL = CORREO_BASE_URL or f'https://{CORREO_HOST}'
 LAB_BASE_URL = LAB_BASE_URL or f'https://{LAB_HOST}'
+CAPACITACIONES_HOST = os.environ.get('CAPACITACIONES_HOST') or 'capacitaciones.grupovicaf.com'
+CAPACITACIONES_BASE_URL = CAPACITACIONES_BASE_URL or f'https://{CAPACITACIONES_HOST}'
+if CAPACITACIONES_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(CAPACITACIONES_HOST)
 
 # Los hosts propios del LIMS y del correo siempre son origen confiable,
 # aunque el .env defina CSRF_TRUSTED_ORIGINS vacío o sin ellos.
-for _host in (CORREO_HOST, LAB_HOST, CLIENTES_HOST):
+for _host in (CORREO_HOST, LAB_HOST, CLIENTES_HOST, CAPACITACIONES_HOST):
     if f'https://{_host}' not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(f'https://{_host}')
 

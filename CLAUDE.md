@@ -10,6 +10,7 @@ Proyecto Django único que sirve **dos sitios** desde el mismo código y la mism
 | LIMS (sistema de laboratorio) | `laboratorio.grupovicaf.com` | `lab` | `grupovicaf/urls_lab.py` |
 | Correo (módulo del LIMS) | `email.grupovicaf.com` | `lab` | `grupovicaf/urls_correo.py` |
 | Portal de clientes | `clientes.grupovicaf.com` | `clientes` | `grupovicaf/urls_clientes.py` |
+| Capacitaciones (módulo del LIMS) | `capacitaciones.grupovicaf.com` | `lab` | `grupovicaf/urls_capacitaciones.py` |
 
 Se ejecutan como **dos procesos gunicorn separados** con distinta variable de entorno
 `SITE_ROLE`, para que un informe PDF pesado del laboratorio nunca frene la web pública.
@@ -39,6 +40,7 @@ ni contenido para otras ciudades.
 | `proyectos` | `Proyecto`, recepción de muestras, solicitudes de ensayo, `InformeFinal` |
 | `actividades` | Ejecución de ensayos y resultados |
 | `correo` | Pantalla de entrada (`/inicio/`) y módulo de correo en `email.` (ver abajo) |
+| `capacitaciones` | Capacitaciones del personal en `capacitaciones.` (ver abajo) |
 
 **Correo en su propio host.** `correo.middleware.CorreoHostMiddleware` cambia el
 URLconf a `urls_correo.py` cuando el host es `CORREO_HOST` (solo rol `lab`; en
@@ -375,6 +377,21 @@ Los requerimientos viejos siguen visibles. Las tareas se crean en una ventana co
 título, fecha y hora, prioridad, responsable, correo vinculado, vista previa); `tarea_crear` acepta `vence_fecha`/`vence_hora`.
 
 **Calendario ↔ correo (HU-LIMS-49).** El icono de dashboard del correo también abre en la misma pestaña. El calendario del LIMS trae «✉ Correo» (`data-abrir-correo`, solo si `puede_entrar_correo`) que abre `correo:abrir` — el correo con la sesión actual — en la misma pestaña (hay iconos para ir y volver); el icono de calendario de la barra del correo también. La barra superior del LIMS (`cabecera_base.html`) trae el mismo acceso como icono celeste de correo junto a Cotizaciones/Muestras/Ensayos (`puede_ver_correo` en `permisos_usuario`).
+
+**Capacitaciones del personal (`capacitaciones`, HU-LIMS-80 a 92, DP-LIMS-80 a 87, Decisión Gerente 2026-12-21).** Rehace en
+tablas el piloto del proveedor (`/mnt/project-files/capacitaciones-proveedor/`, un JSON único sobre Sites) con el mismo diseño y flujo.
+Host propio `capacitaciones.<dominio>` en el proceso `lab` (`capacitaciones.middleware`, como el correo; dev
+`capacitaciones.localhost:<puerto>`), URLconf `urls_capacitaciones.py`, CSP sin scripts en línea, `noindex`. **Única vía de ingreso:**
+código de 6 dígitos por correo (`acceso.py`: hash HMAC, 10 min, uso único con `select_for_update`, 5 fallos bloquean 15 min
+con `core/limites.py`, máx. 3 pedidos en 15 min, respuesta neutra), sesión de 30 días. Cada persona es un `TrabajadorProfile` +
+companion `PerfilCapacitacion` (regla 1); quien no usa el LIMS tiene usuario sin clave y rol «Personal (solo capacitaciones)» sin
+permisos. Permisos `capacitaciones.administrar` (RR. HH.) y `capacitaciones.ver`. Reglas en `operaciones.py` y `reglas.py`
+(ventana = mismo día del mes siguiente a la ejecución o recuperación, 5 días; nota = 20 % reacción + 80 % conocimiento, eficaz
+≥ 4,00, calculada en el servidor; un envío por persona y versión; editar un examen respondido crea versión nueva con confirmación,
+anula las respuestas y reabre). Avisos en campana y correo desde `capacitaciones@` por el SMTP de SES (`tasks.py`, Celery;
+`Aviso.clave` deduplica; beat diario `barrido_diario` 07:00). Evidencias en el almacén privado del correo (`capacitaciones/…`),
+descarga por Django. Bitácora `EventoCapacitacion`. Alta inicial: `manage.py capacitaciones_alta`. Despliegue:
+`deploy/capacitaciones/README.md`. Fase 2 pendiente: indicadores, FOR-008, expedientes ZIP, retroalimentación y OneDrive.
 
 **Calendario (HU-LIMS-21).** `CalendarioCategoria` es el «calendario»: de
 equipo (con `CalendarioMiembro` que ve o ve y crea; sin miembros lo ven todos)

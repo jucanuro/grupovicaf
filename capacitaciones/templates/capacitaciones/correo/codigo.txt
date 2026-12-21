@@ -1,0 +1,9 @@
+Hola {{ nombre }}:
+
+Tu código de acceso a Capacitaciones VICAF es: {{ codigo }}
+
+Vence en {{ minutos }} minutos y sirve una sola vez. Escríbelo en {{ base_url }}/ingresar/codigo/
+
+Si no lo pediste, ignora este correo. Nunca compartas este código.
+
+Grupo VICAF SAC · Capacitaciones del personal

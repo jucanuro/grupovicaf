@@ -1,0 +1,23 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Personal{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Directorio</small><h1>Personal</h1><p>Las bajas conservan su historial y dejan de recibir convocatorias.</p></section>
+<div class="fila">
+  <nav class="pestanas">
+    <a class="btn {% if filtro == 'activos' %}on{% endif %}" href="?estado=activos">Activos</a>
+    <a class="btn {% if filtro == 'bajas' %}on{% endif %}" href="?estado=bajas">Bajas</a>
+    <a class="btn {% if filtro == 'todos' %}on{% endif %}" href="?estado=todos">Todos</a></nav>
+  <a class="btn oro" href="{% url 'persona_nueva' %}">+ Agregar personal</a>
+</div>
+<form method="get" class="filtros"><input type="hidden" name="estado" value="{{ filtro }}"><input type="search" name="q" value="{{ q }}" placeholder="Nombre, correo, cargo o área" aria-label="Buscar"><button type="submit">Buscar</button></form>
+<div class="lista">
+  <div class="linea c4 cabeza"><span>Persona</span><span>Cargo y área</span><span>Estado</span><span></span></div>
+  {% for p in personas %}
+  <div class="linea c4"><span><strong>{{ p.nombre }}</strong><br><small>{{ p.correo_acceso }}</small></span>
+    <span>{{ p.cargo|default:"—" }}<br><small>{{ p.area }}</small></span>
+    <span>{% if p.activo %}<span class="etq verde">Activo</span>{% else %}<span class="etq gris">Baja {{ p.fecha_baja|date:"d/m/Y" }}</span>{% endif %}</span>
+    <span class="acciones"><a class="btn chico" href="{% url 'persona_editar' p.pk %}">Editar</a>
+      {% if p.pk != perfil.pk %}<form method="post" action="{% url 'persona_estado' p.pk %}" data-confirmar="{% if p.activo %}¿Dar de baja a {{ p.nombre }}?{% else %}¿Reactivar a {{ p.nombre }}?{% endif %}">{% csrf_token %}<input type="hidden" name="activo" value="{% if p.activo %}0{% else %}1{% endif %}"><button class="chico {% if p.activo %}peligro{% endif %}" type="submit">{% if p.activo %}Dar de baja{% else %}Reactivar{% endif %}</button></form>{% endif %}</span></div>
+  {% empty %}<div class="vacio">Sin personal con ese filtro.</div>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block titulo %}Capacitaciones{% endblock %} · Grupo VICAF</title>
+<link rel="icon" href="{% static 'img/icono/favicon.ico' %}">
+<link rel="stylesheet" href="{% static 'capacitaciones/capacitaciones.css' %}">
+<script src="{% static 'capacitaciones/capacitaciones.js' %}" defer></script>
+</head>
+<body>
+{% block cuerpo %}
+<header class="cab">
+  <a href="{% url 'portal' %}" aria-label="Inicio"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="150" height="62"></a>
+  <nav aria-label="Menú">
+    {% if ve_todo %}<a class="btn chico" href="{% url 'plan' %}" {% if request.resolver_match.url_name == 'plan' %}aria-current="page"{% endif %}>Plan anual</a>{% endif %}
+    {% if es_admin %}<a class="btn chico" href="{% url 'personal' %}" {% if request.resolver_match.url_name == 'personal' %}aria-current="page"{% endif %}>Personal</a>{% endif %}
+    {% if ve_todo %}<a class="btn chico" href="{% url 'historial' %}" {% if request.resolver_match.url_name == 'historial' %}aria-current="page"{% endif %}>Historial</a>{% endif %}
+    <a class="btn chico oro" href="{% url 'portal' %}">Mi portal</a>
+    <a class="btn chico campana" href="{% url 'avisos' %}" aria-label="Avisos{% if avisos_sin_leer %}: {{ avisos_sin_leer }} sin leer{% endif %}">🔔{% if avisos_sin_leer %}<span class="num">{{ avisos_sin_leer }}</span>{% endif %}</a>
+    <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="chico" type="submit">Salir</button></form>
+  </nav>
+</header>
+<main>
+  {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% block contenido %}{% endblock %}
+</main>
+<footer class="pie">Grupo VICAF SAC · Capacitaciones del personal · {{ perfil.nombre }}</footer>
+{% endblock %}
+</body>
+</html>

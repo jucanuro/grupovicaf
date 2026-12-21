@@ -1,0 +1,11 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Reprogramar{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Reprogramar</small><h1>{{ cap.tema }}</h1><p>Fecha actual: {{ cap.fecha_programada|date:"d/m/Y" }}. El motivo queda en la trazabilidad y en los indicadores.</p></section>
+<form method="post"><section>{% csrf_token %}{{ form.non_field_errors }}
+  <div class="grid2">{% include 'capacitaciones/_campo.html' with campo=form.fecha_nueva %}{% include 'capacitaciones/_campo.html' with campo=form.categoria %}</div>
+  {% include 'capacitaciones/_campo.html' with campo=form.motivo %}
+  {% include 'capacitaciones/_campo.html' with campo=form.detalle %}
+  <button class="on" type="submit">Reprogramar y avisar</button> <a class="btn" href="{% url 'capacitacion' cap.pk %}">Cancelar</a>
+</section></form>
+{% endblock %}

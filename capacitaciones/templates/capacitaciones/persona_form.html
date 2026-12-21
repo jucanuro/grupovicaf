@@ -1,0 +1,10 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}{% if persona %}Editar{% else %}Agregar{% endif %} personal{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Personal</small><h1>{% if persona %}{{ persona.nombre }}{% else %}Agregar personal{% endif %}</h1>
+  <p>El código de acceso llega al correo que registres aquí.</p></section>
+<form method="post"><section>{% csrf_token %}{{ form.non_field_errors }}
+  <div class="grid2">{% for campo in form %}{% include 'capacitaciones/_campo.html' %}{% endfor %}</div>
+  <button class="on" type="submit">Guardar</button> <a class="btn" href="{% url 'personal' %}">Cancelar</a>
+</section></form>
+{% endblock %}

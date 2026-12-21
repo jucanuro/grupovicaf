@@ -1,0 +1,68 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Mi portal{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Portal de capacitaciones</small><h1>{{ perfil.nombre }}</h1>
+  <p>{% if n_pendientes %}Tienes {{ n_pendientes }} pendiente{{ n_pendientes|pluralize }}.{% else %}Estás al día.{% endif %}{% if perfil.cargo %} · {{ perfil.cargo }}{% endif %}</p></section>
+<nav class="pestanas" aria-label="Secciones">
+  <a class="btn {% if vista == 'pendientes' %}on{% endif %}" href="?vista=pendientes">Pendientes{% if n_pendientes %} · {{ n_pendientes }}{% endif %}</a>
+  <a class="btn {% if vista == 'capacitaciones' %}on{% endif %}" href="?vista=capacitaciones">Mis capacitaciones</a>
+  {% if a_cargo %}<a class="btn {% if vista == 'a_cargo' %}on{% endif %}" href="?vista=a_cargo">A mi cargo</a>{% endif %}
+  <a class="btn {% if vista == 'resultados' %}on{% endif %}" href="?vista=resultados">Resultados</a>
+</nav>
+
+{% if vista == 'pendientes' %}
+  {% for c in tareas %}
+  <article class="tarea azul"><div><h3>{{ c.tema }}</h3>
+    <small>Capacitador · {{ c.fecha_programada|date:"d/m/Y" }}{% if c.fecha_real %} · dictada el {{ c.fecha_real|date:"d/m/Y" }}{% endif %}</small></div>
+    {% if c.estado == 'programada' %}<a class="btn on" href="{% url 'registrar_ejecucion' c.pk %}">Registrar ejecución</a>
+    {% else %}<a class="btn on" href="{% url 'entregar_examen' c.pk %}">Entregar examen</a>{% endif %}
+  </article>
+  {% endfor %}
+  {% for r in recuperaciones %}
+  <article class="tarea"><div><h3>Recuperación a cargo · {{ r.convocatoria.perfil.nombre }}</h3>
+    <small>{{ r.convocatoria.capacitacion.tema }} · {{ r.get_modalidad_display|default:"Modalidad por definir" }}{% if r.fecha_prevista %} · {{ r.fecha_prevista|date:"d/m/Y" }}{% endif %}</small></div>
+    <a class="btn on" href="{% url 'recuperacion' r.pk %}">Confirmar recuperación</a>
+  </article>
+  {% endfor %}
+  {% for i in pendientes %}
+  <article class="tarea {% if i.estado == 'abierta' %}verde{% endif %}"><div><h3>{{ i.cap.tema }}</h3>
+    <small>Dictada el {{ i.cap.fecha_real|date:"d/m/Y" }}</small> {% include 'capacitaciones/_estado_persona.html' %}</div>
+    {% if i.estado == 'abierta' %}<a class="btn on" href="{% url 'dar_examen' i.conv.pk %}">Dar examen</a>
+    {% elif not i.reapertura %}<form method="post" action="{% url 'pedir_reapertura' i.conv.pk %}" data-confirmar="¿Pedir a RR. HH. que reabra tu evaluación?">{% csrf_token %}<button type="submit">Solicitar reapertura</button></form>{% endif %}
+  </article>
+  {% endfor %}
+  {% if not tareas and not recuperaciones and not pendientes %}<section class="vacio">No tienes pendientes. Cuando se abra una evaluación o tengas una tarea, aparecerá aquí.</section>{% endif %}
+
+{% elif vista == 'capacitaciones' %}
+  <div class="lista">
+    <div class="linea c4 cabeza"><span>Capacitación</span><span>Fecha</span><span>Asistencia</span><span>Evaluación</span></div>
+    {% for i in mias %}
+    <div class="linea c4"><span><strong>{{ i.cap.tema }}</strong><br><small>{{ i.cap.nombre_capacitador }}</small></span>
+      <span>{{ i.cap.fecha|date:"d/m/Y" }}</span>
+      <span>{% if i.conv.asistio %}Asistió{% elif i.conv.asistio is False %}No asistió{% else %}—{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</span>
+      <span>{% include 'capacitaciones/_estado_persona.html' %}</span></div>
+    {% empty %}<div class="vacio">Aún no tienes capacitaciones.</div>{% endfor %}
+  </div>
+
+{% elif vista == 'a_cargo' %}
+  <div class="lista">
+    <div class="linea c3 cabeza"><span>Capacitación</span><span>Fecha</span><span>Acción</span></div>
+    {% for c in a_cargo %}
+    <div class="linea c3"><span><strong>{{ c.tema }}</strong><br><small>{{ c.get_tipo_display }} · {{ c.duracion_horas|floatformat:"-2" }} h</small></span>
+      <span>{{ c.fecha|date:"d/m/Y" }}</span>
+      <span>{% if c.estado == 'programada' %}<a class="btn chico on" href="{% url 'registrar_ejecucion' c.pk %}">Registrar ejecución</a>
+        {% elif c.n_entregados or c.n_examenes %}<span class="etq verde">Examen entregado</span>
+        {% else %}<a class="btn chico on" href="{% url 'entregar_examen' c.pk %}">Entregar examen</a>{% endif %}</span></div>
+    {% endfor %}
+  </div>
+
+{% else %}
+  {% for i in resultados %}
+  <article><div class="fila"><div><h3>{{ i.cap.tema }}</h3><small>Enviada el {{ i.resultado.enviado_en|date:"d/m/Y H:i" }}</small></div>
+    <div><span class="nota-grande">{{ i.resultado.nota }}</span> <small>/ 5</small>
+      {% if i.resultado.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq">Por reforzar</span>{% endif %}</div></div>
+    <small>{{ i.resultado.aciertos }} de 10 aciertos en conocimiento.</small>
+  </article>
+  {% empty %}<section class="vacio">Aún no tienes evaluaciones enviadas.</section>{% endfor %}
+{% endif %}
+{% endblock %}
