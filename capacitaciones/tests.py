@@ -776,3 +776,35 @@ class Fase2Tests(Base):
         op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
         cap.refresh_from_db()
         self.assertEqual(cap.dias_ventana, 7)  # el examen ya publicado conserva sus reglas
+
+
+class Fase2ExtraTests(Base):
+    def test_borrador_antes_de_la_ejecucion_publica_despues(self):
+        cap = self.capacitacion(date(2027, 1, 20))
+        op.guardar_examen(cap, preguntas_validas()[:3], publicar=False, actor=self.u_rrhh)
+        with self.assertRaises(ValidationError):
+            op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
+        self.entrar(self.rrhh)
+        r = self.client.get(url('examen', cap.pk))
+        self.assertContains(r, 'Podrás publicar después de registrar la ejecución')
+        self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'Continuar borrador del examen')
+
+    def test_vista_semana(self):
+        self.capacitacion(date(2026, 11, 10))
+        self.entrar(self.rrhh)
+        r = self.client.get(url('plan'), {'anio': 2026, 'vista': 'semana', 'dia': '2026-11-12'})
+        self.assertContains(r, 'Semana del 09/11/2026')
+        self.assertContains(r, 'Ensayo de compresión')
+
+    def test_limpieza_de_lotes(self):
+        from django.core.files.base import ContentFile
+
+        from correo.almacen import obtener_almacen
+
+        from .tasks import limpiar_lotes
+        almacen = obtener_almacen()
+        ruta = almacen.save(f'capacitaciones/lotes/{self.rrhh.pk}/{"a" * 32}.zip', ContentFile(b'zip'))
+        limpiar_lotes(dias=7)
+        self.assertTrue(almacen.exists(ruta))  # recién creado: se conserva
+        self.assertGreaterEqual(limpiar_lotes(dias=-1), 1)
+        self.assertFalse(almacen.exists(ruta))

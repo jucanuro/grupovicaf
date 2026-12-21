@@ -328,6 +328,11 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
     (con confirmación); al publicarla se archiva la anterior, sus respuestas dejan de contar y esas personas
     vuelven a quedar pendientes con una ventana nueva desde hoy."""
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    if cap.estado == Capacitacion.CANCELADA:
+        raise ValidationError('La capacitación está cancelada.')
+    if publicar and cap.estado != Capacitacion.EJECUTADA:
+        # Piloto: el borrador se prepara antes; se publica tras confirmar la ejecución y los asistentes.
+        raise ValidationError('Podrás publicar después de registrar la ejecución. Guarda el borrador por ahora.')
     _validar_preguntas(preguntas, completo=publicar)
     vigente = cap.examenes.filter(estado=Examen.PUBLICADO).first()
     borrador = cap.examenes.filter(estado=Examen.BORRADOR).order_by('-version').first()

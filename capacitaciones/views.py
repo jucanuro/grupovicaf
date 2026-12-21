@@ -398,7 +398,7 @@ def _filas_plan(g, hoy):
           .select_related('capacitador__trabajador')
           .prefetch_related('convocatorias__resultados', 'convocatorias__recuperacion', 'examenes',
                             'reprogramaciones', 'evidencias'))
-    if mes and vista != 'anio':
+    if mes and vista not in ('anio', 'semana'):
         qs = qs.filter(fecha_programada__month=mes)
     if g.get('tipo'):
         qs = qs.filter(tipo=g['tipo'])
@@ -434,6 +434,22 @@ def plan(request):
         semanas = calendar.Calendar(firstweekday=0).monthdatescalendar(anio, mes_cal)
         contexto.update(mes_cal=mes_cal, nombre_mes=MESES[mes_cal - 1],
                         semanas=[[(d, d.month == mes_cal, por_dia.get(d, [])) for d in s] for s in semanas])
+    elif vista == 'semana':
+        # Piloto: calendario semanal (lunes a domingo), con ‹ › para moverse.
+        from datetime import date
+        try:
+            dia = date.fromisoformat(g.get('dia') or '')
+        except ValueError:
+            dia = hoy if anio == hoy.year else date(anio, mes or 1, 1)
+        lunes = dia - timedelta(days=dia.weekday())
+        por_dia = defaultdict(list)
+        for f in filas:
+            por_dia[f['cap'].fecha].append(f)
+        dias = [lunes + timedelta(days=i) for i in range(7)]
+        contexto.update(semana=[(d, por_dia.get(d, [])) for d in dias], lunes=lunes,
+                        semana_antes=(lunes - timedelta(days=7)).isoformat(),
+                        semana_despues=(lunes + timedelta(days=7)).isoformat(),
+                        anio_antes=(lunes - timedelta(days=7)).year, anio_despues=(lunes + timedelta(days=7)).year)
     elif vista == 'anio':
         por_mes = defaultdict(list)
         for f in filas:

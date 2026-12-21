@@ -67,7 +67,35 @@ def enviar_aviso(self, aviso_id):
 def barrido_diario():
     """Examen abierto, recordatorio y vencido según la ventana de cada persona (deduplicado)."""
     from .operaciones import avisar_ventanas
+    limpiar_lotes()
     return avisar_ventanas()
+
+
+DIAS_LOTES = 7
+
+
+def limpiar_lotes(dias=DIAS_LOTES):
+    """Los ZIP por lote se pueden volver a generar: se borran a los 7 días (datos personales y claves)."""
+    from datetime import timedelta
+
+    from correo.almacen import obtener_almacen
+    almacen = obtener_almacen()
+    limite = timezone.now() - timedelta(days=dias)
+    borrados = 0
+    try:
+        perfiles, _ = almacen.listdir('capacitaciones/lotes')
+    except (FileNotFoundError, OSError):
+        return 0
+    for perfil in perfiles:
+        for nombre in almacen.listdir(f'capacitaciones/lotes/{perfil}')[1]:
+            ruta = f'capacitaciones/lotes/{perfil}/{nombre}'
+            try:
+                if almacen.get_modified_time(ruta) < limite:
+                    almacen.delete(ruta)
+                    borrados += 1
+            except (NotImplementedError, OSError):
+                continue
+    return borrados
 
 
 @shared_task

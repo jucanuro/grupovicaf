@@ -12,6 +12,7 @@
       <a class="btn" href="{% url 'capacitacion_editar' cap.pk %}">Editar</a>
       <a class="btn" href="{% url 'reprogramar' cap.pk %}">Reprogramar</a>
       <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">Registrar ejecución</a>
+      <a class="btn" href="{% url 'examen' cap.pk %}">{% if borrador %}Continuar borrador del examen{% else %}Preparar examen (borrador){% endif %}</a>
       <button class="peligro" type="button" data-abrir="dlg-cancelar">Cancelar</button>
     {% elif cap.estado == 'ejecutada' %}
       <a class="btn on" href="{% url 'examen' cap.pk %}">{% if examen or borrador %}Editar examen{% else %}Crear examen{% endif %}</a>
