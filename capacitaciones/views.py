@@ -31,7 +31,7 @@ def mostrar(request, plantilla, contexto=None, status=200):
     base = {}
     if perfil is not None:
         base = {'perfil': perfil, 'es_admin': acceso.es_admin(request.user), 've_todo': acceso.ve_todo(request.user),
-                'avisos_sin_leer': sin_leer(perfil)}
+                'avisos_sin_leer': sin_leer(perfil), 'url_sistema': url_sistema(request)}
     base.update(contexto or {})
     return render(request, f'capacitaciones/{plantilla}', base, status=status)
 
@@ -88,6 +88,31 @@ def codigo(request):
     return render(request, 'capacitaciones/codigo.html', {'form': form, 'correo': correo})
 
 
+def entrar(request):
+    """Acceso directo desde el LIMS: consume el enlace firmado y abre la sesión sin pedir código."""
+    from .enlaces import consumir_enlace
+    from django.contrib.auth import get_user_model
+    datos = consumir_enlace(request.GET.get('t'))
+    user = get_user_model().objects.filter(pk=datos['u'], is_active=True).first() if datos else None
+    perfil = acceso.perfil_de(user) if user else None
+    if perfil is None:
+        messages.error(request, 'El acceso directo venció o ya se usó. Ingresa con tu código.')
+        return redirect('ingresar')
+    login(request, user, backend='core.backends.UsuarioOCorreoBackend')
+    request.session.set_expiry(timedelta(days=_dias_sesion()))
+    from .auditoria import registrar
+    registrar(user, 'Ingreso desde el sistema', 'perfil', perfil.pk, request=request)
+    return redirect(datos['d'])
+
+
+def url_sistema(request):
+    """Enlace de vuelta al LIMS, solo para quien lo usa (tiene clave); el personal solo de capacitaciones no."""
+    if not (request.user.is_authenticated and request.user.has_usable_password()):
+        return ''
+    from correo.enlaces import url_lab
+    return url_lab(request, '/')
+
+
 def _dias_sesion():
     from django.conf import settings
     return settings.CAPACITACIONES_SESION_DIAS
@@ -129,7 +154,9 @@ def portal(request):
     recuperaciones = (Recuperacion.objects.filter(responsable=perfil)
                       .exclude(estado__in=[Recuperacion.RECUPERADA, Recuperacion.EXONERADA])
                       .select_related('convocatoria__perfil__trabajador', 'convocatoria__capacitacion'))
-    pendientes = [i for i in mias if i['estado'] in (op.ABIERTA, op.VENCIDA)]
+    # Como «Evaluaciones» del piloto: todas las que tienen examen y aún no se respondieron (también las en espera,
+    # que no cuentan como pendientes).
+    pendientes = [i for i in mias if i['estado'] in (op.ABIERTA, op.VENCIDA, op.ESPERANDO)]
     tareas = [c for c in a_cargo if c.estado == Capacitacion.PROGRAMADA and c.fecha_programada <= hoy
               or c.estado == Capacitacion.EJECUTADA and not c.n_entregados and not c.n_examenes]
     vista = request.GET.get('vista') or 'pendientes'
@@ -137,7 +164,8 @@ def portal(request):
         'vista': vista, 'mias': mias, 'pendientes': pendientes, 'a_cargo': a_cargo, 'tareas': tareas,
         'recuperaciones': recuperaciones, 'hoy': hoy,
         'resultados': [i for i in mias if i['resultado']],
-        'n_pendientes': len(pendientes) + len(tareas) + recuperaciones.count(),
+        'n_pendientes': (sum(1 for i in pendientes if i['estado'] != op.ESPERANDO) + len(tareas)
+                         + recuperaciones.count()),
     })
 
 

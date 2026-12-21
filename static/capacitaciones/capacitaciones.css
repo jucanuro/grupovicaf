@@ -61,14 +61,12 @@ a.linea:hover{background:#f7f9fd}
 .linea strong{color:#a85a00}
 .linea.c4{grid-template-columns:minmax(0,1fr) 170px 140px 120px}
 .linea.c3{grid-template-columns:minmax(0,1fr) 160px 150px}
-@media(max-width:780px){.linea,.linea.c4,.linea.c3{grid-template-columns:1fr auto}.linea.cabeza{display:none}
+.linea.cp{grid-template-columns:minmax(0,1fr) 110px 210px 190px}
+.linea form{margin:0}
+@media(max-width:780px){.linea,.linea.c4,.linea.c3,.linea.cp{grid-template-columns:1fr auto}.linea.cabeza{display:none}
   .linea>*:nth-child(n+3){grid-column:1/-1;font-size:13px;color:var(--suave)}}
 .filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
 .filtros input,.filtros select{margin:0}
-/* Tarjetas del portal */
-.tarea{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-left:4px solid var(--naranja)}
-.tarea.azul{border-left-color:var(--azul)}.tarea.verde{border-left-color:#2a9d78}
-.tarea>div{flex:1;min-width:200px}
 .vacio{color:var(--suave);text-align:center;padding:26px}
 /* Calendario */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}

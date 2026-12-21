@@ -40,5 +40,8 @@ def permisos_usuario(request):
     # Acceso directo al correo en la barra superior (no cuenta como módulo del sistema).
     from correo.permisos import puede_entrar_correo
     permisos['puede_ver_correo'] = puede_entrar_correo(user)
+    # Igual para capacitaciones: solo quien está en su personal (activo).
+    from capacitaciones.acceso import perfil_de
+    permisos['puede_ver_capacitaciones'] = perfil_de(user) is not None
 
     return permisos

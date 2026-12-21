@@ -14,6 +14,14 @@
       document.querySelectorAll('input[name=convocados]').forEach(function (c) { c.checked = todos.checked; });
     });
   }
+  // «Todos» en los asistentes de la ejecución (como el piloto).
+  document.querySelectorAll('input[data-marcar-todos]').forEach(function (t) {
+    t.addEventListener('change', function () {
+      document.querySelectorAll('input[name="' + t.getAttribute('data-marcar-todos') + '"]').forEach(function (c) {
+        c.checked = t.checked;
+      });
+    });
+  });
   // Editor de examen: muestra los campos del tipo elegido.
   document.querySelectorAll('.editor .pregunta').forEach(function (p) {
     var sel = p.querySelector('select[data-tipo]');

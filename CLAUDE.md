@@ -383,7 +383,7 @@ tablas el piloto del proveedor (`/mnt/project-files/capacitaciones-proveedor/`, 
 Host propio `capacitaciones.<dominio>` en el proceso `lab` (`capacitaciones.middleware`, como el correo; dev
 `capacitaciones.localhost:<puerto>`), URLconf `urls_capacitaciones.py`, CSP sin scripts en línea, `noindex`. **Única vía de ingreso:**
 código de 6 dígitos por correo (`acceso.py`: hash HMAC, 10 min, uso único con `select_for_update`, 5 fallos bloquean 15 min
-con `core/limites.py`, máx. 3 pedidos en 15 min, respuesta neutra), sesión de 30 días. Cada persona es un `TrabajadorProfile` +
+con `core/limites.py`, máx. 3 pedidos en 15 min, respuesta neutra), sesión de 30 días. **Acceso directo desde el LIMS** (pedido del Gerente 2026-12-21): icono «Capacitaciones» en `cabecera_base.html` (`puede_ver_capacitaciones` = perfil activo) → `capacitaciones:abrir` (`views_lab.py`) emite un enlace firmado de un solo uso (60 s, `capacitaciones/enlaces.py`) a `/entrar/`; «← Sistema» vuelve al LIMS (solo usuarios con clave). Quien no usa el LIMS sigue con el código. Portal en listas (`.linea`), no tarjetas; «Pendientes» = evaluaciones del piloto (también «en espera», sin contarlas). Cada persona es un `TrabajadorProfile` +
 companion `PerfilCapacitacion` (regla 1); quien no usa el LIMS tiene usuario sin clave y rol «Personal (solo capacitaciones)» sin
 permisos. Permisos `capacitaciones.administrar` (RR. HH.) y `capacitaciones.ver`. Reglas en `operaciones.py` y `reglas.py`
 (ventana = mismo día del mes siguiente a la ejecución o recuperación, 5 días; nota = 20 % reacción + 80 % conocimiento, eficaz

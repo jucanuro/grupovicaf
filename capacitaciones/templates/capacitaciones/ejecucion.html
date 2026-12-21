@@ -9,6 +9,7 @@
     <label>Asistentes *</label>
     <p class="muted"><small>Vienen marcados los convocados: desmarca a quien no vino. Si vino alguien no convocado, márcalo (queda como adicional).</small></p>
     {{ form.asistentes.errors }}
+    <label class="eleccion"><input type="checkbox" data-marcar-todos="asistentes"> Todos</label>
     <div class="grid2">{% for c in form.asistentes %}<label class="eleccion">{{ c.tag }} {{ c.choice_label }}{% if c.data.value.value not in convocados %} <small>(no convocado)</small>{% endif %}</label>{% endfor %}</div>
   </section>
   <section class="grid2">

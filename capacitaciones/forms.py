@@ -2,6 +2,7 @@ from django import forms
 
 from trabajadores.models import TrabajadorProfile
 
+from . import reglas
 from .models import Capacitacion, PerfilCapacitacion, Recuperacion, Reprogramacion
 
 FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
@@ -85,6 +86,7 @@ class EjecucionForm(forms.Form):
     def __init__(self, *args, capacitacion=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['asistentes'].queryset = activos()
+        self.fields['fecha_real'].widget.attrs['max'] = reglas.hoy().isoformat()  # no futura, como el piloto
         if capacitacion is not None and not self.is_bound:
             self.initial['asistentes'] = list(capacitacion.convocatorias.values_list('perfil_id', flat=True))
             self.initial['fecha_real'] = capacitacion.fecha_programada
