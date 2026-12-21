@@ -105,6 +105,19 @@ def url_calendario_lab(context):
 
 
 @register.simple_tag(takes_context=True)
+def url_capacitaciones_lab(context):
+    """Acceso directo a capacitaciones.<dominio>: pasa por el LIMS, que emite el enlace firmado de un solo uso.
+    Vacío si la persona no está en el personal de capacitaciones."""
+    from django.urls import reverse
+
+    from capacitaciones.acceso import perfil_de
+    from correo.enlaces import url_lab
+    if perfil_de(context['request'].user) is None:
+        return ''
+    return url_lab(context['request'], reverse('capacitaciones:abrir', urlconf='grupovicaf.urls_lab'))
+
+
+@register.simple_tag(takes_context=True)
 def url_dashboard_lab(context):
     """Enlace al dashboard del LIMS (otro host: laboratorio.)."""
     from django.urls import reverse

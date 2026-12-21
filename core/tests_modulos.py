@@ -32,6 +32,7 @@ class InicioModulosTests(TestCase):
             'contabilidad.ver': 'contabilidad', 'documentos.ver': 'documentos', 'clientes.ver': 'clientes',
             'trabajadores.ver': 'personal', 'roles.permisos': 'personal', 'calendario.ver': 'agenda',
             'reportes.ver': 'analisis', 'correo.ver': 'correo', 'ensayos.ver': 'laboratorio',
+            'capacitaciones.ver': 'capacitaciones', 'capacitaciones.administrar': 'capacitaciones',
         }
         for permiso, clave in casos.items():
             user = self.usuario('u_' + permiso.replace('.', '_'), permiso)
@@ -58,7 +59,7 @@ class InicioModulosTests(TestCase):
         self.assertIn('data-tarjeta="laboratorio"', html)
         for clave in ('agenda', 'correos', 'contabilidad', 'documentos', 'clientes', 'personal', 'analisis'):
             self.assertNotIn(f'data-tarjeta="{clave}"', html)
-        self.assertIn('Ves 2 de 8 módulos', html)
+        self.assertIn('Ves 2 de 9 módulos', html)
 
     def test_sin_modulos_muestra_aviso(self):
         self.client.force_login(self.usuario('nada'))
@@ -125,3 +126,33 @@ class DireccionesPersonalTests(TestCase):
         self.assertEqual(r.status_code, 301)
         self.assertEqual(r['Location'], '/personal/roles/?q=a')
         self.assertEqual(self.client.get('/trabajadores/').status_code, 301)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab', CORREO_OMITIR_ENTRADA=False)
+class TarjetaCapacitacionesTests(TestCase):
+    """Tarjeta «Capacitaciones» en el inicio: la ve quien está en su personal, aunque su rol no tenga permisos."""
+
+    def test_personal_de_capacitaciones_ve_la_tarjeta(self):
+        from capacitaciones import operaciones as op
+        user, trabajador = crear_trabajador('tecnica', rol_con_permisos('Rol tec', 'ensayos.ver'))
+        self.assertNotIn('capacitaciones', [m.clave for m in modulos_de(user)])
+        op.alta_persona(nombre='Técnica', correo='tecnica@grupovicaf.com', trabajador=trabajador)
+        self.assertIn('capacitaciones', [m.clave for m in modulos_de(user)])
+        self.client.force_login(user)
+        html = self.client.get(reverse('inicio')).content.decode()
+        self.assertIn('data-tarjeta="capacitaciones"', html)
+        self.assertIn(reverse('capacitaciones:abrir'), html)
+        self.assertIn('en el plan', html)
+        self.assertIn('title="Capacitaciones"', html)  # también en la barra superior del inicio
+
+    def test_icono_en_la_barra_del_correo(self):
+        from django.test import RequestFactory
+
+        from capacitaciones import operaciones as op
+        from correo.templatetags.correo_tags import url_capacitaciones_lab
+        user, trabajador = crear_trabajador('lectora', rol_con_permisos('Rol lec', 'correo.ver'))
+        req = RequestFactory().get('/', HTTP_HOST='email.localhost')
+        req.user = user
+        self.assertEqual(url_capacitaciones_lab({'request': req}), '')
+        op.alta_persona(nombre='Lectora', correo='lectora@grupovicaf.com', trabajador=trabajador)
+        self.assertIn('/capacitaciones/abrir/', url_capacitaciones_lab({'request': req}))

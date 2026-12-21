@@ -14,7 +14,7 @@ from trabajadores.permissions import trabajador_tiene_permiso
 # (cotizaciones, proyectos, muestras, ensayos, informes, servicios, equipos…).
 MODULOS_APARTE = frozenset({
     'correo', 'contabilidad', 'documentos', 'calendario', 'clientes',
-    'trabajadores', 'roles', 'reportes',
+    'trabajadores', 'roles', 'reportes', 'capacitaciones',
 })
 
 
@@ -53,6 +53,10 @@ CATALOGO = (
            permisos=('clientes.ver',), url_name='clientes:lista_clientes'),
     Modulo('personal', 'Personal', 'Trabajadores, roles y permisos', 'gestion', 'personal', 'gris',
            permisos=('trabajadores.ver', 'roles.permisos'), url_name='trabajadores:lista_trabajadores'),
+    # Su propio host, como el correo: la tarjeta abre con un enlace firmado de un solo uso (capacitaciones.views_lab).
+    Modulo('capacitaciones', 'Capacitaciones', 'Plan anual, evaluaciones y eficacia del personal', 'gestion',
+           'capac', 'ambar', permisos=('capacitaciones.ver', 'capacitaciones.administrar'),
+           url_name='capacitaciones:abrir', nuevo=True),
 )
 
 GRUPOS = (('operacion', 'Operación'), ('gestion', 'Gestión'))
@@ -90,6 +94,10 @@ def modulos_de(user):
             ok = ve_laboratorio(user)
         elif codigos is None:
             ok = True
+        elif m.clave == 'capacitaciones':
+            # Todo el personal de capacitaciones la ve (ahí tiene su portal), aunque su rol no tenga permisos.
+            from capacitaciones.acceso import perfil_de
+            ok = perfil_de(user) is not None or any(p in codigos for p in m.permisos)
         else:
             ok = any(p in codigos for p in m.permisos)
         if ok:

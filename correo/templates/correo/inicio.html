@@ -23,6 +23,7 @@
                     <span class="tema-solo-oscuro">{% include 'correo/_iconos.html' with nombre='sol' %}</span>
                     <span class="im__bt" data-tema-texto>Modo oscuro</span>
                 </button>
+                {% if 'capacitaciones' in claves %}<a class="im__btn" href="{% url 'capacitaciones:abrir' %}" title="Capacitaciones" aria-label="Capacitaciones">{% include 'correo/_iconos.html' with nombre='capacitacion' %}<span class="im__bt">Capacitaciones</span></a>{% endif %}
                 <a class="im__btn" href="{% url 'cambiar_clave' %}" title="Cambiar contraseña" aria-label="Cambiar contraseña">{% include 'correo/_iconos.html' with nombre='candado' %}<span class="im__bt">Cambiar contraseña</span></a>
                 <button type="submit" class="im__btn" title="Cerrar sesión" aria-label="Cerrar sesión">{% include 'correo/_iconos.html' with nombre='salir' %}<span class="im__bt">Cerrar sesión</span></button>
             </form>

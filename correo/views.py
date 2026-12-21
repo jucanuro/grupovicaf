@@ -88,6 +88,16 @@ def _kpis(user, claves):
         kpis['personal'] = [(TrabajadorProfile.objects.filter(user__is_active=True).count(), 'trabajadores')]
         if tiene(user, 'roles.permisos'):
             kpis['personal'].append((RolTrabajador.objects.count(), 'roles'))
+    if 'capacitaciones' in claves:
+        from django.utils import timezone
+
+        from capacitaciones.models import Capacitacion, PerfilCapacitacion
+        anio = timezone.localdate().year
+        kpis['capacitaciones'] = [
+            (Capacitacion.objects.filter(fecha_programada__year=anio).exclude(estado=Capacitacion.CANCELADA).count(),
+             f'en el plan {anio}'),
+            (PerfilCapacitacion.objects.filter(activo=True).count(), 'personas'),
+        ]
     return kpis
 
 
