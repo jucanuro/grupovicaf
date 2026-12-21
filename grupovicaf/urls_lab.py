@@ -13,6 +13,7 @@ urlpatterns = [
     path('', include('core.urls')),
     path('inicio/', correo_views.inicio, name='inicio'),
     path('correo/', include('correo.urls_lab', namespace='correo')),
+    path('capacitaciones/', include('capacitaciones.urls_lab', namespace='capacitaciones')),
     # Accesos del portal de clientes (aprobar, invitar, revocar): antes que clientes/ para que no lo capture.
     path('clientes/portal/', include('portal_clientes.urls_lab', namespace='portal_lab')),
     path('clientes/', include('clientes.urls', namespace='clientes')),

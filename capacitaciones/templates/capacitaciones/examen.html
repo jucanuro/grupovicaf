@@ -27,7 +27,7 @@
   </section>
   {% endfor %}
   <section><h2>3. Implementación · Sin puntaje</h2>
-    <label for="id_impl">¿Cómo aplicarás lo aprendido en tu trabajo?</label>
+    <label for="id_impl">¿Qué acciones tomaste después de la capacitación?</label>
     <textarea id="id_impl" name="implementacion" maxlength="3000" required {% if previa %}disabled{% endif %}></textarea>
   </section>
   {% if not previa %}<p><button class="on" type="submit">Enviar evaluación</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a></p>{% endif %}

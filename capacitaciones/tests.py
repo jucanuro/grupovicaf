@@ -560,3 +560,85 @@ class EvidenciaTests(Base):
         self.ejecutada()
         self.entrar(self.rrhh)
         self.assertContains(self.client.get(url('historial')), 'Registro de ejecución')
+
+
+class AccesoDirectoTests(Base):
+    """Icono «Capacitaciones» del LIMS: enlace firmado de un solo uso, como el correo."""
+
+    def abrir_desde_lims(self, user):
+        lims = self.client_class()
+        lims.force_login(user)
+        r = lims.get(reverse('capacitaciones:abrir', urlconf='grupovicaf.urls_lab'), HTTP_HOST='localhost')
+        self.assertEqual(r.status_code, 302)
+        return r['Location']
+
+    def test_entra_sin_codigo_una_sola_vez(self):
+        destino = self.abrir_desde_lims(self.u_cap)
+        self.assertIn('/entrar/?t=', destino)
+        ruta = destino[destino.index('/entrar/'):]
+        r = self.client.get(ruta)
+        self.assertRedirects(r, url('portal'), fetch_redirect_response=False)
+        self.assertEqual(self.client.get(url('portal')).status_code, 200)
+        self.assertTrue(EventoCapacitacion.objects.filter(accion='Ingreso desde el sistema').exists())
+        otro = self.client_class(HTTP_HOST=HOST)
+        self.assertRedirects(otro.get(ruta), url('ingresar'), fetch_redirect_response=False)
+
+    def test_sin_perfil_va_al_ingreso(self):
+        u, _ = crear_trabajador('sinperfil', rol_con_permisos('Otro'), 'Sin Perfil')
+        self.assertIn('/ingresar/', self.abrir_desde_lims(u))
+
+    def test_enlace_falso_no_entra(self):
+        self.assertRedirects(self.client.get(url('entrar'), {'t': 'falso'}), url('ingresar'),
+                             fetch_redirect_response=False)
+
+    def test_baja_no_entra(self):
+        destino = self.abrir_desde_lims(self.u_cap)
+        op.cambiar_estado_persona(self.capacitador, False)
+        self.client.get(destino[destino.index('/entrar/'):])
+        self.assertRedirects(self.client.get(url('portal')), url('ingresar'), fetch_redirect_response=False)
+
+
+class PortalListaTests(Base):
+    def test_pendientes_en_lista_y_en_espera_no_cuenta(self):
+        cap = self.con_examen()
+        self.entrar(self.ana)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 1)):
+            r = self.client.get(url('portal'))
+        self.assertContains(r, 'class="linea cp"')
+        self.assertContains(r, cap.tema)
+        self.assertContains(r, 'Estás al día.')
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 11)):
+            r = self.client.get(url('portal'))
+        self.assertContains(r, 'Dar examen')
+        self.assertContains(r, 'Tienes 1 pendiente.')
+
+
+class ConvocarPorCorreoTests(Base):
+    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
+
+    def test_convoca_por_correo_al_personal_registrado(self):
+        self.entrar(self.rrhh)
+        r = self.client.post(url('capacitacion_nueva'), {
+            **self.datos, 'capacitador': self.capacitador.pk, 'convocados': [self.beto.pk],
+            'por_correo': 'ANA@grupovicaf.com,\nana@grupovicaf.com carlos@grupovicaf.com'})
+        cap = Capacitacion.objects.get(tema='Uso de extintores')
+        self.assertRedirects(r, url('capacitacion', cap.pk), fetch_redirect_response=False)
+        self.assertEqual(set(cap.convocatorias.values_list('perfil_id', flat=True)),
+                         {self.ana.pk, self.beto.pk, self.capacitador.pk})
+
+    def test_correo_desconocido_invalido_o_de_baja_no_guarda(self):
+        op.cambiar_estado_persona(self.beto, False)
+        self.entrar(self.rrhh)
+        for texto, error in (('no-es-correo', 'no válido'), ('beto@grupovicaf.com', 'de baja'),
+                             ('nadie@grupovicaf.com', 'No está en el personal')):
+            r = self.client.post(url('capacitacion_nueva'), {**self.datos, 'capacitador': self.capacitador.pk,
+                                                             'por_correo': texto})
+            self.assertContains(r, error)
+        self.assertFalse(Capacitacion.objects.filter(tema='Uso de extintores').exists())
+        self.assertFalse(PerfilCapacitacion.objects.filter(correo_acceso='nadie@grupovicaf.com').exists())
+
+    def test_formulario_muestra_correo_y_buscador(self):
+        self.entrar(self.rrhh)
+        r = self.client.get(url('capacitacion_nueva'))
+        self.assertContains(r, 'data-filtrar-personas')
+        self.assertContains(r, '<small>ana@grupovicaf.com</small>', html=False)

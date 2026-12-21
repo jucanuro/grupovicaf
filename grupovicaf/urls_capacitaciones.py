@@ -14,6 +14,8 @@ urlpatterns = [
     # Ingreso: una sola vía, código por correo
     path('ingresar/', v.ingresar, name='ingresar'),
     path('ingresar/codigo/', v.codigo, name='codigo'),
+    # Acceso directo desde el LIMS (enlace firmado de un solo uso)
+    path('entrar/', v.entrar, name='entrar'),
     path('salir/', v.salir, name='salir'),
 
     # Portal del trabajador

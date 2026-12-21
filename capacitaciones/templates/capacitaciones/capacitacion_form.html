@@ -15,9 +15,14 @@
     </div>
   </section>
   <section><h2>Personal convocado</h2>
-    {% include 'capacitaciones/_campo.html' with campo=form.todos %}
+    {% include 'capacitaciones/_campo.html' with campo=form.por_correo %}
+    <div class="fila convocar-barra">
+      {% include 'capacitaciones/_campo.html' with campo=form.todos %}
+      <input type="search" data-filtrar-personas placeholder="Buscar por nombre, cargo o correo" aria-label="Buscar personal">
+      <small data-contar-convocados></small>
+    </div>
     {{ form.convocados.errors }}
-    <div class="grid2">{% for c in form.convocados %}<label class="eleccion">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
+    <div class="grid2" data-personas>{% for c in form.convocados %}<label class="eleccion">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}</div>
   </section>
   <p><button class="on" type="submit">Guardar</button>
     <a class="btn" href="{% if cap %}{% url 'capacitacion' cap.pk %}{% else %}{% url 'plan' %}{% endif %}">Cancelar</a></p>

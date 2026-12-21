@@ -1,7 +1,13 @@
+import re
+
 from django import forms
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.utils.html import format_html
 
 from trabajadores.models import TrabajadorProfile
 
+from . import reglas
 from .models import Capacitacion, PerfilCapacitacion, Recuperacion, Reprogramacion
 
 FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
@@ -21,6 +27,12 @@ class PersonasChoice(forms.ModelMultipleChoiceField):
         return obj.nombre + (f' · {obj.cargo}' if obj.cargo else '')
 
 
+class ConvocadosChoice(PersonasChoice):
+    """Nombre · cargo y, debajo, el correo (para buscar y para reconocer a quién se convoca)."""
+    def label_from_instance(self, obj):
+        return format_html('{}<br><small>{}</small>', super().label_from_instance(obj), obj.correo_acceso)
+
+
 class IngresarForm(forms.Form):
     correo = forms.EmailField(label='Correo', widget=forms.EmailInput(attrs={
         'autocomplete': 'email', 'autofocus': True, 'placeholder': 'nombre@grupovicaf.com'}))
@@ -34,9 +46,14 @@ class CodigoForm(forms.Form):
 class CapacitacionForm(forms.ModelForm):
     capacitador = PersonaChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
                                 label='Capacitador (personal VICAF)')
-    convocados = PersonasChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
-                                widget=forms.CheckboxSelectMultiple, label='Personal convocado')
+    convocados = ConvocadosChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
+                                  widget=forms.CheckboxSelectMultiple, label='Personal convocado')
     todos = forms.BooleanField(required=False, label='Convocar a todos los activos')
+    por_correo = forms.CharField(
+        required=False, label='Convocar por correo', widget=forms.Textarea(attrs={
+            'rows': 2, 'placeholder': 'ana@grupovicaf.com, luis@grupovicaf.com'}),
+        help_text='Pega uno o varios correos del personal (separados por coma, espacio o salto de línea). '
+                  'Quien aún no está en el personal se da de alta primero en Personal, como en el piloto.')
 
     class Meta:
         model = Capacitacion
@@ -52,13 +69,44 @@ class CapacitacionForm(forms.ModelForm):
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
             self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
 
+    def clean_por_correo(self):
+        """Correos pegados → perfiles activos. Como el piloto, solo se convoca a personal registrado y activo:
+        un correo desconocido o de baja no se convoca (RR. HH. lo da de alta o lo reactiva en Personal)."""
+        correos, malos = [], []
+        for c in re.split(r'[\s,;]+', (self.cleaned_data.get('por_correo') or '').strip().lower()):
+            if not c:
+                continue
+            try:
+                validate_email(c)
+            except ValidationError:
+                malos.append(c)
+                continue
+            if c not in correos:
+                correos.append(c)
+        if malos:
+            raise ValidationError('Correo no válido: ' + ', '.join(malos[:5]))
+        existentes = {p.correo_acceso: p for p in
+                      PerfilCapacitacion.objects.filter(correo_acceso__in=correos).select_related('trabajador')}
+        errores = []
+        desconocidos = [c for c in correos if c not in existentes]
+        if desconocidos:
+            errores.append('No está en el personal (dalo de alta en Personal): ' + ', '.join(desconocidos))
+        de_baja = [c for c, p in existentes.items() if not p.activo]
+        if de_baja:
+            errores.append('Está de baja (reactívalo en Personal): ' + ', '.join(de_baja))
+        if errores:
+            raise ValidationError(errores)
+        return list(existentes.values())
+
     def clean(self):
         datos = super().clean()
         if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
             self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
-        if datos.get('todos'):
-            datos['convocados'] = list(activos())
-        if not datos.get('convocados'):
+        convocados = list(activos()) if datos.get('todos') else list(datos.get('convocados') or [])
+        ya = {p.pk for p in convocados}
+        convocados += [p for p in (datos.get('por_correo') or []) if p.pk not in ya]
+        datos['convocados'] = convocados
+        if not convocados and 'por_correo' not in self.errors:
             self.add_error('convocados', 'Convoca al menos a una persona.')
         return datos
 
@@ -85,6 +133,7 @@ class EjecucionForm(forms.Form):
     def __init__(self, *args, capacitacion=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['asistentes'].queryset = activos()
+        self.fields['fecha_real'].widget.attrs['max'] = reglas.hoy().isoformat()  # no futura, como el piloto
         if capacitacion is not None and not self.is_bound:
             self.initial['asistentes'] = list(capacitacion.convocatorias.values_list('perfil_id', flat=True))
             self.initial['fecha_real'] = capacitacion.fecha_programada

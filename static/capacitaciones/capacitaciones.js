@@ -14,6 +14,35 @@
       document.querySelectorAll('input[name=convocados]').forEach(function (c) { c.checked = todos.checked; });
     });
   }
+  // Convocar: buscar en la lista y contar seleccionados.
+  var buscar = document.querySelector('[data-filtrar-personas]');
+  var lista = document.querySelector('[data-personas]');
+  var contador = document.querySelector('[data-contar-convocados]');
+  if (lista) {
+    var contar = function () {
+      if (contador) contador.textContent = lista.querySelectorAll('input:checked').length + ' seleccionados';
+    };
+    lista.addEventListener('change', contar);
+    if (todos) todos.addEventListener('change', contar);
+    contar();
+    if (buscar) {
+      buscar.addEventListener('input', function () {
+        var q = buscar.value.trim().toLowerCase();
+        lista.querySelectorAll('label').forEach(function (l) {
+          l.hidden = q && l.textContent.toLowerCase().indexOf(q) === -1;
+        });
+      });
+      buscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    }
+  }
+  // «Todos» en los asistentes de la ejecución (como el piloto).
+  document.querySelectorAll('input[data-marcar-todos]').forEach(function (t) {
+    t.addEventListener('change', function () {
+      document.querySelectorAll('input[name="' + t.getAttribute('data-marcar-todos') + '"]').forEach(function (c) {
+        c.checked = t.checked;
+      });
+    });
+  });
   // Editor de examen: muestra los campos del tipo elegido.
   document.querySelectorAll('.editor .pregunta').forEach(function (p) {
     var sel = p.querySelector('select[data-tipo]');

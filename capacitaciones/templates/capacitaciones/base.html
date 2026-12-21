@@ -14,6 +14,7 @@
 <header class="cab">
   <a href="{% url 'portal' %}" aria-label="Inicio"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="150" height="62"></a>
   <nav aria-label="Menú">
+    {% if url_sistema %}<a class="btn chico" href="{{ url_sistema }}" title="Volver al sistema del laboratorio">← Sistema</a>{% endif %}
     {% if ve_todo %}<a class="btn chico" href="{% url 'plan' %}" {% if request.resolver_match.url_name == 'plan' %}aria-current="page"{% endif %}>Plan anual</a>{% endif %}
     {% if es_admin %}<a class="btn chico" href="{% url 'personal' %}" {% if request.resolver_match.url_name == 'personal' %}aria-current="page"{% endif %}>Personal</a>{% endif %}
     {% if ve_todo %}<a class="btn chico" href="{% url 'historial' %}" {% if request.resolver_match.url_name == 'historial' %}aria-current="page"{% endif %}>Historial</a>{% endif %}
