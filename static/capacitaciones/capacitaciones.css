@@ -6,10 +6,10 @@
 body{margin:0;background:var(--fondo);color:var(--azul);font:16px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
 a{color:var(--azul)}
 header.cab{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff;
-  padding:10px max(4%,(100% - 1080px)/2);border-bottom:3px solid var(--naranja);position:sticky;top:0;z-index:20}
+  padding:10px 3%;border-bottom:3px solid var(--naranja);position:sticky;top:0;z-index:20}
 header.cab img{width:150px;height:auto;display:block}
 header.cab nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-main{width:min(94%,1080px);margin:22px auto 60px}
+main{width:94%;margin:22px auto 60px}
 .btn,button,input,textarea,select{font:inherit;padding:9px 14px;border:1px solid var(--gris);border-radius:9px;background:#fff;
   color:inherit;max-width:100%}
 .btn,button{cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;line-height:1.3}
