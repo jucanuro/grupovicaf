@@ -1,0 +1,20 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Registrar ejecución{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Capacitador · Registrar ejecución</small><h1>{{ cap.tema }}</h1><p>Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}.</p></section>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  <section>
+    {{ form.non_field_errors }}
+    {% include 'capacitaciones/_campo.html' with campo=form.fecha_real %}
+    <label>Asistentes *</label>
+    <p class="muted"><small>Vienen marcados los convocados: desmarca a quien no vino. Si vino alguien no convocado, márcalo (queda como adicional).</small></p>
+    {{ form.asistentes.errors }}
+    <div class="grid2">{% for c in form.asistentes %}<label class="eleccion">{{ c.tag }} {{ c.choice_label }}{% if c.data.value.value not in convocados %} <small>(no convocado)</small>{% endif %}</label>{% endfor %}</div>
+  </section>
+  <section class="grid2">
+    {% include 'capacitaciones/_campo.html' with campo=form.foto %}
+    {% include 'capacitaciones/_campo.html' with campo=form.registro %}
+  </section>
+  <p><button class="on" type="submit">Guardar ejecución</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a></p>
+</form>
+{% endblock %}

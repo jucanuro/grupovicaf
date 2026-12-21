@@ -1,0 +1,57 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Plan anual{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Programación</small><h1>Plan anual de capacitaciones {{ anio }}</h1>
+  <p>Referencia VCF-RR.HH-FOR-007.{% if pendientes_reapertura %} Hay {{ pendientes_reapertura }} solicitud{{ pendientes_reapertura|pluralize:"es" }} de reapertura por resolver.{% endif %}</p></section>
+<div class="fila">
+  <nav class="pestanas" aria-label="Vista">
+    <a class="btn {% if vista == 'lista' %}on{% endif %}" href="?anio={{ anio }}&vista=lista{% if mes %}&mes={{ mes }}{% endif %}">Lista</a>
+    <a class="btn {% if vista == 'mes' %}on{% endif %}" href="?anio={{ anio }}&vista=mes{% if mes %}&mes={{ mes }}{% endif %}">Mes</a>
+    <a class="btn {% if vista == 'anio' %}on{% endif %}" href="?anio={{ anio }}&vista=anio">Año</a>
+  </nav>
+  {% if es_admin %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+</div>
+<form method="get" class="filtros">
+  <input type="hidden" name="vista" value="{{ vista }}">
+  <input type="search" name="q" value="{{ filtros.q }}" placeholder="Tema o capacitador" aria-label="Buscar">
+  <select name="anio" aria-label="Año">{% for a in anios %}<option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  {% if vista != 'anio' %}<select name="mes" aria-label="Mes"><option value="">Todo el año</option>{% for n, m in meses %}<option value="{{ n }}" {% if n == mes %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>{% endif %}
+  <select name="tipo" aria-label="Tipo"><option value="">Todos los tipos</option>{% for v, t in tipos %}<option value="{{ v }}" {% if filtros.tipo == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="capacitador" aria-label="Capacitador"><option value="">Todos los capacitadores</option>{% for p in capacitadores %}<option value="{{ p.pk }}" {% if filtros.capacitador == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}</select>
+  <select name="estado" aria-label="Estado"><option value="">Todos los estados</option>{% for e in estados %}<option {% if filtros.estado == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+  <button type="submit">Filtrar</button>
+</form>
+
+{% if vista == 'mes' %}
+  <div class="fila"><h2>{{ nombre_mes }} {{ anio }}</h2>
+    <span class="acciones">{% if mes_cal > 1 %}<a class="btn chico" href="?anio={{ anio }}&vista=mes&mes={{ mes_cal|add:'-1' }}">←</a>{% endif %}{% if mes_cal < 12 %}<a class="btn chico" href="?anio={{ anio }}&vista=mes&mes={{ mes_cal|add:'1' }}">→</a>{% endif %}</span></div>
+  <div class="cal">
+    {% for d in "LMMJVSD" %}<div class="cab-dia">{{ d }}</div>{% endfor %}
+    {% for semana in semanas %}{% for dia, dentro, items in semana %}
+      <div class="dia {% if not dentro %}fuera{% endif %} {% if dia == hoy %}hoy{% endif %}"><b>{{ dia.day }}</b>
+        {% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}" title="{{ f.cap.tema }} · {{ f.estado }}">{{ f.cap.tema }}</a>{% endfor %}</div>
+    {% endfor %}{% endfor %}
+  </div>
+{% elif vista == 'anio' %}
+  <div class="anio">
+    {% for n, nombre, items in por_mes %}
+    <section><h3><a href="?anio={{ anio }}&vista=mes&mes={{ n }}">{{ nombre }}</a> <small>· {{ items|length }}</small></h3>
+      {% for f in items %}<div><a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.fecha|date:"d" }} · {{ f.cap.tema }}</a> <span class="etq {{ f.clase }}">{{ f.estado }}</span></div>{% empty %}<small class="muted">Sin capacitaciones</small>{% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="lista">
+    <div class="linea cabeza"><span>Fecha</span><span>Tema</span><span>Capacitador</span><span>Estado</span><span>Promedio</span></div>
+    {% for f in filas %}
+    <a class="linea" href="{% url 'capacitacion' f.cap.pk %}">
+      <span>{{ f.cap.fecha|date:"d/m/Y" }}{% if f.reprogramada %} <small title="Reprogramada">↻</small>{% endif %}</span>
+      <span><strong>{{ f.cap.tema }}</strong><br><small>{{ f.cap.get_tipo_display }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h · {{ f.convocados }} convocados{% if f.cap.estado == 'ejecutada' %} · {{ f.asistentes }} asistieron · {{ f.respondidos }} respondieron{% endif %}</small></span>
+      <span>{{ f.cap.nombre_capacitador }}</span>
+      <span><span class="etq {{ f.clase }}">{{ f.estado }}</span></span>
+      <span>{% if f.promedio is not None %}<b>{{ f.promedio }}</b> {% if f.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz</span>{% endif %}{% else %}—{% endif %}</span>
+    </a>
+    {% empty %}<div class="vacio">No hay capacitaciones con esos filtros.</div>{% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

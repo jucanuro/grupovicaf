@@ -1,0 +1,13 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Resultado{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Calificación · versión {{ res.examen.version }}{% if res.anulado %} · archivada{% endif %}</small><h1>{{ res.convocatoria.perfil.nombre }}</h1><p>{{ cap.tema }} · enviada el {{ res.enviado_en|date:"d/m/Y H:i" }}</p></section>
+<p><a class="btn" href="{% url 'capacitacion' cap.pk %}">← Volver</a></p>
+<section class="fila"><div><span class="nota-grande">{{ res.nota }}</span> <small>/ 5</small> {% if res.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">Bajo el umbral {{ cap.umbral }}</span>{% endif %}</div>
+  <small>{{ res.aciertos }} de 10 aciertos · reacción {{ cap.peso_reaccion }} % · conocimiento {{ peso_conocimiento }} %</small></section>
+<section><h2>Reacción</h2>{% for texto, valor in reaccion %}<div class="fila"><span>{{ texto }}</span><b>{{ valor }}</b></div>{% endfor %}</section>
+<section><h2>Conocimiento</h2>
+  {% for r in respuestas %}<div class="fila"><span>{{ r.pregunta.orden }}. {{ r.pregunta.texto|truncatechars:90 }}</span>{% if r.correcta %}<span class="etq verde">Correcta</span>{% else %}<span class="etq rojo">Incorrecta</span>{% endif %}</div>{% endfor %}
+</section>
+<section><h2>Implementación</h2><p>{{ res.implementacion|linebreaksbr }}</p></section>
+{% endblock %}

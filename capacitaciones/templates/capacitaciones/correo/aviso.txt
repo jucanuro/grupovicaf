@@ -1,0 +1,8 @@
+Hola {{ nombre }}:
+
+{{ aviso.titulo }}
+{% if aviso.texto %}{{ aviso.texto }}
+{% endif %}
+Ábrelo en: {{ base_url }}{{ aviso.enlace|default:"/" }}
+
+Grupo VICAF SAC · Capacitaciones del personal

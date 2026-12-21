@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'web_catalogo',
     'web_contacto',
     'portal_clientes',
+    'capacitaciones',
 ]
 
 SITE_ID = 1
@@ -75,6 +76,7 @@ SITE_ID = 1
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'correo.middleware.CorreoHostMiddleware',
+    'capacitaciones.middleware.CapacitacionesHostMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -309,6 +311,24 @@ CORREO_SES_TOPIC_ARN = os.environ.get('CORREO_SES_TOPIC_ARN', '')
 # Tamaño máximo de un correo entrante completo (.eml).
 CORREO_MAX_ENTRANTE_BYTES = 40 * 1024 * 1024
 
+
+
+# --- Capacitaciones del personal (app capacitaciones, HU-LIMS-80 a 92) ---
+# Mismo proceso 'lab', otro host: capacitaciones.middleware cambia a urls_capacitaciones.py
+# (como el correo). Se entra solo con un código enviado al correo (DP-LIMS-82).
+CAPACITACIONES_HOST = os.environ.get('CAPACITACIONES_HOST') or 'capacitaciones.localhost'
+# URL absoluta para los enlaces de los correos (vacía = se arma con la petición; en prod https://<host>).
+CAPACITACIONES_BASE_URL = os.environ.get('CAPACITACIONES_BASE_URL', '').rstrip('/')
+CAPACITACIONES_REMITENTE = (os.environ.get('CAPACITACIONES_REMITENTE')
+                            or 'Capacitaciones VICAF <capacitaciones@grupovicaf.com>')
+# A dónde van las respuestas a los avisos (capacitaciones@ solo envía, DP-LIMS-85). Vacío = sin Reply-To.
+CAPACITACIONES_RESPONDER_A = os.environ.get('CAPACITACIONES_RESPONDER_A', '')
+# Sesión en el equipo tras ingresar con el código (DP-LIMS-83): 30 días.
+CAPACITACIONES_SESION_DIAS = int(os.environ.get('CAPACITACIONES_SESION_DIAS') or 30)
+# Código de acceso: vigencia en minutos (uso único, 5 intentos).
+CAPACITACIONES_CODIGO_MINUTOS = int(os.environ.get('CAPACITACIONES_CODIGO_MINUTOS') or 10)
+# Evidencias y exámenes: mismo almacén privado del correo (carpeta local o R2), bajo «capacitaciones/».
+CAPACITACIONES_MAX_ARCHIVO_BYTES = 10 * 1024 * 1024
 
 
 # --- API REST para la app móvil (app api, VCF-APP) ---

@@ -1,0 +1,25 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}{% if cap %}Editar{% else %}Nueva{% endif %} capacitación{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Plan anual</small><h1>{% if cap %}Editar capacitación{% elif origen %}Volver a dictar{% else %}Nueva capacitación{% endif %}</h1>
+  <p>{% if origen %}Nuevo dictado vinculado a «{{ origen.tema }}» del {{ origen.fecha|date:"d/m/Y" }}.{% else %}Los convocados y el capacitador reciben un aviso por correo y en la campana.{% endif %}</p></section>
+<form method="post">{% csrf_token %}
+  <section>{{ form.non_field_errors }}
+    {% include 'capacitaciones/_campo.html' with campo=form.tema %}
+    <div class="grid2">
+      {% include 'capacitaciones/_campo.html' with campo=form.tipo %}
+      {% include 'capacitaciones/_campo.html' with campo=form.duracion_horas %}
+      {% include 'capacitaciones/_campo.html' with campo=form.fecha_programada %}
+      {% include 'capacitaciones/_campo.html' with campo=form.capacitador %}
+      {% include 'capacitaciones/_campo.html' with campo=form.capacitador_externo %}
+    </div>
+  </section>
+  <section><h2>Personal convocado</h2>
+    {% include 'capacitaciones/_campo.html' with campo=form.todos %}
+    {{ form.convocados.errors }}
+    <div class="grid2">{% for c in form.convocados %}<label class="eleccion">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
+  </section>
+  <p><button class="on" type="submit">Guardar</button>
+    <a class="btn" href="{% if cap %}{% url 'capacitacion' cap.pk %}{% else %}{% url 'plan' %}{% endif %}">Cancelar</a></p>
+</form>
+{% endblock %}

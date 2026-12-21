@@ -1,0 +1,562 @@
+"""Pruebas de capacitaciones (HU-LIMS-80 a 92). Cada clase cubre los criterios EARS de una HU."""
+import re
+import shutil
+import tempfile
+from datetime import date
+from decimal import Decimal
+from unittest import mock
+
+from django.contrib.auth import authenticate
+from django.core import mail
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from trabajadores.testing import crear_trabajador, rol_con_permisos
+
+from . import acceso, operaciones as op, reglas
+from .middleware import URLCONF
+from .models import (Aviso, Capacitacion, CodigoAcceso, Convocatoria, EventoCapacitacion, Examen, PerfilCapacitacion,
+                     Pregunta, Recuperacion, Resultado, SolicitudReapertura)
+
+HOST = 'capacitaciones.localhost'
+ALMACEN = tempfile.mkdtemp(prefix='cap_tests_')
+
+
+def url(nombre, *args):
+    return reverse(nombre, args=args, urlconf=URLCONF)
+
+
+def foto(nombre='sesion.jpg'):
+    return SimpleUploadedFile(nombre, b'\xff\xd8\xff' + b'0' * 200, content_type='image/jpeg')
+
+
+def pdf(nombre='registro.pdf'):
+    return SimpleUploadedFile(nombre, b'%PDF-1.4 prueba', content_type='application/pdf')
+
+
+def preguntas_validas():
+    salida = []
+    for i in range(1, 11):
+        if i == 9:
+            salida.append({'tipo': Pregunta.VF, 'texto': 'La probeta se ensaya húmeda', 'respuesta_corta': '',
+                           'opciones': [{'texto': 'Verdadero', 'correcta': True}, {'texto': 'Falso', 'correcta': False}]})
+        elif i == 10:
+            salida.append({'tipo': Pregunta.CORTA, 'texto': 'Norma del ensayo de compresión', 'respuesta_corta': 'Prensa hidráulica',
+                           'opciones': []})
+        else:
+            salida.append({'tipo': Pregunta.ALTERNATIVAS, 'texto': f'Pregunta {i}', 'respuesta_corta': '',
+                           'opciones': [{'texto': 'Correcta', 'correcta': True}, {'texto': 'Incorrecta', 'correcta': False},
+                                        {'texto': '', 'correcta': False}]})
+    return salida
+
+
+@override_settings(CORREO_ALMACEN='local', CORREO_ALMACEN_DIR=ALMACEN, CAPACITACIONES_HOST=HOST,
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', CORREO_ENVIO='simulado')
+class Base(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(ALMACEN, ignore_errors=True)
+
+    def setUp(self):
+        cache.clear()
+        rol_rrhh = rol_con_permisos('RRHH', 'capacitaciones.administrar')
+        rol_lab = rol_con_permisos('Tecnico')
+        self.u_rrhh, t_rrhh = crear_trabajador('rrhh', rol_rrhh, 'Raquel RR. HH.')
+        self.u_cap, t_cap = crear_trabajador('capacitador', rol_lab, 'Carlos Capacitador')
+        self.rrhh = op.alta_persona(nombre='Raquel RR. HH.', correo='rrhh@grupovicaf.com', trabajador=t_rrhh)
+        self.capacitador = op.alta_persona(nombre='Carlos', correo='carlos@grupovicaf.com', trabajador=t_cap)
+        self.ana = op.alta_persona(nombre='Ana Técnica', correo='ana@grupovicaf.com', cargo='Técnica')
+        self.beto = op.alta_persona(nombre='Beto Ayudante', correo='beto@grupovicaf.com')
+        self.client.defaults['HTTP_HOST'] = HOST
+
+    def entrar(self, perfil):
+        self.client.force_login(perfil.user)
+
+    def capacitacion(self, fecha=date(2026, 11, 10), convocados=None):
+        cap = Capacitacion(tema='Ensayo de compresión ASTM C39', fecha_programada=fecha, capacitador=self.capacitador)
+        return op.guardar_capacitacion(cap, convocados or [self.ana, self.beto], actor=self.u_rrhh)
+
+    def ejecutada(self, fecha=date(2026, 11, 10), asistentes=None):
+        cap = self.capacitacion(fecha)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=fecha):
+            op.registrar_ejecucion(cap, fecha_real=fecha, asistentes=asistentes or [self.ana], foto=foto(),
+                                   registro=pdf(), actor=self.u_cap)
+        cap.refresh_from_db()
+        return cap
+
+    def con_examen(self, **kw):
+        cap = self.ejecutada(**kw)
+        op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
+        return cap
+
+    def respuestas_post(self, examen, buenas=10, reaccion=(4, 4, 4, 4, 4)):
+        datos = {'version': examen.version, 'implementacion': 'Aplicaré el procedimiento.'}
+        for i, n in enumerate(reaccion, 1):
+            datos[f'reaccion_{i}'] = n
+        for k, p in enumerate(examen.preguntas.prefetch_related('opciones')):
+            acierta = k < buenas
+            if p.tipo == Pregunta.CORTA:
+                datos[f'p_{p.pk}'] = '  PRENSA   hidráulica ' if acierta else 'otra'
+            else:
+                datos[f'p_{p.pk}'] = str(next(o.pk for o in p.opciones.all() if o.correcta == acierta))
+        return datos
+
+
+class ReglasTests(TestCase):
+    def test_ventana_mes_siguiente_cinco_dias_inclusivos(self):
+        self.assertEqual(reglas.ventana(date(2026, 11, 10)), (date(2026, 12, 10), date(2026, 12, 14)))
+
+    def test_ventana_ajusta_fin_de_mes(self):
+        self.assertEqual(reglas.ventana(date(2027, 1, 31))[0], date(2027, 2, 28))
+        self.assertEqual(reglas.ventana(date(2026, 12, 15))[0], date(2027, 1, 15))
+
+    def test_reapertura_mueve_el_inicio(self):
+        self.assertEqual(reglas.ventana(date(2026, 11, 10), desde=date(2027, 1, 5)),
+                         (date(2027, 1, 5), date(2027, 1, 9)))
+
+    def test_nota_del_piloto(self):
+        self.assertEqual(reglas.nota([4] * 5, 8), Decimal('4.00'))
+        self.assertEqual(reglas.nota([5] * 5, 10), Decimal('5.00'))
+        self.assertEqual(reglas.nota([1, 2, 3, 4, 5], 7), Decimal('3.40'))
+
+    def test_normaliza_respuesta_corta(self):
+        self.assertEqual(reglas.normalizar('  ASTM   C39 '), reglas.normalizar('astm c39'))
+
+
+class HostTests(Base):
+    def test_host_de_capacitaciones_usa_su_urlconf_y_cabeceras(self):
+        r = self.client.get('/ingresar/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['X-Robots-Tag'], 'noindex, nofollow')
+        self.assertIn("frame-ancestors 'none'", r['Content-Security-Policy'])
+        self.assertContains(r, 'Enviarme el código')
+
+    def test_lims_no_cambia(self):
+        r = self.client.get('/ingresar/', HTTP_HOST='localhost')
+        self.assertEqual(r.status_code, 404)
+
+    def test_sin_admin_en_capacitaciones(self):
+        self.assertEqual(self.client.get('/admin/').status_code, 404)
+
+
+class AccesoTests(Base):
+    """HU-LIMS-80: código por correo, uso único, vencimiento, intentos, respuesta neutra."""
+
+    def pedir(self, correo):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(url('ingresar'), {'correo': correo})
+
+    def codigo_enviado(self):
+        return re.search(r'\b(\d{6})\b', mail.outbox[-1].subject).group(1)
+
+    def test_correo_desconocido_misma_respuesta_y_sin_envio(self):
+        r = self.pedir('nadie@grupovicaf.com')
+        self.assertRedirects(r, url('codigo'))
+        self.assertEqual(len(mail.outbox), 0)
+        r2 = self.pedir('ana@grupovicaf.com')
+        self.assertRedirects(r2, url('codigo'))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_envia_desde_capacitaciones_y_guarda_solo_hash(self):
+        self.pedir('ANA@grupovicaf.com ')
+        m = mail.outbox[0]
+        self.assertIn('capacitaciones@grupovicaf.com', m.from_email)
+        self.assertEqual(m.to, ['ana@grupovicaf.com'])
+        codigo = self.codigo_enviado()
+        guardado = CodigoAcceso.objects.get()
+        self.assertNotIn(codigo, guardado.hash)
+        self.assertEqual(len(guardado.hash), 64)
+
+    def test_codigo_correcto_abre_sesion_y_es_de_un_uso(self):
+        self.pedir('ana@grupovicaf.com')
+        codigo = self.codigo_enviado()
+        r = self.client.post(url('codigo'), {'codigo': codigo})
+        self.assertRedirects(r, url('portal'))
+        self.assertEqual(self.client.get(url('portal')).status_code, 200)
+        self.assertTrue(EventoCapacitacion.objects.filter(accion='Ingreso con código').exists())
+        self.client.logout()
+        session = self.client.session
+        session['cap_correo'] = 'ana@grupovicaf.com'
+        session.save()
+        r = self.client.post(url('codigo'), {'codigo': codigo})
+        self.assertContains(r, 'no es válido')
+
+    def test_codigo_nuevo_anula_el_anterior(self):
+        self.pedir('ana@grupovicaf.com')
+        primero = self.codigo_enviado()
+        self.pedir('ana@grupovicaf.com')
+        self.assertIsNone(acceso.validar_codigo('ana@grupovicaf.com', primero, self._req()))
+
+    def test_vencido_no_sirve(self):
+        self.pedir('ana@grupovicaf.com')
+        codigo = self.codigo_enviado()
+        CodigoAcceso.objects.update(vence=op.timezone.now() - op.timedelta(seconds=1))
+        self.assertIsNone(acceso.validar_codigo('ana@grupovicaf.com', codigo, self._req()))
+
+    def test_cinco_fallos_bloquean_y_anulan(self):
+        self.pedir('ana@grupovicaf.com')
+        codigo = self.codigo_enviado()
+        malo = '000000' if codigo != '000000' else '111111'
+        for _ in range(5):
+            r = self.client.post(url('codigo'), {'codigo': malo})
+        self.assertContains(r, 'Demasiados intentos')
+        self.assertIsNone(acceso.validar_codigo('ana@grupovicaf.com', codigo, self._req()))
+
+    def test_maximo_tres_pedidos_en_quince_minutos(self):
+        for _ in range(5):
+            self.pedir('ana@grupovicaf.com')
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_baja_no_recibe_codigo_ni_entra(self):
+        op.cambiar_estado_persona(self.ana, False)
+        self.pedir('ana@grupovicaf.com')
+        self.assertEqual(len(mail.outbox), 0)
+        self.entrar(self.ana)
+        self.assertRedirects(self.client.get(url('portal')), url('ingresar'))
+
+    def test_usuario_solo_capacitaciones_no_entra_al_lims(self):
+        self.assertFalse(self.ana.user.has_usable_password())
+        self.assertEqual(self.ana.trabajador.rol.nombre, op.ROL_SOLO_CAPACITACIONES)
+        self.assertEqual(self.ana.trabajador.rol.permisos.count(), 0)
+        self.assertIsNone(authenticate(username=self.ana.user.username, password=''))
+
+    def _req(self):
+        from django.test import RequestFactory
+        return RequestFactory().post('/', REMOTE_ADDR='10.0.0.9')
+
+
+class PersonalTests(Base):
+    """HU-LIMS-81."""
+
+    def test_correo_duplicado_rechazado(self):
+        with self.assertRaises(ValidationError):
+            op.alta_persona(nombre='Otra', correo='ANA@grupovicaf.com')
+
+    def test_baja_conserva_historial_y_quita_de_no_dictadas(self):
+        dictada = self.ejecutada()
+        futura = self.capacitacion(date(2027, 3, 1))
+        op.cambiar_estado_persona(self.ana, False)
+        self.assertTrue(dictada.convocatorias.filter(perfil=self.ana).exists())
+        self.assertFalse(futura.convocatorias.filter(perfil=self.ana).exists())
+
+    def test_solo_rrhh_ve_personal(self):
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('personal')).status_code, 403)
+        self.entrar(self.rrhh)
+        self.assertContains(self.client.get(url('personal')), 'Ana Técnica')
+
+    def test_alta_desde_pantalla(self):
+        self.entrar(self.rrhh)
+        r = self.client.post(url('persona_nueva'), {'nombre': 'Nuevo Ingreso', 'correo': 'nuevo@grupovicaf.com',
+                                                    'cargo': 'Técnico', 'area': 'Laboratorio'})
+        self.assertRedirects(r, url('personal'))
+        self.assertTrue(PerfilCapacitacion.objects.filter(correo_acceso='nuevo@grupovicaf.com').exists())
+
+
+class PlanTests(Base):
+    """HU-LIMS-82 y 83."""
+
+    def test_crear_convoca_y_avisa(self):
+        self.entrar(self.rrhh)
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post(url('capacitacion_nueva'), {
+                'tema': 'Seguridad en el laboratorio', 'tipo': 'interna', 'duracion_horas': '2',
+                'fecha_programada': '2027-01-20', 'capacitador': self.capacitador.pk, 'todos': 'on'})
+        cap = Capacitacion.objects.get(tema='Seguridad en el laboratorio')
+        self.assertRedirects(r, url('capacitacion', cap.pk))
+        self.assertEqual(cap.convocatorias.count(), PerfilCapacitacion.objects.filter(activo=True).count())
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='convocatoria').exists())
+        self.assertTrue(Aviso.objects.filter(perfil=self.capacitador, tipo='capacitador').exists())
+        self.assertTrue(any('convocaron' in m.subject for m in mail.outbox))
+
+    def test_reprogramar_exige_motivo_y_guarda_trazabilidad(self):
+        cap = self.capacitacion(date(2027, 1, 20))
+        with self.assertRaises(ValidationError):
+            op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='operacion', motivo='  ')
+        op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='operacion', motivo='Carga de ensayos',
+                       actor=self.u_rrhh)
+        cap.refresh_from_db()
+        rep = cap.reprogramaciones.get()
+        self.assertEqual((rep.fecha_anterior, rep.fecha_nueva), (date(2027, 1, 20), date(2027, 1, 27)))
+        self.assertEqual(cap.fecha_programada, date(2027, 1, 27))
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='reprogramacion').exists())
+        self.assertTrue(EventoCapacitacion.objects.filter(accion='Reprogramación').exists())
+
+    def test_editar_no_cambia_fecha_sin_reprogramar(self):
+        cap = self.capacitacion(date(2027, 1, 20))
+        cap.fecha_programada = date(2027, 2, 1)
+        with self.assertRaises(ValidationError):
+            op.guardar_capacitacion(cap, [self.ana])
+
+    def test_plan_vistas(self):
+        self.capacitacion(date(2026, 11, 10))
+        self.entrar(self.rrhh)
+        for vista in ('lista', 'mes', 'anio'):
+            r = self.client.get(url('plan'), {'anio': 2026, 'vista': vista, 'mes': 11})
+            self.assertContains(r, 'Ensayo de compresión')
+
+    def test_trabajador_no_ve_el_plan(self):
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('plan')).status_code, 403)
+
+
+class EjecucionTests(Base):
+    """HU-LIMS-84 y 85."""
+
+    def test_capacitador_registra_desde_su_portal(self):
+        cap = self.capacitacion(date(2026, 11, 10))
+        self.entrar(self.capacitador)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 10)):
+            r = self.client.post(url('registrar_ejecucion', cap.pk), {
+                'fecha_real': '2026-11-10', 'asistentes': [self.ana.pk, self.rrhh.pk], 'foto': foto(),
+                'registro': pdf()})
+        self.assertRedirects(r, url('portal'))
+        cap.refresh_from_db()
+        self.assertEqual(cap.estado, Capacitacion.EJECUTADA)
+        self.assertTrue(cap.convocatorias.get(perfil=self.ana).asistio)
+        beto = cap.convocatorias.get(perfil=self.beto)
+        self.assertFalse(beto.asistio)
+        self.assertEqual(beto.recuperacion.estado, Recuperacion.PENDIENTE)
+        adicional = cap.convocatorias.get(perfil=self.rrhh)
+        self.assertFalse(adicional.convocado)
+        self.assertEqual(cap.evidencias.count(), 2)
+
+    def test_otro_no_registra(self):
+        cap = self.capacitacion()
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('registrar_ejecucion', cap.pk)).status_code, 403)
+
+    def test_fecha_futura_y_sin_foto_rechazadas(self):
+        cap = self.capacitacion(date(2026, 11, 10))
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 9)):
+            with self.assertRaises(ValidationError):
+                op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], foto=foto(),
+                                       registro=pdf())
+        with self.assertRaises(ValidationError):
+            op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], foto=pdf('x.pdf'),
+                                   registro=pdf())
+
+    def test_recuperacion_abre_su_evaluacion_desde_la_fecha_efectiva(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.beto)
+        self.assertEqual(op.situacion(conv)['estado'], op.NO_APLICA)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 20)):
+            with self.assertRaises(ValidationError):  # sin evidencia
+                op.actualizar_recuperacion(conv.recuperacion, datos={
+                    'estado': Recuperacion.RECUPERADA, 'fecha_efectiva': date(2026, 11, 20)})
+            op.actualizar_recuperacion(conv.recuperacion, datos={
+                'estado': Recuperacion.RECUPERADA, 'fecha_efectiva': date(2026, 11, 20), 'modalidad': 'video',
+                'recurso_url': 'https://example.com/video'}, actor=self.u_rrhh)
+        conv.refresh_from_db()
+        info = op.situacion(conv, hoy=date(2026, 12, 20))
+        self.assertEqual((info['inicio'], info['fin'], info['estado']),
+                         (date(2026, 12, 20), date(2026, 12, 24), op.ABIERTA))
+        self.assertFalse(conv.asistio)  # la falta original se conserva
+
+    def test_responsable_confirma_desde_su_portal(self):
+        cap = self.ejecutada()
+        rec = cap.convocatorias.get(perfil=self.beto).recuperacion
+        op.actualizar_recuperacion(rec, datos={'estado': Recuperacion.PROGRAMADA, 'responsable': self.capacitador,
+                                               'modalidad': 'dictado'})
+        self.entrar(self.capacitador)
+        self.assertContains(self.client.get(url('portal')), 'Recuperación a cargo')
+        r = self.client.post(url('recuperacion', rec.pk), {'fecha_efectiva': '2026-11-15', 'archivo': foto('ev.jpg')})
+        self.assertRedirects(r, url('portal'))
+        rec.refresh_from_db()
+        self.assertEqual(rec.estado, Recuperacion.RECUPERADA)
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('recuperacion', rec.pk)).status_code, 404)
+
+
+class ExamenTests(Base):
+    """HU-LIMS-86, 87 y 88."""
+
+    def test_publicar_exige_diez_preguntas_completas(self):
+        cap = self.ejecutada()
+        malas = preguntas_validas()[:9]
+        with self.assertRaises(ValidationError):
+            op.guardar_examen(cap, malas, publicar=True)
+        sin_correcta = preguntas_validas()
+        sin_correcta[0]['opciones'][0]['correcta'] = False
+        with self.assertRaises(ValidationError):
+            op.guardar_examen(cap, sin_correcta, publicar=True)
+        borrador = op.guardar_examen(cap, malas, publicar=False)
+        self.assertEqual(borrador.estado, Examen.BORRADOR)
+
+    def test_editor_por_pantalla(self):
+        cap = self.ejecutada()
+        self.entrar(self.rrhh)
+        datos = {'accion': 'publicar'}
+        for i, p in enumerate(preguntas_validas(), 1):
+            datos[f'tipo_{i}'] = p['tipo']
+            datos[f'texto_{i}'] = p['texto']
+            datos[f'corta_{i}'] = p['respuesta_corta']
+            if p['tipo'] == Pregunta.VF:
+                datos[f'correcta_{i}'] = 'Verdadero'
+            elif p['tipo'] == Pregunta.ALTERNATIVAS:
+                datos[f'opcion_{i}_1'], datos[f'opcion_{i}_2'] = 'Correcta', 'Incorrecta'
+                datos[f'correcta_{i}'] = '1'
+        r = self.client.post(url('examen', cap.pk), datos)
+        self.assertRedirects(r, url('capacitacion', cap.pk))
+        self.assertEqual(cap.examen_vigente().preguntas.count(), 10)
+        self.assertEqual(self.client.get(url('examen_previa', cap.pk)).status_code, 200)
+
+    def abrir_y_responder(self, cap, perfil, buenas=8, hoy=date(2026, 12, 11)):
+        conv = cap.convocatorias.get(perfil=perfil)
+        self.entrar(perfil)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=hoy):
+            pagina = self.client.get(url('dar_examen', conv.pk))
+            r = self.client.post(url('dar_examen', conv.pk), self.respuestas_post(cap.examen_vigente(), buenas))
+        return conv, pagina, r
+
+    def test_nota_en_servidor_y_un_solo_envio(self):
+        cap = self.con_examen()
+        conv, pagina, r = self.abrir_y_responder(cap, self.ana)
+        self.assertNotContains(pagina, 'hidráulica')  # la clave no sale al navegador
+        self.assertNotContains(pagina, 'Correcta</span>')
+        self.assertEqual(r.status_code, 302)
+        res = Resultado.objects.get(convocatoria=conv)
+        self.assertEqual((res.aciertos, res.nota, res.eficaz), (8, Decimal('4.00'), True))
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 11)):
+            self.client.post(url('dar_examen', conv.pk), self.respuestas_post(cap.examen_vigente(), 10))
+        self.assertEqual(Resultado.objects.filter(convocatoria=conv).count(), 1)
+        with self.assertRaises(op.Conflicto):
+            with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 11)):
+                op.enviar_respuestas(conv, version=1, reaccion=[5] * 5, respuestas={}, implementacion='x')
+
+    def test_respuesta_corta_normalizada_y_bajo_umbral(self):
+        cap = self.con_examen()
+        conv, _, _ = self.abrir_y_responder(cap, self.ana, buenas=10)
+        self.assertEqual(Resultado.objects.get(convocatoria=conv).aciertos, 10)
+
+    def test_fuera_de_ventana_no_se_responde(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.ana)
+        self.entrar(self.ana)
+        for dia in (date(2026, 12, 9), date(2026, 12, 15)):
+            with mock.patch('capacitaciones.reglas.hoy', return_value=dia):
+                self.client.post(url('dar_examen', conv.pk), self.respuestas_post(cap.examen_vigente()))
+        self.assertFalse(Resultado.objects.exists())
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 14)):
+            self.client.post(url('dar_examen', conv.pk), self.respuestas_post(cap.examen_vigente()))
+        self.assertTrue(Resultado.objects.exists())  # el quinto día cuenta
+
+    def test_no_ve_convocatoria_ajena(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.ana)
+        self.entrar(self.beto)
+        self.assertEqual(self.client.get(url('dar_examen', conv.pk)).status_code, 404)
+
+    def test_version_vieja_rechazada(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.ana)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 11)):
+            with self.assertRaises(op.Conflicto):
+                op.enviar_respuestas(conv, version=7, reaccion=[5] * 5, respuestas={}, implementacion='x')
+
+    def test_editar_examen_respondido_exige_confirmar_y_reinicia(self):
+        cap = self.con_examen(asistentes=[self.ana, self.beto])
+        conv, _, _ = self.abrir_y_responder(cap, self.ana)
+        with self.assertRaises(op.NecesitaConfirmacion):
+            op.guardar_examen(cap, preguntas_validas(), publicar=True)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 12)):
+            nueva = op.guardar_examen(cap, preguntas_validas(), publicar=True, confirmar=True)
+        self.assertEqual(nueva.version, 2)
+        self.assertEqual(Examen.objects.get(capacitacion=cap, version=1).estado, Examen.ARCHIVADO)
+        self.assertTrue(Resultado.objects.get(convocatoria=conv).anulado)
+        conv.refresh_from_db()
+        self.assertEqual(conv.reabierta_desde, date(2026, 12, 12))
+        self.assertEqual(op.situacion(conv, hoy=date(2026, 12, 16))['estado'], op.ABIERTA)
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='nueva_version').exists())
+
+    def test_reapertura_pedida_y_aprobada(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.ana)
+        self.entrar(self.ana)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 20)):
+            self.assertContains(self.client.get(url('portal')), 'Solicitar reapertura')
+            self.client.post(url('pedir_reapertura', conv.pk))
+            self.client.post(url('pedir_reapertura', conv.pk))
+        sol = SolicitudReapertura.objects.get()
+        self.assertTrue(Aviso.objects.filter(perfil=self.rrhh, tipo='reapertura_solicitada').exists())
+        self.entrar(self.rrhh)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 21)):
+            self.client.post(url('resolver_reapertura', sol.pk), {'accion': 'aprobar'})
+        conv.refresh_from_db()
+        self.assertEqual(op.situacion(conv, hoy=date(2026, 12, 25))['estado'], op.ABIERTA)
+        self.assertEqual(cap.fecha_real, Capacitacion.objects.get(pk=cap.pk).fecha_real)
+
+    def test_detalle_de_rrhh(self):
+        cap = self.con_examen()
+        self.abrir_y_responder(cap, self.ana)
+        self.entrar(self.rrhh)
+        r = self.client.get(url('capacitacion', cap.pk))
+        self.assertContains(r, '4,00')
+        res = Resultado.objects.get()
+        self.assertContains(self.client.get(url('resultado', res.pk)), 'Aplicaré el procedimiento')
+
+
+class AvisosTests(Base):
+    """HU-LIMS-90."""
+
+    def test_ventanas_avisan_una_vez(self):
+        cap = self.con_examen()
+        with self.captureOnCommitCallbacks(execute=True):
+            n1 = op.avisar_ventanas(hoy=date(2026, 12, 10))
+            n2 = op.avisar_ventanas(hoy=date(2026, 12, 10))
+        self.assertEqual((n1, n2), (1, 0))
+        aviso = Aviso.objects.get(perfil=self.ana, tipo='examen_abierto')
+        self.assertEqual(aviso.correo_estado, Aviso.ENVIADO)
+        op.avisar_ventanas(hoy=date(2026, 12, 13))
+        op.avisar_ventanas(hoy=date(2026, 12, 15))
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='recordatorio').exists())
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='vencido').exists())
+        self.assertEqual(Aviso.objects.filter(capacitacion=cap, perfil=self.beto).exclude(
+            tipo__in=['convocatoria', 'reprogramacion']).count(), 0)
+
+    def test_correo_sin_clave_ni_notas(self):
+        self.con_examen()
+        with self.captureOnCommitCallbacks(execute=True):
+            op.avisar_ventanas(hoy=date(2026, 12, 10))
+        cuerpo = mail.outbox[-1].body
+        self.assertIn('/portal/', cuerpo)
+        self.assertNotIn('hidráulica', cuerpo)
+
+    def test_campana_marca_leido_y_filtra(self):
+        self.capacitacion()
+        self.entrar(self.ana)
+        aviso = Aviso.objects.get(perfil=self.ana)
+        self.assertContains(self.client.get(url('avisos'), {'solo': 'sin_leer'}), aviso.titulo)
+        self.client.post(url('aviso_leido', aviso.pk), {'volver': 'https://malo.example/'})
+        aviso.refresh_from_db()
+        self.assertIsNotNone(aviso.leido_en)
+        self.assertNotContains(self.client.get(url('avisos'), {'solo': 'sin_leer'}), aviso.titulo)
+        self.entrar(self.beto)
+        self.assertEqual(self.client.post(url('aviso_leido', aviso.pk)).status_code, 404)
+
+    def test_ejecucion_pendiente_al_capacitador(self):
+        self.capacitacion(date(2026, 11, 10))
+        op.avisar_ventanas(hoy=date(2026, 11, 12))
+        self.assertTrue(Aviso.objects.filter(perfil=self.capacitador, tipo='ejecucion_pendiente').exists())
+
+
+class EvidenciaTests(Base):
+    def test_descarga_solo_autorizados(self):
+        cap = self.ejecutada()
+        ev = cap.evidencias.first()
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('evidencia', ev.pk)).status_code, 404)
+        self.entrar(self.capacitador)
+        self.assertEqual(self.client.get(url('evidencia', ev.pk)).status_code, 200)
+        self.entrar(self.rrhh)
+        r = self.client.get(url('evidencia', ev.pk))
+        self.assertEqual(b''.join(r.streaming_content)[:3], b'\xff\xd8\xff')
+
+    def test_historial_registra_actor(self):
+        self.ejecutada()
+        self.entrar(self.rrhh)
+        self.assertContains(self.client.get(url('historial')), 'Registro de ejecución')

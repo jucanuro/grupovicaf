@@ -1,0 +1,8 @@
+{% if i.estado == 'abierta' %}<span class="etq verde">Abierta hasta el {{ i.fin|date:"d/m/Y" }}</span>
+{% elif i.estado == 'esperando' %}<span class="etq azul">Evaluación del {{ i.inicio|date:"d/m" }} al {{ i.fin|date:"d/m/Y" }}</span>
+{% elif i.estado == 'vencida' %}{% if i.reapertura and i.reapertura.estado == 'pendiente' %}<span class="etq">Reapertura pedida</span>{% elif i.reapertura and i.reapertura.estado == 'rechazada' %}<span class="etq rojo">Reapertura rechazada</span>{% else %}<span class="etq rojo">Vencida el {{ i.fin|date:"d/m/Y" }}</span>{% endif %}
+{% elif i.estado == 'respondida' %}<span class="etq verde">Respondida</span>
+{% elif i.estado == 'sin_examen' %}<span class="etq gris">Examen en preparación</span>
+{% elif i.conv.capacitacion.estado == 'programada' %}<span class="etq azul">Programada</span>
+{% elif i.recuperacion %}<span class="etq">Recuperación {{ i.recuperacion.get_estado_display|lower }}</span>
+{% else %}<span class="etq gris">—</span>{% endif %}

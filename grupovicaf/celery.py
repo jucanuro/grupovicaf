@@ -23,6 +23,11 @@ app.conf.beat_schedule = {
         'task': 'proyectos.tasks.notificar_proyectos_vencidos',
         'schedule': crontab(hour=7, minute=30),
     },
+    # Capacitaciones: examen abierto, recordatorio, vencido y ejecución pendiente (HU-LIMS-90).
+    'capacitaciones-ventanas-diario': {
+        'task': 'capacitaciones.tasks.barrido_diario',
+        'schedule': crontab(hour=7, minute=0),
+    },
 }
 
 # Solo en desarrollo (docker-compose.dev.yml define CORREO_MAILPIT_URL): trae a
