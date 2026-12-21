@@ -24,6 +24,13 @@ html.dark .im__logo{background:#fff;border-radius:8px;padding:3px 7px}
 .im__acciones{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .im__btn{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;background:transparent;border-radius:9px;padding:7px 12px;font:600 13px inherit;color:var(--su);cursor:pointer;text-decoration:none}
 .im__btn:hover{background:var(--chip);color:var(--tx)}
+/* Accesos directos con icono junto al usuario (como la barra del correo): Capacitaciones */
+.im__atajo{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none;
+  color:var(--ac);background:var(--ac-bg);border:1px solid transparent;text-decoration:none;transition:transform .15s}
+.im__atajo:hover{transform:scale(1.05);border-color:var(--ac)}
+.im__atajo svg{width:20px;height:20px}
+.im__atajo--ambar{--ac:#D97706;--ac-bg:#FEF3C7}
+html.dark .im__atajo--ambar{--ac:#FBBF24;--ac-bg:rgba(251,191,36,.16)}
 .im__btn svg{width:16px;height:16px}
 
 /* usuario */

@@ -1,7 +1,7 @@
 {% extends 'correo/base.html' %}
 {% load static correo_tags %}
 {% block title %}Inicio · VICAF{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=3">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'correo/css/inicio.css' %}?v=4">{% endblock %}
 {% block body %}
 <div class="im">
         <header class="im__top">
@@ -15,7 +15,7 @@
                 <input type="search" id="im-buscar" placeholder="Buscar módulo…" autocomplete="off" aria-label="Buscar módulo">
                 <span class="im__kbd">Ctrl+K</span>
             </label>
-            <span class="im__usuario"><span class="im__avatar" aria-hidden="true">{{ nombre_usuario|iniciales }}</span><b>{{ nombre_usuario }}</b></span>
+            <span class="im__usuario">{% if 'capacitaciones' in claves %}<a class="im__atajo im__atajo--ambar" href="{% url 'capacitaciones:abrir' %}" title="Capacitaciones" aria-label="Capacitaciones">{% include 'correo/_iconos.html' with nombre='capacitacion' %}</a>{% endif %}<span class="im__avatar" aria-hidden="true">{{ nombre_usuario|iniciales }}</span><b>{{ nombre_usuario }}</b></span>
             <form class="im__acciones" method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button type="button" class="im__btn" data-tema-alternar aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Cambiar a modo oscuro">
@@ -23,7 +23,6 @@
                     <span class="tema-solo-oscuro">{% include 'correo/_iconos.html' with nombre='sol' %}</span>
                     <span class="im__bt" data-tema-texto>Modo oscuro</span>
                 </button>
-                {% if 'capacitaciones' in claves %}<a class="im__btn" href="{% url 'capacitaciones:abrir' %}" title="Capacitaciones" aria-label="Capacitaciones">{% include 'correo/_iconos.html' with nombre='capacitacion' %}<span class="im__bt">Capacitaciones</span></a>{% endif %}
                 <a class="im__btn" href="{% url 'cambiar_clave' %}" title="Cambiar contraseña" aria-label="Cambiar contraseña">{% include 'correo/_iconos.html' with nombre='candado' %}<span class="im__bt">Cambiar contraseña</span></a>
                 <button type="submit" class="im__btn" title="Cerrar sesión" aria-label="Cerrar sesión">{% include 'correo/_iconos.html' with nombre='salir' %}<span class="im__bt">Cerrar sesión</span></button>
             </form>
