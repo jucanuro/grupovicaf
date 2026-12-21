@@ -47,4 +47,18 @@ urlpatterns = [
     path('personal/<int:pk>/', v.persona_form, name='persona_editar'),
     path('personal/<int:pk>/estado/', v.persona_estado, name='persona_estado'),
     path('historial/', v.historial, name='historial'),
+
+    # Fase 2 del piloto: seguimiento, FOR-008, exportaciones, indicadores, inasistencias y configuración
+    path('plan/<int:pk>/reabrir/', v.reabrir, name='reabrir'),
+    path('plan/<int:pk>/resultados.csv', v.resultados_csv, name='resultados_csv'),
+    path('plan/<int:pk>/expediente.zip', v.expediente, name='expediente'),
+    path('plan/exportar.csv', v.plan_csv, name='plan_csv'),
+    path('plan/expedientes/', v.expedientes_lote, name='expedientes_lote'),
+    path('descargas/<str:nombre>/', v.descargar_lote, name='descargar_lote'),
+    path('resultados/<int:pk>/formato/', v.formato, name='formato'),
+    path('resultados/<int:pk>/retroalimentacion/', v.retroalimentacion, name='retroalimentacion'),
+    path('indicadores/', v.indicadores, name='indicadores'),
+    path('inasistencias/', v.inasistencias, name='inasistencias'),
+    path('inasistencias/exportar.csv', v.inasistencias_csv, name='inasistencias_csv'),
+    path('configuracion/', v.configuracion, name='configuracion'),
 ]

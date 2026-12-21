@@ -1,16 +1,18 @@
 """Vistas de capacitaciones.<dominio>: ingreso con código, portal del trabajador y administración de RR. HH."""
 import calendar
+import re
 from collections import defaultdict
 from datetime import timedelta
-from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db import transaction
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -20,7 +22,7 @@ from .avisos import sin_leer
 from .forms import (AmpliarForm, CancelarForm, CapacitacionForm, CodigoForm, ConfirmarRecuperacionForm,
                     EjecucionForm, EntregarExamenForm, IngresarForm, PersonaForm, RecuperacionForm, ReprogramarForm)
 from .models import (Aviso, Capacitacion, Convocatoria, EventoCapacitacion, Evidencia, Examen, PerfilCapacitacion,
-                     Pregunta, Recuperacion, Resultado, SolicitudReapertura)
+                     Pregunta, Recuperacion, Reprogramacion, Resultado, SolicitudReapertura)
 
 MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre',
          'Noviembre', 'Diciembre']
@@ -344,41 +346,59 @@ def avisos_leidos(request):
 
 # --- Plan anual (HU-LIMS-82, 83) ------------------------------------------------------------------------------
 
-def _resumen(cap, hoy):
-    """Estado visible y números de una capacitación del plan."""
-    convs = list(cap.convocatorias.all())
-    examen = next((e for e in cap.examenes.all() if e.estado == Examen.PUBLICADO), None)
-    validos = [r for c in convs for r in c.resultados.all() if examen and r.examen_id == examen.pk and not r.anulado]
-    convocados = sum(1 for c in convs if c.convocado)
-    asistentes = sum(1 for c in convs if c.asistio)
-    if cap.estado == Capacitacion.CANCELADA:
-        estado, clase = 'Cancelada', 'gris'
-    elif cap.estado == Capacitacion.PROGRAMADA:
-        estado, clase = ('Por registrar', 'ambar') if cap.fecha_programada < hoy else ('Programada', 'azul')
-    elif not examen:
-        estado, clase = 'Sin examen', 'ambar'
-    elif validos and len(validos) >= asistentes:
-        estado, clase = 'Evaluada', 'verde'
+# Etapas del plan como el piloto (`stage`) y su color.
+ETAPAS = ['Programada', 'Por registrar', 'Preparar examen', 'Revisión de RR. HH.', 'En espera', 'En evaluación',
+          'Vencida', 'Volver a dictar', 'Eficaz', 'Cancelada']
+CLASE_ETAPA = {'Programada': 'azul', 'Por registrar': 'ambar', 'Preparar examen': 'ambar',
+               'Revisión de RR. HH.': 'ambar', 'En espera': 'azul', 'En evaluación': 'azul', 'Vencida': 'rojo',
+               'Volver a dictar': 'rojo', 'Eficaz': 'verde', 'Cancelada': 'gris'}
+
+
+# Filtros rápidos del seguimiento (piloto `trackFilters`).
+GRUPOS_SEGUIMIENTO = [('todos', 'Todos'), ('sin_responder', 'Sin responder'), ('vencida', 'Vencida'),
+                      ('reapertura', 'Solicitan reapertura'), ('eficaz', 'Eficaz'), ('no_eficaz', 'No eficaz'),
+                      ('por_retro', 'Por retroalimentar')]
+
+
+def _grupos_persona(info, pidio):
+    r = info['resultado']
+    grupos = ['todos']
+    if r is None:
+        grupos.append('sin_responder')
+        if info['estado'] == op.VENCIDA:
+            grupos.append('vencida')
+        if pidio:
+            grupos.append('reapertura')
+    elif r.eficaz:
+        grupos.append('eficaz')
     else:
-        estado, clase = 'En evaluación', 'azul'
-    promedio = (sum(r.nota for r in validos) / len(validos)).quantize(Decimal('0.01')) if validos else None
-    return {'cap': cap, 'estado': estado, 'clase': clase, 'convocados': convocados, 'asistentes': asistentes,
-            'respondidos': len(validos), 'promedio': promedio,
-            'eficaz': promedio is not None and promedio >= cap.umbral,
-            'reprogramada': bool(cap.reprogramaciones.all())}
+        grupos.append('no_eficaz')
+        if not r.retroalimentacion.strip():
+            grupos.append('por_retro')
+    return grupos
 
 
-@requiere_ver_todo
-def plan(request):
-    hoy = reglas.hoy()
-    g = request.GET
+def _resumen(cap, hoy):
+    """Etapa visible y números de una capacitación del plan."""
+    convs = list(cap.convocatorias.all())
+    etapa, promedio, respondidos, elegibles = op.estado_capacitacion(cap, hoy, convs)
+    completo = bool(elegibles) and respondidos == elegibles
+    return {'cap': cap, 'estado': etapa, 'clase': CLASE_ETAPA[etapa],
+            'convocados': sum(1 for c in convs if c.convocado), 'asistentes': sum(1 for c in convs if c.asistio),
+            'respondidos': respondidos, 'promedio': promedio if completo else None,
+            'eficaz': etapa == 'Eficaz', 'reprogramada': bool(cap.reprogramaciones.all())}
+
+
+def _filas_plan(g, hoy):
+    """Capacitaciones del plan con los filtros de la pantalla (también para CSV y expedientes por lote)."""
     anio = int(g.get('anio') or hoy.year)
     mes = int(g.get('mes') or 0)
     vista = g.get('vista') or 'lista'
     qs = (Capacitacion.objects.filter(fecha_programada__year=anio)
           .select_related('capacitador__trabajador')
-          .prefetch_related('convocatorias__resultados', 'examenes', 'reprogramaciones'))
-    if mes and vista != 'anio':
+          .prefetch_related('convocatorias__resultados', 'convocatorias__recuperacion', 'examenes',
+                            'reprogramaciones', 'evidencias'))
+    if mes and vista not in ('anio', 'semana'):
         qs = qs.filter(fecha_programada__month=mes)
     if g.get('tipo'):
         qs = qs.filter(tipo=g['tipo'])
@@ -390,13 +410,20 @@ def plan(request):
     filas = [_resumen(c, hoy) for c in qs]
     if g.get('estado'):
         filas = [f for f in filas if f['estado'] == g['estado']]
+    return filas, anio, mes, vista
+
+
+@requiere_ver_todo
+def plan(request):
+    hoy = reglas.hoy()
+    g = request.GET
+    filas, anio, mes, vista = _filas_plan(g, hoy)
     contexto = {
         'filas': filas, 'anio': anio, 'mes': mes, 'vista': vista, 'meses': list(enumerate(MESES, 1)),
         'anios': range(hoy.year - 2, hoy.year + 2), 'tipos': Capacitacion.TIPOS,
         'capacitadores': PerfilCapacitacion.objects.filter(capacitaciones_a_cargo__isnull=False).distinct()
         .select_related('trabajador'),
-        'estados': ['Programada', 'Por registrar', 'Sin examen', 'En evaluación', 'Evaluada', 'Cancelada'],
-        'filtros': g, 'hoy': hoy,
+        'estados': ETAPAS, 'filtros': g, 'hoy': hoy, 'consulta': request.GET.urlencode(),
         'pendientes_reapertura': SolicitudReapertura.objects.filter(estado=SolicitudReapertura.PENDIENTE).count(),
     }
     if vista == 'mes':
@@ -407,6 +434,22 @@ def plan(request):
         semanas = calendar.Calendar(firstweekday=0).monthdatescalendar(anio, mes_cal)
         contexto.update(mes_cal=mes_cal, nombre_mes=MESES[mes_cal - 1],
                         semanas=[[(d, d.month == mes_cal, por_dia.get(d, [])) for d in s] for s in semanas])
+    elif vista == 'semana':
+        # Piloto: calendario semanal (lunes a domingo), con ‹ › para moverse.
+        from datetime import date
+        try:
+            dia = date.fromisoformat(g.get('dia') or '')
+        except ValueError:
+            dia = hoy if anio == hoy.year else date(anio, mes or 1, 1)
+        lunes = dia - timedelta(days=dia.weekday())
+        por_dia = defaultdict(list)
+        for f in filas:
+            por_dia[f['cap'].fecha].append(f)
+        dias = [lunes + timedelta(days=i) for i in range(7)]
+        contexto.update(semana=[(d, por_dia.get(d, [])) for d in dias], lunes=lunes,
+                        semana_antes=(lunes - timedelta(days=7)).isoformat(),
+                        semana_despues=(lunes + timedelta(days=7)).isoformat(),
+                        anio_antes=(lunes - timedelta(days=7)).year, anio_despues=(lunes + timedelta(days=7)).year)
     elif vista == 'anio':
         por_mes = defaultdict(list)
         for f in filas:
@@ -448,16 +491,27 @@ def capacitacion(request, pk):
     hoy = reglas.hoy()
     examen = cap.examen_vigente()
     personas = []
-    for conv in (cap.convocatorias.select_related('perfil__trabajador', 'recuperacion__responsable__trabajador')
-                 .prefetch_related('resultados', 'reaperturas')):
+    convs = list(cap.convocatorias.select_related('perfil__trabajador', 'recuperacion__responsable__trabajador')
+                 .prefetch_related('resultados', 'reaperturas'))
+    pedidas = set(SolicitudReapertura.objects.filter(convocatoria__capacitacion=cap,
+                                                     estado=SolicitudReapertura.PENDIENTE)
+                  .values_list('convocatoria_id', flat=True))
+    conteo = {k: 0 for k, _ in GRUPOS_SEGUIMIENTO}
+    for conv in convs:
         info = op.situacion(conv, examen, hoy)
         info['recuperacion'] = getattr(conv, 'recuperacion', None)
+        info['grupos'] = _grupos_persona(info, conv.pk in pedidas) if examen and op.fecha_base(conv) else []
+        for g in info['grupos']:
+            conteo[g] += 1
         personas.append(info)
-    validos = [i['resultado'] for i in personas if i['resultado'] and not i['resultado'].anulado]
-    promedio = (sum(r.nota for r in validos) / len(validos)).quantize(Decimal('0.01')) if validos else None
+    etapa, promedio, respondidos, elegibles = op.estado_capacitacion(cap, hoy, convs)
     return mostrar(request, 'capacitacion.html', {
         'cap': cap, 'examen': examen, 'personas': personas, 'hoy': hoy, 'promedio': promedio,
-        'eficaz': promedio is not None and promedio >= cap.umbral,
+        'etapa': etapa, 'clase_etapa': CLASE_ETAPA[etapa], 'respondidos': respondidos, 'elegibles': elegibles,
+        'completo': bool(elegibles) and respondidos == elegibles, 'eficaz': etapa == 'Eficaz',
+        'volver_a_dictar': etapa == 'Volver a dictar', 'peso_conocimiento': 100 - cap.peso_reaccion, 'repeticiones': cap.repeticiones.all(),
+        'grupos': [(k, nombre, conteo[k]) for k, nombre in GRUPOS_SEGUIMIENTO],
+        'por_retroalimentar': [i for i in personas if 'no_eficaz' in i['grupos']],
         'evidencias': cap.evidencias.all(), 'reprogramaciones': cap.reprogramaciones.select_related('actor'),
         'borrador': cap.examenes.filter(estado=Examen.BORRADOR).first(),
         'reaperturas': SolicitudReapertura.objects.filter(convocatoria__capacitacion=cap,
@@ -548,6 +602,11 @@ def examen(request, pk):
         try:
             op.guardar_examen(cap, preguntas, publicar=publicar, confirmar=request.POST.get('confirmar') == '1',
                               actor=request.user, request=request)
+        except op.PlazoVencido:
+            pedir_confirmacion = True
+            messages.warning(request, f'El plazo original ya venció. Si publicas, quienes no respondieron tendrán un '
+                                      f'nuevo plazo de {cap.dias_ventana} días calendario desde hoy. Si no, el examen '
+                                      'queda sin publicar.')
         except op.NecesitaConfirmacion:
             pedir_confirmacion = True
             messages.warning(request, 'Este examen ya tiene respuestas. Si continúas, se archiva la versión actual, '
@@ -678,3 +737,319 @@ def historial(request):
                        | Q(actor__username__icontains=q))
     pagina = Paginator(qs, 50).get_page(request.GET.get('p'))
     return mostrar(request, 'historial.html', {'pagina': pagina, 'q': request.GET.get('q', '')})
+
+
+# --- Fase 2 del piloto: seguimiento, FOR-008, exportaciones, indicadores, inasistencias y configuración ---------
+
+@requiere_admin
+@require_POST
+def reabrir(request, pk):
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    try:
+        n = op.reabrir_vencidas(cap, actor=request.user, request=request)
+        messages.success(request, f'Plazo nuevo de {cap.dias_ventana} días desde hoy para {n} persona'
+                                  f'{"s" if n != 1 else ""}.')
+    except ValidationError as exc:
+        _error(request, exc)
+    return redirect('capacitacion', cap.pk)
+
+
+@requiere_admin
+@require_POST
+def retroalimentacion(request, pk):
+    res = get_object_or_404(Resultado.objects.select_related('convocatoria'), pk=pk)
+    try:
+        op.registrar_retroalimentacion(res, request.POST.get('retroalimentacion'), actor=request.user,
+                                       request=request)
+        messages.success(request, 'Retroalimentación guardada.')
+    except ValidationError as exc:
+        _error(request, exc)
+    return redirect('capacitacion', res.convocatoria.capacitacion_id)
+
+
+@requiere_ver_todo
+def formato(request, pk):
+    """VCF-RRHH-FOR-008 de una evaluación, listo para imprimir o guardar como PDF."""
+    from django.templatetags.static import static
+    from . import expedientes
+    res = get_object_or_404(Resultado.objects.select_related(
+        'convocatoria__perfil__trabajador', 'convocatoria__capacitacion__capacitador__trabajador', 'examen',
+        'convocatoria__recuperacion__responsable__trabajador'), pk=pk)
+    return render(request, 'capacitaciones/formato_eficacia.html', {
+        **expedientes.contexto_formato(res), 'css_url': static('capacitaciones/formato.css'),
+        'js_url': static('capacitaciones/capacitaciones.js'), 'logo_src': static('img/LogoF.png'),
+        'volver': reverse('capacitacion', args=[res.convocatoria.capacitacion_id])})
+
+
+def _descarga(contenido, nombre, tipo):
+    from django.http import HttpResponse
+    r = HttpResponse(contenido, content_type=tipo)
+    r['Content-Disposition'] = f'attachment; filename="{nombre}"'
+    return r
+
+
+@requiere_ver_todo
+def resultados_csv(request, pk):
+    from . import expedientes
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    return _descarga(expedientes.csv_resultados(cap), f'Resultados-{cap.pk}.csv', 'text/csv; charset=utf-8')
+
+
+@requiere_ver_todo
+def plan_csv(request):
+    from . import expedientes
+    filas, anio, mes, _ = _filas_plan(request.GET, reglas.hoy())
+    return _descarga(expedientes.csv_plan(filas), f'Plan-VICAF-{anio}{f"-{mes:02d}" if mes else ""}.csv',
+                     'text/csv; charset=utf-8')
+
+
+@requiere_admin
+def expediente(request, pk):
+    """Expediente digital de una capacitación (uso interno: datos personales y clave del examen)."""
+    from . import auditoria, expedientes
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    contenido = expedientes.zip_de(expedientes.archivos_expediente(cap))
+    auditoria.registrar(request.user, 'Descarga de expediente', 'capacitacion', cap.pk, capacitacion=cap,
+                        request=request)
+    return _descarga(contenido, f'VICAF-{cap.pk}-{reglas.hoy():%Y-%m-%d}.zip', 'application/zip')
+
+
+@requiere_admin
+@require_POST
+def expedientes_lote(request):
+    """Expedientes de lo filtrado en el plan: se arman en Celery (regla 7) y llegan como aviso con enlace."""
+    from .tasks import armar_expedientes
+    filas, anio, mes, _ = _filas_plan(request.POST, reglas.hoy())  # filtros del formulario del plan
+    ids = [f['cap'].pk for f in filas if f['cap'].estado != Capacitacion.PROGRAMADA]
+    if not ids:
+        messages.error(request, 'No hay capacitaciones ejecutadas con esos filtros.')
+    else:
+        rango = f'{anio}' + (f'-{mes:02d}' if mes else '')
+        transaction.on_commit(lambda: armar_expedientes.delay(ids, request.perfil.pk, rango))
+        messages.success(request, f'Preparando {len(ids)} expedientes. Te llegará un aviso en la campana con el '
+                                  'enlace de descarga.')
+    datos = request.POST.copy()
+    datos.pop('csrfmiddlewaretoken', None)
+    return redirect(reverse('plan') + '?' + datos.urlencode())
+
+
+@requiere_admin
+def descargar_lote(request, nombre):
+    """ZIP armado por `armar_expedientes`: solo lo baja quien lo pidió."""
+    from correo.almacen import obtener_almacen
+    if not re.fullmatch(r'[0-9a-f]{32}', nombre):
+        raise Http404
+    ruta = f'capacitaciones/lotes/{request.perfil.pk}/{nombre}.zip'
+    almacen = obtener_almacen()
+    if not almacen.exists(ruta):
+        raise Http404
+    return FileResponse(almacen.open(ruta, 'rb'), as_attachment=True, filename=f'VICAF-Expedientes-{nombre[:8]}.zip')
+
+
+# Indicadores (piloto `dashboard`): grupos por capacitación y por participante.
+METRICAS = [
+    ('all', 'Plan anual'), ('late', 'Ejecución atrasada'), ('held', 'Ejecutadas'), ('prepare', 'Falta examen'),
+    ('review', 'Por revisar en RR. HH.'), ('open', 'Por responder'), ('expired', 'Evaluaciones vencidas'),
+    ('feedback', 'Retroalimentación pendiente'), ('repeat', 'Volver a dictar'), ('passed', 'Eficaces'),
+]
+POR_PARTICIPANTE = {'open', 'expired', 'feedback'}
+
+
+def _arco(pct):
+    """Arco SVG del anillo (sin estilos en línea: la CSP no los admite)."""
+    import math
+    r = 42
+    largo = 2 * math.pi * r
+    return {'largo': f'{largo:.2f}', 'lleno': f'{largo * pct / 100:.2f}'}
+
+
+def _anillo(titulo, n, d, color):
+    pct = (100 * n / d) if d else 0
+    return {'titulo': titulo, 'n': n, 'd': d, 'pct': f'{pct:.1f}'.replace('.', ',').replace(',0', ''),
+            'color': color, **_arco(pct)}
+
+
+@requiere_ver_todo
+def indicadores(request):
+    hoy = reglas.hoy()
+    g = request.GET
+    anios = sorted({d.year for d in Capacitacion.objects.values_list('fecha_programada', flat=True)} | {hoy.year})
+    anio = int(g.get('anio') or hoy.year)
+    mes = int(g.get('mes') or 0)
+    tipo = g.get('tipo') or ''
+    metrica = g.get('metrica') if g.get('metrica') in dict(METRICAS) else 'all'
+    caps = (Capacitacion.objects.filter(fecha_programada__year=anio).exclude(estado=Capacitacion.CANCELADA)
+            .select_related('capacitador__trabajador')
+            .prefetch_related('convocatorias__recuperacion', 'convocatorias__perfil__trabajador', 'repeticiones'))
+    if tipo:
+        caps = caps.filter(tipo=tipo)
+    todas = list(caps)
+    filas = [c for c in todas if not mes or c.fecha_programada.month == mes]
+    sets = {k: [] for k, _ in METRICAS}
+    total = respondidas = 0
+    for cap in filas:
+        etapa, promedio, respondidos, elegibles = op.estado_capacitacion(cap, hoy)
+        sets['all'].append((cap, etapa))
+        if cap.estado == Capacitacion.PROGRAMADA:
+            if cap.fecha_programada < hoy:
+                sets['late'].append((cap, f'Programada el {cap.fecha_programada:%d/%m/%Y}'))
+            continue
+        sets['held'].append((cap, f'{cap.fecha_real:%d/%m/%Y}'))
+        examen = cap.examen_vigente()
+        if examen is None:
+            sets['review' if etapa == 'Revisión de RR. HH.' else 'prepare'].append((cap, etapa))
+            continue
+        for conv in cap.convocatorias.all():
+            if not op.fecha_base(conv):
+                continue
+            total += 1
+            info = op.situacion(conv, examen, hoy)
+            r = info['resultado']
+            if r:
+                respondidas += 1
+                if not r.eficaz and not r.retroalimentacion.strip():
+                    sets['feedback'].append((cap, f'{conv.perfil.nombre} · {r.nota}/5'))
+            elif info['estado'] in (op.ABIERTA, op.VENCIDA):
+                clave = 'expired' if info['estado'] == op.VENCIDA else 'open'
+                sets[clave].append((cap, f'{conv.perfil.nombre} · Hasta {info["fin"]:%d/%m/%Y}'))
+        if etapa == 'Eficaz':
+            sets['passed'].append((cap, f'{promedio}/5'))
+        elif etapa == 'Volver a dictar':
+            sets['repeat'].append((cap, f'{promedio}/5' + (' · Repetición programada'
+                                                           if cap.repeticiones.all() else '')))
+    completadas = len(sets['passed']) + len(sets['repeat'])
+    anillos = [_anillo('Ejecuciones registradas', len(sets['held']), len(filas), '#253776'),
+               _anillo('Respuestas recibidas', respondidas, total, '#f6a31c'),
+               _anillo('Capacitaciones eficaces', len(sets['passed']), completadas, '#157766')]
+    # Asistencia y recuperaciones (piloto `absenceStats`): sesiones ejecutadas con convocatoria.
+    convocados = faltas = recuperadas = exoneradas = 0
+    for cap in filas:
+        if cap.estado != Capacitacion.EJECUTADA:
+            continue
+        for conv in cap.convocatorias.all():
+            if not conv.convocado:
+                continue
+            convocados += 1
+            if conv.asistio is False:
+                faltas += 1
+                rec = getattr(conv, 'recuperacion', None)
+                recuperadas += bool(rec and rec.estado == Recuperacion.RECUPERADA)
+                exoneradas += bool(rec and rec.estado == Recuperacion.EXONERADA)
+    # Plan por mes (o por tipo si se eligió un mes): programadas y ejecutadas.
+    if mes:
+        grupos = [(t, nombre) for t, nombre in Capacitacion.TIPOS if not tipo or t == tipo]
+        valores = [(nombre, [c for c in filas if c.tipo == t], f'?anio={anio}&mes={mes}&tipo={t}') for t, nombre in grupos]
+    else:
+        valores = [(MESES[n - 1][:3], [c for c in filas if c.fecha_programada.month == n],
+                    f'?anio={anio}&mes={n}&tipo={tipo}') for n in range(1, 13)]
+    maximo = max([len(v[1]) for v in valores] + [1])
+    barras = []
+    for i, (nombre, lista, enlace) in enumerate(valores):
+        prog, ejec = len(lista), sum(1 for c in lista if c.estado == Capacitacion.EJECUTADA)
+        x = 10 + i * (560 / len(valores))
+        ancho = max(8.0, 560 / len(valores) / 2 - 6)
+        barras.append({'nombre': nombre, 'enlace': enlace, 'prog': prog, 'ejec': ejec,
+                       'x1': f'{x:.1f}', 'x2': f'{x + ancho + 2:.1f}', 'ancho': f'{ancho:.1f}',
+                       'xt': f'{x + ancho + 1:.1f}',
+                       'h1': f'{140 * prog / maximo:.1f}', 'y1': f'{150 - 140 * prog / maximo:.1f}',
+                       'h2': f'{140 * ejec / maximo:.1f}', 'y2': f'{150 - 140 * ejec / maximo:.1f}'})
+    pendientes = lambda claves: [(k, dict(METRICAS)[k], len(sets[k]),  # noqa: E731
+                                  max(len(sets[c]) for c in claves) or 1) for k in claves]
+    # Motivos de postergación (piloto `reasonChart`): cambios a una fecha posterior, según la fecha postergada.
+    posterg = Reprogramacion.objects.filter(fecha_anterior__year=anio, fecha_nueva__gt=F('fecha_anterior'),
+                                            capacitacion__in=[c.pk for c in todas]).select_related('capacitacion')
+    if mes:
+        posterg = posterg.filter(fecha_anterior__month=mes)
+    posterg = list(posterg)
+    motivos = []
+    for clave, nombre in Reprogramacion.CATEGORIAS:
+        items = [r for r in posterg if r.categoria == clave]
+        if items:
+            motivos.append({'nombre': nombre, 'items': items, 'n': len(items),
+                            'pct': f'{100 * len(items) / len(posterg):.1f}'.replace('.', ',')})
+    motivos.sort(key=lambda m: -m['n'])
+    return mostrar(request, 'indicadores.html', {
+        'anios': anios, 'anio': anio, 'mes': mes, 'tipo': tipo, 'meses': list(enumerate(MESES, 1)),
+        'nombre_mes': MESES[mes - 1] if mes else 'Todo el año', 'tipos': Capacitacion.TIPOS,
+        'anillos': anillos, 'barras': barras, 'por_mes': not mes,
+        'asistencia': {'convocados': convocados, 'asistieron': convocados - faltas, 'faltas': faltas,
+                       'recuperadas': recuperadas, 'exoneradas': exoneradas,
+                       'por_recuperar': faltas - recuperadas - exoneradas,
+                       'pct': round(100 * (convocados - faltas) / convocados) if convocados else None},
+        'por_capacitacion': pendientes(['late', 'prepare', 'review', 'repeat']),
+        'por_participante': pendientes(['open', 'expired', 'feedback']),
+        'metricas': [(k, nombre, len(sets[k])) for k, nombre in METRICAS], 'metrica': metrica,
+        'nombre_metrica': dict(METRICAS)[metrica], 'casos': sets[metrica],
+        'casos_participante': metrica in POR_PARTICIPANTE,
+        'motivos': motivos, 'n_posterg': len(posterg), 'n_afectadas': len({r.capacitacion_id for r in posterg}),
+        'filtro_base': f'anio={anio}&mes={mes or ""}&tipo={tipo}',
+    })
+
+
+ESTADOS_INASISTENCIA = ['Pendiente', 'Programada', 'Atrasada', 'Recuperada', 'Exonerada']
+
+
+def _inasistencias(request, hoy):
+    from . import expedientes
+    g = request.GET
+    qs = (Convocatoria.objects.filter(convocado=True, asistio=False, capacitacion__estado=Capacitacion.EJECUTADA)
+          .select_related('perfil__trabajador', 'capacitacion', 'recuperacion__responsable__trabajador')
+          .order_by('-capacitacion__fecha_real', 'perfil__trabajador__nombre_completo'))
+    if g.get('anio'):
+        qs = qs.filter(capacitacion__fecha_real__year=g['anio'])
+    if g.get('mes'):
+        qs = qs.filter(capacitacion__fecha_real__month=g['mes'])
+    if g.get('q'):
+        qs = qs.filter(Q(perfil__trabajador__nombre_completo__icontains=g['q']) | Q(capacitacion__tema__icontains=g['q']))
+    filas = []
+    for conv in qs:
+        rec = getattr(conv, 'recuperacion', None)
+        estado = expedientes.estado_inasistencia(rec, hoy)
+        just = rec.get_justificacion_display() if rec and rec.justificacion else 'Por justificar'
+        if g.get('estado') and g['estado'] not in (estado, just):
+            continue
+        filas.append({'conv': conv, 'rec': rec, 'estado': estado, 'justificacion': just,
+                      'detalle': expedientes.texto_recuperacion(rec)})
+    return filas
+
+
+@requiere_admin
+def inasistencias(request):
+    hoy = reglas.hoy()
+    filas = _inasistencias(request, hoy)
+    rec = sum(1 for f in filas if f['estado'] == 'Recuperada')
+    exo = sum(1 for f in filas if f['estado'] == 'Exonerada')
+    anios = sorted({d.year for d in Capacitacion.objects.exclude(fecha_real=None).values_list('fecha_real', flat=True)})
+    return mostrar(request, 'inasistencias.html', {
+        'filas': filas, 'recuperadas': rec, 'exoneradas': exo, 'por_recuperar': len(filas) - rec - exo,
+        'anios': anios, 'meses': list(enumerate(MESES, 1)), 'filtros': request.GET,
+        'estados': ESTADOS_INASISTENCIA + [j for _, j in Recuperacion.JUSTIFICACIONES if j != 'Sin justificar']
+        + ['Por justificar'], 'consulta': request.GET.urlencode(),
+    })
+
+
+@requiere_admin
+def inasistencias_csv(request):
+    from . import expedientes
+    return _descarga(expedientes.csv_inasistencias(_inasistencias(request, reglas.hoy())), 'Inasistencias.csv',
+                     'text/csv; charset=utf-8')
+
+
+@requiere_admin
+def configuracion(request):
+    from .forms import ConfiguracionForm
+    from .models import ConfiguracionCapacitacion
+    cfg = ConfiguracionCapacitacion.actual()
+    form = ConfiguracionForm(request.POST or None, instance=cfg)
+    if request.method == 'POST' and form.is_valid():
+        anterior = {k: str(getattr(ConfiguracionCapacitacion.actual(), k)) for k in form.fields}
+        cfg = form.save(commit=False)
+        cfg.actualizado_por = request.user
+        cfg.save()
+        from . import auditoria
+        auditoria.registrar(request.user, 'Configuración de evaluaciones', 'configuracion', cfg.pk, request=request,
+                            cambios={k: [anterior[k], str(getattr(cfg, k))] for k in form.fields
+                                     if anterior[k] != str(getattr(cfg, k))})
+        messages.success(request, 'Configuración guardada. Se aplica a los exámenes que se publiquen por primera vez.')
+        return redirect('configuracion')
+    return mostrar(request, 'configuracion.html', {'form': form, 'cfg': cfg, 'conocimiento': 100 - cfg.peso_reaccion})

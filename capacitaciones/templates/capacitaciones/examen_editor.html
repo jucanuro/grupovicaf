@@ -1,7 +1,7 @@
 {% extends 'capacitaciones/base.html' %}
 {% block titulo %}Examen · {{ cap.tema }}{% endblock %}
 {% block contenido %}
-<section class="hero"><small>Crear examen</small><h1>{{ cap.tema }}</h1>
+<section class="hero"><small>{% if cap.estado == 'ejecutada' %}Crear examen{% else %}Borrador del examen · antes de la ejecución{% endif %}</small><h1>{{ cap.tema }}</h1>
   <p>10 preguntas de igual valor. La reacción (5 criterios) y la implementación se agregan solas.
   {% if vigente %}Publicado: versión {{ vigente.version }}.{% endif %}{% if borrador %} Borrador: versión {{ borrador.version }}.{% endif %}</p></section>
 <div class="acciones">
@@ -32,7 +32,8 @@
   {% endfor %}
   <p class="acciones">
     <button type="submit" name="accion" value="borrador">Guardar borrador</button>
-    <button class="on" type="submit" name="accion" value="publicar" {% if pedir_confirmacion %}data-confirmado{% endif %}>{% if pedir_confirmacion %}Confirmar y publicar nueva versión{% else %}Publicar{% endif %}</button>
+    {% if cap.estado == 'ejecutada' %}<button class="on" type="submit" name="accion" value="publicar" {% if pedir_confirmacion %}data-confirmado{% endif %}>{% if pedir_confirmacion %}Confirmar y publicar{% else %}Publicar{% endif %}</button>
+    {% else %}<small class="muted">Podrás publicar después de registrar la ejecución y los asistentes.</small>{% endif %}
   </p>
 </form>
 {% endblock %}

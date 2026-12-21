@@ -12,23 +12,28 @@
       <a class="btn" href="{% url 'capacitacion_editar' cap.pk %}">Editar</a>
       <a class="btn" href="{% url 'reprogramar' cap.pk %}">Reprogramar</a>
       <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">Registrar ejecución</a>
+      <a class="btn" href="{% url 'examen' cap.pk %}">{% if borrador %}Continuar borrador del examen{% else %}Preparar examen (borrador){% endif %}</a>
       <button class="peligro" type="button" data-abrir="dlg-cancelar">Cancelar</button>
     {% elif cap.estado == 'ejecutada' %}
       <a class="btn on" href="{% url 'examen' cap.pk %}">{% if examen or borrador %}Editar examen{% else %}Crear examen{% endif %}</a>
-      {% if promedio is not None and not eficaz %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}?origen={{ cap.pk }}">Volver a dictar</a>{% endif %}
+      {% if volver_a_dictar %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}?origen={{ cap.pk }}">Volver a dictar</a>{% endif %}
+      {% if grupos.2.2 %}<form method="post" action="{% url 'reabrir' cap.pk %}" data-confirmar="¿Dar {{ cap.dias_ventana }} días calendario desde hoy a quienes aún no respondieron y tienen el plazo vencido? Las notas registradas se conservan.">{% csrf_token %}<button class="oro" type="submit">Reabrir por {{ cap.dias_ventana }} días</button></form>{% endif %}
     {% endif %}
+    {% if cap.estado != 'programada' %}<a class="btn" href="{% url 'expediente' cap.pk %}">Expediente ZIP</a>{% endif %}
   {% endif %}
+  {% if examen %}<a class="btn" href="{% url 'resultados_csv' cap.pk %}">Exportar resultados CSV</a>{% endif %}
 </div>
+{% if repeticiones %}<p>{% for r in repeticiones %}<span class="etq azul">Repetición programada</span> <a href="{% url 'capacitacion' r.pk %}">{{ r.tema }} · {{ r.fecha|date:"d/m/Y" }}</a> {% endfor %}</p>{% endif %}
 
 {% if cap.estado == 'ejecutada' %}
 <section class="fila">
-  <div><h2>Evaluación</h2>
-    {% if examen %}<span class="etq verde">Examen publicado · versión {{ examen.version }}</span>{% else %}<span class="etq">Sin examen publicado</span>{% endif %}
+  <div><h2>Evaluación <span class="etq {{ clase_etapa }}">{{ etapa }}</span></h2>
+    {% if examen %}<span class="etq verde">Examen publicado · versión {{ examen.version }}</span> <small>{{ respondidos }} de {{ elegibles }} respuestas vigentes · {{ cap.peso_reaccion }} % reacción · {{ peso_conocimiento }} % conocimiento · Eficaz desde {{ cap.umbral }}/5</small>{% else %}<span class="etq">Sin examen publicado</span>{% endif %}
     {% if borrador %}<span class="etq azul">Borrador versión {{ borrador.version }}</span>{% endif %}
     {% if anulados %}<small class="muted"> · {{ anulados }} respuesta{{ anulados|pluralize }} archivada{{ anulados|pluralize }} por cambio de versión</small>{% endif %}
   </div>
-  <div>{% if promedio is not None %}<span class="nota-grande">{{ promedio }}</span> <small>/ 5 promedio</small>
-    {% if eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz (umbral {{ cap.umbral }})</span>{% endif %}{% else %}<small class="muted">Sin respuestas aún</small>{% endif %}</div>
+  <div>{% if promedio is not None %}<span class="nota-grande">{{ promedio }}</span> <small>/ 5 promedio{% if not completo %} parcial{% endif %}</small>
+    {% if completo %}{% if eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz (umbral {{ cap.umbral }})</span>{% endif %}{% else %}<small class="muted">El resultado general se calcula con todas las respuestas.</small>{% endif %}{% else %}<small class="muted">Sin respuestas aún</small>{% endif %}</div>
 </section>
 {% endif %}
 
@@ -44,22 +49,45 @@
 </section>
 {% endif %}
 
-<section><h2>Personal convocado y asistencia</h2>
-<div class="scroll-x"><table class="tabla">
+<section><h2>Personal convocado y seguimiento</h2>
+{% if examen %}<nav class="pestanas" aria-label="Filtros del seguimiento" data-grupos-filtro>
+  {% for k, nombre, n in grupos %}{% if k != 'eficaz' and k != 'no_eficaz' %}<button type="button" class="chico {% if k == 'todos' %}on{% endif %}" data-grupo="{{ k }}">{{ nombre }} · {{ n }}</button>{% endif %}{% endfor %}
+</nav>
+<div class="filtros"><input type="search" data-buscar-persona placeholder="Nombre o correo" aria-label="Buscar persona">
+  <select data-grupo-select aria-label="Grupo">{% for k, nombre, n in grupos %}<option value="{{ k }}">{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
+<div class="scroll-x"><table class="tabla" data-seguimiento>
   <thead><tr><th>Persona</th><th>Asistencia original</th><th>Recuperación</th><th>Evaluación</th><th>Nota</th><th></th></tr></thead>
   <tbody>
   {% for i in personas %}
-  <tr><td>{{ i.conv.perfil.nombre }}{% if not i.conv.perfil.activo %} <span class="etq gris">Baja</span>{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</td>
+  <tr data-grupos="{{ i.grupos|join:' ' }} todos" data-texto="{{ i.conv.perfil.nombre|lower }} {{ i.conv.perfil.correo_acceso }}"><td>{{ i.conv.perfil.nombre }}{% if not i.conv.perfil.activo %} <span class="etq gris">Baja</span>{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</td>
     <td>{% if i.conv.asistio %}Asistió{% elif i.conv.asistio is False %}<span class="etq rojo">No asistió</span>{% else %}—{% endif %}</td>
     <td>{% if i.recuperacion %}<span class="etq {% if i.recuperacion.estado == 'recuperada' %}verde{% elif i.recuperacion.estado == 'exonerada' %}gris{% endif %}">{{ i.recuperacion.get_estado_display }}</span>
         {% if i.recuperacion.modalidad %}<br><small>{{ i.recuperacion.get_modalidad_display }}{% if i.recuperacion.responsable %} · {{ i.recuperacion.responsable.nombre }}{% endif %}</small>{% endif %}
         {% if es_admin %}<br><a href="{% url 'recuperacion' i.recuperacion.pk %}">Gestionar</a>{% endif %}{% else %}—{% endif %}</td>
     <td>{% include 'capacitaciones/_estado_persona.html' %}</td>
-    <td>{% if i.resultado %}<a href="{% url 'resultado' i.resultado.pk %}"><b>{{ i.resultado.nota }}</b></a>{% if i.resultado.eficaz %} <span class="etq verde">Eficaz</span>{% else %} <span class="etq rojo">Bajo umbral</span>{% endif %}{% else %}—{% endif %}</td>
+    <td>{% if i.resultado %}<a href="{% url 'resultado' i.resultado.pk %}"><b>{{ i.resultado.nota }}</b></a>{% if i.resultado.eficaz %} <span class="etq verde">Eficaz</span>{% elif i.resultado.retroalimentacion %} <span class="etq rojo">No eficaz</span> <small>Retroalimentación registrada</small>{% else %} <span class="etq rojo">No eficaz</span> <small>Por retroalimentar</small>{% endif %}
+        <br><a class="btn chico" href="{% url 'formato' i.resultado.pk %}">Ver formato / PDF</a>{% else %}—{% endif %}</td>
     <td>{% if es_admin and i.inicio and not i.resultado %}<button class="chico" type="button" data-ampliar="{% url 'ampliar' i.conv.pk %}" data-persona="{{ i.conv.perfil.nombre }}">Ampliar plazo</button>{% endif %}</td></tr>
   {% endfor %}
   </tbody></table></div>
+  <p class="vacio" data-sin-coincidencias hidden>Sin coincidencias.</p>
 </section>
+
+{% if por_retroalimentar %}
+<section><h2>Retroalimentación</h2>
+  <p class="muted">Seguimiento individual de quien quedó por debajo de {{ cap.umbral }}/5. La persona la ve en su portal.</p>
+  {% for i in por_retroalimentar %}
+  <details class="caja" {% if not i.resultado.retroalimentacion %}open{% endif %}><summary>{{ i.conv.perfil.nombre }} · {{ i.resultado.nota }}/5 · {% if i.resultado.retroalimentacion %}Retroalimentación registrada{% else %}Por retroalimentar{% endif %}</summary>
+    <p><small>{{ i.resultado.aciertos }}/10 aciertos · Implementación: {{ i.resultado.implementacion }}</small></p>
+    {% if es_admin %}<form method="post" action="{% url 'retroalimentacion' i.resultado.pk %}">{% csrf_token %}
+      <label for="retro-{{ i.resultado.pk }}">Retroalimentación</label>
+      <textarea id="retro-{{ i.resultado.pk }}" name="retroalimentacion" maxlength="3000" required>{{ i.resultado.retroalimentacion }}</textarea>
+      <p><button class="on chico" type="submit">Guardar retroalimentación</button>{% if i.resultado.retroalimentado_en %} <small class="muted">Última: {{ i.resultado.retroalimentado_en|date:"d/m/Y H:i" }}</small>{% endif %}</p></form>
+    {% else %}<p>{{ i.resultado.retroalimentacion|default:"Pendiente de registro" }}</p>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
 
 {% if evidencias %}
 <section><h2>Evidencias</h2>

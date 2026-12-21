@@ -1,0 +1,26 @@
+/* Hojas imprimibles (VCF-RRHH-FOR-008 y expediente), como el piloto. Van también dentro del ZIP. */
+*{box-sizing:border-box}
+body.formato{font:10pt/1.32 Arial,sans-serif;color:#172649;max-width:190mm;margin:12px auto;padding:8px;overflow-wrap:anywhere;background:#fff}
+body.formato header{display:flex;align-items:center;gap:12px;border:1px solid #253776;padding:8px}
+body.formato header img{width:30mm;height:auto}
+body.formato h1{font-size:13pt;margin:2px 0}
+body.formato small{font-size:8pt}
+body.formato h2{font-size:10pt;background:#253776;color:#fff;border-left:4px solid #f6a31c;padding:5px 8px;margin:10px 0 4px;break-after:avoid}
+body.formato table{border-collapse:collapse;width:100%;table-layout:fixed}
+body.formato td,body.formato th{border:1px solid #b7b7b7;padding:4px 6px;text-align:left;vertical-align:top}
+body.formato th{background:#eef1f8}
+body.formato tr,body.formato header,body.formato .resumen{break-inside:avoid}
+body.formato p{margin:5px 0}
+body.formato .pre{white-space:pre-wrap}
+body.formato strong{color:#253776}
+body.formato .resumen{margin-top:10px}
+body.formato footer{border-top:1px solid #b7b7b7;margin-top:10px;padding-top:5px;font-size:8pt}
+body.formato button,body.formato .btn{padding:8px 12px;background:#253776;color:#fff;border:0;border-radius:5px;cursor:pointer;margin-bottom:10px;font:inherit;text-decoration:none;display:inline-block}
+body.formato .btn{background:#fff;color:#253776;border:1px solid #b7b7b7}
+body.formato .w6{width:6%}.w15{width:15%}.w16{width:16%}.w19{width:19%}.w20{width:20%}.w22{width:22%}.w29{width:29%}
+body.formato dl{display:grid;grid-template-columns:38% 62%;margin:0}
+body.formato dt{font-weight:700;color:#253776;border-top:1px solid #e3e6ee;padding:4px 6px}
+body.formato dd{margin:0;border-top:1px solid #e3e6ee;padding:4px 6px;white-space:pre-wrap}
+@page{size:A4;margin:12mm}
+@media print{.no-imprimir{display:none}body.formato{margin:0;padding:0;font-size:9pt}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body.formato h2{border:1px solid #253776;border-left:4px solid #f6a31c}body.formato td,body.formato th{padding:3px 5px}}

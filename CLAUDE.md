@@ -391,7 +391,7 @@ permisos. Permisos `capacitaciones.administrar` (RR. HH.) y `capacitaciones.ver`
 anula las respuestas y reabre). Avisos en campana y correo desde `capacitaciones@` por el SMTP de SES (`tasks.py`, Celery;
 `Aviso.clave` deduplica; beat diario `barrido_diario` 07:00). Evidencias en el almacén privado del correo (`capacitaciones/…`),
 descarga por Django. Bitácora `EventoCapacitacion`. Alta inicial: `manage.py capacitaciones_alta`. Despliegue:
-`deploy/capacitaciones/README.md`. Fase 2 pendiente: indicadores, FOR-008, expedientes ZIP, retroalimentación y OneDrive.
+`deploy/capacitaciones/README.md`. **Fase 2 (piloto, administración)**: retroalimentación por resultado bajo el umbral (`op.registrar_retroalimentacion`, aviso al trabajador), etapas del plan como el piloto (`op.estado_capacitacion`: Preparar examen, Revisión de RR. HH., En espera/En evaluación/Vencida, Volver a dictar solo con todas las respuestas, Eficaz), seguimiento con filtros rápidos, «Reabrir por N días» (`op.reabrir_vencidas`), primer examen con plazo vencido pide confirmar un plazo nuevo (`op.PlazoVencido`), FOR-008 imprimible (`/resultados/<id>/formato/`), CSV con `;`+BOM y sin fórmulas (`expedientes.py`), expediente ZIP por capacitación y por lote (Celery `armar_expedientes` → aviso con enlace; `capacitaciones/lotes/<perfil>/` en el almacén), Indicadores (anillos y columnas en SVG, barras `<progress>`: la CSP no admite estilos en línea), Inasistencias con CSV y Configuración (`ConfiguracionCapacitacion`, se copia a la capacitación al publicar su primer examen; recordatorio 0 = último día). Pendiente: OneDrive.
 
 **Calendario (HU-LIMS-21).** `CalendarioCategoria` es el «calendario»: de
 equipo (con `CalendarioMiembro` que ve o ve y crea; sin miembros lo ven todos)

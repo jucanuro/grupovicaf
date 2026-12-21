@@ -67,4 +67,62 @@ def enviar_aviso(self, aviso_id):
 def barrido_diario():
     """Examen abierto, recordatorio y vencido según la ventana de cada persona (deduplicado)."""
     from .operaciones import avisar_ventanas
+    limpiar_lotes()
     return avisar_ventanas()
+
+
+DIAS_LOTES = 7
+
+
+def limpiar_lotes(dias=DIAS_LOTES):
+    """Los ZIP por lote se pueden volver a generar: se borran a los 7 días (datos personales y claves)."""
+    from datetime import timedelta
+
+    from correo.almacen import obtener_almacen
+    almacen = obtener_almacen()
+    limite = timezone.now() - timedelta(days=dias)
+    borrados = 0
+    try:
+        perfiles, _ = almacen.listdir('capacitaciones/lotes')
+    except (FileNotFoundError, OSError):
+        return 0
+    for perfil in perfiles:
+        for nombre in almacen.listdir(f'capacitaciones/lotes/{perfil}')[1]:
+            ruta = f'capacitaciones/lotes/{perfil}/{nombre}'
+            try:
+                if almacen.get_modified_time(ruta) < limite:
+                    almacen.delete(ruta)
+                    borrados += 1
+            except (NotImplementedError, OSError):
+                continue
+    return borrados
+
+
+@shared_task
+def armar_expedientes(ids, perfil_id, rango):
+    """Expedientes por lote (piloto `downloadSet`): un ZIP con carpeta año/mes/capacitación, guardado en el
+    almacén privado. Quien lo pidió recibe un aviso en la campana con el enlace (solo él puede bajarlo)."""
+    import uuid
+
+    from django.core.files.base import ContentFile
+
+    from correo.almacen import obtener_almacen
+
+    from . import auditoria, expedientes
+    from .avisos import avisar
+    from .models import Capacitacion, PerfilCapacitacion
+    from .operaciones import enlace
+    perfil = PerfilCapacitacion.objects.select_related('trabajador__user').get(pk=perfil_id)
+    archivos_zip = []
+    caps = Capacitacion.objects.filter(pk__in=ids).order_by('fecha_programada', 'pk')
+    for cap in caps:
+        carpeta = expedientes.carpeta_lote(cap)
+        archivos_zip += [(carpeta + ruta, datos) for ruta, datos in expedientes.archivos_expediente(cap)]
+    nombre = uuid.uuid4().hex
+    obtener_almacen().save(f'capacitaciones/lotes/{perfil.pk}/{nombre}.zip',
+                           ContentFile(expedientes.zip_de(archivos_zip)))
+    avisar(perfil, 'expedientes_listos', f'lote:{nombre}', texto=f'{len(ids)} expedientes · {rango}',
+           enlace=enlace('descargar_lote', nombre), correo=False)
+    auditoria.registrar(perfil.user, 'Expedientes por lote', 'perfil', perfil.pk,
+                        cambios={'capacitaciones': ['', str(len(ids))], 'periodo': ['', rango]})
+    return nombre

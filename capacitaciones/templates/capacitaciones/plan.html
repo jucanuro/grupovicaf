@@ -6,10 +6,17 @@
 <div class="fila">
   <nav class="pestanas" aria-label="Vista">
     <a class="btn {% if vista == 'lista' %}on{% endif %}" href="?anio={{ anio }}&vista=lista{% if mes %}&mes={{ mes }}{% endif %}">Lista</a>
+    <a class="btn {% if vista == 'semana' %}on{% endif %}" href="?anio={{ anio }}&vista=semana">Semana</a>
     <a class="btn {% if vista == 'mes' %}on{% endif %}" href="?anio={{ anio }}&vista=mes{% if mes %}&mes={{ mes }}{% endif %}">Mes</a>
     <a class="btn {% if vista == 'anio' %}on{% endif %}" href="?anio={{ anio }}&vista=anio">Año</a>
   </nav>
-  {% if es_admin %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+  <span class="acciones">
+    <a class="btn" href="{% url 'plan_csv' %}?{{ consulta }}">Exportar CSV</a>
+    {% if es_admin %}<form method="post" action="{% url 'expedientes_lote' %}" data-confirmar="Se descargarán los expedientes de las capacitaciones ejecutadas con estos filtros. Incluyen datos personales, claves y evidencias. ¿Continuar?">{% csrf_token %}
+      {% for k, val in filtros.items %}{% if k != 'p' %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endif %}{% endfor %}
+      <button type="submit">Descargar expedientes ZIP</button></form>
+    <a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+  </span>
 </div>
 <form method="get" class="filtros">
   <input type="hidden" name="vista" value="{{ vista }}">
@@ -31,6 +38,15 @@
       <div class="dia {% if not dentro %}fuera{% endif %} {% if dia == hoy %}hoy{% endif %}"><b>{{ dia.day }}</b>
         {% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}" title="{{ f.cap.tema }} · {{ f.estado }}">{{ f.cap.tema }}</a>{% endfor %}</div>
     {% endfor %}{% endfor %}
+  </div>
+{% elif vista == 'semana' %}
+  <div class="fila"><h2>Semana del {{ lunes|date:"d/m/Y" }}</h2>
+    <span class="acciones"><a class="btn chico" href="?anio={{ anio_antes }}&vista=semana&dia={{ semana_antes }}" aria-label="Semana anterior">‹</a><a class="btn chico" href="?anio={{ anio_despues }}&vista=semana&dia={{ semana_despues }}" aria-label="Semana siguiente">›</a></span></div>
+  <div class="lista">
+    {% for dia, items in semana %}
+    <div class="linea cs {% if dia == hoy %}hoy{% endif %}"><span><b>{{ dia|date:"l d/m" }}</b></span>
+      <span>{% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.tema }}</a> <small>{{ f.cap.nombre_capacitador }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h</small> <span class="etq {{ f.clase }}">{{ f.estado }}</span><br>{% empty %}<small class="muted">Sin actividades</small>{% endfor %}</span></div>
+    {% endfor %}
   </div>
 {% elif vista == 'anio' %}
   <div class="anio">

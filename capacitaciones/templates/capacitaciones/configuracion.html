@@ -1,0 +1,24 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Configuración{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Administración</small><h1>Configuración de evaluaciones</h1>
+  <p>Los cambios se aplican al publicar un examen por primera vez. Las versiones posteriores conservan las reglas del examen original.</p></section>
+<form method="post">{% csrf_token %}
+  <section><h2>Calificación</h2>{{ form.non_field_errors }}
+    <div class="grid2">
+      {% include 'capacitaciones/_campo.html' with campo=form.peso_reaccion %}
+      <div class="campo"><label>Conocimiento (%)</label><input type="text" value="{{ conocimiento }}" readonly data-conocimiento></div>
+      {% include 'capacitaciones/_campo.html' with campo=form.umbral %}
+    </div>
+  </section>
+  <section><h2>Plazos y recordatorios</h2>
+    <div class="grid2">
+      {% include 'capacitaciones/_campo.html' with campo=form.meses_espera %}
+      {% include 'capacitaciones/_campo.html' with campo=form.dias_ventana %}
+      {% include 'capacitaciones/_campo.html' with campo=form.dias_recordatorio %}
+    </div>
+    <p class="muted"><small>Ejemplo: con 1 mes y 5 días, una sesión del 10/11 se evalúa del 10 al 14/12. Si el mes siguiente es más corto, se usa su último día.</small></p>
+  </section>
+  <p><button class="on" type="submit">Guardar configuración</button>{% if cfg.actualizado %} <small class="muted">Última modificación: {{ cfg.actualizado|date:"d/m/Y H:i" }}</small>{% endif %}</p>
+</form>
+{% endblock %}

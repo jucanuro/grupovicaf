@@ -90,7 +90,8 @@ class Base(TestCase):
 
     def con_examen(self, **kw):
         cap = self.ejecutada(**kw)
-        op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=cap.fecha_real):
+            op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
         return cap
 
     def respuestas_post(self, examen, buenas=10, reaccion=(4, 4, 4, 4, 4)):
@@ -401,7 +402,14 @@ class ExamenTests(Base):
                 datos[f'opcion_{i}_1'], datos[f'opcion_{i}_2'] = 'Correcta', 'Incorrecta'
                 datos[f'correcta_{i}'] = '1'
         r = self.client.post(url('examen', cap.pk), datos)
-        self.assertRedirects(r, url('capacitacion', cap.pk))
+        # Ejecutada el 10/11 y hoy ya pasó su plazo (10 al 14/12): pide confirmar un plazo nuevo (piloto).
+        self.assertContains(r, 'El plazo original ya venció')
+        self.assertIsNone(cap.examen_vigente())
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 20)):
+            r = self.client.post(url('examen', cap.pk), {**datos, 'confirmar': '1'})
+            self.assertRedirects(r, url('capacitacion', cap.pk))
+            info = op.situacion(cap.convocatorias.get(perfil=self.ana))
+        self.assertEqual((info['estado'], info['inicio'], info['fin']), (op.ABIERTA, date(2026, 12, 20), date(2026, 12, 24)))
         self.assertEqual(cap.examen_vigente().preguntas.count(), 10)
         self.assertEqual(self.client.get(url('examen_previa', cap.pk)).status_code, 200)
 
@@ -512,6 +520,8 @@ class AvisosTests(Base):
         aviso = Aviso.objects.get(perfil=self.ana, tipo='examen_abierto')
         self.assertEqual(aviso.correo_estado, Aviso.ENVIADO)
         op.avisar_ventanas(hoy=date(2026, 12, 13))
+        self.assertFalse(Aviso.objects.filter(perfil=self.ana, tipo='recordatorio').exists())
+        op.avisar_ventanas(hoy=date(2026, 12, 14))  # recordatorio el último día (valor inicial del piloto)
         op.avisar_ventanas(hoy=date(2026, 12, 15))
         self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='recordatorio').exists())
         self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='vencido').exists())
@@ -642,3 +652,159 @@ class ConvocarPorCorreoTests(Base):
         r = self.client.get(url('capacitacion_nueva'))
         self.assertContains(r, 'data-filtrar-personas')
         self.assertContains(r, '<small>ana@grupovicaf.com</small>', html=False)
+
+
+class Fase2Tests(Base):
+    """Lo que pide el piloto en administración: retroalimentación, volver a dictar, reabrir, FOR-008, CSV,
+    expedientes, indicadores, inasistencias y configuración."""
+
+    def responder(self, cap, perfil, buenas, hoy=date(2026, 12, 11), reaccion=(4, 4, 4, 4, 4)):
+        conv = cap.convocatorias.get(perfil=perfil)
+        examen = cap.examen_vigente()
+        respuestas = {}
+        for k, p in enumerate(examen.preguntas.prefetch_related('opciones')):
+            if p.tipo == Pregunta.CORTA:
+                respuestas[str(p.pk)] = 'Prensa hidráulica' if k < buenas else 'otra'
+            else:
+                respuestas[str(p.pk)] = str(next(o.pk for o in p.opciones.all() if o.correcta == (k < buenas)))
+        with mock.patch('capacitaciones.reglas.hoy', return_value=hoy):
+            return op.enviar_respuestas(conv, version=examen.version, reaccion=list(reaccion), respuestas=respuestas,
+                                        implementacion='Apliqué el procedimiento.')
+
+    def test_retroalimentacion_solo_bajo_umbral_y_la_ve_el_trabajador(self):
+        cap = self.con_examen(asistentes=[self.ana, self.beto])
+        bajo = self.responder(cap, self.ana, buenas=5)
+        alto = self.responder(cap, self.beto, buenas=10)
+        with self.assertRaises(ValidationError):
+            op.registrar_retroalimentacion(alto, 'Bien', actor=self.u_rrhh)
+        self.entrar(self.rrhh)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 12)):
+            self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'Por retroalimentar · 1')
+        self.client.post(url('retroalimentacion', bajo.pk), {'retroalimentacion': 'Repasar la norma con Carlos.'})
+        bajo.refresh_from_db()
+        self.assertEqual(bajo.retroalimentacion, 'Repasar la norma con Carlos.')
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='retroalimentacion').exists())
+        self.entrar(self.ana)
+        self.assertContains(self.client.get(url('portal'), {'vista': 'resultados'}), 'Repasar la norma con Carlos.')
+
+    def test_volver_a_dictar_solo_con_todas_las_respuestas(self):
+        cap = self.con_examen(asistentes=[self.ana, self.beto])
+        self.responder(cap, self.ana, buenas=4)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 12)):
+            self.assertEqual(op.estado_capacitacion(cap)[0], 'En evaluación')
+            self.responder(cap, self.beto, buenas=5, hoy=date(2026, 12, 12))
+            etapa, promedio, n, total = op.estado_capacitacion(cap)
+            self.assertEqual((etapa, n, total), ('Volver a dictar', 2, 2))
+            self.entrar(self.rrhh)
+            self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'Volver a dictar')
+
+    def test_reabrir_vencidas_conserva_notas(self):
+        cap = self.con_examen(asistentes=[self.ana, self.beto])
+        res = self.responder(cap, self.ana, buenas=9)
+        conv_beto = cap.convocatorias.get(perfil=self.beto)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 20)):
+            op.solicitar_reapertura(conv_beto)
+            self.assertEqual(op.reabrir_vencidas(cap, actor=self.u_rrhh), 1)
+            conv_beto.refresh_from_db()
+            self.assertEqual(op.situacion(conv_beto)['estado'], op.ABIERTA)
+        self.assertFalse(SolicitudReapertura.objects.filter(estado=SolicitudReapertura.PENDIENTE).exists())
+        res.refresh_from_db()
+        self.assertFalse(res.anulado)
+
+    def test_formato_csv_y_expediente(self):
+        import io
+        import zipfile
+        cap = self.con_examen(asistentes=[self.ana, self.beto])
+        res = self.responder(cap, self.ana, buenas=8)
+        self.entrar(self.rrhh)
+        r = self.client.get(url('formato', res.pk))
+        self.assertContains(r, 'VCF-RRHH-FOR-008')
+        self.assertContains(r, 'EFICAZ')
+        csv = self.client.get(url('resultados_csv', cap.pk)).content.decode('utf-8-sig')
+        self.assertIn('"Ana Técnica";"ana@grupovicaf.com";"Eficaz"', csv)
+        z = zipfile.ZipFile(io.BytesIO(self.client.get(url('expediente', cap.pk)).content))
+        nombres = z.namelist()
+        self.assertIn('Resumen.html', nombres)
+        self.assertTrue(any(n.startswith('Evaluaciones/') for n in nombres))
+        self.assertTrue(any(n.startswith('Examen/Publicado') for n in nombres))
+        self.assertTrue(any(n.startswith('Evidencias/') for n in nombres))
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('expediente', cap.pk)).status_code, 403)
+        self.assertEqual(self.client.get(url('formato', res.pk)).status_code, 403)
+
+    def test_csv_sin_formulas(self):
+        from .expedientes import csv_bytes
+        self.assertIn(b"\"'=1+1\"", csv_bytes([['=1+1']]))
+
+    def test_expedientes_por_lote_por_aviso(self):
+        cap = self.ejecutada()
+        self.entrar(self.rrhh)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url('expedientes_lote'), {'anio': '2026', 'vista': 'lista'})
+        aviso = Aviso.objects.get(perfil=self.rrhh, tipo='expedientes_listos')
+        r = self.client.get(aviso.enlace)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(f'VCF-{cap.pk}-', b''.join(r.streaming_content).decode('latin-1'))
+        self.entrar(self.capacitador)
+        self.assertIn(self.client.get(aviso.enlace).status_code, (403, 404))
+
+    def test_indicadores_inasistencias_y_plan_csv(self):
+        self.con_examen()  # Beto no asistió: queda una inasistencia pendiente
+        self.entrar(self.rrhh)
+        r = self.client.get(url('indicadores'), {'anio': 2026, 'metrica': 'held'})
+        self.assertContains(r, 'Ejecuciones registradas')
+        self.assertContains(r, 'Ensayo de compresión')
+        r = self.client.get(url('inasistencias'))
+        self.assertContains(r, 'Beto Ayudante')
+        self.assertIn('Beto Ayudante', self.client.get(url('inasistencias_csv')).content.decode('utf-8-sig'))
+        self.assertIn('Ensayo de compresión', self.client.get(url('plan_csv'), {'anio': 2026}).content.decode('utf-8-sig'))
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('indicadores')).status_code, 403)
+
+    def test_configuracion_se_copia_al_primer_examen(self):
+        from .models import ConfiguracionCapacitacion
+        self.entrar(self.rrhh)
+        r = self.client.post(url('configuracion'), {'peso_reaccion': 30, 'umbral': '3.50', 'meses_espera': 0,
+                                                    'dias_ventana': 7, 'dias_recordatorio': 1})
+        self.assertRedirects(r, url('configuracion'))
+        self.assertEqual(ConfiguracionCapacitacion.objects.get().dias_ventana, 7)
+        cap = self.con_examen()
+        cap.refresh_from_db()
+        self.assertEqual((cap.peso_reaccion, cap.umbral, cap.meses_espera, cap.dias_ventana),
+                         (30, Decimal('3.50'), 0, 7))
+        ConfiguracionCapacitacion.objects.update(dias_ventana=3)
+        op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
+        cap.refresh_from_db()
+        self.assertEqual(cap.dias_ventana, 7)  # el examen ya publicado conserva sus reglas
+
+
+class Fase2ExtraTests(Base):
+    def test_borrador_antes_de_la_ejecucion_publica_despues(self):
+        cap = self.capacitacion(date(2027, 1, 20))
+        op.guardar_examen(cap, preguntas_validas()[:3], publicar=False, actor=self.u_rrhh)
+        with self.assertRaises(ValidationError):
+            op.guardar_examen(cap, preguntas_validas(), publicar=True, actor=self.u_rrhh)
+        self.entrar(self.rrhh)
+        r = self.client.get(url('examen', cap.pk))
+        self.assertContains(r, 'Podrás publicar después de registrar la ejecución')
+        self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'Continuar borrador del examen')
+
+    def test_vista_semana(self):
+        self.capacitacion(date(2026, 11, 10))
+        self.entrar(self.rrhh)
+        r = self.client.get(url('plan'), {'anio': 2026, 'vista': 'semana', 'dia': '2026-11-12'})
+        self.assertContains(r, 'Semana del 09/11/2026')
+        self.assertContains(r, 'Ensayo de compresión')
+
+    def test_limpieza_de_lotes(self):
+        from django.core.files.base import ContentFile
+
+        from correo.almacen import obtener_almacen
+
+        from .tasks import limpiar_lotes
+        almacen = obtener_almacen()
+        ruta = almacen.save(f'capacitaciones/lotes/{self.rrhh.pk}/{"a" * 32}.zip', ContentFile(b'zip'))
+        limpiar_lotes(dias=7)
+        self.assertTrue(almacen.exists(ruta))  # recién creado: se conserva
+        self.assertGreaterEqual(limpiar_lotes(dias=-1), 1)
+        self.assertFalse(almacen.exists(ruta))
