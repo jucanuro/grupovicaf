@@ -650,7 +650,8 @@ class ConvocarPorCorreoTests(Base):
     def test_formulario_muestra_correo_y_buscador(self):
         self.entrar(self.rrhh)
         r = self.client.get(url('capacitacion_nueva'))
-        self.assertContains(r, 'data-filtrar-personas')
+        self.assertContains(r, 'data-tags-input')
+        self.assertContains(r, 'data-correo="ana@grupovicaf.com"')
         self.assertContains(r, '<small>ana@grupovicaf.com</small>', html=False)
 
 

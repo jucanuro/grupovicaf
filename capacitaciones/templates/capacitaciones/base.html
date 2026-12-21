@@ -12,19 +12,27 @@
 <body>
 {% block cuerpo %}
 <header class="cab">
-  <a href="{% url 'portal' %}" aria-label="Inicio"><img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="150" height="62"></a>
-  <nav aria-label="Menú">
-    {% if url_sistema %}<a class="btn chico" href="{{ url_sistema }}" title="Volver al sistema del laboratorio">← Sistema</a>{% endif %}
-    {% if ve_todo %}<a class="btn chico" href="{% url 'plan' %}" {% if request.resolver_match.url_name == 'plan' %}aria-current="page"{% endif %}>Plan anual</a>{% endif %}
-    {% if ve_todo %}<a class="btn chico" href="{% url 'indicadores' %}" {% if request.resolver_match.url_name == 'indicadores' %}aria-current="page"{% endif %}>Indicadores</a>{% endif %}
-    {% if es_admin %}<a class="btn chico" href="{% url 'inasistencias' %}" {% if request.resolver_match.url_name == 'inasistencias' %}aria-current="page"{% endif %}>Inasistencias</a>{% endif %}
-    {% if es_admin %}<a class="btn chico" href="{% url 'personal' %}" {% if request.resolver_match.url_name == 'personal' %}aria-current="page"{% endif %}>Personal</a>{% endif %}
-    {% if ve_todo %}<a class="btn chico" href="{% url 'historial' %}" {% if request.resolver_match.url_name == 'historial' %}aria-current="page"{% endif %}>Historial</a>{% endif %}
-    {% if es_admin %}<a class="btn chico" href="{% url 'configuracion' %}" {% if request.resolver_match.url_name == 'configuracion' %}aria-current="page"{% endif %}>Configuración</a>{% endif %}
-    <a class="btn chico oro" href="{% url 'portal' %}">Mi portal</a>
-    <a class="btn chico campana" href="{% url 'avisos' %}" aria-label="Avisos{% if avisos_sin_leer %}: {{ avisos_sin_leer }} sin leer{% endif %}">🔔{% if avisos_sin_leer %}<span class="num">{{ avisos_sin_leer }}</span>{% endif %}</a>
-    <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="chico" type="submit">Salir</button></form>
+  <a class="cab__marca" href="{% url 'portal' %}" aria-label="Inicio de capacitaciones">
+    <img src="{% static 'img/LogoF.png' %}" alt="Grupo VICAF" width="120" height="50">
+    <span class="cab__modulo"><b>Capacitaciones</b><small>Personal · Grupo VICAF</small></span>
+  </a>
+  {% with n=request.resolver_match.url_name %}
+  <nav class="cab__nav" aria-label="Menú">
+    {% if ve_todo %}<a class="nav__item" href="{% url 'plan' %}" {% if n == 'plan' or n == 'capacitacion' or n == 'capacitacion_nueva' or n == 'capacitacion_editar' %}aria-current="page"{% endif %}>Plan anual</a>{% endif %}
+    {% if ve_todo %}<a class="nav__item" href="{% url 'indicadores' %}" {% if n == 'indicadores' %}aria-current="page"{% endif %}>Indicadores</a>{% endif %}
+    {% if es_admin %}<a class="nav__item" href="{% url 'inasistencias' %}" {% if n == 'inasistencias' %}aria-current="page"{% endif %}>Inasistencias</a>{% endif %}
+    {% if es_admin %}<a class="nav__item" href="{% url 'personal' %}" {% if n == 'personal' or n == 'persona_nueva' or n == 'persona_editar' %}aria-current="page"{% endif %}>Personal</a>{% endif %}
+    {% if ve_todo %}<a class="nav__item" href="{% url 'historial' %}" {% if n == 'historial' %}aria-current="page"{% endif %}>Historial</a>{% endif %}
+    {% if es_admin %}<a class="nav__item" href="{% url 'configuracion' %}" {% if n == 'configuracion' %}aria-current="page"{% endif %}>Configuración</a>{% endif %}
+    <a class="nav__item nav__item--portal" href="{% url 'portal' %}" {% if n == 'portal' %}aria-current="page"{% endif %}>Mi portal</a>
   </nav>
+  {% endwith %}
+  <div class="cab__usuario">
+    {% if url_sistema %}<a class="icono-btn" href="{{ url_sistema }}" title="Volver al sistema del laboratorio" aria-label="Volver al sistema">⟵</a>{% endif %}
+    <a class="icono-btn campana" href="{% url 'avisos' %}" title="Avisos" aria-label="Avisos{% if avisos_sin_leer %}: {{ avisos_sin_leer }} sin leer{% endif %}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>{% if avisos_sin_leer %}<span class="num">{{ avisos_sin_leer }}</span>{% endif %}</a>
+    <span class="avatar" title="{{ perfil.nombre }}">{{ perfil.nombre|slice:":1" }}</span>
+    <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="icono-btn" type="submit" title="Salir" aria-label="Salir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button></form>
+  </div>
 </header>
 <main>
   {% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}

@@ -14,26 +14,116 @@
       document.querySelectorAll('input[name=convocados]').forEach(function (c) { c.checked = todos.checked; });
     });
   }
-  // Convocar: buscar en la lista y contar seleccionados.
-  var buscar = document.querySelector('[data-filtrar-personas]');
-  var lista = document.querySelector('[data-personas]');
-  var contador = document.querySelector('[data-contar-convocados]');
-  if (lista) {
-    var contar = function () {
-      if (contador) contador.textContent = lista.querySelectorAll('input:checked').length + ' seleccionados';
+  // Convocar con etiquetas y autocompletado. Las casillas del formulario siguen siendo la fuente de verdad
+  // (lo que se envía); sin JavaScript se ve la lista de casillas de siempre.
+  var tags = document.querySelector('[data-tags]');
+  if (tags) {
+    var checks = Array.prototype.slice.call(document.querySelectorAll('input[name=convocados]'));
+    var lista = tags.querySelector('[data-tags-lista]');
+    var entrada = tags.querySelector('[data-tags-input]');
+    var sug = tags.querySelector('[data-tags-sug]');
+    var aviso = tags.querySelector('[data-tags-aviso]');
+    var contador = document.querySelector('[data-contar-convocados]');
+    var sinJs = document.querySelector('[data-sin-js]');
+    var activo = -1;
+    var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    var desconocidos = [];
+    tags.hidden = false;
+    if (sinJs) sinJs.hidden = true;
+    var chip = function (texto, sub, clase, alQuitar) {
+      var s = document.createElement('span');
+      s.className = 'tag' + (clase ? ' ' + clase : '');
+      s.title = sub || '';
+      s.appendChild(document.createTextNode(texto));
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'tag__x'; b.setAttribute('aria-label', 'Quitar ' + texto); b.textContent = '×';
+      b.addEventListener('click', function () { alQuitar(); pintar(); entrada.focus(); });
+      s.appendChild(b);
+      return s;
     };
-    lista.addEventListener('change', contar);
-    if (todos) todos.addEventListener('change', contar);
-    contar();
-    if (buscar) {
-      buscar.addEventListener('input', function () {
-        var q = buscar.value.trim().toLowerCase();
-        lista.querySelectorAll('label').forEach(function (l) {
-          l.hidden = q && l.textContent.toLowerCase().indexOf(q) === -1;
-        });
+    var pintar = function () {
+      lista.innerHTML = '';
+      var n = 0;
+      checks.forEach(function (c) {
+        if (!c.checked) return;
+        n++;
+        lista.appendChild(chip(c.dataset.nombre, c.dataset.correo, '', function () { c.checked = false; if (todos) todos.checked = false; }));
       });
-      buscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-    }
+      desconocidos.forEach(function (correo, i) {
+        lista.appendChild(chip(correo, 'No está en el personal', 'tag--error', function () { desconocidos.splice(i, 1); }));
+      });
+      if (contador) contador.textContent = n === 1 ? '1 convocado' : n + ' convocados';
+      aviso.hidden = !desconocidos.length;
+      aviso.textContent = desconocidos.length ? 'Los correos en rojo no están en el personal: no se convocarán. ' +
+        'Dalos de alta primero en Personal.' : '';
+    };
+    var cerrar = function () { sug.hidden = true; sug.innerHTML = ''; activo = -1; entrada.setAttribute('aria-expanded', 'false'); };
+    var elegir = function (c) { c.checked = true; entrada.value = ''; cerrar(); pintar(); entrada.focus(); };
+    var buscarSug = function () {
+      var q = norm(entrada.value.trim());
+      sug.innerHTML = ''; activo = -1;
+      if (!q) { cerrar(); return; }
+      var hallados = checks.filter(function (c) {
+        return !c.checked && norm(c.dataset.nombre + ' ' + c.dataset.correo + ' ' + c.dataset.cargo).indexOf(q) !== -1;
+      }).slice(0, 8);
+      if (!hallados.length) {
+        var li = document.createElement('li'); li.className = 'tags__vacio'; li.textContent = 'Sin coincidencias en el personal activo';
+        sug.appendChild(li);
+      }
+      hallados.forEach(function (c, i) {
+        var li = document.createElement('li');
+        li.setAttribute('role', 'option'); li.id = 'tags-op-' + i;
+        var b = document.createElement('b'); b.textContent = c.dataset.nombre;
+        var sm = document.createElement('small'); sm.textContent = (c.dataset.cargo ? c.dataset.cargo + ' · ' : '') + c.dataset.correo;
+        li.appendChild(b); li.appendChild(sm);
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); elegir(c); });
+        li._check = c;
+        sug.appendChild(li);
+      });
+      sug.hidden = false; entrada.setAttribute('aria-expanded', 'true');
+    };
+    var marcar = function (i) {
+      var ops = sug.querySelectorAll('li[role=option]');
+      if (!ops.length) return;
+      activo = (i + ops.length) % ops.length;
+      ops.forEach(function (o, k) { o.classList.toggle('on', k === activo); });
+      entrada.setAttribute('aria-activedescendant', ops[activo].id);
+    };
+    var agregarCorreos = function (texto) {
+      texto.split(/[\s,;]+/).forEach(function (t) {
+        t = t.trim().toLowerCase();
+        if (!t) return;
+        var c = checks.find(function (x) { return x.dataset.correo.toLowerCase() === t; });
+        if (c) c.checked = true;
+        else if (t.indexOf('@') !== -1 && desconocidos.indexOf(t) === -1) desconocidos.push(t);
+      });
+      entrada.value = ''; cerrar(); pintar();
+    };
+    entrada.addEventListener('input', buscarSug);
+    entrada.addEventListener('paste', function (e) {
+      var t = (e.clipboardData || window.clipboardData).getData('text');
+      if (/[@].*[\s,;]|[\s,;].*[@]/.test(t) || /^\S+@\S+$/.test(t.trim())) { e.preventDefault(); agregarCorreos(t); }
+    });
+    entrada.addEventListener('keydown', function (e) {
+      var ops = sug.querySelectorAll('li[role=option]');
+      if (e.key === 'ArrowDown') { e.preventDefault(); marcar(activo + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(activo - 1); }
+      else if (e.key === 'Enter' || e.key === ',' || e.key === 'Tab') {
+        if (activo >= 0 && ops[activo]) { e.preventDefault(); elegir(ops[activo]._check); }
+        else if (entrada.value.indexOf('@') !== -1) { e.preventDefault(); agregarCorreos(entrada.value); }
+        else if (ops.length === 1 && e.key === 'Enter') { e.preventDefault(); elegir(ops[0]._check); }
+        else if (e.key === 'Enter') e.preventDefault();
+      } else if (e.key === 'Escape') cerrar();
+      else if (e.key === 'Backspace' && !entrada.value) {
+        if (desconocidos.length) desconocidos.pop();
+        else { var marcados = checks.filter(function (c) { return c.checked; }); if (marcados.length) marcados[marcados.length - 1].checked = false; }
+        pintar();
+      }
+    });
+    entrada.addEventListener('blur', function () { setTimeout(cerrar, 120); });
+    tags.querySelector('[data-tags-caja]').addEventListener('click', function () { entrada.focus(); });
+    if (todos) todos.addEventListener('change', pintar);
+    pintar();
   }
   // Configuración: el peso de conocimiento es el resto.
   var conoc = document.querySelector('[data-conocimiento]');

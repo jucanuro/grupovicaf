@@ -27,6 +27,17 @@ class PersonasChoice(forms.ModelMultipleChoiceField):
         return obj.nombre + (f' · {obj.cargo}' if obj.cargo else '')
 
 
+class CheckboxPersonas(forms.CheckboxSelectMultiple):
+    """Cada casilla lleva nombre, cargo y correo para el selector con etiquetas y autocompletado (JS)."""
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opcion = super().create_option(name, value, label, selected, index, subindex, attrs)
+        perfil = getattr(value, 'instance', None)
+        if perfil is not None:
+            opcion['attrs'].update({'data-nombre': perfil.nombre, 'data-correo': perfil.correo_acceso,
+                                    'data-cargo': perfil.cargo or ''})
+        return opcion
+
+
 class ConvocadosChoice(PersonasChoice):
     """Nombre · cargo y, debajo, el correo (para buscar y para reconocer a quién se convoca)."""
     def label_from_instance(self, obj):
@@ -47,7 +58,7 @@ class CapacitacionForm(forms.ModelForm):
     capacitador = PersonaChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
                                 label='Capacitador (personal VICAF)')
     convocados = ConvocadosChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
-                                  widget=forms.CheckboxSelectMultiple, label='Personal convocado')
+                                  widget=CheckboxPersonas, label='Personal convocado')
     todos = forms.BooleanField(required=False, label='Convocar a todos los activos')
     por_correo = forms.CharField(
         required=False, label='Convocar por correo', widget=forms.Textarea(attrs={
