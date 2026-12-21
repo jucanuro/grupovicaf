@@ -616,27 +616,26 @@ class PortalListaTests(Base):
 class ConvocarPorCorreoTests(Base):
     datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
 
-    def test_convoca_existentes_y_da_de_alta_nuevos(self):
+    def test_convoca_por_correo_al_personal_registrado(self):
         self.entrar(self.rrhh)
         r = self.client.post(url('capacitacion_nueva'), {
             **self.datos, 'capacitador': self.capacitador.pk, 'convocados': [self.beto.pk],
-            'por_correo': 'ANA@grupovicaf.com, nuevo.ingreso@grupovicaf.com\nana@grupovicaf.com'})
+            'por_correo': 'ANA@grupovicaf.com,\nana@grupovicaf.com carlos@grupovicaf.com'})
         cap = Capacitacion.objects.get(tema='Uso de extintores')
         self.assertRedirects(r, url('capacitacion', cap.pk), fetch_redirect_response=False)
-        nuevo = PerfilCapacitacion.objects.get(correo_acceso='nuevo.ingreso@grupovicaf.com')
-        self.assertEqual(nuevo.nombre, 'Nuevo Ingreso')
         self.assertEqual(set(cap.convocatorias.values_list('perfil_id', flat=True)),
-                         {self.ana.pk, self.beto.pk, nuevo.pk})
+                         {self.ana.pk, self.beto.pk, self.capacitador.pk})
 
-    def test_correo_invalido_o_de_baja_no_guarda(self):
+    def test_correo_desconocido_invalido_o_de_baja_no_guarda(self):
         op.cambiar_estado_persona(self.beto, False)
         self.entrar(self.rrhh)
-        for texto, error in (('no-es-correo', 'no válido'), ('beto@grupovicaf.com', 'de baja')):
+        for texto, error in (('no-es-correo', 'no válido'), ('beto@grupovicaf.com', 'de baja'),
+                             ('nadie@grupovicaf.com', 'No está en el personal')):
             r = self.client.post(url('capacitacion_nueva'), {**self.datos, 'capacitador': self.capacitador.pk,
                                                              'por_correo': texto})
             self.assertContains(r, error)
         self.assertFalse(Capacitacion.objects.filter(tema='Uso de extintores').exists())
-        self.assertFalse(PerfilCapacitacion.objects.filter(correo_acceso='no-es-correo').exists())
+        self.assertFalse(PerfilCapacitacion.objects.filter(correo_acceso='nadie@grupovicaf.com').exists())
 
     def test_formulario_muestra_correo_y_buscador(self):
         self.entrar(self.rrhh)

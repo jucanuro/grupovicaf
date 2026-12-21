@@ -2,7 +2,6 @@
 
 Todo cambio pasa por una transacción y deja su evento en la bitácora (auditoria.registrar).
 """
-import re
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -57,12 +56,6 @@ def _username_libre(correo):
 
 
 @transaction.atomic
-def nombre_desde_correo(correo):
-    """«ana.perez_rojas@…» → «Ana Perez Rojas» (provisional: RR. HH. lo corrige en Personal)."""
-    local = correo.split('@')[0]
-    return ' '.join(p.capitalize() for p in re.split(r'[._\-+0-9]+', local) if p) or local
-
-
 def alta_persona(*, nombre, correo, cargo='', area='', trabajador=None, actor=None, request=None):
     """Da de alta a una persona. Sin trabajador del LIMS, crea un usuario sin clave con un rol sin permisos
     (DP-LIMS-81): solo puede entrar a capacitaciones, con su código."""

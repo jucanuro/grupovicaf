@@ -52,8 +52,8 @@ class CapacitacionForm(forms.ModelForm):
     por_correo = forms.CharField(
         required=False, label='Convocar por correo', widget=forms.Textarea(attrs={
             'rows': 2, 'placeholder': 'ana@grupovicaf.com, luis@grupovicaf.com'}),
-        help_text='Pega uno o varios correos (separados por coma, espacio o salto de línea). Si alguien aún no está '
-                  'en el personal, se le da de alta con ese correo; luego completa su nombre y cargo en Personal.')
+        help_text='Pega uno o varios correos del personal (separados por coma, espacio o salto de línea). '
+                  'Quien aún no está en el personal se da de alta primero en Personal, como en el piloto.')
 
     class Meta:
         model = Capacitacion
@@ -70,7 +70,8 @@ class CapacitacionForm(forms.ModelForm):
             self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
 
     def clean_por_correo(self):
-        """Correos pegados → (perfiles activos, correos nuevos). Uno de baja no se convoca: hay que reactivarlo."""
+        """Correos pegados → perfiles activos. Como el piloto, solo se convoca a personal registrado y activo:
+        un correo desconocido o de baja no se convoca (RR. HH. lo da de alta o lo reactiva en Personal)."""
         correos, malos = [], []
         for c in re.split(r'[\s,;]+', (self.cleaned_data.get('por_correo') or '').strip().lower()):
             if not c:
@@ -86,22 +87,26 @@ class CapacitacionForm(forms.ModelForm):
             raise ValidationError('Correo no válido: ' + ', '.join(malos[:5]))
         existentes = {p.correo_acceso: p for p in
                       PerfilCapacitacion.objects.filter(correo_acceso__in=correos).select_related('trabajador')}
+        errores = []
+        desconocidos = [c for c in correos if c not in existentes]
+        if desconocidos:
+            errores.append('No está en el personal (dalo de alta en Personal): ' + ', '.join(desconocidos))
         de_baja = [c for c, p in existentes.items() if not p.activo]
         if de_baja:
-            raise ValidationError('Está de baja (reactívalo en Personal): ' + ', '.join(de_baja))
-        return {'perfiles': list(existentes.values()), 'nuevos': [c for c in correos if c not in existentes]}
+            errores.append('Está de baja (reactívalo en Personal): ' + ', '.join(de_baja))
+        if errores:
+            raise ValidationError(errores)
+        return list(existentes.values())
 
     def clean(self):
         datos = super().clean()
         if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
             self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
         convocados = list(activos()) if datos.get('todos') else list(datos.get('convocados') or [])
-        por_correo = datos.get('por_correo') or {'perfiles': [], 'nuevos': []}
         ya = {p.pk for p in convocados}
-        convocados += [p for p in por_correo['perfiles'] if p.pk not in ya]
+        convocados += [p for p in (datos.get('por_correo') or []) if p.pk not in ya]
         datos['convocados'] = convocados
-        datos['nuevos'] = por_correo['nuevos']
-        if not convocados and not datos['nuevos'] and 'por_correo' not in self.errors:
+        if not convocados and 'por_correo' not in self.errors:
             self.add_error('convocados', 'Convoca al menos a una persona.')
         return datos
 
