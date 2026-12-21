@@ -414,3 +414,84 @@ class EnviarCotizacionCorreoTests(TestCase):
         self.assertEqual(r.status_code, 302)
         cot.refresh_from_db()
         self.assertEqual(cot.estado, 'Aceptada')
+
+
+class DocumentoFirmadoOpcionalTests(TestCase):
+    """La oferta firmada, orden de servicio o contrato es opcional, admite PDF o imagen y se puede regularizar después."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.cliente = Cliente.objects.create(ruc='20123456782', razon_social='Cliente Firma SAC')
+        cls.user, _ = crear_trabajador('aprueba.firma', rol_con_permisos('Comercial firma', 'cotizaciones.ver',
+                                                                         'cotizaciones.editar'))
+        cls.solo_ver, _ = crear_trabajador('solo.ver.firma', rol_con_permisos('Solo ver firma', 'cotizaciones.ver'))
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, True)
+        ajuste = override_settings(MEDIA_ROOT=self.media)
+        ajuste.enable()
+        self.addCleanup(ajuste.disable)
+        self.cot = Cotizacion.objects.create(cliente=self.cliente, numero_oferta='T-FIR', estado='Enviada',
+                                             asunto_servicio='Ensayos', persona_contacto='Ana',
+                                             correo_contacto='ana@example.com', telefono_contacto='999999999')
+        Cotizacion.objects.filter(pk=self.cot.pk).update(monto_total=Decimal('177.00'))
+        self.cot.refresh_from_db()
+        self.client.force_login(self.user)
+
+    def _archivo(self, nombre, contenido, tipo):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(nombre, contenido, content_type=tipo)
+
+    def _aprobar(self, **extra):
+        datos = {'codigo_voucher': '02519045', 'monto_pagado': '177',
+                 'imagen_voucher': self._archivo('vyt.jpeg', b'\xff\xd8\xff\xe0 foto', 'image/jpeg')}
+        datos.update(extra)
+        return self.client.post(reverse('servicios:aprobar_cotizacion', args=[self.cot.pk]), datos)
+
+    def test_sin_documento_firmado_se_genera_el_proyecto(self):
+        from proyectos.models import Proyecto
+        r = self._aprobar()
+        self.assertEqual(r.status_code, 302)
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Aceptada')
+        self.assertTrue(Proyecto.objects.filter(cotizacion=self.cot).exists())
+        self.assertFalse(Voucher.objects.get(cotizacion=self.cot).documento_firmado)
+
+    def test_acepta_una_imagen_como_documento_firmado(self):
+        r = self._aprobar(documento_firmado_cliente=self._archivo('whatsapp.png', b'\x89PNG\r\n\x1a\n img', 'image/png'))
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Voucher.objects.get(cotizacion=self.cot).documento_firmado.name.endswith('.png'))
+
+    def test_rechaza_un_documento_que_no_es_pdf_ni_imagen(self):
+        r = self._aprobar(documento_firmado_cliente=self._archivo('o.pdf', b'<?php echo 1; ?>', 'application/pdf'))
+        self.assertEqual(r.status_code, 200)
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Enviada')
+
+    def test_la_pantalla_muestra_el_nuevo_nombre_y_no_lo_exige(self):
+        html = self.client.get(reverse('servicios:aprobar_cotizacion', args=[self.cot.pk])).content.decode()
+        self.assertIn('Oferta firmada, orden de servicio o contrato', html)
+        self.assertRegex(html, r'id="id_documento_firmado_cliente"\s+accept="application/pdf,image/\*" class="file-engine">')
+
+    def test_se_regulariza_despues_desde_la_lista(self):
+        self._aprobar()
+        url = reverse('servicios:subir_documento_firmado', args=[self.cot.pk])
+        lista = self.client.get(reverse('servicios:lista_cotizaciones')).content.decode()
+        self.assertIn(url, lista)
+        r = self.client.post(url, {'documento_firmado': self._archivo('orden.pdf', b'%PDF-1.4 orden', 'application/pdf')})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Voucher.objects.get(cotizacion=self.cot).documento_firmado)
+        lista = self.client.get(reverse('servicios:lista_cotizaciones')).content.decode()
+        self.assertNotIn(url, lista)
+        self.assertIn('Ver oferta firmada, orden de servicio o contrato', lista)
+
+    def test_sin_permiso_de_editar_no_regulariza(self):
+        self._aprobar()
+        self.client.force_login(self.solo_ver)
+        r = self.client.post(reverse('servicios:subir_documento_firmado', args=[self.cot.pk]),
+                             {'documento_firmado': self._archivo('o.pdf', b'%PDF-1.4 o', 'application/pdf')})
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Voucher.objects.get(cotizacion=self.cot).documento_firmado)

@@ -73,7 +73,7 @@
                         <div class="pt-campo"><label for="ap_monto">{{ form_aprobar.monto_pagado.label }}</label>{{ form_aprobar.monto_pagado }}<small class="pt-suave">Total de la oferta: {{ c.monto_total|soles }}</small></div>
                     </div>
                     <div class="pt-campo"><label>{% include 'portal_clientes/_icono.html' with nombre='clip' %} {{ form_aprobar.imagen_voucher.label }}</label><input type="file" name="imagen_voucher" accept=".pdf,.jpg,.jpeg,.png,.gif" required></div>
-                    <div class="pt-campo"><label>{% include 'portal_clientes/_icono.html' with nombre='clip' %} {{ form_aprobar.documento_firmado.label }}</label><input type="file" name="documento_firmado" accept=".pdf" required></div>
+                    <div class="pt-campo"><label>{% include 'portal_clientes/_icono.html' with nombre='clip' %} {{ form_aprobar.documento_firmado.label }}</label><input type="file" name="documento_firmado" accept="application/pdf,image/*"></div>
                     <button type="submit" class="pt-boton" data-enviando="Aprobando…">Aprobar y crear mi proyecto</button>
                 </form>
             </details>

@@ -39,7 +39,7 @@ class BaseMuestras(TestCase):
         cls.cerrado = Proyecto.objects.create(nombre_proyecto='Cerrado', codigo_proyecto='PRY-001', cliente=cls.cliente,
                                               cotizacion=otra, estado='FINALIZADO')
         cls.tipo = TipoMuestra.objects.create(nombre='Suelo', sigla='SU')
-        cls.unidad = UnidadMedida.objects.create(nombre='Saco', codigo='SACO')
+        cls.unidad = UnidadMedida.objects.get_or_create(codigo='SACO', defaults={'nombre': 'Saco'})[0]
         cls.recep, _ = crear_trabajador('recep', rol_con_permisos('Recepción', 'muestras.ver', 'muestras.crear',
                                                                   'muestras.editar'), 'Raquel Cueva')
         cls.jefe, _ = crear_trabajador('jefe', rol_con_permisos('Jefe', 'muestras.ver', 'muestras.crear', 'muestras.editar',

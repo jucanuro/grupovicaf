@@ -483,6 +483,20 @@ class AprobarConVoucherTests(TestCase):
         self.cot.refresh_from_db()
         self.assertEqual(self.cot.estado, 'Enviada')
 
+    def test_aprueba_sin_oferta_firmada_o_con_una_imagen(self):
+        datos = self._datos()
+        datos.pop('documento_firmado')
+        with override_settings(MEDIA_ROOT=self.media), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('portal:aprobar_cotizacion', args=[self.cot.pk]), datos)
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Aceptada')
+
+    def test_acepta_la_oferta_firmada_como_imagen(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self._post(documento_firmado=SimpleUploadedFile('wsp.jpg', b'\xff\xd8\xff\xe0 x', content_type='image/jpeg'))
+        self.cot.refresh_from_db()
+        self.assertEqual(self.cot.estado, 'Aceptada')
+
     def test_un_archivo_disfrazado_de_pdf_se_rechaza(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
         falso = SimpleUploadedFile('oferta.pdf', b'<?php system($_GET["x"]); ?>', content_type='application/pdf')

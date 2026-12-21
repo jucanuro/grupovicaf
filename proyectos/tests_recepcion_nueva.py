@@ -123,7 +123,7 @@ class RegistroMuestrasModalTest(TestCase):
         )
         cls.proyecto = Proyecto.objects.create(nombre_proyecto='Vía', codigo_proyecto='P-VIA', cliente=cliente, cotizacion=cot)
         cls.tipo = TipoMuestra.objects.create(nombre='Suelo', sigla='SU')
-        cls.unidad = UnidadMedida.objects.create(nombre='Unidad', codigo='UND')
+        cls.unidad = UnidadMedida.objects.get_or_create(codigo='UND', defaults={'nombre': 'Unidad'})[0]
         cls.usuario, _ = crear_trabajador('recep3', rol_con_permisos('Recepción', 'muestras.ver', 'muestras.crear', 'muestras.editar'))
 
     def test_formulario_trae_el_modal_y_el_script(self):

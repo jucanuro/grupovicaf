@@ -275,6 +275,20 @@
                                 <a href="{% url 'servicios:aprobar_cotizacion' cotizacion.pk %}" class="cot-btn cot-btn--ok" title="Registrar la aprobación del cliente (voucher y documento firmado)" aria-label="Aprobar cotización {{ cotizacion.numero_oferta }}"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Aprobar</a>
                                 {% endif %}
 
+                                {% if cotizacion.estado == 'Aceptada' and cotizacion.voucher %}
+                                {% if cotizacion.voucher.documento_firmado %}
+                                <a href="{{ cotizacion.voucher.documento_firmado.url }}" target="_blank" rel="noopener" class="cot-btn cot-btn--ico" title="Ver oferta firmada, orden de servicio o contrato" aria-label="Ver documento firmado de {{ cotizacion.numero_oferta }}"><i data-lucide="file-signature" class="w-3.5 h-3.5"></i></a>
+                                {% elif puede_regularizar_documento %}
+                                <form method="post" enctype="multipart/form-data" action="{% url 'servicios:subir_documento_firmado' cotizacion.pk %}" class="inline">
+                                    {% csrf_token %}
+                                    <label class="cot-btn cot-btn--env cursor-pointer" title="Falta la oferta firmada, orden de servicio o contrato: súbelo (PDF o imagen)">
+                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir firmado
+                                        <input type="file" name="documento_firmado" accept="application/pdf,image/*" class="sr-only" onchange="this.form.submit()" aria-label="Subir oferta firmada, orden de servicio o contrato de {{ cotizacion.numero_oferta }}">
+                                    </label>
+                                </form>
+                                {% endif %}
+                                {% endif %}
+
                                 {% if cotizacion.puede_marcarse_rechazada %}
                                 <form method="post" action="{% url 'servicios:marcar_cotizacion_rechazada' cotizacion.pk %}" class="inline"
                                       onsubmit="return confirm('¿Marcar la cotización {{ cotizacion.numero_oferta|escapejs }} como rechazada?');">

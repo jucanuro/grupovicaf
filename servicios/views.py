@@ -507,7 +507,7 @@ def lista_cotizaciones(request):
     fecha_inicio = request.GET.get('fecha_inicio')
     fecha_fin = request.GET.get('fecha_fin')
 
-    cotizaciones_list = Cotizacion.objects.select_related('cliente')\
+    cotizaciones_list = Cotizacion.objects.select_related('cliente', 'voucher')\
                                           .filter(es_plantilla=False)\
                                           .order_by('-fecha_creacion')
 
@@ -542,6 +542,7 @@ def lista_cotizaciones(request):
         'get_params': get_params.urlencode(),
         'header_search': {'id': 'buscar-cotizaciones', 'placeholder': 'Buscar por N° oferta, cliente o asunto...'},
         'solicitudes_web_pendientes': SolicitudCotizacionWeb.objects.filter(cotizacion__isnull=True).count(),
+        'puede_regularizar_documento': trabajador_tiene_permiso(request.user, 'cotizaciones.editar'),
     }
 
     return render(request, 'servicios/cotizacion_list.html', context)
@@ -1404,6 +1405,33 @@ def aprobar_cotizacion(request, pk):
             })
 
     return render(request, 'servicios/aprobar_cotizacion.html', {'cotizacion': cotizacion, 'puede_interno': puede_interno})
+
+
+@login_required
+@require_POST
+def subir_documento_firmado(request, pk):
+    """Regulariza después la oferta firmada, orden de servicio o contrato de una cotización ya aprobada con voucher."""
+    from .aprobacion import errores_documento_firmado
+
+    if not trabajador_tiene_permiso(request.user, 'cotizaciones.editar'):
+        return HttpResponseForbidden('No tienes permiso para regularizar documentos de cotizaciones.')
+    voucher = get_object_or_404(Voucher.objects.select_related('cotizacion'), cotizacion__pk=pk)
+    numero = voucher.cotizacion.numero_oferta
+    archivo = request.FILES.get('documento_firmado')
+    if not archivo:
+        messages.error(request, 'Elige el archivo de la oferta firmada, orden de servicio o contrato.')
+    else:
+        errores = errores_documento_firmado(archivo)
+        if errores:
+            messages.error(request, ' '.join(errores))
+        else:
+            if voucher.documento_firmado:
+                voucher.documento_firmado.delete(save=False)
+            voucher.documento_firmado = archivo
+            voucher.save(update_fields=['documento_firmado'])
+            logger.info('Documento firmado de %s subido por %s', numero, request.user.username)
+            messages.success(request, f'Se guardó la oferta firmada, orden de servicio o contrato de {numero}.')
+    return redirect('servicios:lista_cotizaciones')
 
 @login_required
 @permiso_requerido('servicios.ver')
