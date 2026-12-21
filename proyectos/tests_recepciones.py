@@ -31,7 +31,7 @@ class RecepcionWebTest(TestCase):
         cls.proyecto = Proyecto.objects.create(nombre_proyecto='Obra', codigo_proyecto='P-CINCO', cliente=cls.cliente,
                                                cotizacion=cot)
         cls.tipo = TipoMuestra.objects.create(nombre='Suelo', sigla='SU')
-        cls.unidad = UnidadMedida.objects.create(nombre='Saco', codigo='SACO')
+        cls.unidad = UnidadMedida.objects.get_or_create(codigo='SACO', defaults={'nombre': 'Saco'})[0]
         cls.usuario, _ = crear_trabajador('recep5', rol_con_permisos('Recepción', 'muestras.ver', 'muestras.crear',
                                                                      'muestras.editar'))
         cls.sin_permiso, _ = crear_trabajador('sinmuestras', rol_con_permisos('Nada', 'correo.ver'))

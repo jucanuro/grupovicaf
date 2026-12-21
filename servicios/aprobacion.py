@@ -59,14 +59,21 @@ def validar_voucher(cotizacion, codigo, monto_texto, imagen, documento):
             errores.append('El voucher de depósito no puede exceder 10MB.')
         if (hasattr(imagen, 'content_type') and imagen.content_type not in TIPOS_VOUCHER) or contenido_real(imagen) is None:
             errores.append('El voucher debe ser una imagen (JPG, PNG, GIF) o PDF.')
-    if not documento:
-        errores.append('El documento firmado es obligatorio.')
-    else:
-        if documento.size > MAXIMO_BYTES:
-            errores.append('El documento firmado no puede exceder 10MB.')
-        if (hasattr(documento, 'content_type') and documento.content_type != 'application/pdf') or contenido_real(documento) != 'pdf':
-            errores.append('El documento firmado debe ser un archivo PDF.')
+    # Oferta firmada, orden de servicio o contrato: opcional (la aprobación puede llegar por WhatsApp o
+    # regularizarse después); si se adjunta, PDF o imagen.
+    if documento:
+        errores.extend(errores_documento_firmado(documento))
     return errores, monto
+
+
+def errores_documento_firmado(documento):
+    errores = []
+    if documento.size > MAXIMO_BYTES:
+        errores.append('La oferta firmada, orden de servicio o contrato no puede exceder 10MB.')
+    if (hasattr(documento, 'content_type') and documento.content_type not in TIPOS_VOUCHER) \
+            or contenido_real(documento) is None:
+        errores.append('La oferta firmada, orden de servicio o contrato debe ser un PDF o una imagen (JPG, PNG, GIF).')
+    return errores
 
 
 def registrar_voucher(cotizacion, codigo, monto, imagen, documento):

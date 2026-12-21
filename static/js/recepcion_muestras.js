@@ -231,8 +231,13 @@
         var s = $('rm-unidad');
         s.textContent = '';
         unidades.forEach(function (u) {
-            var o = el('option', '', u.codigo); o.value = u.id; s.appendChild(o);
+            var o = el('option', '', u.codigo); o.value = u.id; o.title = u.nombre || ''; s.appendChild(o);
         });
+        if (!unidades.length) {
+            // Sin unidades activas en el catálogo el selector quedaba vacío y parecía roto.
+            var vacio = el('option', '', 'Sin unidades'); vacio.value = ''; s.appendChild(vacio);
+            s.title = 'No hay unidades de medida activas: agrégalas en el administrador (Unidades de Medida).';
+        }
         s.value = unidadPorDefecto();
     }
 

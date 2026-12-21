@@ -322,8 +322,8 @@ class Voucher(models.Model):
         upload_to='vouchers/documentos_firmados/', 
         null=True, 
         blank=True,
-        verbose_name="Oferta/Contrato Firmado por Cliente",
-        validators=[FileExtensionValidator(allowed_extensions=['pdf'])]
+        verbose_name="Oferta firmada, orden de servicio o contrato",
+        validators=[FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png', 'gif'])]
     )
     fecha_subida = models.DateTimeField(auto_now_add=True)
     

@@ -208,4 +208,4 @@ class AprobarCotizacionForm(forms.Form):
     monto_pagado = forms.CharField(label="Monto pagado (S/)", max_length=14,
                                    widget=forms.TextInput(attrs={'inputmode': 'decimal', 'placeholder': '0.00'}))
     imagen_voucher = forms.FileField(label="Voucher de depósito (foto o PDF)")
-    documento_firmado = forms.FileField(label="Oferta firmada (PDF)")
+    documento_firmado = forms.FileField(label="Oferta firmada, orden de servicio o contrato (opcional)", required=False)

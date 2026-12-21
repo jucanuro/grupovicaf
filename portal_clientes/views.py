@@ -506,7 +506,7 @@ def aprobar_cotizacion(request, pk):
         return destino
     form = AprobarCotizacionForm(request.POST, request.FILES)
     if not form.is_valid():
-        messages.error(request, "Completa el voucher y la oferta firmada.")
+        messages.error(request, "Completa el código, el monto y el voucher de pago.")
         return destino
     d = form.cleaned_data
     completa = Cotizacion.objects.select_for_update().get(pk=c.pk)
