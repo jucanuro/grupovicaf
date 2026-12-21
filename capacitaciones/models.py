@@ -69,6 +69,10 @@ class Capacitacion(models.Model):
 
     tema = models.CharField(max_length=255)
     tipo = models.CharField(max_length=10, choices=TIPOS, default=TIPO_INTERNA)
+    # Clasificación del piloto (VCF-RR.HH-FOR-007): Gestión o Técnica. Vacía en lo registrado antes de agregarla.
+    GESTION, TECNICA = 'gestion', 'tecnica'
+    CLASIFICACIONES = [(GESTION, 'Gestión'), (TECNICA, 'Técnica')]
+    clasificacion = models.CharField('Gestión o técnica', max_length=10, choices=CLASIFICACIONES, blank=True)
     duracion_horas = models.DecimalField('Duración (h)', max_digits=5, decimal_places=2, default=Decimal('1'))
     fecha_programada = models.DateField()
     fecha_real = models.DateField(null=True, blank=True)
@@ -108,13 +112,18 @@ class Capacitacion(models.Model):
 
 
 class Reprogramacion(models.Model):
+    # Las 9 causas del piloto (demo.html `reasons`). «Corrección de fecha» no cuenta como postergación.
+    CORRECCION = 'correccion'
     CATEGORIAS = [
         ('capacitador', 'Disponibilidad del capacitador'),
-        ('operacion', 'Carga operativa del laboratorio'),
         ('personal', 'Disponibilidad del personal'),
-        ('logistica', 'Logística o materiales'),
-        ('externo', 'Causa externa'),
-        ('otro', 'Otro'),
+        ('carga', 'Carga de trabajo'),
+        ('cruce', 'Cruce de horarios'),
+        ('materiales', 'Materiales o equipos'),
+        ('logistica', 'Logística o local'),
+        ('salud', 'Salud o emergencia'),
+        ('otro', 'Otro motivo'),
+        (CORRECCION, 'Corrección de fecha'),
     ]
     capacitacion = models.ForeignKey(Capacitacion, on_delete=models.CASCADE, related_name='reprogramaciones')
     fecha_anterior = models.DateField()
@@ -124,6 +133,13 @@ class Reprogramacion(models.Model):
     detalle = models.TextField(blank=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
     momento = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def tipo_cambio(self):
+        """Como el piloto: Corrección de fecha, Postergación (a una fecha posterior) o Adelanto."""
+        if self.categoria == self.CORRECCION:
+            return 'Corrección de fecha'
+        return 'Postergación' if self.fecha_nueva > self.fecha_anterior else 'Adelanto'
 
     class Meta:
         ordering = ['-momento']

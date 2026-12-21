@@ -201,6 +201,7 @@ label{font-size:14px}
 .tags__input{flex:1;min-width:220px;border:0!important;box-shadow:none!important;padding:6px 4px!important;margin:0!important;width:auto!important}
 .tag{display:inline-flex;align-items:center;gap:4px;background:var(--azul-9);color:var(--azul);border:1px solid #d6ddf2;border-radius:999px;
   padding:3px 4px 3px 12px;font-size:13.5px;font-weight:600;max-width:100%}
+.tag--nuevo{background:#fff4dc;color:#6b4300;border-color:#f9d58c}
 .tag--error{background:var(--rojo-f);color:var(--rojo-t);border-color:#f3c3c3}
 .tag__x{border:0;background:transparent;color:inherit;width:22px;height:22px;padding:0;border-radius:50%;justify-content:center;font-size:16px;line-height:1}
 .tag__x:hover{background:rgba(37,55,118,.12)}

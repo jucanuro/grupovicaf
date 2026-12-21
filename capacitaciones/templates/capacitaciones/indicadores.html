@@ -6,7 +6,7 @@
 <form method="get" class="filtros">
   <select name="anio" aria-label="Año del plan">{% for a in anios %}<option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
   <select name="mes" aria-label="Mes del plan"><option value="">Todos los meses</option>{% for n, m in meses %}<option value="{{ n }}" {% if n == mes %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
-  <select name="tipo" aria-label="Tipo"><option value="">Todos los tipos</option>{% for v, t in tipos %}<option value="{{ v }}" {% if v == tipo %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="tipo" aria-label="Tipo"><option value="">Gestión y técnica</option>{% for v, t in tipos %}<option value="{{ v }}" {% if v == tipo %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
   <button type="submit">Ver</button>
 </form>
 
@@ -34,7 +34,7 @@
   {% else %}<p class="muted">Sin datos.</p>{% endif %}
 </section>
 
-<section><h2>{% if por_mes %}Plan por mes{% else %}Plan por tipo{% endif %}</h2>
+<section><h2>{% if por_mes %}Plan por mes{% else %}Plan por tipo (gestión o técnica){% endif %}</h2>
   <small><span class="punto azul"></span> Programadas · <span class="punto naranja"></span> Ejecutadas</small>
   <div class="scroll-x"><svg class="columnas" viewBox="0 0 580 175" role="img" aria-label="Programadas y ejecutadas">
     <line x1="5" y1="150" x2="575" y2="150" stroke="#b7b7b7"/>

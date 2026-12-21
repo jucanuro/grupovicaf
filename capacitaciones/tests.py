@@ -265,7 +265,7 @@ class PlanTests(Base):
         self.entrar(self.rrhh)
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post(url('capacitacion_nueva'), {
-                'tema': 'Seguridad en el laboratorio', 'tipo': 'interna', 'duracion_horas': '2',
+                'tema': 'Seguridad en el laboratorio', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '2',
                 'fecha_programada': '2027-01-20', 'capacitador': self.capacitador.pk, 'todos': 'on'})
         cap = Capacitacion.objects.get(tema='Seguridad en el laboratorio')
         self.assertRedirects(r, url('capacitacion', cap.pk))
@@ -277,8 +277,8 @@ class PlanTests(Base):
     def test_reprogramar_exige_motivo_y_guarda_trazabilidad(self):
         cap = self.capacitacion(date(2027, 1, 20))
         with self.assertRaises(ValidationError):
-            op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='operacion', motivo='  ')
-        op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='operacion', motivo='Carga de ensayos',
+            op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='carga', motivo='  ')
+        op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='carga', motivo='Carga de ensayos',
                        actor=self.u_rrhh)
         cap.refresh_from_db()
         rep = cap.reprogramaciones.get()
@@ -624,7 +624,7 @@ class PortalListaTests(Base):
 
 
 class ConvocarPorCorreoTests(Base):
-    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
+    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
 
     def test_convoca_por_correo_al_personal_registrado(self):
         self.entrar(self.rrhh)
@@ -809,3 +809,95 @@ class Fase2ExtraTests(Base):
         self.assertTrue(almacen.exists(ruta))  # recién creado: se conserva
         self.assertGreaterEqual(limpiar_lotes(dias=-1), 1)
         self.assertFalse(almacen.exists(ruta))
+
+
+class ConvocarPersonalLimsTests(Base):
+    """Al convocar aparece también el personal del LIMS que aún no está en capacitaciones; al guardar se da de alta."""
+
+    def test_convoca_y_da_de_alta_al_personal_del_lims(self):
+        u_ing, t_ing = crear_trabajador('ingeniero', rol_con_permisos('Ing'), 'Iván Ingeniero')
+        t_ing.correo_contacto = 'ivan@grupovicaf.com'
+        t_ing.save()
+        self.entrar(self.rrhh)
+        r = self.client.get(url('capacitacion_nueva'))
+        self.assertContains(r, 'data-correo="ivan@grupovicaf.com"')
+        self.assertContains(r, 'data-lims="1"')
+        r = self.client.post(url('capacitacion_nueva'), {
+            'tema': 'Uso de EPP', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1', 'fecha_programada': '2027-01-20',
+            'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk], 'del_lims': [t_ing.pk]})
+        cap = Capacitacion.objects.get(tema='Uso de EPP')
+        self.assertRedirects(r, url('capacitacion', cap.pk), fetch_redirect_response=False)
+        nuevo = PerfilCapacitacion.objects.get(trabajador=t_ing)
+        self.assertEqual(nuevo.correo_acceso, 'ivan@grupovicaf.com')
+        self.assertEqual(set(cap.convocatorias.values_list('perfil_id', flat=True)), {self.ana.pk, nuevo.pk})
+        # Ya está en capacitaciones: deja de salir como «del LIMS».
+        self.assertNotContains(self.client.get(url('capacitacion_nueva')), 'data-lims="1"')
+
+
+class ExcelTests(Base):
+    def test_excel_con_las_mismas_columnas_que_el_csv_y_sin_formulas(self):
+        import io
+
+        from openpyxl import load_workbook
+        cap = self.con_examen()
+        self.entrar(self.rrhh)
+        for nombre, args, params in (('resultados_xlsx', [cap.pk], {}), ('plan_xlsx', [], {'anio': 2026}),
+                                     ('inasistencias_xlsx', [], {})):
+            r = self.client.get(url(nombre, *args), params)
+            self.assertEqual(r.status_code, 200, nombre)
+            self.assertIn('spreadsheetml', r['Content-Type'])
+            ws = load_workbook(io.BytesIO(r.content)).active
+            csv = self.client.get(url(nombre.replace('xlsx', 'csv'), *args), params).content.decode('utf-8-sig')
+            primera = [c.strip('"') for c in csv.splitlines()[0].split(';')]
+            self.assertEqual([c.value for c in ws[1]], primera, nombre)
+        from .expedientes import xlsx_bytes
+        ws = load_workbook(io.BytesIO(xlsx_bytes([['A'], ['=1+1']]))).active
+        self.assertEqual(ws['A2'].data_type, 's')
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('inasistencias_xlsx')).status_code, 403)
+
+
+class PilotoClasificacionYCausasTests(Base):
+    def test_clasificacion_obligatoria_y_filtro(self):
+        self.entrar(self.rrhh)
+        datos = {'tema': 'Gestión documental', 'tipo': 'interna', 'duracion_horas': '1',
+                 'fecha_programada': '2027-02-10', 'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk]}
+        r = self.client.post(url('capacitacion_nueva'), datos)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('clasificacion', r.context['form'].errors)
+        self.client.post(url('capacitacion_nueva'), {**datos, 'clasificacion': 'gestion'})
+        cap = Capacitacion.objects.get(tema='Gestión documental')
+        self.assertEqual(cap.get_clasificacion_display(), 'Gestión')
+        self.assertContains(self.client.get(url('plan'), {'anio': 2027, 'clase': 'gestion'}), 'Gestión documental')
+        self.assertNotContains(self.client.get(url('plan'), {'anio': 2027, 'clase': 'tecnica'}), 'Gestión documental')
+        self.assertContains(self.client.get(url('indicadores'), {'anio': 2027, 'mes': 2}), 'Plan por tipo')
+
+    def test_tipo_de_cambio_como_el_piloto(self):
+        from .models import Reprogramacion
+        cap = self.capacitacion(date(2027, 1, 20))
+        op.reprogramar(cap, fecha_nueva=date(2027, 1, 27), categoria='cruce', motivo='Cruce con auditoría')
+        op.reprogramar(cap, fecha_nueva=date(2027, 1, 25), categoria='correccion', motivo='Se escribió mal')
+        tipos = {r.categoria: r.tipo_cambio for r in Reprogramacion.objects.filter(capacitacion=cap)}
+        self.assertEqual(tipos, {'cruce': 'Postergación', 'correccion': 'Corrección de fecha'})
+        self.assertEqual(len(Reprogramacion.CATEGORIAS), 9)
+
+    def test_migracion_de_causas_no_pierde_datos(self):
+        import importlib
+
+        from django.apps import apps as registro
+
+        from .models import Reprogramacion
+        mig = importlib.import_module('capacitaciones.migrations.0004_clasificacion_y_causas_piloto')
+        cap = self.capacitacion(date(2027, 1, 20))
+        viejas = ['capacitador', 'operacion', 'personal', 'logistica', 'externo', 'otro']
+        for i, c in enumerate(viejas):
+            Reprogramacion.objects.create(capacitacion=cap, fecha_anterior=date(2027, 1, 20),
+                                          fecha_nueva=date(2027, 2, 1 + i), categoria=c, motivo=f'm{i}', detalle=f'd{i}')
+        mig.a_piloto(registro, None)
+        nuevas = dict(Reprogramacion.objects.filter(motivo__startswith='m').values_list('motivo', 'categoria'))
+        self.assertEqual(nuevas, {'m0': 'capacitador', 'm1': 'carga', 'm2': 'personal', 'm3': 'logistica',
+                                  'm4': 'otro', 'm5': 'otro'})
+        self.assertTrue(Reprogramacion.objects.get(motivo='m4').detalle.startswith('[Causa anterior: Causa externa] d4'))
+        mig.a_anterior(registro, None)
+        self.assertEqual(dict(Reprogramacion.objects.filter(motivo__startswith='m').values_list('categoria', 'detalle')),
+                         {c: f'd{i}' for i, c in enumerate(viejas)})

@@ -1,7 +1,7 @@
 {% extends 'capacitaciones/base.html' %}
 {% block titulo %}{{ cap.tema }}{% endblock %}
 {% block contenido %}
-<section class="hero"><small>{{ cap.get_tipo_display }} · {{ cap.get_estado_display }}</small><h1>{{ cap.tema }}</h1>
+<section class="hero"><small>{% if cap.clasificacion %}{{ cap.get_clasificacion_display }} · {% endif %}{{ cap.get_tipo_display }} · {{ cap.get_estado_display }}</small><h1>{{ cap.tema }}</h1>
   <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
   {% if cap.origen %} · Nuevo dictado de <a href="{% url 'capacitacion' cap.origen.pk %}">{{ cap.origen.tema }}</a>{% endif %}</p></section>
 
@@ -21,7 +21,7 @@
     {% endif %}
     {% if cap.estado != 'programada' %}<a class="btn" href="{% url 'expediente' cap.pk %}">Expediente ZIP</a>{% endif %}
   {% endif %}
-  {% if examen %}<a class="btn" href="{% url 'resultados_csv' cap.pk %}">Exportar resultados CSV</a>{% endif %}
+  {% if examen %}<a class="btn" href="{% url 'resultados_xlsx' cap.pk %}">Resultados Excel</a><a class="btn" href="{% url 'resultados_csv' cap.pk %}">CSV</a>{% endif %}
 </div>
 {% if repeticiones %}<p>{% for r in repeticiones %}<span class="etq azul">Repetición programada</span> <a href="{% url 'capacitacion' r.pk %}">{{ r.tema }} · {{ r.fecha|date:"d/m/Y" }}</a> {% endfor %}</p>{% endif %}
 
@@ -97,7 +97,7 @@
 
 {% if reprogramaciones %}
 <section><h2>Reprogramaciones</h2>
-  {% for r in reprogramaciones %}<div><b>{{ r.fecha_anterior|date:"d/m/Y" }} → {{ r.fecha_nueva|date:"d/m/Y" }}</b> · {{ r.get_categoria_display }} · {{ r.motivo }}{% if r.detalle %}<br><small>{{ r.detalle }}</small>{% endif %}<br><small class="muted">{{ r.momento|date:"d/m/Y H:i" }}</small></div>{% endfor %}
+  {% for r in reprogramaciones %}<div><b>{{ r.fecha_anterior|date:"d/m/Y" }} → {{ r.fecha_nueva|date:"d/m/Y" }}</b> · <span class="etq {% if r.tipo_cambio == 'Postergación' %}{% elif r.tipo_cambio == 'Adelanto' %}azul{% else %}gris{% endif %}">{{ r.tipo_cambio }}</span> · {{ r.get_categoria_display }} · {{ r.motivo }}{% if r.detalle %}<br><small>{{ r.detalle }}</small>{% endif %}<br><small class="muted">{{ r.momento|date:"d/m/Y H:i" }}</small></div>{% endfor %}
 </section>
 {% endif %}
 

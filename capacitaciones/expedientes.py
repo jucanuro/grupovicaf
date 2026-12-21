@@ -151,7 +151,8 @@ def archivos_expediente(cap):
                 salida.append((f'Recuperaciones/{conv.pk}_{limpio(rec.evidencia.nombre)}', f.read()))
     nombres = lambda lista: ', '.join(c.perfil.nombre for c in lista) or 'Sin registro'  # noqa: E731
     datos = [
-        ('Fecha programada', _fecha(cap.fecha_programada)), ('Tipo', cap.get_tipo_display()),
+        ('Fecha programada', _fecha(cap.fecha_programada)),
+        ('Tipo', ' · '.join(x for x in (cap.get_clasificacion_display(), cap.get_tipo_display()) if x)),
         ('Capacitador', cap.nombre_capacitador), ('Duración', f'{cap.duracion_horas:g} h'), ('Estado', etapa),
         ('Ejecución', _fecha(cap.fecha_real) or 'Sin registrar'),
         ('Convocados', nombres([c for c in convs if c.convocado])),
@@ -167,7 +168,7 @@ def archivos_expediente(cap):
     reprog = list(cap.reprogramaciones.all())
     if reprog:
         secciones.append(('Cambios de fecha', [
-            (f'{r.momento:%d/%m/%Y}', f'{_fecha(r.fecha_anterior)} → {_fecha(r.fecha_nueva)} · '
+            (f'{r.tipo_cambio} · {r.momento:%d/%m/%Y}', f'{_fecha(r.fecha_anterior)} → {_fecha(r.fecha_nueva)} · '
                                       f'{r.get_categoria_display()} · {r.motivo}' + (f' · {r.detalle}' if r.detalle else ''))
             for r in reprog]))
     completo = elegibles and respondidos == elegibles
@@ -203,7 +204,7 @@ def csv_bytes(filas):
     return ('﻿' + buf.getvalue()).encode('utf-8')
 
 
-def csv_resultados(cap):
+def filas_resultados(cap):
     hoy = reglas.hoy()
     examen = cap.examen_vigente()
     filas = [['Tema', 'Asistente', 'Correo', 'Estado', 'Fecha de respuesta', 'Reacción /5', 'Aciertos /10',
@@ -221,19 +222,21 @@ def csv_resultados(cap):
     etapa, promedio, respondidos, elegibles = op.estado_capacitacion(cap, hoy, convs)
     if elegibles and respondidos == elegibles:
         filas.append(['Promedio general', '', '', etapa, '', '', '', _num(promedio)])
-    return csv_bytes(filas)
+    return filas
 
 
-def csv_plan(filas_plan):
-    filas = [['N.º', 'Mes', 'Fecha', 'Tema', 'Tipo', 'Duración (h)', 'Responsable', 'Estado', 'Reprogramada']]
+def filas_plan(filas_plan):
+    filas = [['N.º', 'Mes', 'Fecha', 'Tema', 'Gestión o técnica', 'Origen', 'Duración (h)', 'Responsable', 'Estado',
+              'Reprogramada']]
     for f in filas_plan:
         c = f['cap']
-        filas.append([c.pk, MESES[c.fecha.month - 1], _fecha(c.fecha), c.tema, c.get_tipo_display(),
+        filas.append([c.pk, MESES[c.fecha.month - 1], _fecha(c.fecha), c.tema, c.get_clasificacion_display(),
+                      c.get_tipo_display(),
                       f'{c.duracion_horas:g}', c.nombre_capacitador, f['estado'], 'Sí' if f['reprogramada'] else ''])
-    return csv_bytes(filas)
+    return filas
 
 
-def csv_inasistencias(filas_inas):
+def filas_inasistencias(filas_inas):
     filas = [['Capacitación', 'Fecha original', 'Trabajador', 'Justificación', 'Observación', 'Estado',
               'Fecha prevista', 'Responsable', 'Fecha recuperada', 'Modalidad', 'Material']]
     for f in filas_inas:
@@ -244,7 +247,53 @@ def csv_inasistencias(filas_inas):
                       _fecha(rec.fecha_prevista) if rec else '', rec.responsable.nombre if rec and rec.responsable_id else '',
                       _fecha(rec.fecha_efectiva) if rec else '', rec.get_modalidad_display() if rec and rec.modalidad else '',
                       rec.recurso_url if rec else ''])
-    return csv_bytes(filas)
+    return filas
+
+
+def csv_resultados(cap):
+    return csv_bytes(filas_resultados(cap))
+
+
+def csv_plan(filas_plan_):
+    return csv_bytes(filas_plan(filas_plan_))
+
+
+def csv_inasistencias(filas_inas):
+    return csv_bytes(filas_inasistencias(filas_inas))
+
+
+def xlsx_bytes(filas, hoja='Datos'):
+    """Las mismas filas del CSV en un Excel (openpyxl, como los informes del LIMS): encabezado con el azul
+    VICAF, filtros, encabezado fijo y anchos ajustados. Sin fórmulas: todo valor que empiece con = + - @ va como
+    texto."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    wb = Workbook()
+    ws = wb.active
+    ws.title = hoja[:31]
+    for i, fila in enumerate(filas):
+        ws.append(['' if v is None else str(v) for v in fila])
+    for celda in ws[1]:
+        celda.font = Font(bold=True, color='FFFFFF')
+        celda.fill = PatternFill('solid', fgColor='253776')
+        celda.alignment = Alignment(vertical='center', wrap_text=True)
+    for fila in ws.iter_rows(min_row=2):
+        for celda in fila:
+            celda.data_type = 's'
+            celda.alignment = Alignment(vertical='top', wrap_text=True)
+    if filas:
+        ws.auto_filter.ref = ws.dimensions
+        ws.freeze_panes = 'A2'
+        for j in range(1, len(filas[0]) + 1):
+            largo = max(len(str(ws.cell(row=r, column=j).value or '')) for r in range(1, ws.max_row + 1))
+            ws.column_dimensions[get_column_letter(j)].width = min(max(12, largo + 2), 60)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 
 def estado_inasistencia(rec, hoy):

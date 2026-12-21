@@ -9,6 +9,7 @@
     {{ form.non_field_errors }}
     {% include 'capacitaciones/_campo.html' with campo=form.tema %}
     <div class="grid2">
+      {% include 'capacitaciones/_campo.html' with campo=form.clasificacion %}
       {% include 'capacitaciones/_campo.html' with campo=form.tipo %}
       {% include 'capacitaciones/_campo.html' with campo=form.duracion_horas %}
       {% include 'capacitaciones/_campo.html' with campo=form.fecha_programada %}
@@ -17,9 +18,10 @@
     </div>
   </section>
   <section class="bloque"><div class="bloque__cab"><div><h2>Personal convocado</h2>
-      <p class="muted">Escribe un nombre o correo y elige de la lista. También puedes pegar varios correos.</p></div>
+      <p class="muted">Escribe un nombre o correo y elige de la lista: aparece el personal de capacitaciones y también el del LIMS
+        que aún no está (en ámbar; al guardar se agrega solo). Puedes pegar varios correos.</p></div>
       <span class="contador" data-contar-convocados></span></div>
-    {{ form.convocados.errors }}{{ form.por_correo.errors }}
+    {{ form.convocados.errors }}{{ form.por_correo.errors }}{{ form.del_lims.errors }}
     <div class="tags" data-tags hidden>
       <div class="tags__caja" data-tags-caja>
         <span class="tags__lista" data-tags-lista></span>
@@ -32,7 +34,8 @@
     <div class="convocar-barra">{% include 'capacitaciones/_campo.html' with campo=form.todos %}</div>
     <div data-sin-js>
       {% include 'capacitaciones/_campo.html' with campo=form.por_correo %}
-      <div class="grid2" data-personas>{% for c in form.convocados %}<label class="eleccion">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+      <div class="grid2" data-personas>{% for c in form.convocados %}<label class="eleccion">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}
+        {% for c in form.del_lims %}<label class="eleccion">{{ c.tag }} <span>{{ c.choice_label }}</span></label>{% endfor %}</div>
     </div>
   </section>
   <p class="acciones"><button class="on" type="submit">Guardar capacitación</button>

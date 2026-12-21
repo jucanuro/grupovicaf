@@ -18,7 +18,7 @@
   // (lo que se envía); sin JavaScript se ve la lista de casillas de siempre.
   var tags = document.querySelector('[data-tags]');
   if (tags) {
-    var checks = Array.prototype.slice.call(document.querySelectorAll('input[name=convocados]'));
+    var checks = Array.prototype.slice.call(document.querySelectorAll('input[name=convocados], input[name=del_lims]'));
     var lista = tags.querySelector('[data-tags-lista]');
     var entrada = tags.querySelector('[data-tags-input]');
     var sug = tags.querySelector('[data-tags-sug]');
@@ -47,7 +47,9 @@
       checks.forEach(function (c) {
         if (!c.checked) return;
         n++;
-        lista.appendChild(chip(c.dataset.nombre, c.dataset.correo, '', function () { c.checked = false; if (todos) todos.checked = false; }));
+        var lims = c.dataset.lims === '1';
+        lista.appendChild(chip(c.dataset.nombre, lims ? c.dataset.correo + ' · del LIMS: se agrega al personal de capacitaciones' : c.dataset.correo,
+          lims ? 'tag--nuevo' : '', function () { c.checked = false; if (todos) todos.checked = false; }));
       });
       desconocidos.forEach(function (correo, i) {
         lista.appendChild(chip(correo, 'No está en el personal', 'tag--error', function () { desconocidos.splice(i, 1); }));
@@ -74,7 +76,8 @@
         var li = document.createElement('li');
         li.setAttribute('role', 'option'); li.id = 'tags-op-' + i;
         var b = document.createElement('b'); b.textContent = c.dataset.nombre;
-        var sm = document.createElement('small'); sm.textContent = (c.dataset.cargo ? c.dataset.cargo + ' · ' : '') + c.dataset.correo;
+        var sm = document.createElement('small'); sm.textContent = (c.dataset.cargo ? c.dataset.cargo + ' · ' : '') + c.dataset.correo +
+          (c.dataset.lims === '1' ? ' · del LIMS (se agrega al personal)' : '');
         li.appendChild(b); li.appendChild(sm);
         li.addEventListener('mousedown', function (e) { e.preventDefault(); elegir(c); });
         li._check = c;

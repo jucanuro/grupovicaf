@@ -11,7 +11,7 @@
   <button type="submit">Filtrar</button>
 </form>
 <div class="fila"><strong>{{ filas|length }} falta{{ filas|length|pluralize }} · {{ recuperadas }} recuperada{{ recuperadas|pluralize }} · {{ exoneradas }} exonerada{{ exoneradas|pluralize }} · {{ por_recuperar }} por recuperar</strong>
-  {% if filas %}<a class="btn" href="{% url 'inasistencias_csv' %}?{{ consulta }}">Exportar CSV</a>{% endif %}</div>
+  {% if filas %}<span class="acciones"><a class="btn" href="{% url 'inasistencias_xlsx' %}?{{ consulta }}">Exportar Excel</a><a class="btn" href="{% url 'inasistencias_csv' %}?{{ consulta }}">CSV</a></span>{% endif %}</div>
 <div class="lista">
   <div class="linea c4 cabeza"><span>Persona y capacitación</span><span>Falta del</span><span>Estado</span><span>Acción</span></div>
   {% for f in filas %}

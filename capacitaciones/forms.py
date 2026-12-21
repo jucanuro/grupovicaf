@@ -38,6 +38,35 @@ class CheckboxPersonas(forms.CheckboxSelectMultiple):
         return opcion
 
 
+def correo_lims(trabajador):
+    return (trabajador.correo_contacto or trabajador.user.email or '').strip().lower()
+
+
+def personal_lims_sin_perfil():
+    """Personal del LIMS (usuario activo, con correo) que aún no está en capacitaciones."""
+    from django.db.models import Q
+    return (TrabajadorProfile.objects.filter(user__is_active=True, perfil_capacitacion__isnull=True)
+            .filter(Q(correo_contacto__gt='') | Q(user__email__gt='')).select_related('user', 'rol')
+            .order_by('nombre_completo'))
+
+
+class CheckboxLims(forms.CheckboxSelectMultiple):
+    """Personal del LIMS que se puede convocar: al guardar se le da de alta en capacitaciones con su ficha."""
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opcion = super().create_option(name, value, label, selected, index, subindex, attrs)
+        t = getattr(value, 'instance', None)
+        if t is not None:
+            opcion['attrs'].update({'data-nombre': t.nombre_completo, 'data-correo': correo_lims(t),
+                                    'data-cargo': t.rol.nombre if t.rol_id else '', 'data-lims': '1'})
+        return opcion
+
+
+class LimsChoice(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        return format_html('{}<br><small>{} · del LIMS, se agrega al personal de capacitaciones</small>',
+                           obj.nombre_completo, correo_lims(obj))
+
+
 class ConvocadosChoice(PersonasChoice):
     """Nombre · cargo y, debajo, el correo (para buscar y para reconocer a quién se convoca)."""
     def label_from_instance(self, obj):
@@ -60,6 +89,8 @@ class CapacitacionForm(forms.ModelForm):
     convocados = ConvocadosChoice(queryset=PerfilCapacitacion.objects.none(), required=False,
                                   widget=CheckboxPersonas, label='Personal convocado')
     todos = forms.BooleanField(required=False, label='Convocar a todos los activos')
+    del_lims = LimsChoice(queryset=TrabajadorProfile.objects.none(), required=False, widget=CheckboxLims,
+                          label='Personal del LIMS (aún no está en capacitaciones)')
     por_correo = forms.CharField(
         required=False, label='Convocar por correo', widget=forms.Textarea(attrs={
             'rows': 2, 'placeholder': 'ana@grupovicaf.com, luis@grupovicaf.com'}),
@@ -68,13 +99,18 @@ class CapacitacionForm(forms.ModelForm):
 
     class Meta:
         model = Capacitacion
-        fields = ['tema', 'tipo', 'duracion_horas', 'fecha_programada', 'capacitador', 'capacitador_externo']
+        fields = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'fecha_programada', 'capacitador',
+                  'capacitador_externo']
         widgets = {'fecha_programada': FECHA}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['capacitador'].queryset = activos()
         self.fields['convocados'].queryset = activos()
+        self.fields['del_lims'].queryset = personal_lims_sin_perfil()
+        self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
+        self.fields['tipo'].label = 'Origen'
+        self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
         if self.instance.pk:
             self.fields['fecha_programada'].disabled = True
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
@@ -114,10 +150,16 @@ class CapacitacionForm(forms.ModelForm):
         if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
             self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
         convocados = list(activos()) if datos.get('todos') else list(datos.get('convocados') or [])
+        nuevos = list(datos.get('del_lims') or [])
+        usados = set(PerfilCapacitacion.objects.filter(correo_acceso__in=[correo_lims(t) for t in nuevos])
+                     .values_list('correo_acceso', flat=True))
+        if usados:
+            self.add_error('del_lims', 'Ese correo ya lo usa otra persona en capacitaciones: ' + ', '.join(sorted(usados)))
+        datos['del_lims'] = nuevos
         ya = {p.pk for p in convocados}
         convocados += [p for p in (datos.get('por_correo') or []) if p.pk not in ya]
         datos['convocados'] = convocados
-        if not convocados and 'por_correo' not in self.errors:
+        if not convocados and not nuevos and 'por_correo' not in self.errors:
             self.add_error('convocados', 'Convoca al menos a una persona.')
         return datos
 

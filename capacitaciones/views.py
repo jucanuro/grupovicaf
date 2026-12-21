@@ -402,6 +402,8 @@ def _filas_plan(g, hoy):
         qs = qs.filter(fecha_programada__month=mes)
     if g.get('tipo'):
         qs = qs.filter(tipo=g['tipo'])
+    if g.get('clase'):
+        qs = qs.filter(clasificacion=g['clase'])
     if g.get('capacitador'):
         qs = qs.filter(capacitador_id=g['capacitador'])
     if g.get('q'):
@@ -421,6 +423,7 @@ def plan(request):
     contexto = {
         'filas': filas, 'anio': anio, 'mes': mes, 'vista': vista, 'meses': list(enumerate(MESES, 1)),
         'anios': range(hoy.year - 2, hoy.year + 2), 'tipos': Capacitacion.TIPOS,
+        'clases': Capacitacion.CLASIFICACIONES,
         'capacitadores': PerfilCapacitacion.objects.filter(capacitaciones_a_cargo__isnull=False).distinct()
         .select_related('trabajador'),
         'estados': ETAPAS, 'filtros': g, 'hoy': hoy, 'consulta': request.GET.urlencode(),
@@ -474,13 +477,21 @@ def capacitacion_form(request, pk=None):
                                       .values_list('perfil_id', flat=True))}
     form = CapacitacionForm(request.POST or None, instance=cap, initial=inicial)
     if request.method == 'POST' and form.is_valid():
+        from .forms import correo_lims
         try:
-            nueva = op.guardar_capacitacion(form.save(commit=False), form.cleaned_data['convocados'],
-                                            actor=request.user, request=request, origen=origen)
+            with transaction.atomic():
+                # Personal del LIMS elegido que aún no estaba en capacitaciones: se da de alta con su ficha.
+                altas = [op.alta_persona(nombre=t.nombre_completo, correo=correo_lims(t), trabajador=t,
+                                         actor=request.user, request=request)
+                         for t in form.cleaned_data['del_lims']]
+                nueva = op.guardar_capacitacion(form.save(commit=False), form.cleaned_data['convocados'] + altas,
+                                                actor=request.user, request=request, origen=origen)
         except ValidationError as exc:
             _error(request, exc)
         else:
             messages.success(request, 'Capacitación guardada y personal avisado.')
+            if altas:
+                messages.info(request, f'Se agregó al personal de capacitaciones: {", ".join(p.nombre for p in altas)}.')
             return redirect('capacitacion', nueva.pk)
     return mostrar(request, 'capacitacion_form.html', {'form': form, 'cap': cap, 'origen': origen})
 
@@ -788,19 +799,26 @@ def _descarga(contenido, nombre, tipo):
     return r
 
 
+def _tabla(filas, nombre, ext, hoja):
+    """La misma tabla en CSV (;, BOM) o en Excel."""
+    from . import expedientes
+    if ext == 'xlsx':
+        return _descarga(expedientes.xlsx_bytes(filas, hoja), f'{nombre}.xlsx', expedientes.XLSX)
+    return _descarga(expedientes.csv_bytes(filas), f'{nombre}.csv', 'text/csv; charset=utf-8')
+
+
 @requiere_ver_todo
-def resultados_csv(request, pk):
+def resultados_csv(request, pk, ext='csv'):
     from . import expedientes
     cap = get_object_or_404(Capacitacion, pk=pk)
-    return _descarga(expedientes.csv_resultados(cap), f'Resultados-{cap.pk}.csv', 'text/csv; charset=utf-8')
+    return _tabla(expedientes.filas_resultados(cap), f'Resultados-{cap.pk}', ext, 'Resultados')
 
 
 @requiere_ver_todo
-def plan_csv(request):
+def plan_csv(request, ext='csv'):
     from . import expedientes
     filas, anio, mes, _ = _filas_plan(request.GET, reglas.hoy())
-    return _descarga(expedientes.csv_plan(filas), f'Plan-VICAF-{anio}{f"-{mes:02d}" if mes else ""}.csv',
-                     'text/csv; charset=utf-8')
+    return _tabla(expedientes.filas_plan(filas), f'Plan-VICAF-{anio}{f"-{mes:02d}" if mes else ""}', ext, 'Plan')
 
 
 @requiere_admin
@@ -881,8 +899,8 @@ def indicadores(request):
     caps = (Capacitacion.objects.filter(fecha_programada__year=anio).exclude(estado=Capacitacion.CANCELADA)
             .select_related('capacitador__trabajador')
             .prefetch_related('convocatorias__recuperacion', 'convocatorias__perfil__trabajador', 'repeticiones'))
-    if tipo:
-        caps = caps.filter(tipo=tipo)
+    if tipo:  # como el piloto: Gestión o Técnica
+        caps = caps.filter(clasificacion=tipo)
     todas = list(caps)
     filas = [c for c in todas if not mes or c.fecha_programada.month == mes]
     sets = {k: [] for k, _ in METRICAS}
@@ -937,8 +955,9 @@ def indicadores(request):
                 exoneradas += bool(rec and rec.estado == Recuperacion.EXONERADA)
     # Plan por mes (o por tipo si se eligió un mes): programadas y ejecutadas.
     if mes:
-        grupos = [(t, nombre) for t, nombre in Capacitacion.TIPOS if not tipo or t == tipo]
-        valores = [(nombre, [c for c in filas if c.tipo == t], f'?anio={anio}&mes={mes}&tipo={t}') for t, nombre in grupos]
+        grupos = [(t, nombre) for t, nombre in Capacitacion.CLASIFICACIONES if not tipo or t == tipo]
+        valores = [(nombre, [c for c in filas if c.clasificacion == t], f'?anio={anio}&mes={mes}&tipo={t}')
+                   for t, nombre in grupos]
     else:
         valores = [(MESES[n - 1][:3], [c for c in filas if c.fecha_programada.month == n],
                     f'?anio={anio}&mes={n}&tipo={tipo}') for n in range(1, 13)]
@@ -956,8 +975,9 @@ def indicadores(request):
     pendientes = lambda claves: [(k, dict(METRICAS)[k], len(sets[k]),  # noqa: E731
                                   max(len(sets[c]) for c in claves) or 1) for k in claves]
     # Motivos de postergación (piloto `reasonChart`): cambios a una fecha posterior, según la fecha postergada.
-    posterg = Reprogramacion.objects.filter(fecha_anterior__year=anio, fecha_nueva__gt=F('fecha_anterior'),
-                                            capacitacion__in=[c.pk for c in todas]).select_related('capacitacion')
+    posterg = (Reprogramacion.objects.filter(fecha_anterior__year=anio, fecha_nueva__gt=F('fecha_anterior'),
+                                             capacitacion__in=[c.pk for c in todas])
+               .exclude(categoria=Reprogramacion.CORRECCION).select_related('capacitacion'))
     if mes:
         posterg = posterg.filter(fecha_anterior__month=mes)
     posterg = list(posterg)
@@ -970,7 +990,7 @@ def indicadores(request):
     motivos.sort(key=lambda m: -m['n'])
     return mostrar(request, 'indicadores.html', {
         'anios': anios, 'anio': anio, 'mes': mes, 'tipo': tipo, 'meses': list(enumerate(MESES, 1)),
-        'nombre_mes': MESES[mes - 1] if mes else 'Todo el año', 'tipos': Capacitacion.TIPOS,
+        'nombre_mes': MESES[mes - 1] if mes else 'Todo el año', 'tipos': Capacitacion.CLASIFICACIONES,
         'anillos': anillos, 'barras': barras, 'por_mes': not mes,
         'asistencia': {'convocados': convocados, 'asistieron': convocados - faltas, 'faltas': faltas,
                        'recuperadas': recuperadas, 'exoneradas': exoneradas,
@@ -1029,10 +1049,10 @@ def inasistencias(request):
 
 
 @requiere_admin
-def inasistencias_csv(request):
+def inasistencias_csv(request, ext='csv'):
     from . import expedientes
-    return _descarga(expedientes.csv_inasistencias(_inasistencias(request, reglas.hoy())), 'Inasistencias.csv',
-                     'text/csv; charset=utf-8')
+    return _tabla(expedientes.filas_inasistencias(_inasistencias(request, reglas.hoy())), 'Inasistencias', ext,
+                  'Inasistencias')
 
 
 @requiere_admin
