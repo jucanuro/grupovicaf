@@ -3,6 +3,7 @@
 Todo cambio pasa por una transacción y deja su evento en la bitácora (auditoria.registrar).
 """
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -17,8 +18,9 @@ from . import archivos, auditoria, reglas
 from .acceso import es_admin
 from .avisos import avisar
 from .middleware import URLCONF
-from .models import (Capacitacion, Convocatoria, Evidencia, Examen, Opcion, PerfilCapacitacion, Pregunta,
-                     Recuperacion, Reprogramacion, Respuesta, Resultado, SolicitudReapertura)
+from .models import (Capacitacion, ConfiguracionCapacitacion, Convocatoria, Evidencia, Examen, Opcion,
+                     PerfilCapacitacion, Pregunta, Recuperacion, Reprogramacion, Respuesta, Resultado,
+                     SolicitudReapertura)
 
 ROL_SOLO_CAPACITACIONES = 'Personal (solo capacitaciones)'
 
@@ -29,6 +31,11 @@ class Conflicto(Exception):
 
 class NecesitaConfirmacion(Exception):
     """Editar un examen ya respondido archiva sus respuestas: hay que confirmarlo."""
+
+
+class PlazoVencido(NecesitaConfirmacion):
+    """Primer examen publicado cuando el plazo original ya venció: se publica con un plazo nuevo desde hoy
+    (piloto: «El plazo original ya venció. ¿Publicar con un nuevo plazo…?»)."""
 
 
 def enlace(nombre, *args):
@@ -339,9 +346,27 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
                                         creado_por=actor)
     if destino.estado == Examen.BORRADOR and vigente and respondido and publicar and not confirmar:
         raise NecesitaConfirmacion()
+    hoy = reglas.hoy()
+    reabrir = []
+    if publicar:
+        if not cap.examenes.exclude(estado=Examen.BORRADOR).exists():
+            # Primer examen: las reglas vigentes se copian aquí y ya no cambian (piloto: Configuración).
+            cfg = ConfiguracionCapacitacion.actual()
+            for campo in ('peso_reaccion', 'umbral', 'meses_espera', 'dias_ventana'):
+                setattr(cap, campo, getattr(cfg, campo))
+            cap.save(update_fields=['peso_reaccion', 'umbral', 'meses_espera', 'dias_ventana', 'actualizado'])
+            reabrir = [c for c in elegibles(cap) if _ventana(c)[1] < hoy]
+            if reabrir and not confirmar:
+                raise PlazoVencido()
+        elif vigente and vigente.pk != destino.pk:
+            # Nueva versión: si la evaluación ya había abierto, todos tienen un plazo nuevo desde hoy.
+            reabrir = [c for c in elegibles(cap) if _ventana(c)[0] <= hoy]
     _escribir(destino, preguntas)
     accion = 'Examen guardado como borrador'
     if publicar:
+        for conv in reabrir:
+            conv.reabierta_desde = hoy
+            conv.save(update_fields=['reabierta_desde'])
         afectados = []
         if vigente and vigente.pk != destino.pk:
             anulados = vigente.resultados.filter(anulado=False)
@@ -352,7 +377,6 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
         destino.estado = Examen.PUBLICADO
         destino.publicado_en = timezone.now()
         destino.save(update_fields=['estado', 'publicado_en'])
-        hoy = reglas.hoy()
         for conv in Convocatoria.objects.filter(pk__in=afectados).select_related('perfil__trabajador'):
             conv.reabierta_desde = hoy
             conv.save(update_fields=['reabierta_desde'])
@@ -380,6 +404,16 @@ def preguntas_de(examen):
 
 SIN_EXAMEN, NO_APLICA, ESPERANDO, ABIERTA, VENCIDA, RESPONDIDA = (
     'sin_examen', 'no_aplica', 'esperando', 'abierta', 'vencida', 'respondida')
+
+
+def elegibles(cap):
+    """Quienes rinden la evaluación: asistieron o ya recuperaron (piloto: `ids`)."""
+    return [c for c in cap.convocatorias.select_related('recuperacion', 'perfil__trabajador') if fecha_base(c)]
+
+
+def _ventana(conv):
+    cap = conv.capacitacion
+    return reglas.ventana(fecha_base(conv), meses=cap.meses_espera, dias=cap.dias_ventana, desde=conv.reabierta_desde)
 
 
 def fecha_base(conv):
@@ -527,12 +561,87 @@ def ampliar_plazo(conv, desde, *, actor=None, request=None):
     avisar_ventanas(capacitacion=cap)
 
 
+@transaction.atomic
+def reabrir_vencidas(cap, *, actor=None, request=None):
+    """«Reabrir por N días» del piloto: a todos los que no respondieron y tienen el plazo vencido, un plazo nuevo
+    desde hoy. Las notas registradas se conservan; las solicitudes pendientes quedan aprobadas."""
+    examen = cap.examen_vigente()
+    if examen is None:
+        raise ValidationError('La capacitación no tiene examen publicado.')
+    hoy = reglas.hoy()
+    vencidas = [c for c in elegibles(cap) if situacion(c, examen, hoy)['estado'] == VENCIDA]
+    if not vencidas:
+        raise ValidationError('No hay evaluaciones vencidas sin responder.')
+    for conv in vencidas:
+        conv.reabierta_desde = hoy
+        conv.save(update_fields=['reabierta_desde'])
+    SolicitudReapertura.objects.filter(convocatoria__capacitacion=cap, estado=SolicitudReapertura.PENDIENTE).update(
+        estado=SolicitudReapertura.APROBADA, resuelta_por=actor, resuelta_en=timezone.now())
+    auditoria.registrar(actor, 'Reapertura', 'capacitacion', cap.pk, capacitacion=cap, request=request,
+                        cambios={'personas': ['', str(len(vencidas))], 'desde': ['', str(hoy)]})
+    transaction.on_commit(lambda: avisar_ventanas(capacitacion=cap))
+    return len(vencidas)
+
+
+@transaction.atomic
+def registrar_retroalimentacion(resultado, texto, *, actor=None, request=None):
+    """Seguimiento individual de quien quedó bajo el umbral (piloto: «Por retroalimentar»)."""
+    resultado = Resultado.objects.select_for_update().select_related(
+        'convocatoria__perfil__trabajador', 'convocatoria__capacitacion').get(pk=resultado.pk)
+    if resultado.eficaz or resultado.anulado:
+        raise ValidationError('Solo se registra retroalimentación de una evaluación vigente bajo el umbral.')
+    texto = (texto or '').strip()
+    if not texto or len(texto) > 3000:
+        raise ValidationError('Escribe la retroalimentación (hasta 3000 caracteres).')
+    anterior = resultado.retroalimentacion
+    resultado.retroalimentacion, resultado.retroalimentado_por = texto, actor
+    resultado.retroalimentado_en = timezone.now()
+    resultado.save(update_fields=['retroalimentacion', 'retroalimentado_por', 'retroalimentado_en'])
+    cap = resultado.convocatoria.capacitacion
+    if not anterior:
+        avisar(resultado.convocatoria.perfil, 'retroalimentacion', f'retro:{resultado.pk}', capacitacion=cap,
+               texto=cap.tema, enlace=enlace('portal'))
+    auditoria.registrar(actor, 'Retroalimentación', 'resultado', resultado.pk, capacitacion=cap, request=request,
+                        cambios={'persona': ['', resultado.convocatoria.perfil.nombre]})
+    return resultado
+
+
+def estado_capacitacion(cap, hoy=None, convs=None):
+    """Etapa de una capacitación como el piloto (`stage`): Programada, Preparar examen, Revisión de RR. HH.,
+    Vencida / En evaluación / En espera (lo más urgente de quienes faltan), Volver a dictar o Eficaz.
+    Devuelve (etapa, promedio o None, respondidos, elegibles)."""
+    hoy = hoy or reglas.hoy()
+    if cap.estado == Capacitacion.CANCELADA:
+        return 'Cancelada', None, 0, 0
+    if cap.estado == Capacitacion.PROGRAMADA:
+        return ('Por registrar' if cap.fecha_programada < hoy else 'Programada'), None, 0, 0
+    examen = cap.examen_vigente()
+    convs = [c for c in (convs if convs is not None else cap.convocatorias.select_related('recuperacion'))
+             if fecha_base(c)]
+    if examen is None:
+        entregado = cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR).exists() or cap.examenes.exists()
+        return ('Revisión de RR. HH.' if entregado else 'Preparar examen'), None, 0, len(convs)
+    infos = [situacion(c, examen, hoy) for c in convs]
+    validos = [i['resultado'] for i in infos if i['resultado']]
+    promedio = (sum(r.nota for r in validos) / len(validos)).quantize(Decimal('0.01')) if validos else None
+    faltan = {i['estado'] for i in infos if not i['resultado']}
+    if faltan:
+        etapa = next((e for k, e in ((VENCIDA, 'Vencida'), (ABIERTA, 'En evaluación'), (ESPERANDO, 'En espera'))
+                      if k in faltan), 'En evaluación')
+    elif not validos:
+        etapa = 'En evaluación'
+    else:
+        etapa = 'Eficaz' if promedio >= cap.umbral else 'Volver a dictar'
+    return etapa, promedio, len(validos), len(convs)
+
+
 # --- Avisos por ventana (beat diario y al publicar) -------------------------------------------------------
 
 def avisar_ventanas(capacitacion=None, hoy=None):
     """Examen abierto, recordatorio el penúltimo día y vencido. Deduplicado por persona, versión y ventana.
     También recuerda al capacitador registrar la ejecución de lo que ya pasó."""
     hoy = hoy or reglas.hoy()
+    dias = ConfiguracionCapacitacion.actual().dias_recordatorio
     caps = Capacitacion.objects.filter(estado=Capacitacion.EJECUTADA)
     if capacitacion is not None:
         caps = caps.filter(pk=capacitacion.pk)
@@ -545,7 +654,7 @@ def avisar_ventanas(capacitacion=None, hoy=None):
             info = situacion(conv, examen, hoy)
             sufijo = f'{examen.pk}:{conv.pk}:{info["inicio"]}'
             if info['estado'] == ABIERTA:
-                tipo = 'recordatorio' if hoy >= info['fin'] - timedelta(days=1) else 'examen_abierto'
+                tipo = 'recordatorio' if dias >= 0 and hoy >= info['fin'] - timedelta(days=dias) else 'examen_abierto'
                 if tipo == 'recordatorio':
                     enviados += bool(avisar(conv.perfil, 'examen_abierto', f'abierto:{sufijo}', capacitacion=cap,
                                             texto=f'{cap.tema} · hasta el {fecha_txt(info["fin"])}',
@@ -563,4 +672,3 @@ def avisar_ventanas(capacitacion=None, hoy=None):
                                     f'ejec_pend:{cap.pk}:{cap.fecha_programada}', capacitacion=cap,
                                     texto=f'{cap.tema} · {fecha_txt(cap.fecha_programada)}', enlace=enlace('portal')))
     return enviados
-

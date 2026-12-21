@@ -244,6 +244,11 @@ class Resultado(models.Model):
     implementacion = models.TextField()
     enviado_en = models.DateTimeField(auto_now_add=True)
     anulado = models.BooleanField(default=False, help_text='El examen cambió de versión: no cuenta en indicadores.')
+    # Seguimiento individual de quien no alcanzó el umbral (piloto: «Por retroalimentar»).
+    retroalimentacion = models.TextField('Retroalimentación', blank=True)
+    retroalimentado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                            blank=True, related_name='+')
+    retroalimentado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-enviado_en']
@@ -314,3 +319,25 @@ class EventoCapacitacion(models.Model):
 
     class Meta:
         ordering = ['-momento']
+
+
+class ConfiguracionCapacitacion(models.Model):
+    """Reglas de evaluación (piloto: Configuración). Una sola fila. Se copian a la capacitación al publicar su
+    primer examen: cambiarlas después no altera las notas ya calculadas ni las versiones siguientes."""
+    peso_reaccion = models.PositiveSmallIntegerField('Reacción (%)', default=20)
+    umbral = models.DecimalField('Nota mínima sobre 5', max_digits=3, decimal_places=2, default=Decimal('4.00'))
+    meses_espera = models.PositiveSmallIntegerField('Meses desde la capacitación', default=1)
+    dias_ventana = models.PositiveSmallIntegerField('Días calendario para responder', default=5)
+    # -1 = sin recordatorio, 0 = el último día, n = n días antes del cierre.
+    dias_recordatorio = models.SmallIntegerField('Recordatorio', default=0)
+    actualizado = models.DateTimeField(auto_now=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='+')
+
+    class Meta:
+        verbose_name = 'Configuración de capacitaciones'
+        verbose_name_plural = 'Configuración de capacitaciones'
+
+    @classmethod
+    def actual(cls):
+        return cls.objects.first() or cls()

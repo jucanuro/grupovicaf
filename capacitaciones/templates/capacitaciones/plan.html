@@ -9,7 +9,13 @@
     <a class="btn {% if vista == 'mes' %}on{% endif %}" href="?anio={{ anio }}&vista=mes{% if mes %}&mes={{ mes }}{% endif %}">Mes</a>
     <a class="btn {% if vista == 'anio' %}on{% endif %}" href="?anio={{ anio }}&vista=anio">Año</a>
   </nav>
-  {% if es_admin %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+  <span class="acciones">
+    <a class="btn" href="{% url 'plan_csv' %}?{{ consulta }}">Exportar CSV</a>
+    {% if es_admin %}<form method="post" action="{% url 'expedientes_lote' %}" data-confirmar="Se descargarán los expedientes de las capacitaciones ejecutadas con estos filtros. Incluyen datos personales, claves y evidencias. ¿Continuar?">{% csrf_token %}
+      {% for k, val in filtros.items %}{% if k != 'p' %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endif %}{% endfor %}
+      <button type="submit">Descargar expedientes ZIP</button></form>
+    <a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+  </span>
 </div>
 <form method="get" class="filtros">
   <input type="hidden" name="vista" value="{{ vista }}">

@@ -193,3 +193,44 @@ class PersonaForm(forms.Form):
 
 class AmpliarForm(forms.Form):
     desde = forms.DateField(label='Nueva apertura', widget=FECHA)
+
+
+class ConfiguracionForm(forms.ModelForm):
+    """Reglas de evaluación (piloto: Configuración). Se aplican al publicar el primer examen de cada capacitación."""
+    RECORDATORIOS = [(-1, 'Desactivado'), (0, 'El último día'), (1, '1 día antes'), (2, '2 días antes'),
+                     (3, '3 días antes')]
+    dias_recordatorio = forms.TypedChoiceField(label='Recordatorio', choices=RECORDATORIOS, coerce=int)
+
+    class Meta:
+        from .models import ConfiguracionCapacitacion
+        model = ConfiguracionCapacitacion
+        fields = ['peso_reaccion', 'umbral', 'meses_espera', 'dias_ventana', 'dias_recordatorio']
+        help_texts = {
+            'peso_reaccion': 'El conocimiento pesa el resto. La implementación no suma puntos.',
+            'meses_espera': 'Con 0 meses la evaluación se habilita desde la fecha de ejecución.',
+            'dias_ventana': 'La apertura cuenta como primer día.',
+        }
+
+    def clean_peso_reaccion(self):
+        v = self.cleaned_data['peso_reaccion']
+        if not 0 <= v <= 100:
+            raise ValidationError('Entre 0 y 100.')
+        return v
+
+    def clean_umbral(self):
+        v = self.cleaned_data['umbral']
+        if not 0 <= v <= 5:
+            raise ValidationError('Entre 0 y 5.')
+        return v
+
+    def clean_meses_espera(self):
+        v = self.cleaned_data['meses_espera']
+        if v > 12:
+            raise ValidationError('Hasta 12 meses.')
+        return v
+
+    def clean_dias_ventana(self):
+        v = self.cleaned_data['dias_ventana']
+        if not 1 <= v <= 365:
+            raise ValidationError('Entre 1 y 365 días.')
+        return v

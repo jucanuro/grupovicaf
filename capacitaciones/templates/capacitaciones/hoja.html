@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ titulo }} · {{ cap.tema }}</title>
+<style>{{ css_en_linea }}</style>
+</head>
+<body class="formato">
+<header><img src="{{ logo_src }}" alt="Grupo VICAF SAC" width="113" height="47"><div><strong>RECURSOS HUMANOS · USO INTERNO</strong><h1>{{ titulo }}</h1>
+  <small>Capacitación #{{ cap.pk }} · {{ cap.tema }} · Generado el {{ hoy|date:"d/m/Y" }}</small></div></header>
+{% for titulo_sec, filas in secciones %}
+<h2>{{ titulo_sec }}</h2>
+<dl>{% for etiqueta, valor in filas %}<dt>{{ etiqueta }}</dt><dd>{{ valor|default:"Sin registro" }}</dd>{% endfor %}</dl>
+{% endfor %}
+<footer>Grupo VICAF SAC · Contiene datos personales{% if con_clave %} y la clave del examen{% endif %}. No compartir fuera de RR. HH.</footer>
+</body>
+</html>

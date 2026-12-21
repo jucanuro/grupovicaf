@@ -1,0 +1,78 @@
+{% extends 'capacitaciones/base.html' %}
+{% block titulo %}Indicadores{% endblock %}
+{% block contenido %}
+<section class="hero"><small>Grupo VICAF · Recursos Humanos</small><h1>Indicadores de capacitación</h1>
+  <p>Los resultados se agrupan por el año y el mes del plan, aunque la evaluación se realice después.</p></section>
+<form method="get" class="filtros">
+  <select name="anio" aria-label="Año del plan">{% for a in anios %}<option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <select name="mes" aria-label="Mes del plan"><option value="">Todos los meses</option>{% for n, m in meses %}<option value="{{ n }}" {% if n == mes %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+  <select name="tipo" aria-label="Tipo"><option value="">Todos los tipos</option>{% for v, t in tipos %}<option value="{{ v }}" {% if v == tipo %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <button type="submit">Ver</button>
+</form>
+
+<section><h2>{{ nombre_mes }} · {{ anio }}</h2>
+  <div class="anillos">
+  {% for a in anillos %}
+    <div class="anillo"><strong>{{ a.titulo }}</strong>
+      <svg viewBox="0 0 100 100" width="130" height="130" role="img" aria-label="{{ a.titulo }}: {% if a.d %}{{ a.pct }} %{% else %}sin datos{% endif %}">
+        <circle cx="50" cy="50" r="42" fill="none" stroke="#e8edf5" stroke-width="12"/>
+        <circle cx="50" cy="50" r="42" fill="none" stroke="{{ a.color }}" stroke-width="12" stroke-dasharray="{{ a.lleno }} {{ a.largo }}" transform="rotate(-90 50 50)"/>
+        <text x="50" y="55" text-anchor="middle" font-size="15" font-weight="700" fill="#253776">{% if a.d %}{{ a.pct }} %{% else %}—{% endif %}</text>
+      </svg>
+      <small>{% if a.d %}{{ a.n }} de {{ a.d }}{% else %}Sin datos{% endif %}</small></div>
+  {% endfor %}
+  </div>
+  <small class="muted">La eficacia se calcula solo con grupos que ya respondieron por completo. Las respuestas se cuentan sobre todas las asignaciones publicadas, incluso las que aún no se habilitan.</small>
+</section>
+
+<section><h2>Asistencia y recuperaciones</h2>
+  <p class="muted">Solo sesiones ejecutadas con convocatoria.</p>
+  {% if asistencia.convocados %}
+    <p>Asistencia original · {{ asistencia.asistieron }} de {{ asistencia.convocados }} ({{ asistencia.pct }} %)</p>
+    <progress class="barra" max="{{ asistencia.convocados }}" value="{{ asistencia.asistieron }}"></progress>
+    <p>{{ asistencia.faltas }} faltas · {{ asistencia.recuperadas }} recuperadas · {{ asistencia.exoneradas }} exoneradas · {{ asistencia.por_recuperar }} por recuperar</p>
+  {% else %}<p class="muted">Sin datos.</p>{% endif %}
+</section>
+
+<section><h2>{% if por_mes %}Plan por mes{% else %}Plan por tipo{% endif %}</h2>
+  <small><span class="punto azul"></span> Programadas · <span class="punto naranja"></span> Ejecutadas</small>
+  <div class="scroll-x"><svg class="columnas" viewBox="0 0 580 175" role="img" aria-label="Programadas y ejecutadas">
+    <line x1="5" y1="150" x2="575" y2="150" stroke="#b7b7b7"/>
+    {% for b in barras %}<a href="{{ b.enlace }}"><title>{{ b.nombre }} · {{ b.prog }} programadas, {{ b.ejec }} ejecutadas</title>
+      <rect x="{{ b.x1 }}" y="{{ b.y1 }}" width="{{ b.ancho }}" height="{{ b.h1 }}" fill="#253776" rx="2"/>
+      <rect x="{{ b.x2 }}" y="{{ b.y2 }}" width="{{ b.ancho }}" height="{{ b.h2 }}" fill="#f6a31c" rx="2"/>
+      <text x="{{ b.xt }}" y="167" text-anchor="middle" font-size="11" fill="#536180">{{ b.nombre }}</text></a>{% endfor %}
+  </svg></div>
+</section>
+
+<div class="dos-graficos">
+  <section><h2>Por capacitación</h2>
+    {% for k, nombre, n, maximo in por_capacitacion %}<a class="hbar" href="?{{ filtro_base }}&metrica={{ k }}#casos"><span>{{ nombre }}</span><progress max="{{ maximo }}" value="{{ n }}"></progress><strong>{{ n }}</strong></a>{% endfor %}
+  </section>
+  <section><h2>Por participante</h2>
+    {% for k, nombre, n, maximo in por_participante %}<a class="hbar" href="?{{ filtro_base }}&metrica={{ k }}#casos"><span>{{ nombre }}</span><progress max="{{ maximo }}" value="{{ n }}"></progress><strong>{{ n }}</strong></a>{% endfor %}
+  </section>
+</div>
+
+<div class="metricas">
+  {% for k, nombre, n in metricas %}<a class="btn {% if k == metrica %}on{% endif %}" href="?{{ filtro_base }}&metrica={{ k }}#casos"><strong>{{ n }}</strong> {{ nombre }}</a>{% endfor %}
+</div>
+
+<section id="casos"><h2>{{ nombre_metrica }} · {{ casos|length }}</h2>
+  <p class="muted"><small>{% if casos_participante %}Una fila por participante y evaluación.{% else %}Una fila por capacitación.{% endif %}</small></p>
+  <div class="lista">
+  {% for cap, info in casos %}<a class="linea c3" href="{% url 'capacitacion' cap.pk %}"><span><strong>{{ cap.tema }}</strong><br><small>{{ cap.fecha_programada|date:"d/m/Y" }} · {{ cap.nombre_capacitador }}</small></span><span>{{ info }}</span><span class="btn chico">Abrir</span></a>
+  {% empty %}<div class="vacio">Sin registros para esta selección.</div>{% endfor %}
+  </div>
+</section>
+
+<section><h2>Motivos de postergación</h2>
+  <strong>{{ n_posterg }} postergaci{{ n_posterg|pluralize:"ón,ones" }} · {{ n_afectadas }} capacitaci{{ n_afectadas|pluralize:"ón afectada,ones afectadas" }}</strong>
+  <p class="muted"><small>Se cuenta cada cambio a una fecha posterior según la fecha que se postergó. Una capacitación puede aparecer varias veces.</small></p>
+  {% for m in motivos %}
+  <details><summary>{{ m.nombre }} · {{ m.n }} ({{ m.pct }} %) <progress class="barra" max="{{ n_posterg }}" value="{{ m.n }}"></progress></summary>
+    {% for r in m.items %}<div class="fila"><span><a href="{% url 'capacitacion' r.capacitacion_id %}">{{ r.capacitacion.tema }}</a><br><small>{{ r.fecha_anterior|date:"d/m/Y" }} → {{ r.fecha_nueva|date:"d/m/Y" }} · {{ r.motivo }}</small></span></div>{% endfor %}
+  </details>
+  {% empty %}<small class="muted">No hay postergaciones registradas para este período.</small>{% endfor %}
+</section>
+{% endblock %}

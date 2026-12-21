@@ -28,6 +28,8 @@ TIPOS = {
     'recuperacion_a_cargo': 'Tienes una recuperación a cargo',
     'nueva_version': 'Se actualizó el examen: debes responder de nuevo',
     'resultado': 'Tu evaluación fue registrada',
+    'retroalimentacion': 'Retroalimentación disponible',
+    'expedientes_listos': 'Expedientes listos para descargar',
 }
 
 

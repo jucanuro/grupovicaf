@@ -35,6 +35,47 @@
       buscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
     }
   }
+  // Configuración: el peso de conocimiento es el resto.
+  var conoc = document.querySelector('[data-conocimiento]');
+  var pesoR = document.getElementById('id_peso_reaccion');
+  if (conoc && pesoR) {
+    pesoR.addEventListener('input', function () {
+      var n = parseInt(pesoR.value, 10);
+      conoc.value = isNaN(n) ? '' : String(100 - n);
+    });
+  }
+  // Imprimir / Guardar PDF (FOR-008).
+  document.querySelectorAll('[data-imprimir]').forEach(function (b) {
+    b.addEventListener('click', function () { window.print(); });
+  });
+  // Seguimiento de una capacitación: filtros rápidos y búsqueda (piloto `trackRows`).
+  var tabla = document.querySelector('[data-seguimiento]');
+  if (tabla) {
+    var grupo = 'todos';
+    var buscarP = document.querySelector('[data-buscar-persona]');
+    var selGrupo = document.querySelector('[data-grupo-select]');
+    var sinCoinc = document.querySelector('[data-sin-coincidencias]');
+    var filtrar = function () {
+      var q = buscarP ? buscarP.value.trim().toLowerCase() : '';
+      var n = 0;
+      tabla.querySelectorAll('tbody tr').forEach(function (tr) {
+        var ok = (' ' + tr.getAttribute('data-grupos') + ' ').indexOf(' ' + grupo + ' ') !== -1 &&
+          (!q || (tr.getAttribute('data-texto') || '').indexOf(q) !== -1);
+        tr.hidden = !ok;
+        if (ok) n++;
+      });
+      if (sinCoinc) sinCoinc.hidden = n > 0;
+      document.querySelectorAll('[data-grupo]').forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-grupo') === grupo);
+      });
+      if (selGrupo) selGrupo.value = grupo;
+    };
+    document.querySelectorAll('[data-grupo]').forEach(function (b) {
+      b.addEventListener('click', function () { grupo = b.getAttribute('data-grupo'); filtrar(); });
+    });
+    if (selGrupo) selGrupo.addEventListener('change', function () { grupo = selGrupo.value; filtrar(); });
+    if (buscarP) buscarP.addEventListener('input', filtrar);
+  }
   // «Todos» en los asistentes de la ejecución (como el piloto).
   document.querySelectorAll('input[data-marcar-todos]').forEach(function (t) {
     t.addEventListener('change', function () {

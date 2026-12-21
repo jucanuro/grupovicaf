@@ -16,8 +16,11 @@
   <nav aria-label="Menú">
     {% if url_sistema %}<a class="btn chico" href="{{ url_sistema }}" title="Volver al sistema del laboratorio">← Sistema</a>{% endif %}
     {% if ve_todo %}<a class="btn chico" href="{% url 'plan' %}" {% if request.resolver_match.url_name == 'plan' %}aria-current="page"{% endif %}>Plan anual</a>{% endif %}
+    {% if ve_todo %}<a class="btn chico" href="{% url 'indicadores' %}" {% if request.resolver_match.url_name == 'indicadores' %}aria-current="page"{% endif %}>Indicadores</a>{% endif %}
+    {% if es_admin %}<a class="btn chico" href="{% url 'inasistencias' %}" {% if request.resolver_match.url_name == 'inasistencias' %}aria-current="page"{% endif %}>Inasistencias</a>{% endif %}
     {% if es_admin %}<a class="btn chico" href="{% url 'personal' %}" {% if request.resolver_match.url_name == 'personal' %}aria-current="page"{% endif %}>Personal</a>{% endif %}
     {% if ve_todo %}<a class="btn chico" href="{% url 'historial' %}" {% if request.resolver_match.url_name == 'historial' %}aria-current="page"{% endif %}>Historial</a>{% endif %}
+    {% if es_admin %}<a class="btn chico" href="{% url 'configuracion' %}" {% if request.resolver_match.url_name == 'configuracion' %}aria-current="page"{% endif %}>Configuración</a>{% endif %}
     <a class="btn chico oro" href="{% url 'portal' %}">Mi portal</a>
     <a class="btn chico campana" href="{% url 'avisos' %}" aria-label="Avisos{% if avisos_sin_leer %}: {{ avisos_sin_leer }} sin leer{% endif %}">🔔{% if avisos_sin_leer %}<span class="num">{{ avisos_sin_leer }}</span>{% endif %}</a>
     <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="chico" type="submit">Salir</button></form>

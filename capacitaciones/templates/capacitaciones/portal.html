@@ -71,7 +71,8 @@
   <div class="lista">
     <div class="linea c4 cabeza"><span>Capacitación</span><span>Nota</span><span>Resultado</span><span>Aciertos</span></div>
     {% for i in resultados %}
-    <div class="linea c4"><span><strong>{{ i.cap.tema }}</strong><br><small>Enviada el {{ i.resultado.enviado_en|date:"d/m/Y" }} · Implementación: {{ i.resultado.implementacion|truncatechars:120 }}</small></span>
+    <div class="linea c4"><span><strong>{{ i.cap.tema }}</strong><br><small>Enviada el {{ i.resultado.enviado_en|date:"d/m/Y" }} · Implementación: {{ i.resultado.implementacion|truncatechars:120 }}</small>
+        {% if i.resultado.retroalimentacion %}<br><small><b>Retroalimentación:</b> {{ i.resultado.retroalimentacion }}</small>{% elif not i.resultado.eficaz %}<br><small>Retroalimentación: sin comentarios registrados</small>{% endif %}</span>
       <span><b>{{ i.resultado.nota }}</b> <small>/ 5</small></span>
       <span>{% if i.resultado.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz</span>{% endif %}</span>
       <span>{{ i.resultado.aciertos }} de 10</span></div>
