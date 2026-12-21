@@ -611,3 +611,35 @@ class PortalListaTests(Base):
             r = self.client.get(url('portal'))
         self.assertContains(r, 'Dar examen')
         self.assertContains(r, 'Tienes 1 pendiente.')
+
+
+class ConvocarPorCorreoTests(Base):
+    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
+
+    def test_convoca_existentes_y_da_de_alta_nuevos(self):
+        self.entrar(self.rrhh)
+        r = self.client.post(url('capacitacion_nueva'), {
+            **self.datos, 'capacitador': self.capacitador.pk, 'convocados': [self.beto.pk],
+            'por_correo': 'ANA@grupovicaf.com, nuevo.ingreso@grupovicaf.com\nana@grupovicaf.com'})
+        cap = Capacitacion.objects.get(tema='Uso de extintores')
+        self.assertRedirects(r, url('capacitacion', cap.pk), fetch_redirect_response=False)
+        nuevo = PerfilCapacitacion.objects.get(correo_acceso='nuevo.ingreso@grupovicaf.com')
+        self.assertEqual(nuevo.nombre, 'Nuevo Ingreso')
+        self.assertEqual(set(cap.convocatorias.values_list('perfil_id', flat=True)),
+                         {self.ana.pk, self.beto.pk, nuevo.pk})
+
+    def test_correo_invalido_o_de_baja_no_guarda(self):
+        op.cambiar_estado_persona(self.beto, False)
+        self.entrar(self.rrhh)
+        for texto, error in (('no-es-correo', 'no válido'), ('beto@grupovicaf.com', 'de baja')):
+            r = self.client.post(url('capacitacion_nueva'), {**self.datos, 'capacitador': self.capacitador.pk,
+                                                             'por_correo': texto})
+            self.assertContains(r, error)
+        self.assertFalse(Capacitacion.objects.filter(tema='Uso de extintores').exists())
+        self.assertFalse(PerfilCapacitacion.objects.filter(correo_acceso='no-es-correo').exists())
+
+    def test_formulario_muestra_correo_y_buscador(self):
+        self.entrar(self.rrhh)
+        r = self.client.get(url('capacitacion_nueva'))
+        self.assertContains(r, 'data-filtrar-personas')
+        self.assertContains(r, '<small>ana@grupovicaf.com</small>', html=False)

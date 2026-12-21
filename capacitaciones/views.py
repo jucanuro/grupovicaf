@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -432,12 +433,20 @@ def capacitacion_form(request, pk=None):
     form = CapacitacionForm(request.POST or None, instance=cap, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         try:
-            nueva = op.guardar_capacitacion(form.save(commit=False), form.cleaned_data['convocados'],
-                                            actor=request.user, request=request, origen=origen)
+            with transaction.atomic():
+                altas = [op.alta_persona(nombre=op.nombre_desde_correo(c), correo=c, actor=request.user,
+                                         request=request) for c in form.cleaned_data['nuevos']]
+                nueva = op.guardar_capacitacion(form.save(commit=False), form.cleaned_data['convocados'] + altas,
+                                                actor=request.user, request=request, origen=origen)
         except ValidationError as exc:
             _error(request, exc)
         else:
             messages.success(request, 'Capacitación guardada y personal avisado.')
+            if altas:
+                messages.warning(request, f'Se dio de alta a {len(altas)} persona{"s" if len(altas) > 1 else ""} '
+                                          f'nueva{"s" if len(altas) > 1 else ""} por su correo: '
+                                          + ', '.join(p.correo_acceso for p in altas)
+                                          + '. Completa su nombre y cargo en Personal.')
             return redirect('capacitacion', nueva.pk)
     return mostrar(request, 'capacitacion_form.html', {'form': form, 'cap': cap, 'origen': origen})
 
