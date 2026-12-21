@@ -119,7 +119,7 @@ def cambiar_estado_persona(perfil, activo, *, actor=None, request=None):
 def _avisar_convocado(conv):
     cap = conv.capacitacion
     avisar(conv.perfil, 'convocatoria', f'conv:{conv.pk}', capacitacion=cap,
-           texto=f'{cap.tema} · {fecha_txt(cap.fecha_programada)}', enlace=enlace('portal'))
+           texto=f'{cap.tema} · {cap.cuando}', enlace=enlace('portal'))
 
 
 @transaction.atomic
@@ -130,8 +130,8 @@ def guardar_capacitacion(cap, convocados, *, actor=None, request=None, origen=No
         anterior = Capacitacion.objects.select_for_update().get(pk=cap.pk)
         if anterior.estado != Capacitacion.PROGRAMADA:
             raise ValidationError('Solo se edita una capacitación programada.')
-        if anterior.fecha_programada != cap.fecha_programada:
-            raise ValidationError('Para cambiar la fecha usa «Reprogramar» (pide el motivo).')
+        if anterior.fecha_programada != cap.fecha_programada or anterior.hora_inicio != cap.hora_inicio:
+            raise ValidationError('Para cambiar la fecha o la hora usa «Reprogramar» (pide el motivo).')
     if nueva:
         cap.creado_por = actor
         cap.origen = origen
@@ -146,28 +146,35 @@ def guardar_capacitacion(cap, convocados, *, actor=None, request=None, origen=No
             _avisar_convocado(Convocatoria.objects.create(capacitacion=cap, perfil=perfil))
     if cap.capacitador_id:
         avisar(cap.capacitador, 'capacitador', f'capacitador:{cap.pk}:{cap.capacitador_id}', capacitacion=cap,
-               texto=f'{cap.tema} · {fecha_txt(cap.fecha_programada)}', enlace=enlace('portal'))
+               texto=f'{cap.tema} · {cap.cuando}', enlace=enlace('portal'))
     auditoria.registrar(actor, 'Capacitación creada' if nueva else 'Capacitación editada', 'capacitacion', cap.pk,
                         capacitacion=cap, request=request,
                         cambios={'convocados': ['', str(len(deseados))], 'tema': ['', cap.tema]})
+    from . import agenda
+    agenda.sincronizar(cap, actor)
     return cap
 
 
 @transaction.atomic
-def reprogramar(cap, *, fecha_nueva, categoria, motivo, detalle='', actor=None, request=None):
+def reprogramar(cap, *, fecha_nueva, categoria, motivo, detalle='', hora_nueva=None, actor=None, request=None):
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
     if cap.estado != Capacitacion.PROGRAMADA:
         raise ValidationError('Solo se reprograma una capacitación programada.')
-    if fecha_nueva == cap.fecha_programada:
-        raise ValidationError('La fecha nueva es igual a la actual.')
+    hora_nueva = hora_nueva or cap.hora_inicio
+    if fecha_nueva == cap.fecha_programada and hora_nueva == cap.hora_inicio:
+        raise ValidationError('La fecha y la hora nuevas son iguales a las actuales.')
     if not motivo.strip():
         raise ValidationError('Indica el motivo.')
+    antes = cap.cuando
     rep = Reprogramacion.objects.create(capacitacion=cap, fecha_anterior=cap.fecha_programada, fecha_nueva=fecha_nueva,
+                                        hora_anterior=cap.hora_inicio, hora_nueva=hora_nueva,
                                         categoria=categoria, motivo=motivo.strip(), detalle=detalle.strip(),
                                         actor=actor)
-    cap.fecha_programada = fecha_nueva
-    cap.save(update_fields=['fecha_programada', 'actualizado'])
-    texto = f'{cap.tema}: del {fecha_txt(rep.fecha_anterior)} al {fecha_txt(fecha_nueva)}'
+    cap.fecha_programada, cap.hora_inicio = fecha_nueva, hora_nueva
+    cap.save(update_fields=['fecha_programada', 'hora_inicio', 'actualizado'])
+    from . import agenda
+    agenda.sincronizar(cap, actor)
+    texto = f'{cap.tema}: del {antes} al {cap.cuando}'
     personas = [c.perfil for c in cap.convocatorias.select_related('perfil__trabajador')]
     if cap.capacitador_id:
         personas.append(cap.capacitador)
@@ -175,7 +182,7 @@ def reprogramar(cap, *, fecha_nueva, categoria, motivo, detalle='', actor=None, 
         avisar(perfil, 'reprogramacion', f'reprog:{rep.pk}:{perfil.pk}', capacitacion=cap, texto=texto,
                enlace=enlace('portal'))
     auditoria.registrar(actor, 'Reprogramación', 'capacitacion', cap.pk, capacitacion=cap, request=request,
-                        cambios={'fecha': [str(rep.fecha_anterior), str(fecha_nueva)], 'motivo': ['', rep.motivo],
+                        cambios={'fecha': [antes, cap.cuando], 'motivo': ['', rep.motivo],
                                  'categoria': ['', rep.get_categoria_display()]})
     return rep
 
@@ -192,6 +199,8 @@ def cancelar(cap, *, motivo, actor=None, request=None):
                enlace=enlace('portal'))
     auditoria.registrar(actor, 'Capacitación cancelada', 'capacitacion', cap.pk, capacitacion=cap,
                         request=request, cambios={'motivo': ['', motivo]})
+    from . import agenda
+    agenda.sincronizar(cap, actor)
 
 
 # --- Ejecución (HU-LIMS-84, 85) ------------------------------------------------------------------------------
@@ -232,6 +241,8 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, foto, registro, actor=No
                texto=cap.tema, enlace=enlace('portal'), correo=False)
     auditoria.registrar(actor, 'Registro de ejecución', 'capacitacion', cap.pk, capacitacion=cap, request=request,
                         cambios={'fecha_real': ['', str(fecha_real)], 'asistentes': ['', str(len(presentes))]})
+    from . import agenda
+    agenda.sincronizar(cap, actor)
     return cap
 
 
@@ -675,5 +686,5 @@ def avisar_ventanas(capacitacion=None, hoy=None):
                                                capacitador__isnull=False).select_related('capacitador__trabajador'):
             enviados += bool(avisar(cap.capacitador, 'ejecucion_pendiente',
                                     f'ejec_pend:{cap.pk}:{cap.fecha_programada}', capacitacion=cap,
-                                    texto=f'{cap.tema} · {fecha_txt(cap.fecha_programada)}', enlace=enlace('portal')))
+                                    texto=f'{cap.tema} · {cap.cuando}', enlace=enlace('portal')))
     return enviados

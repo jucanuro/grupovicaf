@@ -11,6 +11,7 @@ from . import reglas
 from .models import Capacitacion, PerfilCapacitacion, Recuperacion, Reprogramacion
 
 FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
+HORA = forms.TimeInput(attrs={'type': 'time', 'step': 300}, format='%H:%M')
 
 
 def activos():
@@ -99,9 +100,9 @@ class CapacitacionForm(forms.ModelForm):
 
     class Meta:
         model = Capacitacion
-        fields = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'fecha_programada', 'capacitador',
-                  'capacitador_externo']
-        widgets = {'fecha_programada': FECHA}
+        fields = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'fecha_programada', 'hora_inicio',
+                  'capacitador', 'capacitador_externo']
+        widgets = {'fecha_programada': FECHA, 'hora_inicio': HORA}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -109,11 +110,15 @@ class CapacitacionForm(forms.ModelForm):
         self.fields['convocados'].queryset = activos()
         self.fields['del_lims'].queryset = personal_lims_sin_perfil()
         self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
+        self.fields['hora_inicio'].required = True
+        self.fields['hora_inicio'].help_text = self.fields['hora_inicio'].help_text or 'Termina según la duración.'
         self.fields['tipo'].label = 'Origen'
         self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
         if self.instance.pk:
             self.fields['fecha_programada'].disabled = True
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
+            self.fields['hora_inicio'].disabled = True
+            self.fields['hora_inicio'].help_text = 'Para cambiarla usa «Reprogramar».'
             self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
 
     def clean_por_correo(self):
@@ -166,6 +171,7 @@ class CapacitacionForm(forms.ModelForm):
 
 class ReprogramarForm(forms.Form):
     fecha_nueva = forms.DateField(label='Fecha nueva', widget=FECHA)
+    hora_nueva = forms.TimeField(label='Hora nueva', widget=HORA)
     categoria = forms.ChoiceField(label='Categoría del motivo', choices=Reprogramacion.CATEGORIAS)
     motivo = forms.CharField(label='Motivo', max_length=200)
     detalle = forms.CharField(label='Detalle', required=False, widget=forms.Textarea(attrs={'rows': 3}))

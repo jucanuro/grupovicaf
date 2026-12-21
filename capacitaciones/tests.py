@@ -265,7 +265,7 @@ class PlanTests(Base):
         self.entrar(self.rrhh)
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post(url('capacitacion_nueva'), {
-                'tema': 'Seguridad en el laboratorio', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '2',
+                'tema': 'Seguridad en el laboratorio', 'tipo': 'interna', 'clasificacion': 'tecnica', 'hora_inicio': '09:00', 'duracion_horas': '2',
                 'fecha_programada': '2027-01-20', 'capacitador': self.capacitador.pk, 'todos': 'on'})
         cap = Capacitacion.objects.get(tema='Seguridad en el laboratorio')
         self.assertRedirects(r, url('capacitacion', cap.pk))
@@ -624,7 +624,7 @@ class PortalListaTests(Base):
 
 
 class ConvocarPorCorreoTests(Base):
-    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
+    datos = {'tema': 'Uso de extintores', 'tipo': 'interna', 'clasificacion': 'tecnica', 'hora_inicio': '09:00', 'duracion_horas': '1', 'fecha_programada': '2027-01-20'}
 
     def test_convoca_por_correo_al_personal_registrado(self):
         self.entrar(self.rrhh)
@@ -823,7 +823,7 @@ class ConvocarPersonalLimsTests(Base):
         self.assertContains(r, 'data-correo="ivan@grupovicaf.com"')
         self.assertContains(r, 'data-lims="1"')
         r = self.client.post(url('capacitacion_nueva'), {
-            'tema': 'Uso de EPP', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1', 'fecha_programada': '2027-01-20',
+            'tema': 'Uso de EPP', 'tipo': 'interna', 'clasificacion': 'tecnica', 'hora_inicio': '09:00', 'duracion_horas': '1', 'fecha_programada': '2027-01-20',
             'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk], 'del_lims': [t_ing.pk]})
         cap = Capacitacion.objects.get(tema='Uso de EPP')
         self.assertRedirects(r, url('capacitacion', cap.pk), fetch_redirect_response=False)
@@ -860,7 +860,7 @@ class ExcelTests(Base):
 class PilotoClasificacionYCausasTests(Base):
     def test_clasificacion_obligatoria_y_filtro(self):
         self.entrar(self.rrhh)
-        datos = {'tema': 'Gestión documental', 'tipo': 'interna', 'duracion_horas': '1',
+        datos = {'tema': 'Gestión documental', 'tipo': 'interna', 'duracion_horas': '1', 'hora_inicio': '15:30',
                  'fecha_programada': '2027-02-10', 'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk]}
         r = self.client.post(url('capacitacion_nueva'), datos)
         self.assertEqual(r.status_code, 200)
@@ -901,3 +901,42 @@ class PilotoClasificacionYCausasTests(Base):
         mig.a_anterior(registro, None)
         self.assertEqual(dict(Reprogramacion.objects.filter(motivo__startswith='m').values_list('categoria', 'detalle')),
                          {c: f'd{i}' for i, c in enumerate(viejas)})
+
+
+class HoraYAgendaTests(Base):
+    """Cada capacitación tiene hora y aparece en la Agenda del LIMS (calendario «Capacitaciones»)."""
+
+    def test_hora_obligatoria_y_agenda_del_lims(self):
+        from actividades.models import CalendarioActividad
+        from .agenda import actividad_de
+        self.entrar(self.rrhh)
+        datos = {'tema': 'Seguridad', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1.5',
+                 'fecha_programada': '2027-01-20', 'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk]}
+        r = self.client.post(url('capacitacion_nueva'), datos)
+        self.assertIn('hora_inicio', r.context['form'].errors)
+        self.client.post(url('capacitacion_nueva'), {**datos, 'hora_inicio': '15:30'})
+        cap = Capacitacion.objects.get(tema='Seguridad')
+        self.assertEqual(cap.horario, '15:30 – 17:00')
+        act = actividad_de(cap)
+        self.assertEqual((act.clase, act.estado, act.categoria.nombre), ('CAPACITACION', 'PROGRAMADA', 'Capacitaciones'))
+        self.assertEqual(act.fecha_inicio.astimezone().strftime('%d/%m %H:%M'), '20/01 15:30')
+        roles = dict(act.participantes.values_list('trabajador_id', 'rol'))
+        self.assertEqual(roles, {self.ana.trabajador_id: 'INVITADO', self.capacitador.trabajador_id: 'RESPONSABLE'})
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='convocatoria', texto__contains='15:30').exists())
+        self.assertContains(self.client.get(url('plan'), {'anio': 2027, 'vista': 'mes', 'mes': 1}), '15:30')
+        # Reprogramar solo la hora mueve la actividad y queda en la trazabilidad
+        from datetime import time
+        op.reprogramar(cap, fecha_nueva=cap.fecha_programada, hora_nueva=time(8, 0), categoria='cruce',
+                       motivo='Cruce con auditoría', actor=self.u_rrhh)
+        act.refresh_from_db()
+        self.assertEqual(act.fecha_inicio.astimezone().strftime('%H:%M'), '08:00')
+        self.assertEqual(cap.reprogramaciones.get().tipo_cambio, 'Adelanto')
+        op.cancelar(cap, motivo='Sin sala', actor=self.u_rrhh)
+        act.refresh_from_db()
+        self.assertEqual(act.estado, 'CANCELADA')
+        self.assertEqual(CalendarioActividad.objects.filter(origen_modelo='capacitacion').count(), 1)
+
+    def test_ejecucion_completa_la_actividad(self):
+        from .agenda import actividad_de
+        cap = self.ejecutada()
+        self.assertEqual(actividad_de(cap).estado, 'COMPLETADA')

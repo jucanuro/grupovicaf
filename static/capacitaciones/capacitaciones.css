@@ -213,3 +213,6 @@ label{font-size:14px}
 .tags__vacio{padding:10px;color:var(--suave);font-size:13.5px}
 .tags__aviso{margin:6px 2px 0;color:var(--rojo-t);font-size:13.5px}
 .convocar-barra .campo{margin:4px 0 0}
+
+.hora{font-variant-numeric:tabular-nums;color:var(--azul);background:var(--azul-9);border-radius:6px;padding:1px 6px;font-size:12.5px}
+.cal .dia a b{font-variant-numeric:tabular-nums}

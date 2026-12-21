@@ -38,7 +38,7 @@
     {% for d in "LMMJVSD" %}<div class="cab-dia">{{ d }}</div>{% endfor %}
     {% for semana in semanas %}{% for dia, dentro, items in semana %}
       <div class="dia {% if not dentro %}fuera{% endif %} {% if dia == hoy %}hoy{% endif %}"><b>{{ dia.day }}</b>
-        {% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}" title="{{ f.cap.tema }} · {{ f.estado }}">{{ f.cap.tema }}</a>{% endfor %}</div>
+        {% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}" title="{{ f.cap.horario }} · {{ f.cap.tema }} · {{ f.estado }}">{% if f.cap.hora_inicio %}<b>{{ f.cap.hora_inicio|time:"H:i" }}</b> {% endif %}{{ f.cap.tema }}</a>{% endfor %}</div>
     {% endfor %}{% endfor %}
   </div>
 {% elif vista == 'semana' %}
@@ -47,14 +47,14 @@
   <div class="lista">
     {% for dia, items in semana %}
     <div class="linea cs {% if dia == hoy %}hoy{% endif %}"><span><b>{{ dia|date:"l d/m" }}</b></span>
-      <span>{% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.tema }}</a> <small>{{ f.cap.nombre_capacitador }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h</small> <span class="etq {{ f.clase }}">{{ f.estado }}</span><br>{% empty %}<small class="muted">Sin actividades</small>{% endfor %}</span></div>
+      <span>{% for f in items %}{% if f.cap.hora_inicio %}<b class="hora">{{ f.cap.horario }}</b> {% endif %}<a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.tema }}</a> <small>{{ f.cap.nombre_capacitador }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h</small> <span class="etq {{ f.clase }}">{{ f.estado }}</span><br>{% empty %}<small class="muted">Sin actividades</small>{% endfor %}</span></div>
     {% endfor %}
   </div>
 {% elif vista == 'anio' %}
   <div class="anio">
     {% for n, nombre, items in por_mes %}
     <section><h3><a href="?anio={{ anio }}&vista=mes&mes={{ n }}">{{ nombre }}</a> <small>· {{ items|length }}</small></h3>
-      {% for f in items %}<div><a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.fecha|date:"d" }} · {{ f.cap.tema }}</a> <span class="etq {{ f.clase }}">{{ f.estado }}</span></div>{% empty %}<small class="muted">Sin capacitaciones</small>{% endfor %}
+      {% for f in items %}<div><a href="{% url 'capacitacion' f.cap.pk %}">{{ f.cap.fecha|date:"d" }}{% if f.cap.hora_inicio %} · {{ f.cap.hora_inicio|time:"H:i" }}{% endif %} · {{ f.cap.tema }}</a> <span class="etq {{ f.clase }}">{{ f.estado }}</span></div>{% empty %}<small class="muted">Sin capacitaciones</small>{% endfor %}
     </section>
     {% endfor %}
   </div>
@@ -63,7 +63,7 @@
     <div class="linea cabeza"><span>Fecha</span><span>Tema</span><span>Capacitador</span><span>Estado</span><span>Promedio</span></div>
     {% for f in filas %}
     <a class="linea" href="{% url 'capacitacion' f.cap.pk %}">
-      <span>{{ f.cap.fecha|date:"d/m/Y" }}{% if f.reprogramada %} <small title="Reprogramada">↻</small>{% endif %}</span>
+      <span>{{ f.cap.fecha|date:"d/m/Y" }}{% if f.reprogramada %} <small title="Reprogramada">↻</small>{% endif %}{% if not f.cap.fecha_real and f.cap.hora_inicio %}<br><small>{{ f.cap.horario }}</small>{% endif %}</span>
       <span><strong>{{ f.cap.tema }}</strong><br><small>{% if f.cap.clasificacion %}{{ f.cap.get_clasificacion_display }} · {% endif %}{{ f.cap.get_tipo_display }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h · {{ f.convocados }} convocados{% if f.cap.estado == 'ejecutada' %} · {{ f.asistentes }} asistieron · {{ f.respondidos }} respondieron{% endif %}</small></span>
       <span>{{ f.cap.nombre_capacitador }}</span>
       <span><span class="etq {{ f.clase }}">{{ f.estado }}</span></span>

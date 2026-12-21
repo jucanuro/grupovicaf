@@ -75,6 +75,7 @@ class Capacitacion(models.Model):
     clasificacion = models.CharField('Gestión o técnica', max_length=10, choices=CLASIFICACIONES, blank=True)
     duracion_horas = models.DecimalField('Duración (h)', max_digits=5, decimal_places=2, default=Decimal('1'))
     fecha_programada = models.DateField()
+    hora_inicio = models.TimeField('Hora de inicio', null=True, blank=True)
     fecha_real = models.DateField(null=True, blank=True)
     capacitador = models.ForeignKey(PerfilCapacitacion, on_delete=models.PROTECT, null=True, blank=True,
                                     related_name='capacitaciones_a_cargo')
@@ -94,7 +95,7 @@ class Capacitacion(models.Model):
     class Meta:
         verbose_name = 'Capacitación'
         verbose_name_plural = 'Capacitaciones'
-        ordering = ['fecha_programada', 'pk']
+        ordering = ['fecha_programada', 'hora_inicio', 'pk']
 
     def __str__(self):
         return self.tema
@@ -102,6 +103,28 @@ class Capacitacion(models.Model):
     @property
     def fecha(self):
         return self.fecha_real or self.fecha_programada
+
+    @property
+    def hora_fin(self):
+        """Hora de término según la duración (solo para mostrar)."""
+        if self.hora_inicio is None:
+            return None
+        from datetime import datetime, timedelta
+        inicio = datetime.combine(self.fecha_programada, self.hora_inicio)
+        return (inicio + timedelta(minutes=round(float(self.duracion_horas or 0) * 60))).time()
+
+    @property
+    def horario(self):
+        """«09:00 – 11:00», o vacío si aún no tiene hora."""
+        if self.hora_inicio is None:
+            return ''
+        return f'{self.hora_inicio:%H:%M} – {self.hora_fin:%H:%M}'
+
+    @property
+    def cuando(self):
+        """Fecha y horario programados para avisos y correos: «21/12/2026, 09:00 – 11:00»."""
+        texto = self.fecha_programada.strftime('%d/%m/%Y')
+        return f'{texto}, {self.horario}' if self.hora_inicio else texto
 
     @property
     def nombre_capacitador(self):
@@ -128,6 +151,8 @@ class Reprogramacion(models.Model):
     capacitacion = models.ForeignKey(Capacitacion, on_delete=models.CASCADE, related_name='reprogramaciones')
     fecha_anterior = models.DateField()
     fecha_nueva = models.DateField()
+    hora_anterior = models.TimeField(null=True, blank=True)
+    hora_nueva = models.TimeField(null=True, blank=True)
     categoria = models.CharField(max_length=15, choices=CATEGORIAS)
     motivo = models.CharField(max_length=200)
     detalle = models.TextField(blank=True)
@@ -139,7 +164,10 @@ class Reprogramacion(models.Model):
         """Como el piloto: Corrección de fecha, Postergación (a una fecha posterior) o Adelanto."""
         if self.categoria == self.CORRECCION:
             return 'Corrección de fecha'
-        return 'Postergación' if self.fecha_nueva > self.fecha_anterior else 'Adelanto'
+        from datetime import time
+        nueva = (self.fecha_nueva, self.hora_nueva or time(0))
+        anterior = (self.fecha_anterior, self.hora_anterior or time(0))
+        return 'Postergación' if nueva > anterior else 'Adelanto'
 
     class Meta:
         ordering = ['-momento']

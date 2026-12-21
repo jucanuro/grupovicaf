@@ -1,7 +1,7 @@
 {% extends 'capacitaciones/base.html' %}
 {% block titulo %}Registrar ejecución{% endblock %}
 {% block contenido %}
-<section class="hero"><small>Capacitador · Registrar ejecución</small><h1>{{ cap.tema }}</h1><p>Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}.</p></section>
+<section class="hero"><small>Capacitador · Registrar ejecución</small><h1>{{ cap.tema }}</h1><p>Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}{% if cap.hora_inicio %}, {{ cap.horario }}{% endif %}.</p></section>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
   <section>
     {{ form.non_field_errors }}

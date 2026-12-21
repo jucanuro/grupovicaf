@@ -2,7 +2,7 @@
 {% block titulo %}{{ cap.tema }}{% endblock %}
 {% block contenido %}
 <section class="hero"><small>{% if cap.clasificacion %}{{ cap.get_clasificacion_display }} · {% endif %}{{ cap.get_tipo_display }} · {{ cap.get_estado_display }}</small><h1>{{ cap.tema }}</h1>
-  <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"d/m/Y" }}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
+  <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }}{% if cap.hora_inicio %}, {{ cap.horario }}{% endif %}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
   {% if cap.origen %} · Nuevo dictado de <a href="{% url 'capacitacion' cap.origen.pk %}">{{ cap.origen.tema }}</a>{% endif %}</p></section>
 
 <div class="acciones">

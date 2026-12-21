@@ -151,7 +151,7 @@ def archivos_expediente(cap):
                 salida.append((f'Recuperaciones/{conv.pk}_{limpio(rec.evidencia.nombre)}', f.read()))
     nombres = lambda lista: ', '.join(c.perfil.nombre for c in lista) or 'Sin registro'  # noqa: E731
     datos = [
-        ('Fecha programada', _fecha(cap.fecha_programada)),
+        ('Fecha programada', cap.cuando),
         ('Tipo', ' · '.join(x for x in (cap.get_clasificacion_display(), cap.get_tipo_display()) if x)),
         ('Capacitador', cap.nombre_capacitador), ('Duración', f'{cap.duracion_horas:g} h'), ('Estado', etapa),
         ('Ejecución', _fecha(cap.fecha_real) or 'Sin registrar'),
@@ -226,11 +226,11 @@ def filas_resultados(cap):
 
 
 def filas_plan(filas_plan):
-    filas = [['N.º', 'Mes', 'Fecha', 'Tema', 'Gestión o técnica', 'Origen', 'Duración (h)', 'Responsable', 'Estado',
-              'Reprogramada']]
+    filas = [['N.º', 'Mes', 'Fecha', 'Hora', 'Tema', 'Gestión o técnica', 'Origen', 'Duración (h)', 'Responsable',
+              'Estado', 'Reprogramada']]
     for f in filas_plan:
         c = f['cap']
-        filas.append([c.pk, MESES[c.fecha.month - 1], _fecha(c.fecha), c.tema, c.get_clasificacion_display(),
+        filas.append([c.pk, MESES[c.fecha.month - 1], _fecha(c.fecha), c.horario, c.tema, c.get_clasificacion_display(),
                       c.get_tipo_display(),
                       f'{c.duracion_horas:g}', c.nombre_capacitador, f['estado'], 'Sí' if f['reprogramada'] else ''])
     return filas

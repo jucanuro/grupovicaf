@@ -15,7 +15,7 @@
     <div class="linea cp cabeza"><span>Pendiente</span><span>Fecha</span><span>Estado</span><span>Acción</span></div>
     {% for c in tareas %}
     <div class="linea cp"><span><strong>{{ c.tema }}</strong><br><small>Capacitación a tu cargo</small></span>
-      <span>{{ c.fecha|date:"d/m/Y" }}</span>
+      <span>{{ c.fecha|date:"d/m/Y" }}{% if not c.fecha_real and c.hora_inicio %}<br><small>{{ c.horario }}</small>{% endif %}</span>
       <span>{% if c.estado == 'programada' %}<span class="etq azul">Ejecución pendiente</span>{% else %}<span class="etq">Examen por entregar</span>{% endif %}</span>
       <span>{% if c.estado == 'programada' %}<a class="btn chico on" href="{% url 'registrar_ejecucion' c.pk %}">Registrar ejecución</a>
         {% else %}<a class="btn chico on" href="{% url 'entregar_examen' c.pk %}">Entregar examen</a>{% endif %}</span></div>
@@ -43,7 +43,7 @@
     {% for i in mias %}{% with r=i.recuperacion %}
     <div class="linea c4"><span><strong>{{ i.cap.tema }}</strong><br><small>{{ i.cap.nombre_capacitador }}</small>
         {% if r and r.modalidad %}<br><small>{{ r.get_modalidad_display }}{% if r.observacion %} · {{ r.observacion }}{% endif %}{% if r.estado == 'recuperada' and r.recurso_url %} · <a href="{{ r.recurso_url }}" target="_blank" rel="noopener noreferrer">Abrir material</a>{% endif %}</small>{% endif %}</span>
-      <span>{{ i.cap.fecha|date:"d/m/Y" }}</span>
+      <span>{{ i.cap.fecha|date:"d/m/Y" }}{% if not i.cap.fecha_real and i.cap.hora_inicio %}<br><small>{{ i.cap.horario }}</small>{% endif %}</span>
       <span>{% if r and r.estado == 'recuperada' %}Recuperada el {{ r.fecha_efectiva|date:"d/m/Y" }}
         {% elif r and r.estado == 'exonerada' %}Exonerada
         {% elif r and r.estado == 'programada' %}Recuperación el {{ r.fecha_prevista|date:"d/m/Y"|default:"—" }}{% if r.responsable %} · {{ r.responsable.nombre }}{% endif %}
@@ -60,7 +60,7 @@
     <div class="linea c3 cabeza"><span>Capacitación</span><span>Fecha</span><span>Acción</span></div>
     {% for c in a_cargo %}
     <div class="linea c3"><span><strong>{{ c.tema }}</strong><br><small>{{ c.get_tipo_display }} · {{ c.duracion_horas|floatformat:"-2" }} h</small></span>
-      <span>{{ c.fecha|date:"d/m/Y" }}</span>
+      <span>{{ c.fecha|date:"d/m/Y" }}{% if not c.fecha_real and c.hora_inicio %}<br><small>{{ c.horario }}</small>{% endif %}</span>
       <span>{% if c.estado == 'programada' %}<a class="btn chico on" href="{% url 'registrar_ejecucion' c.pk %}">Registrar ejecución</a>
         {% elif c.n_entregados or c.n_examenes %}<span class="etq verde">Examen entregado</span>
         {% else %}<a class="btn chico on" href="{% url 'entregar_examen' c.pk %}">Entregar examen</a>{% endif %}</span></div>

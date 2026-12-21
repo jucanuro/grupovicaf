@@ -537,7 +537,8 @@ def capacitacion(request, pk):
 @requiere_admin
 def reprogramar(request, pk):
     cap = get_object_or_404(Capacitacion, pk=pk)
-    form = ReprogramarForm(request.POST or None)
+    form = ReprogramarForm(request.POST or None, initial={'fecha_nueva': cap.fecha_programada,
+                                                          'hora_nueva': cap.hora_inicio})
     if request.method == 'POST' and form.is_valid():
         try:
             op.reprogramar(cap, actor=request.user, request=request, **form.cleaned_data)
@@ -910,7 +911,7 @@ def indicadores(request):
         sets['all'].append((cap, etapa))
         if cap.estado == Capacitacion.PROGRAMADA:
             if cap.fecha_programada < hoy:
-                sets['late'].append((cap, f'Programada el {cap.fecha_programada:%d/%m/%Y}'))
+                sets['late'].append((cap, f'Programada el {cap.cuando}'))
             continue
         sets['held'].append((cap, f'{cap.fecha_real:%d/%m/%Y}'))
         examen = cap.examen_vigente()
