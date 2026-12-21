@@ -156,3 +156,19 @@ class TarjetaCapacitacionesTests(TestCase):
         self.assertEqual(url_capacitaciones_lab({'request': req}), '')
         op.alta_persona(nombre='Lectora', correo='lectora@grupovicaf.com', trabajador=trabajador)
         self.assertIn('/capacitaciones/abrir/', url_capacitaciones_lab({'request': req}))
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
+class MenuMovilCapacitacionesTests(TestCase):
+    """El menú lateral del celular también trae el acceso a Capacitaciones (como el icono de escritorio)."""
+
+    def test_menu_movil_con_y_sin_perfil(self):
+        from capacitaciones import operaciones as op
+        user, trabajador = crear_trabajador('tec_movil', rol_con_permisos('Rol movil', 'ensayos.ver'))
+        self.client.force_login(user)
+        html = self.client.get(reverse('proyectos:lista_solicitudes')).content.decode()
+        self.assertNotIn('data-acceso-capacitaciones', html)
+        op.alta_persona(nombre='Técnico', correo='tec.movil@grupovicaf.com', trabajador=trabajador)
+        html = self.client.get(reverse('proyectos:lista_solicitudes')).content.decode()
+        self.assertIn('data-acceso-capacitaciones', html)
+        self.assertIn(reverse('capacitaciones:abrir'), html)

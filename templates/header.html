@@ -42,6 +42,31 @@
         </div>
         {% endif %}
 
+        {# Accesos directos de la barra superior (en el celular esa barra no los muestra): correo y capacitaciones. #}
+        {% if puede_ver_correo or puede_ver_capacitaciones %}
+        <div data-accesos-directos>
+            <p class="px-4 mb-4 text-[10px] uppercase font-black text-slate-400 tracking-[0.3em]">Accesos directos</p>
+            <div class="space-y-2">
+                {% if puede_ver_correo %}
+                <a href="{% url 'correo:abrir' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all bg-white text-slate-600 border border-white shadow-sm">
+                    <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shadow-sm">
+                        <i data-lucide="mail" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-sm">Correo</span>
+                </a>
+                {% endif %}
+                {% if puede_ver_capacitaciones %}
+                <a href="{% url 'capacitaciones:abrir' %}" class="flex items-center gap-4 p-4 rounded-2xl transition-all bg-white text-slate-600 border border-white shadow-sm" data-acceso-capacitaciones>
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shadow-sm">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-bold text-sm">Capacitaciones</span>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
         {% if puede_ver_clientes or puede_ver_trabajadores or puede_ver_servicios or puede_ver_cotizaciones or puede_ver_calendario or puede_ver_gantt or puede_ver_reportes %}
         <div>
             <p class="px-4 mb-4 text-[10px] uppercase font-black text-slate-400 tracking-[0.3em]">Core Operations</p>

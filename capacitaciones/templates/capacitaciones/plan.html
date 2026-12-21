@@ -19,6 +19,7 @@
     <a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
   </span>
 </div>
+<details class="filtros-caja" data-filtros open><summary>Filtros{% if filtros.q or filtros.clase or filtros.tipo or filtros.capacitador or filtros.estado %} · activos{% endif %}</summary>
 <form method="get" class="filtros">
   <input type="hidden" name="vista" value="{{ vista }}">
   <input type="search" name="q" value="{{ filtros.q }}" placeholder="Tema o capacitador" aria-label="Buscar">
@@ -30,6 +31,7 @@
   <select name="estado" aria-label="Estado"><option value="">Todos los estados</option>{% for e in estados %}<option {% if filtros.estado == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
   <button type="submit">Filtrar</button>
 </form>
+</details>
 
 {% if vista == 'mes' %}
   <div class="fila"><h2>{{ nombre_mes }} {{ anio }}</h2>
@@ -40,6 +42,13 @@
       <div class="dia {% if not dentro %}fuera{% endif %} {% if dia == hoy %}hoy{% endif %}"><b>{{ dia.day }}</b>
         {% for f in items %}<a href="{% url 'capacitacion' f.cap.pk %}" title="{{ f.cap.horario }} · {{ f.cap.tema }} · {{ f.estado }}">{% if f.cap.hora_inicio %}<b>{{ f.cap.hora_inicio|time:"H:i" }}</b> {% endif %}{{ f.cap.tema }}</a>{% endfor %}</div>
     {% endfor %}{% endfor %}
+  </div>
+  {# En el celular los días del calendario son muy chicos: debajo va la agenda del mes. #}
+  <div class="lista solo-movil" aria-label="Agenda del mes">
+    {% for f in filas %}{% if f.cap.fecha.month == mes_cal %}
+    <a class="linea cs" href="{% url 'capacitacion' f.cap.pk %}"><span><b>{{ f.cap.fecha|date:"D d" }}</b>{% if f.cap.hora_inicio %}<br><small>{{ f.cap.horario }}</small>{% endif %}</span>
+      <span><strong>{{ f.cap.tema }}</strong><br><span class="etq {{ f.clase }}">{{ f.estado }}</span></span></a>
+    {% endif %}{% empty %}<div class="vacio">Sin capacitaciones este mes.</div>{% endfor %}
   </div>
 {% elif vista == 'semana' %}
   <div class="fila"><h2>Semana del {{ lunes|date:"d/m/Y" }}</h2>

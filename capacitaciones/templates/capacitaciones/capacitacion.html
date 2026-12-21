@@ -55,19 +55,19 @@
 </nav>
 <div class="filtros"><input type="search" data-buscar-persona placeholder="Nombre o correo" aria-label="Buscar persona">
   <select data-grupo-select aria-label="Grupo">{% for k, nombre, n in grupos %}<option value="{{ k }}">{{ nombre }}</option>{% endfor %}</select></div>{% endif %}
-<div class="scroll-x"><table class="tabla" data-seguimiento>
+<div class="scroll-x"><table class="tabla apilable" data-seguimiento>
   <thead><tr><th>Persona</th><th>Asistencia original</th><th>Recuperación</th><th>Evaluación</th><th>Nota</th><th></th></tr></thead>
   <tbody>
   {% for i in personas %}
-  <tr data-grupos="{{ i.grupos|join:' ' }} todos" data-texto="{{ i.conv.perfil.nombre|lower }} {{ i.conv.perfil.correo_acceso }}"><td>{{ i.conv.perfil.nombre }}{% if not i.conv.perfil.activo %} <span class="etq gris">Baja</span>{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</td>
-    <td>{% if i.conv.asistio %}Asistió{% elif i.conv.asistio is False %}<span class="etq rojo">No asistió</span>{% else %}—{% endif %}</td>
-    <td>{% if i.recuperacion %}<span class="etq {% if i.recuperacion.estado == 'recuperada' %}verde{% elif i.recuperacion.estado == 'exonerada' %}gris{% endif %}">{{ i.recuperacion.get_estado_display }}</span>
+  <tr data-grupos="{{ i.grupos|join:' ' }} todos" data-texto="{{ i.conv.perfil.nombre|lower }} {{ i.conv.perfil.correo_acceso }}"><td class="apil-titulo">{{ i.conv.perfil.nombre }}{% if not i.conv.perfil.activo %} <span class="etq gris">Baja</span>{% endif %}{% if not i.conv.convocado %} <small>(adicional)</small>{% endif %}</td>
+    <td data-label="Asistencia">{% if i.conv.asistio %}Asistió{% elif i.conv.asistio is False %}<span class="etq rojo">No asistió</span>{% else %}—{% endif %}</td>
+    <td data-label="Recuperación">{% if i.recuperacion %}<span class="etq {% if i.recuperacion.estado == 'recuperada' %}verde{% elif i.recuperacion.estado == 'exonerada' %}gris{% endif %}">{{ i.recuperacion.get_estado_display }}</span>
         {% if i.recuperacion.modalidad %}<br><small>{{ i.recuperacion.get_modalidad_display }}{% if i.recuperacion.responsable %} · {{ i.recuperacion.responsable.nombre }}{% endif %}</small>{% endif %}
         {% if es_admin %}<br><a href="{% url 'recuperacion' i.recuperacion.pk %}">Gestionar</a>{% endif %}{% else %}—{% endif %}</td>
-    <td>{% include 'capacitaciones/_estado_persona.html' %}</td>
-    <td>{% if i.resultado %}<a href="{% url 'resultado' i.resultado.pk %}"><b>{{ i.resultado.nota }}</b></a>{% if i.resultado.eficaz %} <span class="etq verde">Eficaz</span>{% elif i.resultado.retroalimentacion %} <span class="etq rojo">No eficaz</span> <small>Retroalimentación registrada</small>{% else %} <span class="etq rojo">No eficaz</span> <small>Por retroalimentar</small>{% endif %}
+    <td data-label="Evaluación">{% include 'capacitaciones/_estado_persona.html' %}</td>
+    <td data-label="Nota">{% if i.resultado %}<a href="{% url 'resultado' i.resultado.pk %}"><b>{{ i.resultado.nota }}</b></a>{% if i.resultado.eficaz %} <span class="etq verde">Eficaz</span>{% elif i.resultado.retroalimentacion %} <span class="etq rojo">No eficaz</span> <small>Retroalimentación registrada</small>{% else %} <span class="etq rojo">No eficaz</span> <small>Por retroalimentar</small>{% endif %}
         <br><a class="btn chico" href="{% url 'formato' i.resultado.pk %}">Ver formato / PDF</a>{% else %}—{% endif %}</td>
-    <td>{% if es_admin and i.inicio and not i.resultado %}<button class="chico" type="button" data-ampliar="{% url 'ampliar' i.conv.pk %}" data-persona="{{ i.conv.perfil.nombre }}">Ampliar plazo</button>{% endif %}</td></tr>
+    <td class="apil-accion">{% if es_admin and i.inicio and not i.resultado %}<button class="chico" type="button" data-ampliar="{% url 'ampliar' i.conv.pk %}" data-persona="{{ i.conv.perfil.nombre }}">Ampliar plazo</button>{% endif %}</td></tr>
   {% endfor %}
   </tbody></table></div>
   <p class="vacio" data-sin-coincidencias hidden>Sin coincidencias.</p>

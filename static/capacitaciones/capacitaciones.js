@@ -137,6 +137,12 @@
       conoc.value = isNaN(n) ? '' : String(100 - n);
     });
   }
+  // Filtros plegados en el celular (salvo que haya alguno puesto).
+  if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) {
+    document.querySelectorAll('details[data-filtros]').forEach(function (d) {
+      if (d.querySelector('summary').textContent.indexOf('activos') === -1) d.open = false;
+    });
+  }
   // Imprimir / Guardar PDF (FOR-008).
   document.querySelectorAll('[data-imprimir]').forEach(function (b) {
     b.addEventListener('click', function () { window.print(); });

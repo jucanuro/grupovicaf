@@ -3,6 +3,7 @@
 {% block contenido %}
 <section class="hero"><small>Recursos Humanos</small><h1>Inasistencias y recuperaciones</h1>
   <p>Solo se consideran convocados que no figuran en la asistencia original. El período corresponde a la fecha real de la sesión.</p></section>
+<details class="filtros-caja" data-filtros open><summary>Filtros{% if filtros.q or filtros.anio or filtros.mes or filtros.estado %} · activos{% endif %}</summary>
 <form method="get" class="filtros">
   <input type="search" name="q" value="{{ filtros.q }}" placeholder="Persona o capacitación" aria-label="Buscar">
   <select name="anio" aria-label="Año"><option value="">Todos los años</option>{% for a in anios %}<option value="{{ a }}" {% if filtros.anio == a|stringformat:"s" %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
@@ -10,6 +11,7 @@
   <select name="estado" aria-label="Estado"><option value="">Todos los estados</option>{% for e in estados %}<option {% if filtros.estado == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
   <button type="submit">Filtrar</button>
 </form>
+</details>
 <div class="fila"><strong>{{ filas|length }} falta{{ filas|length|pluralize }} · {{ recuperadas }} recuperada{{ recuperadas|pluralize }} · {{ exoneradas }} exonerada{{ exoneradas|pluralize }} · {{ por_recuperar }} por recuperar</strong>
   {% if filas %}<span class="acciones"><a class="btn" href="{% url 'inasistencias_xlsx' %}?{{ consulta }}">Exportar Excel</a><a class="btn" href="{% url 'inasistencias_csv' %}?{{ consulta }}">CSV</a></span>{% endif %}</div>
 <div class="lista">
