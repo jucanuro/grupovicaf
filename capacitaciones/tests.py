@@ -907,24 +907,32 @@ class PilotoClasificacionYCausasTests(Base):
 class HoraYAgendaTests(Base):
     """Cada capacitación tiene hora y aparece en la Agenda del LIMS (calendario «Capacitaciones»)."""
 
-    def test_hora_obligatoria_y_agenda_del_lims(self):
+    def test_plan_sin_hora_y_hora_definida_despues(self):
         from actividades.models import CalendarioActividad
         from .agenda import actividad_de
         self.entrar(self.rrhh)
         datos = {'tema': 'Seguridad', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1.5',
                  'fecha_programada': '2027-01-20', 'capacitador': self.capacitador.pk, 'convocados': [self.ana.pk]}
-        r = self.client.post(url('capacitacion_nueva'), datos)
-        self.assertIn('hora_inicio', r.context['form'].errors)
-        self.client.post(url('capacitacion_nueva'), {**datos, 'hora_inicio': '15:30'})
+        r = self.client.get(url('capacitacion_nueva'))
+        self.assertNotContains(r, 'name="hora_inicio"')  # el plan anual solo lleva la fecha
+        self.client.post(url('capacitacion_nueva'), datos)
         cap = Capacitacion.objects.get(tema='Seguridad')
-        self.assertEqual(cap.horario, '15:30 – 17:00')
+        self.assertIsNone(cap.hora_inicio)
         act = actividad_de(cap)
+        self.assertTrue(act.todo_el_dia)
         self.assertEqual((act.clase, act.estado, act.categoria.nombre), ('CAPACITACION', 'PROGRAMADA', 'Capacitaciones'))
-        self.assertEqual(act.fecha_inicio.astimezone().strftime('%d/%m %H:%M'), '20/01 15:30')
         roles = dict(act.participantes.values_list('trabajador_id', 'rol'))
         self.assertEqual(roles, {self.ana.trabajador_id: 'INVITADO', self.capacitador.trabajador_id: 'RESPONSABLE'})
-        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='convocatoria', texto__contains='15:30').exists())
-        self.assertContains(self.client.get(url('plan'), {'anio': 2027, 'vista': 'mes', 'mes': 1}), '15:30')
+        self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'hora por definir')
+        # La hora se define después en la ficha: avisa y mueve la Agenda
+        self.client.post(url('definir_hora', cap.pk), {'hora_inicio': '15:32'})
+        cap.refresh_from_db()
+        self.assertEqual(cap.horario, '15:32 – 17:02')
+        act.refresh_from_db()
+        self.assertFalse(act.todo_el_dia)
+        self.assertEqual(act.fecha_inicio.astimezone().strftime('%d/%m %H:%M'), '20/01 15:32')
+        self.assertTrue(Aviso.objects.filter(perfil=self.ana, tipo='hora_definida', texto__contains='15:32').exists())
+        self.assertContains(self.client.get(url('plan'), {'anio': 2027, 'vista': 'mes', 'mes': 1}), '15:32')
         # Reprogramar solo la hora mueve la actividad y queda en la trazabilidad
         from datetime import time
         op.reprogramar(cap, fecha_nueva=cap.fecha_programada, hora_nueva=time(8, 0), categoria='cruce',
@@ -960,10 +968,9 @@ class AltaDesdeFichaTests(Base):
         self.assertEqual((p.correo_acceso, p.nombre, p.cargo), ('sebastian@grupovicaf.com', 'Sebastián Azañero', 'Técnico'))
 
     def test_hora_tecleada_con_cualquier_minuto(self):
+        cap = self.capacitacion(date(2027, 3, 10))
         self.entrar(self.rrhh)
-        r = self.client.post(url('capacitacion_nueva'), {
-            'tema': 'Minuto libre', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1',
-            'fecha_programada': '2027-03-10', 'hora_inicio': '08:32', 'capacitador': self.capacitador.pk,
-            'convocados': [self.ana.pk]})
-        self.assertEqual(Capacitacion.objects.get(tema='Minuto libre').horario, '08:32 – 09:32')
-        self.assertNotContains(self.client.get(url('capacitacion_nueva')), 'step="300"')
+        self.client.post(url('definir_hora', cap.pk), {'hora_inicio': '08:32'})
+        cap.refresh_from_db()
+        self.assertEqual(cap.horario, '08:32 – 09:32')
+        self.assertNotContains(self.client.get(url('capacitacion', cap.pk)), 'step="300"')

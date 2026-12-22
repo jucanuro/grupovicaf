@@ -755,6 +755,23 @@ def historial(request):
 
 @requiere_admin
 @require_POST
+def definir_hora(request, pk):
+    from .forms import HoraForm
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    form = HoraForm(request.POST)
+    if form.is_valid():
+        try:
+            op.definir_hora(cap, form.cleaned_data['hora_inicio'], actor=request.user, request=request)
+            messages.success(request, f'Hora definida: {cap.__class__.objects.get(pk=cap.pk).horario}. Personal avisado.')
+        except ValidationError as exc:
+            _error(request, exc)
+    else:
+        messages.error(request, 'Indica una hora válida.')
+    return redirect('capacitacion', cap.pk)
+
+
+@requiere_admin
+@require_POST
 def reabrir(request, pk):
     cap = get_object_or_404(Capacitacion, pk=pk)
     try:

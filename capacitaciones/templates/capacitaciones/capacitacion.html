@@ -2,7 +2,7 @@
 {% block titulo %}{{ cap.tema }}{% endblock %}
 {% block contenido %}
 <section class="hero"><small>{% if cap.clasificacion %}{{ cap.get_clasificacion_display }} · {% endif %}{{ cap.get_tipo_display }} · {{ cap.get_estado_display }}</small><h1>{{ cap.tema }}</h1>
-  <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }}{% if cap.hora_inicio %}, {{ cap.horario }}{% endif %}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
+  <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }}{% if cap.hora_inicio %}, {{ cap.horario }}{% else %} · hora por definir{% endif %}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
   {% if cap.origen %} · Nuevo dictado de <a href="{% url 'capacitacion' cap.origen.pk %}">{{ cap.origen.tema }}</a>{% endif %}</p></section>
 
 <div class="acciones">
@@ -11,6 +11,7 @@
     {% if cap.estado == 'programada' %}
       <a class="btn" href="{% url 'capacitacion_editar' cap.pk %}">Editar</a>
       <a class="btn" href="{% url 'reprogramar' cap.pk %}">Reprogramar</a>
+      <button type="button" data-abrir="dlg-hora" class="{% if not cap.hora_inicio %}oro{% endif %}">{% if cap.hora_inicio %}Cambiar hora{% else %}Definir hora{% endif %}</button>
       <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">Registrar ejecución</a>
       <a class="btn" href="{% url 'examen' cap.pk %}">{% if borrador %}Continuar borrador del examen{% else %}Preparar examen (borrador){% endif %}</a>
       <button class="peligro" type="button" data-abrir="dlg-cancelar">Cancelar</button>
@@ -106,6 +107,10 @@
 </details>
 
 {% if es_admin %}
+<dialog id="dlg-hora"><form method="post" action="{% url 'definir_hora' cap.pk %}">{% csrf_token %}
+  <h2>Hora de la capacitación</h2><p class="muted">Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }} · {{ cap.duracion_horas|floatformat:"-2" }} h. Al guardar se avisa al personal y se actualiza la Agenda del LIMS.</p>
+  <label for="id_hora_definir">Hora de inicio</label><input type="time" id="id_hora_definir" name="hora_inicio" required value="{{ cap.hora_inicio|time:'H:i' }}">
+  <p class="acciones"><button class="on" type="submit">Guardar hora</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
 <dialog id="dlg-cancelar"><form method="post" action="{% url 'cancelar' cap.pk %}">{% csrf_token %}
   <h2>Cancelar capacitación</h2>{% include 'capacitaciones/_campo.html' with campo=cancelar_form.motivo %}
   <p class="acciones"><button class="peligro" type="submit">Cancelar capacitación</button><button type="button" data-cerrar>Volver</button></p></form></dialog>

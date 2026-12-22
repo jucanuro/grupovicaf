@@ -23,10 +23,14 @@ def _calendario():
 
 
 def _rango(cap):
-    inicio = datetime.combine(cap.fecha_programada, cap.hora_inicio or time(9, 0))
-    fin = inicio + timedelta(minutes=max(30, round(float(cap.duracion_horas or 1) * 60)))
+    """(inicio, fin, todo_el_dia). Sin hora definida, la actividad ocupa el día (la hora se pone después)."""
     tz = timezone.get_current_timezone()
-    return timezone.make_aware(inicio, tz), timezone.make_aware(fin, tz)
+    if cap.hora_inicio is None:
+        inicio = datetime.combine(cap.fecha_programada, time(0, 0))
+        return timezone.make_aware(inicio, tz), timezone.make_aware(inicio + timedelta(hours=23, minutes=59), tz), True
+    inicio = datetime.combine(cap.fecha_programada, cap.hora_inicio)
+    fin = inicio + timedelta(minutes=max(30, round(float(cap.duracion_horas or 1) * 60)))
+    return timezone.make_aware(inicio, tz), timezone.make_aware(fin, tz), False
 
 
 def actividad_de(cap):
@@ -41,7 +45,7 @@ def sincronizar(cap, actor=None):
     from .models import Capacitacion
     from .operaciones import enlace
     from .tasks import base_url
-    inicio, fin = _rango(cap)
+    inicio, fin, todo_el_dia = _rango(cap)
     estado = {Capacitacion.PROGRAMADA: 'PROGRAMADA', Capacitacion.EJECUTADA: 'COMPLETADA',
               Capacitacion.CANCELADA: 'CANCELADA'}[cap.estado]
     datos = {
@@ -50,7 +54,7 @@ def sincronizar(cap, actor=None):
                         f'{cap.duracion_horas:g} h · Capacitador: {cap.nombre_capacitador}\n'
                         f'{base_url()}{enlace("capacitacion", cap.pk)}'),
         'tipo': 'SISTEMA', 'clase': 'CAPACITACION', 'estado': estado, 'categoria': _calendario(),
-        'fecha_inicio': inicio, 'fecha_fin': fin, 'todo_el_dia': False, 'es_automatica': True,
+        'fecha_inicio': inicio, 'fecha_fin': fin, 'todo_el_dia': todo_el_dia, 'es_automatica': True,
         'permite_edicion_manual': False,
     }
     act = actividad_de(cap)

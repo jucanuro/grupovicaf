@@ -100,9 +100,10 @@ class CapacitacionForm(forms.ModelForm):
 
     class Meta:
         model = Capacitacion
-        fields = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'fecha_programada', 'hora_inicio',
-                  'capacitador', 'capacitador_externo']
-        widgets = {'fecha_programada': FECHA, 'hora_inicio': HORA}
+        # La hora no va en el plan anual (Decisión Gerente 2026-12-22): se define después en la ficha.
+        fields = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'fecha_programada', 'capacitador',
+                  'capacitador_externo']
+        widgets = {'fecha_programada': FECHA}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -110,14 +111,11 @@ class CapacitacionForm(forms.ModelForm):
         self.fields['convocados'].queryset = activos()
         self.fields['del_lims'].queryset = personal_lims_sin_perfil()
         self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
-        self.fields['hora_inicio'].required = True
         self.fields['tipo'].label = 'Origen'
         self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
         if self.instance.pk:
             self.fields['fecha_programada'].disabled = True
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
-            self.fields['hora_inicio'].disabled = True
-            self.fields['hora_inicio'].help_text = 'Para cambiarla usa «Reprogramar».'
             self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
 
     def clean_por_correo(self):
@@ -170,7 +168,8 @@ class CapacitacionForm(forms.ModelForm):
 
 class ReprogramarForm(forms.Form):
     fecha_nueva = forms.DateField(label='Fecha nueva', widget=FECHA)
-    hora_nueva = forms.TimeField(label='Hora nueva', widget=HORA)
+    hora_nueva = forms.TimeField(label='Hora nueva', widget=HORA, required=False,
+                                 help_text='Opcional. Vacía: se mantiene la hora que tenga.')
     categoria = forms.ChoiceField(label='Categoría del motivo', choices=Reprogramacion.CATEGORIAS)
     motivo = forms.CharField(label='Motivo', max_length=200)
     detalle = forms.CharField(label='Detalle', required=False, widget=forms.Textarea(attrs={'rows': 3}))
@@ -274,6 +273,10 @@ class PersonaForm(forms.Form):
 
 class AmpliarForm(forms.Form):
     desde = forms.DateField(label='Nueva apertura', widget=FECHA)
+
+
+class HoraForm(forms.Form):
+    hora_inicio = forms.TimeField(label='Hora de inicio', widget=HORA)
 
 
 class ConfiguracionForm(forms.ModelForm):

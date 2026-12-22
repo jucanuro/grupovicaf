@@ -13,6 +13,7 @@ TIPOS = {
     'convocatoria': 'Te convocaron a una capacitación',
     'capacitador': 'Tienes una capacitación a cargo',
     'reprogramacion': 'Se reprogramó una capacitación',
+    'hora_definida': 'Se definió la hora de una capacitación',
     'cancelacion': 'Se canceló una capacitación',
     'ejecucion_pendiente': 'Registra la ejecución de tu capacitación',
     'ejecucion_registrada': 'Se registró la ejecución de una capacitación',

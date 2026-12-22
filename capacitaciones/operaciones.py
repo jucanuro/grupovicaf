@@ -188,6 +188,29 @@ def reprogramar(cap, *, fecha_nueva, categoria, motivo, detalle='', hora_nueva=N
 
 
 @transaction.atomic
+def definir_hora(cap, hora, *, actor=None, request=None):
+    """La hora se pone después de programar (el plan anual solo lleva la fecha). No es una reprogramación."""
+    cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    if cap.estado != Capacitacion.PROGRAMADA:
+        raise ValidationError('Solo se define la hora de una capacitación programada.')
+    anterior = cap.hora_inicio
+    cap.hora_inicio = hora
+    cap.save(update_fields=['hora_inicio', 'actualizado'])
+    from . import agenda
+    agenda.sincronizar(cap, actor)
+    texto = f'{cap.tema} · {cap.cuando}'
+    personas = [c.perfil for c in cap.convocatorias.select_related('perfil__trabajador')]
+    if cap.capacitador_id:
+        personas.append(cap.capacitador)
+    for perfil in {p.pk: p for p in personas}.values():
+        avisar(perfil, 'hora_definida', f'hora:{cap.pk}:{hora}:{perfil.pk}', capacitacion=cap, texto=texto,
+               enlace=enlace('portal'))
+    auditoria.registrar(actor, 'Hora definida', 'capacitacion', cap.pk, capacitacion=cap, request=request,
+                        cambios={'hora': [f'{anterior:%H:%M}' if anterior else '', f'{hora:%H:%M}']})
+    return cap
+
+
+@transaction.atomic
 def cancelar(cap, *, motivo, actor=None, request=None):
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
     if cap.estado != Capacitacion.PROGRAMADA:
