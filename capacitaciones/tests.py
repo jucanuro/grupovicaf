@@ -54,7 +54,8 @@ def preguntas_validas():
 
 
 @override_settings(CORREO_ALMACEN='local', CORREO_ALMACEN_DIR=ALMACEN, CAPACITACIONES_HOST=HOST,
-                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', CORREO_ENVIO='simulado')
+                   EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', CORREO_ENVIO='simulado',
+                   SITE_ROLE='lab', ROOT_URLCONF='grupovicaf.urls_lab')   # el CI también corre la suite con SITE_ROLE=web
 class Base(TestCase):
     @classmethod
     def tearDownClass(cls):
