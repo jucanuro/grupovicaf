@@ -13,9 +13,9 @@
     <div class="grid2">{% for c in form.asistentes %}<label class="eleccion">{{ c.tag }} {{ c.choice_label }}{% if c.data.value.value not in convocados %} <small>(no convocado)</small>{% endif %}</label>{% endfor %}</div>
   </section>
   <section class="grid2">
-    {% include 'capacitaciones/_campo.html' with campo=form.foto %}
+    {% include 'capacitaciones/_fotos.html' with campo=form.fotos texto='Agregar fotos' %}
     {% include 'capacitaciones/_campo.html' with campo=form.registro %}
   </section>
-  <p><button class="on" type="submit">Guardar ejecución</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a></p>
+  <p><button class="on" type="submit">{% include 'capacitaciones/_icono.html' with i='ejecucion' %} Guardar ejecución</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a></p>
 </form>
 {% endblock %}

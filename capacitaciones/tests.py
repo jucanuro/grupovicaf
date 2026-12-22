@@ -18,8 +18,8 @@ from trabajadores.testing import crear_trabajador, rol_con_permisos
 
 from . import acceso, operaciones as op, reglas
 from .middleware import URLCONF
-from .models import (Aviso, Capacitacion, CodigoAcceso, Convocatoria, EventoCapacitacion, Examen, PerfilCapacitacion,
-                     Pregunta, Recuperacion, Resultado, SolicitudReapertura)
+from .models import (Aviso, Capacitacion, CodigoAcceso, Convocatoria, EventoCapacitacion, Evidencia, Examen,
+                     PerfilCapacitacion, Pregunta, Recuperacion, Resultado, SolicitudReapertura)
 
 HOST = 'capacitaciones.localhost'
 ALMACEN = tempfile.mkdtemp(prefix='cap_tests_')
@@ -84,7 +84,7 @@ class Base(TestCase):
     def ejecutada(self, fecha=date(2026, 11, 10), asistentes=None):
         cap = self.capacitacion(fecha)
         with mock.patch('capacitaciones.reglas.hoy', return_value=fecha):
-            op.registrar_ejecucion(cap, fecha_real=fecha, asistentes=asistentes or [self.ana], foto=foto(),
+            op.registrar_ejecucion(cap, fecha_real=fecha, asistentes=asistentes or [self.ana], fotos=[foto()],
                                    registro=pdf(), actor=self.u_cap)
         cap.refresh_from_db()
         return cap
@@ -314,8 +314,8 @@ class EjecucionTests(Base):
         self.entrar(self.capacitador)
         with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 10)):
             r = self.client.post(url('registrar_ejecucion', cap.pk), {
-                'fecha_real': '2026-11-10', 'asistentes': [self.ana.pk, self.rrhh.pk], 'foto': foto(),
-                'registro': pdf()})
+                'fecha_real': '2026-11-10', 'asistentes': [self.ana.pk, self.rrhh.pk],
+                'fotos': [foto('a.jpg'), foto('b.jpg')], 'registro': pdf()})
         self.assertRedirects(r, url('portal'))
         cap.refresh_from_db()
         self.assertEqual(cap.estado, Capacitacion.EJECUTADA)
@@ -325,7 +325,8 @@ class EjecucionTests(Base):
         self.assertEqual(beto.recuperacion.estado, Recuperacion.PENDIENTE)
         adicional = cap.convocatorias.get(perfil=self.rrhh)
         self.assertFalse(adicional.convocado)
-        self.assertEqual(cap.evidencias.count(), 2)
+        self.assertEqual(cap.evidencias.count(), 3)  # dos fotos de la sesión y el registro firmado
+        self.assertEqual(cap.evidencias.filter(tipo=Evidencia.FOTO_SESION).count(), 2)
 
     def test_otro_no_registra(self):
         cap = self.capacitacion()
@@ -336,10 +337,10 @@ class EjecucionTests(Base):
         cap = self.capacitacion(date(2026, 11, 10))
         with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 9)):
             with self.assertRaises(ValidationError):
-                op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], foto=foto(),
+                op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], fotos=[foto()],
                                        registro=pdf())
         with self.assertRaises(ValidationError):
-            op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], foto=pdf('x.pdf'),
+            op.registrar_ejecucion(cap, fecha_real=date(2026, 11, 10), asistentes=[self.ana], fotos=[pdf('x.pdf')],
                                    registro=pdf())
 
     def test_recuperacion_abre_su_evaluacion_desde_la_fecha_efectiva(self):
@@ -974,3 +975,86 @@ class AltaDesdeFichaTests(Base):
         cap.refresh_from_db()
         self.assertEqual(cap.horario, '08:32 – 09:32')
         self.assertNotContains(self.client.get(url('capacitacion', cap.pk)), 'step="300"')
+
+
+class EditarEliminarFotosTests(Base):
+    """Pedido de RR. HH. (2026-12-22): varias fotos de la sesión, editar y borrar desde la administración."""
+
+    def test_agregar_y_quitar_fotos_despues(self):
+        cap = self.ejecutada()
+        self.entrar(self.rrhh)
+        r = self.client.post(url('agregar_fotos', cap.pk), {'fotos': [foto('c.jpg'), foto('d.png')]})
+        self.assertRedirects(r, url('capacitacion', cap.pk))
+        fotos = cap.evidencias.filter(tipo=Evidencia.FOTO_SESION)
+        self.assertEqual(fotos.count(), 3)
+        r = self.client.post(url('agregar_fotos', cap.pk), {'fotos': [pdf()]})
+        self.assertEqual(fotos.count(), 3)  # un PDF no es foto
+        self.client.post(url('quitar_foto', fotos.first().pk))
+        self.client.post(url('quitar_foto', fotos.first().pk))
+        self.client.post(url('quitar_foto', fotos.first().pk))
+        self.assertEqual(fotos.count(), 1)  # siempre queda una
+        self.assertTrue(cap.eventos.filter(accion='Foto de la sesión quitada').exists())
+        html = self.client.get(url('capacitacion', cap.pk)).content.decode()
+        self.assertIn('Fotos de la sesión', html)
+        self.assertIn('Agregar más fotos', html)
+
+    def test_otro_no_agrega_fotos(self):
+        cap = self.ejecutada()
+        self.entrar(self.ana)
+        r = self.client.post(url('agregar_fotos', cap.pk), {'fotos': [foto()]})
+        self.assertIn(r.status_code, (403, 404))
+        self.assertEqual(cap.evidencias.filter(tipo=Evidencia.FOTO_SESION).count(), 1)
+
+    def test_editar_datos_de_una_ejecutada(self):
+        cap = self.ejecutada()
+        self.entrar(self.rrhh)
+        html = self.client.get(url('capacitacion_editar', cap.pk)).content.decode()
+        self.assertIn('se corrigen sus datos', html)
+        self.assertNotIn('Personal convocado', html)
+        r = self.client.post(url('capacitacion_editar', cap.pk), {
+            'tema': 'Imparcialidad', 'tipo': 'interna', 'clasificacion': 'gestion', 'duracion_horas': '1.5',
+            'capacitador': self.capacitador.pk})
+        self.assertRedirects(r, url('capacitacion', cap.pk))
+        cap.refresh_from_db()
+        self.assertEqual(cap.tema, 'Imparcialidad')
+        self.assertEqual(cap.estado, Capacitacion.EJECUTADA)
+        self.assertEqual(cap.convocatorias.count(), 2)  # la convocatoria no cambia
+        evento = cap.eventos.filter(accion='Capacitación editada').first()
+        self.assertEqual(evento.cambios['tema'][1], 'Imparcialidad')
+
+    def test_ejecutada_no_cambia_convocatoria_por_operacion(self):
+        cap = self.ejecutada()
+        with self.assertRaises(ValidationError):
+            op.guardar_capacitacion(cap, [self.ana], actor=self.u_rrhh)
+
+    def test_eliminar_sin_examenes_rendidos(self):
+        cap = self.ejecutada()
+        pk = cap.pk
+        rutas = list(cap.evidencias.values_list('archivo', flat=True))
+        self.entrar(self.rrhh)
+        self.assertIn('linea__acciones', self.client.get(url('plan') + '?anio=2026').content.decode())
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post(url('eliminar', pk))
+        self.assertRedirects(r, url('plan'))
+        self.assertFalse(Capacitacion.objects.filter(pk=pk).exists())
+        self.assertTrue(EventoCapacitacion.objects.filter(accion='Capacitación eliminada', entidad_id=pk).exists())
+        from correo.almacen import obtener_almacen
+        self.assertFalse(any(obtener_almacen().exists(r) for r in rutas))
+        from capacitaciones import agenda
+        self.assertIsNone(agenda.actividad_de(cap))
+
+    def test_no_elimina_con_examenes_rendidos(self):
+        cap = self.con_examen()
+        conv = cap.convocatorias.get(perfil=self.ana)
+        Resultado.objects.create(convocatoria=conv, examen=cap.examen_vigente(), reaccion=[4, 4, 4, 4, 4], aciertos=10,
+                                 nota=Decimal('5'), eficaz=True, implementacion='Aplicaré lo aprendido.')
+        self.entrar(self.rrhh)
+        self.client.post(url('eliminar', cap.pk))
+        self.assertTrue(Capacitacion.objects.filter(pk=cap.pk).exists())
+
+    def test_solo_admin_elimina(self):
+        cap = self.capacitacion()
+        self.entrar(self.capacitador)
+        r = self.client.post(url('eliminar', cap.pk))
+        self.assertIn(r.status_code, (403, 404))
+        self.assertTrue(Capacitacion.objects.filter(pk=cap.pk).exists())

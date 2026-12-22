@@ -1,0 +1,12 @@
+{# Fotos como etiquetas: se suman de a varias y cada una se quita con ×. Sin JavaScript queda el selector múltiple del navegador. #}
+<div class="campo fotos" data-fotos-caja>
+  <label for="{{ campo.id_for_label }}"{% if sin_etiqueta %} class="sr"{% endif %}>{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+  <div class="fotos__lista" data-fotos-lista aria-live="polite"></div>
+  <div class="fotos__barra">
+    <label class="btn fotos__agregar" for="{{ campo.id_for_label }}" data-fotos-boton hidden>{% include 'capacitaciones/_icono.html' with i='camara' %} {{ texto|default:'Agregar fotos' }}</label>
+    <span class="muted" data-fotos-contador></span>
+  </div>
+  {{ campo }}
+  <div class="ayuda">{% if campo.help_text %}{{ campo.help_text }} {% endif %}JPG, PNG, WEBP o HEIC, hasta 10 MB cada una.</div>
+  {{ campo.errors }}
+</div>

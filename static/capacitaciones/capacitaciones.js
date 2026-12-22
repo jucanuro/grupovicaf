@@ -232,6 +232,64 @@
       d.showModal();
     });
   });
+  // Fotos de la sesión como etiquetas: cada selección se suma a las anteriores y cada foto se quita con ×.
+  // El <input type=file multiple> sigue siendo lo que se envía (se rearma con DataTransfer).
+  document.querySelectorAll('[data-fotos-caja]').forEach(function (caja) {
+    var input = caja.querySelector('input[type=file][data-fotos]');
+    var lista = caja.querySelector('[data-fotos-lista]');
+    var boton = caja.querySelector('[data-fotos-boton]');
+    var contador = caja.querySelector('[data-fotos-contador]');
+    var enviar = caja.closest('form') && caja.closest('form').querySelector('[data-fotos-enviar]');
+    if (!input || typeof DataTransfer === 'undefined') return;
+    try { new DataTransfer(); } catch (e) { return; }
+    var elegidas = [];
+    var urls = [];
+    input.classList.add('oculto');
+    boton.hidden = false;
+    if (enviar) enviar.hidden = true;  // aparece al elegir fotos
+    var peso = function (n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; };
+    var sincronizar = function () {
+      var dt = new DataTransfer();
+      elegidas.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+    };
+    var pintar = function () {
+      urls.forEach(function (u) { URL.revokeObjectURL(u); });
+      urls = [];
+      lista.innerHTML = '';
+      elegidas.forEach(function (f, i) {
+        var t = document.createElement('span');
+        t.className = 'foto-tag';
+        var img = document.createElement('img');
+        var u = URL.createObjectURL(f); urls.push(u);
+        img.src = u; img.alt = '';
+        t.appendChild(img);
+        var txt = document.createElement('span');
+        txt.textContent = f.name;
+        txt.title = f.name;
+        var sm = document.createElement('small'); sm.textContent = peso(f.size);
+        txt.appendChild(sm);
+        t.appendChild(txt);
+        var x = document.createElement('button');
+        x.type = 'button'; x.className = 'tag__x'; x.textContent = '×';
+        x.setAttribute('aria-label', 'Quitar ' + f.name);
+        x.addEventListener('click', function () { elegidas.splice(i, 1); sincronizar(); pintar(); boton.focus(); });
+        t.appendChild(x);
+        lista.appendChild(t);
+      });
+      var n = elegidas.length;
+      contador.textContent = n ? (n === 1 ? '1 foto elegida' : n + ' fotos elegidas') : '';
+      if (enviar) enviar.hidden = !n;
+    };
+    input.addEventListener('change', function () {
+      Array.prototype.forEach.call(input.files, function (f) {
+        var repetida = elegidas.some(function (g) { return g.name === f.name && g.size === f.size && g.lastModified === f.lastModified; });
+        if (!repetida) elegidas.push(f);
+      });
+      sincronizar();
+      pintar();
+    });
+  });
   // Un solo envío del examen (doble toque en el celular).
   document.querySelectorAll('form[data-un-envio]').forEach(function (f) {
     f.addEventListener('submit', function () {

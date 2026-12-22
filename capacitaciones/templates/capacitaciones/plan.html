@@ -11,12 +11,12 @@
     <a class="btn {% if vista == 'anio' %}on{% endif %}" href="?anio={{ anio }}&vista=anio">Año</a>
   </nav>
   <span class="acciones">
-    <a class="btn" href="{% url 'plan_xlsx' %}?{{ consulta }}">Exportar Excel</a>
+    <a class="btn" href="{% url 'plan_xlsx' %}?{{ consulta }}">{% include 'capacitaciones/_icono.html' with i='tabla' %} Exportar Excel</a>
     <a class="btn" href="{% url 'plan_csv' %}?{{ consulta }}">CSV</a>
     {% if es_admin %}<form method="post" action="{% url 'expedientes_lote' %}" data-confirmar="Se descargarán los expedientes de las capacitaciones ejecutadas con estos filtros. Incluyen datos personales, claves y evidencias. ¿Continuar?">{% csrf_token %}
       {% for k, val in filtros.items %}{% if k != 'p' %}<input type="hidden" name="{{ k }}" value="{{ val }}">{% endif %}{% endfor %}
-      <button type="submit">Descargar expedientes ZIP</button></form>
-    <a class="btn oro" href="{% url 'capacitacion_nueva' %}">+ Nueva capacitación</a>{% endif %}
+      <button type="submit">{% include 'capacitaciones/_icono.html' with i='descargar' %} Descargar expedientes ZIP</button></form>
+    <a class="btn oro" href="{% url 'capacitacion_nueva' %}">{% include 'capacitaciones/_icono.html' with i='mas' %} Nueva capacitación</a>{% endif %}
   </span>
 </div>
 <details class="filtros-caja" data-filtros open><summary>Filtros{% if filtros.q or filtros.clase or filtros.tipo or filtros.capacitador or filtros.estado %} · activos{% endif %}</summary>
@@ -69,15 +69,19 @@
   </div>
 {% else %}
   <div class="lista">
-    <div class="linea cabeza"><span>Fecha</span><span>Tema</span><span>Capacitador</span><span>Estado</span><span>Promedio</span></div>
+    <div class="linea lp cabeza"><span>Fecha</span><span>Tema</span><span>Capacitador</span><span>Estado</span><span>Promedio</span><span class="sr">Acciones</span></div>
     {% for f in filas %}
-    <a class="linea" href="{% url 'capacitacion' f.cap.pk %}">
+    <div class="linea lp">
       <span>{{ f.cap.fecha|date:"d/m/Y" }}{% if f.reprogramada %} <small title="Reprogramada">↻</small>{% endif %}{% if not f.cap.fecha_real and f.cap.hora_inicio %}<br><small>{{ f.cap.horario }}</small>{% endif %}</span>
-      <span><strong>{{ f.cap.tema }}</strong><br><small>{% if f.cap.clasificacion %}{{ f.cap.get_clasificacion_display }} · {% endif %}{{ f.cap.get_tipo_display }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h · {{ f.convocados }} convocados{% if f.cap.estado == 'ejecutada' %} · {{ f.asistentes }} asistieron · {{ f.respondidos }} respondieron{% endif %}</small></span>
+      <span><a class="linea__ir" href="{% url 'capacitacion' f.cap.pk %}"><strong>{{ f.cap.tema }}</strong></a><br><small>{% if f.cap.clasificacion %}{{ f.cap.get_clasificacion_display }} · {% endif %}{{ f.cap.get_tipo_display }} · {{ f.cap.duracion_horas|floatformat:"-2" }} h · {{ f.convocados }} convocados{% if f.cap.estado == 'ejecutada' %} · {{ f.asistentes }} asistieron · {{ f.respondidos }} respondieron{% endif %}</small></span>
       <span>{{ f.cap.nombre_capacitador }}</span>
       <span><span class="etq {{ f.clase }}">{{ f.estado }}</span></span>
       <span>{% if f.promedio is not None %}<b>{{ f.promedio }}</b> {% if f.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz</span>{% endif %}{% else %}—{% endif %}</span>
-    </a>
+      <span class="linea__acciones">{% if es_admin %}
+        <a class="icono-btn" href="{% url 'capacitacion_editar' f.cap.pk %}" title="Editar" aria-label="Editar {{ f.cap.tema }}">{% include 'capacitaciones/_icono.html' with i='editar' %}</a>
+        {% if f.borrable %}<form method="post" action="{% url 'eliminar' f.cap.pk %}" data-confirmar="¿Eliminar «{{ f.cap.tema }}» del {{ f.cap.fecha|date:'d/m/Y' }}? Se borran su convocatoria, asistencia, evidencias y su actividad en la Agenda. No se puede deshacer.">{% csrf_token %}<button class="icono-btn peligro" type="submit" title="Eliminar" aria-label="Eliminar {{ f.cap.tema }}">{% include 'capacitaciones/_icono.html' with i='eliminar' %}</button></form>{% endif %}
+      {% endif %}</span>
+    </div>
     {% empty %}<div class="vacio">No hay capacitaciones con esos filtros.</div>{% endfor %}
   </div>
 {% endif %}
