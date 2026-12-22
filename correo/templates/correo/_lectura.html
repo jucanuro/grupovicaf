@@ -37,9 +37,9 @@
 
     <div class="hilo__cuerpo">
         <div class="hilo__mensajes">
-        {% for m in lectura.mensajes %}
-            {% comment %}Como Outlook: los anteriores plegados en una línea; se abren el último y los no leídos.{% endcomment %}
-            <details class="mensaje{% if forloop.last %} mensaje--ultimo{% endif %}"{% if forloop.last or not m.leido or m.estado_envio == 'fallido' %} open{% endif %} aria-labelledby="de-{{ m.pk }}">
+        {% for m in lectura.mensajes reversed %}
+            {% comment %}El más reciente arriba y abierto; debajo la cadena anterior, plegada en una línea (se abren los no leídos).{% endcomment %}
+            <details class="mensaje{% if forloop.first %} mensaje--ultimo{% endif %}"{% if forloop.first or not m.leido or m.estado_envio == 'fallido' %} open{% endif %} aria-labelledby="de-{{ m.pk }}">
                 <summary class="mensaje__cabeza">
                     <span class="avatar" aria-hidden="true">{{ m|remitente|iniciales }}</span>
                     <span class="mensaje__quien">
@@ -172,16 +172,19 @@
                         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" loading="lazy" data-cuerpo></iframe>
 
             </details>
+            {% if forloop.first %}
+            {% if lectura.puede_gestionar %}
+            <section class="respuesta-rapida" aria-label="Respuesta rápida">
+                <span class="respuesta-rapida__texto">{% include 'correo/_iconos.html' with nombre='responder' %}Responder a <strong>{{ lectura.ultimo|remitente }}</strong></span>
+                <span class="respuesta-rapida__botones">
+                    {% for pk, texto, icono in lectura.plantillas_rapidas %}<a class="boton boton--suave boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}&amp;plantilla={{ pk }}">{% include 'correo/_iconos.html' with nombre=icono %}{{ texto }}</a>{% endfor %}
+                    <a class="boton boton--primario boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}">Responder</a>
+                </span>
+            </section>
+            {% endif %}
+            {% if not forloop.last %}<p class="hilo__anteriores">Correos anteriores de la conversación</p>{% endif %}
+            {% endif %}
         {% endfor %}
-        {% if lectura.puede_gestionar %}
-        <section class="respuesta-rapida" aria-label="Respuesta rápida">
-            <span class="respuesta-rapida__texto">{% include 'correo/_iconos.html' with nombre='responder' %}Responder a <strong>{{ lectura.ultimo|remitente }}</strong></span>
-            <span class="respuesta-rapida__botones">
-                {% for pk, texto, icono in lectura.plantillas_rapidas %}<a class="boton boton--suave boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}&amp;plantilla={{ pk }}">{% include 'correo/_iconos.html' with nombre=icono %}{{ texto }}</a>{% endfor %}
-                <a class="boton boton--primario boton--chico" href="{% url 'redactar' %}?responder={{ lectura.ultimo.pk }}">Responder</a>
-            </span>
-        </section>
-        {% endif %}
         </div>
     </div>
 </div>
