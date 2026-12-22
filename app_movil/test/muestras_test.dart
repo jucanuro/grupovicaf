@@ -49,8 +49,9 @@ void main() {
     expect(find.text('Muestras · P-VCF-OTE-2026-031'), findsOneWidget);
     expect(find.text('Constructora Cumbe SAC'), findsWidgets);
     final lista = find.descendant(of: find.byKey(const Key('lista-recepciones')), matching: find.byType(Scrollable)).first;
-    await t.scrollUntilVisible(find.text('Cargar más'), 400, scrollable: lista);
-    expect(find.text('Mostrando 20 de 25'), findsOneWidget);
+    // «Mostrando…» va debajo de «Cargar más»: se baja hasta él (cuántas cabeceras de fecha hay depende del día de hoy).
+    await t.scrollUntilVisible(find.text('Mostrando 20 de 25'), 400, scrollable: lista);
+    expect(find.text('Cargar más'), findsOneWidget);
     await t.drag(lista, const Offset(0, -200));
     await t.tap(find.text('Cargar más'));
     await t.pumpAndSettle();

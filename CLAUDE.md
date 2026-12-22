@@ -342,7 +342,12 @@ el técnico registra en el celular cada probeta de ASTM C39 / EC001 asignada
 fija (2 antes, 2 durante la carga —probeta y display— y 2 después; Cropper.js 1.6.2 vendorizado; carga 18:7, probeta 4:7, en
 `FotoEnsayo.PROPORCIONES`). La foto «durante la carga» (`durante`) queda en el registro y la revisión; el informe sigue usando las otras 5. Al abrir el recorte, `static/js/centrado_foto.js`
 coloca el marco sobre la probeta o el display (en el celular, sin librerías;
-si no encuentra nada claro deja el marco centrado). Sin las 6 fotos y la fecha no se puede terminar. El f'c se puede escribir en kg/cm² o MPa (`fc_unidad`, FOR-009): se guarda siempre en kg/cm².
+si no encuentra nada claro deja el marco centrado). Antes de ese centrado general, `static/js/detector_ensayo.js` busca las
+referencias del equipo del laboratorio (adaptado del programa de escritorio «REC FOTOS VICAF»): placas rojas y cinta blanca (probeta),
+pizarra (fotos con pizarra) y marco azul con dígitos rojos (visor, foto «carga»); `CentradoFoto.analizar` arma con eso el marco de la
+proporción fija. Si la foto parece de otro recuadro (display en uno de probeta o al revés), el recorte avisa y ofrece «Pasar a «…»» al
+recuadro libre de su clase. La app hace lo mismo en el celular (`app_movil/lib/fotos/`, mismo detector en Dart, paquete `image`): si
+cambia uno, cambiar el otro. Los umbrales son los del programa original: recalibrar con fotos reales si cambia el equipo o la luz. Sin las 6 fotos y la fecha no se puede terminar. El f'c se puede escribir en kg/cm² o MPa (`fc_unidad`, FOR-009): se guarda siempre en kg/cm².
 Las fotos van a `ENSAYOS_FOTOS_DIR` (privado, nunca MEDIA_ROOT; en prod debe
 existir, ser escribible por el servicio y entrar en el backup) y se sirven
 por una vista con sesión. Permiso `ensayos.registrar`.

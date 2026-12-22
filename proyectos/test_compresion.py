@@ -424,6 +424,8 @@ class TerminarConMedidasTests(TerminarTests):
         self.assertContains(r, '621,0')  # es-PE: coma decimal, como el informe
         self.assertContains(r, 'compresion_calculos.js')
         self.assertContains(r, 'centrado_foto.js')
+        self.assertContains(r, 'detector_ensayo.js')  # referencias de la prensa antes del centrado general
+        self.assertContains(r, 'data-mover')  # «Pasar a …» cuando la foto es de otro recuadro
         self.assertNotContains(r, 'Constructora Secreta')
 
 
