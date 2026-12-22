@@ -941,3 +941,29 @@ class HoraYAgendaTests(Base):
         from .agenda import actividad_de
         cap = self.ejecutada()
         self.assertEqual(actividad_de(cap).estado, 'COMPLETADA')
+
+
+class AltaDesdeFichaTests(Base):
+    def test_elegir_del_lims_toma_nombre_y_correo_de_la_ficha(self):
+        _, t = crear_trabajador('sebastian', rol_con_permisos('Tec2'), 'Sebastián Azañero')
+        t.correo_contacto = 'sebastian@grupovicaf.com'
+        t.save()
+        self.entrar(self.rrhh)
+        r = self.client.get(url('persona_nueva'))
+        self.assertContains(r, 'data-correo="sebastian@grupovicaf.com"')
+        self.assertContains(r, 'data-nombre="Sebastián Azañero"')
+        # Sin escribir correo ni nombre: se usan los de la ficha
+        r = self.client.post(url('persona_nueva'), {'trabajador': t.pk, 'nombre': '', 'correo': '', 'cargo': 'Técnico',
+                                                    'area': 'Laboratorio'})
+        self.assertRedirects(r, url('personal'), fetch_redirect_response=False)
+        p = PerfilCapacitacion.objects.get(trabajador=t)
+        self.assertEqual((p.correo_acceso, p.nombre, p.cargo), ('sebastian@grupovicaf.com', 'Sebastián Azañero', 'Técnico'))
+
+    def test_hora_tecleada_con_cualquier_minuto(self):
+        self.entrar(self.rrhh)
+        r = self.client.post(url('capacitacion_nueva'), {
+            'tema': 'Minuto libre', 'tipo': 'interna', 'clasificacion': 'tecnica', 'duracion_horas': '1',
+            'fecha_programada': '2027-03-10', 'hora_inicio': '08:32', 'capacitador': self.capacitador.pk,
+            'convocados': [self.ana.pk]})
+        self.assertEqual(Capacitacion.objects.get(tema='Minuto libre').horario, '08:32 – 09:32')
+        self.assertNotContains(self.client.get(url('capacitacion_nueva')), 'step="300"')

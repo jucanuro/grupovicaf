@@ -143,6 +143,25 @@
       if (d.querySelector('summary').textContent.indexOf('activos') === -1) d.open = false;
     });
   }
+  // Alta de personal: al elegir a alguien del LIMS se llenan nombre y correo con su ficha (siguen editables los demás).
+  var ficha = document.querySelector('select[data-ficha-lims]');
+  if (ficha) {
+    var nombreF = document.getElementById('id_nombre');
+    var correoF = document.getElementById('id_correo');
+    var aplicarFicha = function (cambio) {
+      var op = ficha.options[ficha.selectedIndex];
+      var elegido = op && op.value;
+      if (nombreF) {
+        nombreF.readOnly = !!elegido;
+        nombreF.title = elegido ? 'Se toma de su ficha del LIMS' : '';
+        if (elegido) nombreF.value = op.dataset.nombre || '';
+        else if (cambio) nombreF.value = '';
+      }
+      if (correoF && cambio) correoF.value = elegido ? (op.dataset.correo || '') : '';
+    };
+    ficha.addEventListener('change', function () { aplicarFicha(true); });
+    aplicarFicha(false);
+  }
   // Imprimir / Guardar PDF (FOR-008).
   document.querySelectorAll('[data-imprimir]').forEach(function (b) {
     b.addEventListener('click', function () { window.print(); });

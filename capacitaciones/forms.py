@@ -11,7 +11,7 @@ from . import reglas
 from .models import Capacitacion, PerfilCapacitacion, Recuperacion, Reprogramacion
 
 FECHA = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
-HORA = forms.TimeInput(attrs={'type': 'time', 'step': 300}, format='%H:%M')
+HORA = forms.TimeInput(attrs={'type': 'time'}, format='%H:%M')  # sin step: cualquier minuto tecleado es válido
 
 
 def activos():
@@ -225,12 +225,29 @@ class ConfirmarRecuperacionForm(forms.Form):
     recurso_url = forms.URLField(label='Enlace al material', required=False)
 
 
+class SelectFicha(forms.Select):
+    """Cada opción lleva nombre y correo de la ficha del LIMS para llenar el formulario solo (JS)."""
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opcion = super().create_option(name, value, label, selected, index, subindex, attrs)
+        t = getattr(value, 'instance', None)
+        if t is not None:
+            opcion['attrs'].update({'data-nombre': t.nombre_completo, 'data-correo': correo_lims(t)})
+        return opcion
+
+
+class FichaChoice(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f'{obj.nombre_completo} · {correo_lims(obj) or "sin correo"}'
+
+
 class PersonaForm(forms.Form):
-    trabajador = forms.ModelChoiceField(
+    trabajador = FichaChoice(
         queryset=TrabajadorProfile.objects.none(), required=False, label='Ya trabaja en el LIMS',
-        help_text='Elige si ya tiene usuario del LIMS. Si no, déjalo vacío y se crea solo para capacitaciones.')
+        widget=SelectFicha(attrs={'data-ficha-lims': '1'}),
+        help_text='Al elegirlo se llenan su nombre y correo con los de su ficha. Si no está en el LIMS, déjalo vacío '
+                  'y escribe sus datos.')
     nombre = forms.CharField(label='Nombre completo', max_length=255, required=False)
-    correo = forms.EmailField(label='Correo de acceso')
+    correo = forms.EmailField(label='Correo de acceso', required=False)
     cargo = forms.CharField(max_length=120, required=False)
     area = forms.CharField(label='Área', max_length=120, required=False)
 
@@ -241,12 +258,18 @@ class PersonaForm(forms.Form):
             del self.fields['nombre']
         else:
             self.fields['trabajador'].queryset = TrabajadorProfile.objects.filter(
-                perfil_capacitacion__isnull=True, user__is_active=True).order_by('nombre_completo')
+                perfil_capacitacion__isnull=True, user__is_active=True).select_related('user').order_by(
+                'nombre_completo')
 
     def clean(self):
         datos = super().clean()
-        if 'nombre' in self.fields and not datos.get('trabajador') and not (datos.get('nombre') or '').strip():
+        t = datos.get('trabajador')
+        if 'nombre' in self.fields and not t and not (datos.get('nombre') or '').strip():
             self.add_error('nombre', 'Escribe el nombre o elige a la persona del LIMS.')
+        if t and not datos.get('correo') and correo_lims(t):
+            datos['correo'] = correo_lims(t)  # el de su ficha, si no se escribió otro
+        if not datos.get('correo') and 'correo' not in self.errors:
+            self.add_error('correo', 'Escribe el correo al que le llegará el código.')
         return datos
 
 
