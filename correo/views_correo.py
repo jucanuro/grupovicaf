@@ -272,7 +272,10 @@ def mensaje_cuerpo(request, pk):
     mensaje = exigir_mensaje(request.user, pk)
     imagenes = request.GET.get('imagenes') == '1'
     html = _cuerpo_para_mostrar(mensaje, imagenes)
-    respuesta = HttpResponse(render_to_string('correo/cuerpo.html', {'html': html}))
+    # Tema elegido (cookie de static/js/tema.js) para pintar ya oscuro y sin destello;
+    # correo.js lo corrige al cargar si se sigue el modo del sistema o se cambia en vivo.
+    oscuro = request.COOKIES.get('vicaf_tema') == 'oscuro'
+    respuesta = HttpResponse(render_to_string('correo/cuerpo.html', {'html': html, 'oscuro': oscuro}))
     respuesta['Content-Security-Policy'] = _csp_cuerpo(request, imagenes)
     respuesta['Cache-Control'] = 'private, no-store'
     return respuesta
