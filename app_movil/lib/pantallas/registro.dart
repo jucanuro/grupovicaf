@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/cliente.dart';
+import '../fotos/detector_ensayo.dart' show claseDeTipo;
+import '../fotos/recorte_ensayo.dart';
 import '../modelos/ensayos.dart' show fechaCorta, fechaIso;
 import '../modelos/registro.dart';
 import '../servicios.dart';
@@ -22,6 +24,12 @@ const _etiquetasResultado = {
   'resistencia_kgcm2': ('Resistencia', 'kg/cm²'),
   'porcentaje': ("% del f'c", '%'),
   'densidad': ('Densidad', 'kg/m³'),
+};
+
+const _nombreClase = {
+  'probeta': 'de la probeta en la prensa',
+  'pizarra': 'de la prensa con la pizarra',
+  'visor': 'del display con la carga',
 };
 
 String _hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -317,25 +325,91 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
     if (archivo == null || !mounted) return;
     final bytes = await archivo.readAsBytes();
     if (!mounted) return;
-    // Vista previa con el recuadro fijo del tipo: el servidor la recorta igual, al centro (procesar_foto).
-    final usar = await showDialog<bool>(
+    // Marco con las referencias de la prensa (como la web); si no las encuentra, el servidor la recorta al centro.
+    setState(() => _subiendo = s.tipo);
+    RecorteFoto rec;
+    try {
+      rec = await recortarFotoEnsayo(bytes, s.tipo, s.ancho, s.alto);
+    } catch (_) {
+      rec = RecorteFoto(bytes: bytes, metodo: 'centro');
+    }
+    if (!mounted) return;
+    setState(() => _subiendo = null);
+    // Orden de fotos: si parece de otro recuadro (p. ej. el display en «antes»), se ofrece pasarla al libre de su clase.
+    FotoSlot? destino;
+    if (rec.otraClase != null) {
+      for (final f in _r!.fotos) {
+        if (f.tipo != s.tipo && claseDeTipo[f.tipo] == rec.otraClase && !f.cargada) {
+          destino = f;
+          break;
+        }
+      }
+    }
+    final eleccion = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.etiqueta),
-        content: AspectRatio(
-          aspectRatio: s.ancho / s.alto,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.memory(bytes, fit: BoxFit.cover),
+      builder: (ctx) {
+        final esquema = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          title: Text(s.etiqueta),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (rec.otraClase != null)
+                  Container(
+                    key: const Key('foto-otro-recuadro'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: esquema.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
+                    child: Text(
+                      'Esta foto parece ${_nombreClase[rec.otraClase] ?? 'de otro recuadro'}, no de «${s.etiqueta}».'
+                      '${destino == null ? ' Revisa que sea la foto correcta.' : ''}',
+                      style: TextStyle(color: esquema.onTertiaryContainer),
+                    ),
+                  ),
+                AspectRatio(
+                  aspectRatio: s.ancho / s.alto,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(rec.bytes, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  rec.detectada
+                      ? 'Encuadre puesto con las referencias de la prensa.'
+                      : 'No encontré las referencias de la prensa: se recorta al centro.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Repetir')),
-          FilledButton(key: const Key('usar-foto'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Usar foto')),
-        ],
-      ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Repetir')),
+            if (destino != null)
+              TextButton(
+                key: const Key('pasar-foto'),
+                onPressed: () => Navigator.pop(ctx, 'pasar'),
+                child: Text('Pasar a «${destino.etiqueta}»'),
+              ),
+            FilledButton(key: const Key('usar-foto'), onPressed: () => Navigator.pop(ctx, 'usar'), child: const Text('Usar foto')),
+          ],
+        );
+      },
     );
-    if (usar != true || !mounted) return;
+    if (eleccion == null || !mounted) return;
+    if (eleccion == 'pasar' && destino != null && rec.caja != null) {
+      setState(() => _subiendo = destino!.tipo);
+      final movida = await recortarConCaja(bytes, rec.caja!, rec.otraClase!, destino.ancho, destino.alto);
+      if (!mounted) return;
+      await _subirFoto(destino, movida.bytes);
+      return;
+    }
+    await _subirFoto(s, rec.bytes);
+  }
+
+  Future<void> _subirFoto(FotoSlot s, Uint8List bytes) async {
     setState(() => _subiendo = s.tipo);
     try {
       final g = await context.lims.subirFotoEnsayo(widget.detalleId, s.tipo, bytes);

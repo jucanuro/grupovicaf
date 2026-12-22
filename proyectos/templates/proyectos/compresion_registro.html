@@ -18,6 +18,9 @@
     #recorte-modal.abierto { display: flex; }
     #recorte-area { flex: 1; min-height: 0; }
     #recorte-area img { display: block; max-width: 100%; }
+    .recorte-otro { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 1rem .5rem; padding: .6rem .8rem; border-radius: .6rem; background: #78350f; color: #fef3c7; font-size: .85rem; }
+    .recorte-otro[hidden] { display: none; }
+    .recorte-otro span { flex: 1 1 16rem; }
     /* Cámara en la página (static/js/camara_foto.js) */
     .camara-modal { position: fixed; inset: 0; z-index: 10000; background: #020617; display: none; flex-direction: column; }
     .camara-modal.abierto { display: flex; }
@@ -884,6 +887,10 @@
             <i data-lucide="rotate-cw"></i> Girar 90°
         </button>
     </div>
+    <div class="recorte-otro" data-otro hidden role="status">
+        <span data-otro-texto></span>
+        <button type="button" class="v-btn v-btn--primario v-btn--sm" data-mover><i data-lucide="arrow-right-left"></i> <span data-mover-texto>Pasar</span></button>
+    </div>
     <div id="recorte-area"><img id="recorte-imagen" alt="Foto a recortar"></div>
     <div class="grid grid-cols-2 gap-2 p-4">
         <button type="button" class="v-btn v-btn--oscuro" data-cancelar>Cancelar</button>
@@ -897,6 +904,7 @@
 {% if not solo_lectura %}
 <script src="{% static 'vendor/cropperjs-1.6.2/cropper.min.js' %}"></script>
 <script src="{% static 'js/compresion_calculos.js' %}"></script>
+<script src="{% static 'js/detector_ensayo.js' %}"></script>
 <script src="{% static 'js/centrado_foto.js' %}"></script>
 <script src="{% static 'js/camara_foto.js' %}"></script>
 <script src="{% static 'js/hoja_resumen.js' %}"></script>
@@ -929,6 +937,26 @@
     let cropper = null;
     let slotActual = null;
     let urlObjeto = null;
+    let archivoActual = null;
+    let destinoSugerido = null;
+    const avisoOtro = modal ? modal.querySelector('[data-otro]') : null;
+    const NOMBRE_CLASE = { probeta: 'de la probeta en la prensa', pizarra: 'de la prensa con la pizarra', visor: 'del display con la carga' };
+
+    // Recuadro libre que espera una foto de esa clase (probeta, pizarra o visor), en el orden de toma.
+    function recuadroLibreDe(clase, excepto) {
+        const mapa = (window.CentradoFoto && CentradoFoto.CLASE_POR_TIPO) || {};
+        return slotsEnOrden().find(function (s) {
+            const e = estadoSlot(s);
+            return s !== excepto && mapa[s.dataset.slot] === clase && e !== 'ok' && e !== 'subiendo';
+        }) || null;
+    }
+    function analizarFoto(fuente, slot, an, al, W, H) {
+        try {
+            return window.CentradoFoto.analizar(fuente, { tipo: slot.dataset.slot, aspecto: an / al, anchoReal: W, altoReal: H });
+        } catch (e) {
+            return { marco: null, metodo: null, otraClase: null };
+        }
+    }
 
     function pintarRequisitos(fotosFaltan) {
         const lista = document.querySelector('[data-requisitos-lista]');
@@ -1001,16 +1029,26 @@
         textoFaltan.textContent = faltan.length ? 'Falta: ' + faltan.join(' · ') : 'Todo listo para terminar.';
     }
 
-    function cerrarModal() {
+    function soltarRecorte() {
         if (cropper) { cropper.destroy(); cropper = null; }
         if (urlObjeto) { URL.revokeObjectURL(urlObjeto); urlObjeto = null; }
+    }
+    function cerrarModal() {
+        soltarRecorte();
+        archivoActual = null; destinoSugerido = null;
+        if (avisoOtro) avisoOtro.hidden = true;
         modal.classList.remove('abierto');
         document.body.style.overflow = '';
         setTimeout(function () { procesarCola(); }, 60);
     }
 
-    function abrirRecorte(slot, archivo) {
+    // info (opcional): análisis ya hecho en procesarArchivo; movida: viene de «Pasar a …».
+    function abrirRecorte(slot, archivo, info, movida) {
+        soltarRecorte();
         slotActual = slot;
+        archivoActual = archivo;
+        destinoSugerido = null;
+        if (avisoOtro) avisoOtro.hidden = true;
         const [an, al] = slot.dataset.proporcion.split('/').map(Number);
         urlObjeto = URL.createObjectURL(archivo);
         imagen.src = urlObjeto;
@@ -1027,17 +1065,35 @@
             // también lo hiciera, el centrado calcularía sobre la foto sin girar.
             checkOrientation: false,
             ready: function () {
-                // Centrado automático: el marco se coloca sobre la probeta o el display.
+                // Centrado automático: el marco se coloca sobre la probeta, la pizarra o el display
+                // (primero con las referencias del equipo del laboratorio, luego el centrado general).
                 const instancia = this.cropper;
                 const datos = instancia.getImageData();
-                const sugerido = window.CentradoFoto && window.CentradoFoto.sugerir(
-                    imagen, an / al, datos.naturalWidth, datos.naturalHeight,
-                );
+                const res = (info && !movida) ? info : analizarFoto(imagen, slot, an, al, datos.naturalWidth, datos.naturalHeight);
+                const sugerido = res && res.marco;
                 if (sugerido) instancia.setData(sugerido);
-                aviso.textContent = sugerido
-                    ? 'Marco centrado automáticamente. Ajústalo si hace falta.'
-                    : 'Ajusta el marco sobre la probeta o el display.';
-                modal.dataset.centrado = sugerido ? 'auto' : 'manual';
+                if (movida) {
+                    aviso.textContent = 'Foto pasada a «' + etiquetas[slot.dataset.slot] + '». Revisa el marco y pulsa «Usar recorte».';
+                } else {
+                    aviso.textContent = sugerido
+                        ? (res.metodo === 'equipo'
+                            ? 'Marco puesto con las referencias de la prensa. Ajústalo si hace falta.'
+                            : 'Marco centrado automáticamente. Ajústalo si hace falta.')
+                        : 'Ajusta el marco sobre la probeta o el display.';
+                }
+                modal.dataset.centrado = sugerido ? (res.metodo === 'equipo' ? 'equipo' : 'auto') : 'manual';
+                // Orden de fotos: si parece de otro recuadro, avisa y ofrece pasarla.
+                if (!movida && res && res.otraClase && avisoOtro) {
+                    const destino = recuadroLibreDe(res.otraClase, slot);
+                    destinoSugerido = destino;
+                    avisoOtro.querySelector('[data-otro-texto]').textContent =
+                        'Esta foto parece ' + NOMBRE_CLASE[res.otraClase] + ', no de «' + etiquetas[slot.dataset.slot] + '».'
+                        + (destino ? '' : ' Revisa que sea la foto correcta.');
+                    const mover = avisoOtro.querySelector('[data-mover]');
+                    mover.hidden = !destino;
+                    if (destino) avisoOtro.querySelector('[data-mover-texto]').textContent = 'Pasar a «' + etiquetas[destino.dataset.slot] + '»';
+                    avisoOtro.hidden = false;
+                }
             },
         });
     }
@@ -1097,6 +1153,10 @@
 
     modal.querySelector('[data-cancelar]').addEventListener('click', cerrarModal);
     modal.querySelector('[data-rotar]').addEventListener('click', function () { if (cropper) cropper.rotate(90); });
+    modal.querySelector('[data-mover]').addEventListener('click', function () {
+        if (!destinoSugerido || !archivoActual) return;
+        abrirRecorte(destinoSugerido, archivoActual, null, true);
+    });
     modal.querySelector('[data-usar]').addEventListener('click', function () {
         if (!cropper) return;
         const canvas = cropper.getCroppedCanvas({
@@ -1409,9 +1469,10 @@
         const url = URL.createObjectURL(archivo);
         const img = new Image();
         img.onload = function () {
-            let sug = null;
-            try { sug = window.CentradoFoto && CentradoFoto.sugerir(img, an / al, img.naturalWidth, img.naturalHeight); } catch (e) { sug = null; }
-            if (!sug) { URL.revokeObjectURL(url); abrirRecorte(slot, archivo); return; }
+            const res = analizarFoto(img, slot, an, al, img.naturalWidth, img.naturalHeight);
+            const sug = res.marco;
+            // Sin marco claro, o la foto parece de otro recuadro: se abre el recorte para revisarla.
+            if (!sug || res.otraClase) { URL.revokeObjectURL(url); abrirRecorte(slot, archivo, res); return; }
             const escala = Math.min(1, ladoMaximo / Math.max(sug.width, sug.height));
             const lienzo = document.createElement('canvas');
             lienzo.width = Math.max(1, Math.round(sug.width * escala));

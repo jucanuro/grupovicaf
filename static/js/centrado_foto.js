@@ -8,6 +8,10 @@
  * toma la mancha conectada más grande. Si no encuentra algo razonable
  * devuelve null y el marco queda centrado como antes. El técnico siempre
  * puede moverlo.
+ *
+ * analizar() usa antes los detectores del equipo del laboratorio
+ * (detector_ensayo.js: placas rojas, pizarra, visor) según el recuadro, y
+ * solo si no encuentran sus referencias cae en este centrado general.
  */
 (function (global) {
     'use strict';
@@ -129,8 +133,9 @@
     }
 
     /** Marco de proporción `aspecto` (ancho/alto) que contiene la caja, en px de la foto. */
-    function encuadrar(caja, aspecto, W, H) {
-        var bw = caja.width * (1 + 2 * MARGEN), bh = caja.height * (1 + 2 * MARGEN);
+    function encuadrar(caja, aspecto, W, H, margen) {
+        var m = margen == null ? MARGEN : margen;
+        var bw = caja.width * (1 + 2 * m), bh = caja.height * (1 + 2 * m);
         var ancho = Math.max(bw, bh * aspecto), alto = ancho / aspecto;
         if (ancho > W) { ancho = W; alto = ancho / aspecto; }
         if (alto > H) { alto = H; ancho = alto * aspecto; }
@@ -176,5 +181,45 @@
         return encuadrar(caja, aspecto, Wr, Hr);
     }
 
-    global.CentradoFoto = { sugerir: sugerir, encuadrar: encuadrar };
+    // Qué muestra cada recuadro del ensayo de compresión (detector_ensayo.js).
+    var CLASE_POR_TIPO = {
+        antes: 'probeta', durante: 'probeta', despues: 'probeta',
+        antes_pizarra: 'pizarra', despues_pizarra: 'pizarra',
+        carga: 'visor',
+    };
+    // «durante» es la probeta cargada: puede salir el visor en la toma, no se compara.
+    var SIN_COMPARAR = { durante: true };
+
+    /**
+     * Marco sugerido para el recuadro `opciones.tipo` (antes, carga, …).
+     * Primero usa los detectores del equipo del laboratorio (placas rojas,
+     * pizarra, visor); si no encuentran sus referencias, el centrado general.
+     * Devuelve { marco, metodo: 'equipo'|'general'|null, clase, esperada, otraClase }.
+     * otraClase: la foto parece de otra clase (p. ej. el display en un
+     * recuadro de probeta): el registro avisa y ofrece pasarla a su recuadro.
+     */
+    function analizar(fuente, opciones) {
+        var o = opciones || {};
+        var W0 = fuente.naturalWidth || fuente.width, H0 = fuente.naturalHeight || fuente.height;
+        var Wr = o.anchoReal || W0, Hr = o.altoReal || H0;
+        var esperada = CLASE_POR_TIPO[o.tipo] || null;
+        var res = { marco: null, metodo: null, clase: null, esperada: esperada, otraClase: null };
+        if (esperada && global.DetectorEnsayo) {
+            var det = global.DetectorEnsayo.detectar(fuente, esperada, { alterna: !SIN_COMPARAR[o.tipo] });
+            if (det) {
+                var fx = Wr / W0, fy = Hr / H0;
+                var c = det.caja;
+                res.clase = det.clase;
+                if (det.clase !== esperada) res.otraClase = det.clase;
+                res.marco = encuadrar({ x: c.x * fx, y: c.y * fy, width: c.width * fx, height: c.height * fy }, o.aspecto, Wr, Hr, 0);
+                res.metodo = 'equipo';
+                return res;
+            }
+        }
+        res.marco = sugerir(fuente, o.aspecto, Wr, Hr);
+        if (res.marco) res.metodo = 'general';
+        return res;
+    }
+
+    global.CentradoFoto = { sugerir: sugerir, encuadrar: encuadrar, analizar: analizar, CLASE_POR_TIPO: CLASE_POR_TIPO };
 })(window);
