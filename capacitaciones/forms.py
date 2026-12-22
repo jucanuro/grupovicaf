@@ -111,7 +111,6 @@ class CapacitacionForm(forms.ModelForm):
         self.fields['del_lims'].queryset = personal_lims_sin_perfil()
         self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
         self.fields['hora_inicio'].required = True
-        self.fields['hora_inicio'].help_text = self.fields['hora_inicio'].help_text or 'Termina según la duración.'
         self.fields['tipo'].label = 'Origen'
         self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
         if self.instance.pk:
