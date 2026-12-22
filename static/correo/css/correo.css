@@ -1663,3 +1663,11 @@ html.dark .flotante-doc .redactor__pie .editor__barra.ql-toolbar.ql-snow { backg
 .flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-font .ql-picker-label::before,
 .flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-picker.ql-size .ql-picker-label::before { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .flotante-doc .redactor__pie .redactor__firma { field-sizing: content; }
+
+/* Iconos de Color, Resaltado y Alineación: Quill los dibuja como <svg> sin ancho ni alto propios. Dentro de la
+   etiqueta flex de la barra compacta, algunos navegadores (visto en el PC de Frank, 2026-12-22) los dejan en 0 px:
+   el botón queda en blanco aunque sigue ahí. Con tamaño fijo se ven en todos. */
+.editor__barra.ql-snow .ql-color-picker .ql-picker-label svg,
+.editor__barra.ql-snow .ql-icon-picker .ql-picker-label svg { display: block; width: 18px; height: 18px; flex: none; }
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-color-picker .ql-picker-label svg,
+.flotante-doc .redactor__pie .ql-toolbar.ql-snow .ql-icon-picker .ql-picker-label svg { width: 16px; height: 16px; min-width: 16px; }
