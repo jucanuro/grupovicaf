@@ -259,7 +259,7 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, foto, registro, actor=No
     for admin in administradores():
         avisar(admin, 'ejecucion_registrada', f'ejecutada:{cap.pk}:{admin.pk}', capacitacion=cap,
                texto=f'{cap.tema} · {fecha_txt(fecha_real)}', enlace=enlace('capacitacion', cap.pk))
-    if cap.capacitador_id and not cap.examenes.exists():
+    if cap.capacitador_id and not cap.examenes.filter(Examen.ENTREGADO).exists():
         avisar(cap.capacitador, 'examen_por_entregar', f'examen_por_entregar:{cap.pk}', capacitacion=cap,
                texto=cap.tema, enlace=enlace('portal'), correo=False)
     auditoria.registrar(actor, 'Registro de ejecución', 'capacitacion', cap.pk, capacitacion=cap, request=request,
@@ -357,7 +357,7 @@ def _escribir(examen, preguntas):
 
 
 @transaction.atomic
-def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, request=None):
+def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, request=None, entregado=True):
     """Guarda el borrador o publica. Si el examen vigente ya tiene respuestas, editarlo crea una versión nueva
     (con confirmación); al publicarla se archiva la anterior, sus respuestas dejan de contar y esas personas
     vuelven a quedar pendientes con una ventana nueva desde hoy."""
@@ -401,6 +401,9 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
             # Nueva versión: si la evaluación ya había abierto, todos tienen un plazo nuevo desde hoy.
             reabrir = [c for c in elegibles(cap) if _ventana(c)[0] <= hoy]
     _escribir(destino, preguntas)
+    if entregado and destino.entregado_en is None:
+        destino.entregado_en = timezone.now()
+        destino.save(update_fields=['entregado_en'])
     accion = 'Examen guardado como borrador'
     if publicar:
         for conv in reabrir:
@@ -428,6 +431,33 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
     if publicar:
         transaction.on_commit(lambda: avisar_ventanas(capacitacion=cap))
     return destino
+
+
+@transaction.atomic
+def armar_examen_capacitador(cap, preguntas, *, entregar, actor=None, request=None):
+    """El capacitador arma el examen en línea (como el piloto: «Crear examen en línea»). Queda como borrador
+    hasta que RR. HH. lo revisa y publica; «Entregar» exige las preguntas completas y avisa a RR. HH."""
+    cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    if cap.estado == Capacitacion.CANCELADA:
+        raise ValidationError('La capacitación está cancelada.')
+    if cap.examenes.filter(estado=Examen.PUBLICADO).exists():
+        raise ValidationError('RR. HH. ya publicó el examen. Si hace falta cambiarlo, pídeselo a RR. HH.')
+    if entregar:
+        if cap.estado != Capacitacion.EJECUTADA:
+            raise ValidationError('Primero registra la ejecución. Puedes guardar el borrador por ahora.')
+        _validar_preguntas(preguntas, completo=True)
+    examen = guardar_examen(cap, preguntas, publicar=False, actor=actor, request=request, entregado=False)
+    if entregar:
+        primera = examen.entregado_en is None
+        examen.entregado_en = timezone.now()
+        examen.save(update_fields=['entregado_en'])
+        if primera:
+            for admin in administradores():
+                avisar(admin, 'examen_entregado', f'examen_linea:{examen.pk}:{admin.pk}', capacitacion=cap,
+                       texto=f'{cap.tema} · armado en línea', enlace=enlace('examen', cap.pk))
+        auditoria.registrar(actor, 'Entrega de examen en línea', 'examen', examen.pk, capacitacion=cap,
+                            request=request)
+    return examen
 
 
 def preguntas_de(examen):
@@ -658,7 +688,8 @@ def estado_capacitacion(cap, hoy=None, convs=None):
     convs = [c for c in (convs if convs is not None else cap.convocatorias.select_related('recuperacion'))
              if fecha_base(c)]
     if examen is None:
-        entregado = cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR).exists() or cap.examenes.exists()
+        entregado = (cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR).exists()
+                     or cap.examenes.filter(Examen.ENTREGADO).exists())
         return ('Revisión de RR. HH.' if entregado else 'Preparar examen'), None, 0, len(convs)
     infos = [situacion(c, examen, hoy) for c in convs]
     validos = [i['resultado'] for i in infos if i['resultado']]
