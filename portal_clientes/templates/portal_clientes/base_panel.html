@@ -92,6 +92,7 @@
     <a href="{% url 'portal:informes' %}" {% if seccion == 'informes' %}aria-current="page"{% endif %}>{% include 'portal_clientes/_icono.html' with nombre='informes' %}Informes</a>
     <a href="{% url 'portal:empresa' %}" {% if seccion == 'empresa' %}aria-current="page"{% endif %}>{% include 'portal_clientes/_icono.html' with nombre='empresa' %}Empresa</a>
 </nav>
+<script src="{% estatico 'js/fechas.js' %}" defer></script>
 <script src="{% estatico 'js/portal.js' %}" defer></script>
 </body>
 </html>

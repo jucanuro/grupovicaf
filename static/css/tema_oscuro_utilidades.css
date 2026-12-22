@@ -76,7 +76,6 @@ html.dark .bg-purple-500\/20:not(.tema-claro *) { background-color: rgb(168 85 2
 html.dark .bg-fuchsia-50:not(.tema-claro *) { background-color: rgb(217 70 239 / 0.12); }
 html.dark .bg-fuchsia-400:not(.tema-claro *) { background-color: rgb(232 121 249); }
 html.dark .bg-pink-50:not(.tema-claro *) { background-color: rgb(236 72 153 / 0.12); }
-html.dark .bg-rose-50\/30:not(.tema-claro *) { background-color: rgb(244 63 94 / 0.036); }
 html.dark .bg-rose-50:not(.tema-claro *) { background-color: rgb(244 63 94 / 0.12); }
 html.dark .bg-rose-400:not(.tema-claro *) { background-color: rgb(251 113 133); }
 html.dark .bg-rose-500:not(.tema-claro *) { background-color: rgb(244 63 94); }
