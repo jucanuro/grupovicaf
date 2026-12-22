@@ -416,6 +416,7 @@ class EnviarCotizacionCorreoTests(TestCase):
         self.assertEqual(cot.estado, 'Aceptada')
 
 
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
 class DocumentoFirmadoOpcionalTests(TestCase):
     """La oferta firmada, orden de servicio o contrato es opcional, admite PDF o imagen y se puede regularizar después."""
 
