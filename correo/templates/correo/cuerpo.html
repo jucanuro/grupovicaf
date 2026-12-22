@@ -21,10 +21,12 @@
        conserva los colores (resaltados, enlaces). Imágenes y videos se vuelven a invertir para
        verse tal cual. El fondo del documento queda del color del panel (no se invierte). */
     html.oscuro { background: #111A2B; color-scheme: dark; }
-    html.oscuro body { filter: invert(1) hue-rotate(180deg); }
+    /* invert(.93): el blanco queda en #121212 (casi el del panel) y el negro en #EDEDED; las
+       imágenes deshacen exactamente ese filtro con invert(1) + contrast(1/0,86). */
+    html.oscuro body { filter: invert(.93) hue-rotate(180deg); }
     html.oscuro img, html.oscuro video, html.oscuro picture, html.oscuro canvas, html.oscuro svg image,
     html.oscuro [background], html.oscuro [style*="background-image"], html.oscuro [style*="background:url"],
-    html.oscuro [style*="background: url"] { filter: invert(1) hue-rotate(180deg); }
+    html.oscuro [style*="background: url"] { filter: invert(1) hue-rotate(180deg) contrast(1.163); }
     html.oscuro [background] img, html.oscuro [style*="background-image"] img,
     html.oscuro [style*="background:url"] img, html.oscuro [style*="background: url"] img { filter: none; }
 </style>
