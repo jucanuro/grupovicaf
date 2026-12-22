@@ -50,19 +50,30 @@ def datos_respuesta(original, modo, cuenta=None):
             'references': references, 'adjuntos': adjuntos}
 
 
+def segundos_para_deshacer():
+    """Lapso en que «Deshacer» puede frenar un envío (HU-LIMS-62): el envío espera ese tiempo en la cola."""
+    from django.conf import settings
+    return max(0, int(getattr(settings, 'CORREO_DESHACER_SEGUNDOS', 10)))
+
+
 def encolar_envio(b, usuario, cita_html=''):
     """Borrador -> Bandeja de salida y tarea Celery `enviar_mensaje` (cola 'correo').
 
     `cita_html`: el mensaje citado, que se agrega al final del cuerpo.
     Deja el evento en la bitácora del hilo. Llamar dentro de lo que ya validó
     el acceso (rol «gestiona» o más) y los destinatarios.
+
+    La tarea sale con un retraso de `segundos_para_deshacer()`: mientras tanto
+    `deshacer_envio` puede devolver el mensaje a Borradores tal como estaba.
     """
     from .tasks import enviar_mensaje  # evita la importación circular con tasks
 
     with transaction.atomic():
+        b.cuerpo_antes_de_enviar = b.cuerpo_html
         b.cuerpo_html = b.cuerpo_html + cita_html
         _, b.cuerpo_texto, b.vista_previa = preparar_cuerpo(html=b.cuerpo_html)
         b.estado_envio = Mensaje.EN_COLA
+        b.intentos = 0
         b.carpeta = carpeta(b.cuenta, 'salida')
         b.fecha = timezone.now()
         b.save()
@@ -72,8 +83,49 @@ def encolar_envio(b, usuario, cita_html=''):
         type(b.hilo).objects.filter(pk=b.hilo_id).update(ultimo_mensaje_en=b.fecha)
         if not b.hilo.asunto:
             type(b.hilo).objects.filter(pk=b.hilo_id).update(asunto=normalizar_asunto(b.asunto))
-        transaction.on_commit(lambda: enviar_mensaje.delay(b.pk))
+        # La fecha va como «turno»: si se deshace y se vuelve a enviar, la tarea vieja ya no lo envía.
+        turno = b.fecha.isoformat()
+        espera = segundos_para_deshacer()
+        transaction.on_commit(lambda: enviar_mensaje.apply_async((b.pk, turno), countdown=espera))
     return b
+
+
+class NoSePuedeDeshacer(Exception):
+    """El mensaje ya salió, se está enviando o no lo envió esta persona."""
+
+
+def deshacer_envio(mensaje, usuario):
+    """Bandeja de salida -> Borradores, con lo escrito y los adjuntos (HU-LIMS-62).
+
+    Solo quien lo envió y solo antes del primer intento de envío. El bloqueo de
+    fila es el mismo de la tarea: o la tarea lo envía o se deshace, nunca las dos.
+    Devuelve el borrador; si ya no se puede, lanza NoSePuedeDeshacer con el motivo.
+    """
+    from django.db import DatabaseError
+
+    with transaction.atomic():
+        try:
+            m = Mensaje.objects.select_for_update(nowait=True).select_related('cuenta', 'hilo').get(pk=mensaje.pk)
+        except DatabaseError:
+            raise NoSePuedeDeshacer('El mensaje ya se está enviando.')
+        if m.creado_por_id != usuario.pk:
+            raise NoSePuedeDeshacer('Solo quien envió el mensaje puede deshacer el envío.')
+        if m.estado_envio != Mensaje.EN_COLA or m.intentos:
+            raise NoSePuedeDeshacer('El mensaje ya se envió; no se puede deshacer.')
+        m.cuerpo_html = m.cuerpo_antes_de_enviar
+        m.cuerpo_antes_de_enviar = ''
+        _, m.cuerpo_texto, m.vista_previa = preparar_cuerpo(html=m.cuerpo_html)
+        m.estado_envio = Mensaje.BORRADOR
+        m.carpeta = carpeta(m.cuenta, 'borradores')
+        m.fecha = timezone.now()
+        m.save()
+        indexar(m)
+        # El envío nunca salió: se quita de la bitácora y queda que se deshizo.
+        EventoMensaje.objects.filter(
+            mensaje=m, tipo__in=[EventoMensaje.ENVIO, EventoMensaje.RESPONDIO, EventoMensaje.REENVIO],
+        ).delete()
+        registrar_evento(m.hilo, EventoMensaje.DESHIZO, usuario, m)
+    return m
 
 
 def firma_por_defecto(user, cuenta, respuesta):

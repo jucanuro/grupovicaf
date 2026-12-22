@@ -24,6 +24,7 @@ urlpatterns = [
     path('correo/borradores/<int:pk>/adjuntos/<int:adjunto_id>/', correo.AdjuntoBorradorView.as_view(),
          name='correo_borrador_adjunto'),
     path('correo/borradores/<int:pk>/enviar/', correo.EnviarBorradorView.as_view(), name='correo_borrador_enviar'),
+    path('correo/mensajes/<int:pk>/deshacer/', correo.DeshacerEnvioView.as_view(), name='correo_deshacer_envio'),
     path('correo/contactos/', correo.ContactosView.as_view(), name='correo_contactos'),
     path('correo/buscar/', correo.BuscarView.as_view(), name='correo_buscar'),
     # Paridad con el correo de escritorio ([Decisión Gerente 2026-12-05])

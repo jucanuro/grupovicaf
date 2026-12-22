@@ -7,7 +7,9 @@
     if (window.parent !== window) {
         window.parent.postMessage({
             tipo: 'vicaf-redactar', evento: 'listo', pk: el.dataset.pk,
-            accion: el.dataset.accion, texto: el.dataset.texto
+            accion: el.dataset.accion, texto: el.dataset.texto,
+            // «Deshacer» del envío (HU-LIMS-62): la bandeja lo muestra en su aviso.
+            deshacer: el.dataset.deshacer || '', segundos: Number(el.dataset.segundos || 0), csrf: el.dataset.csrf || ''
         }, window.location.origin);
     } else {
         window.location.replace(el.dataset.volver);

@@ -35,8 +35,8 @@ from correo.models import Adjunto, Asignacion, Mensaje, PlantillaRespuesta
 from correo.seguimiento import esta_vencido, plantilla_para
 from correo.presentacion import abrir_hilo, cuerpo_para_mostrar, filas_de_hilos, nombre_usuario, panel_cuentas
 from correo.respuestas import (
-    MODOS, REENVIAR, cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta, encolar_envio,
-    firma_por_defecto, firmas_de, original_de,
+    MODOS, REENVIAR, NoSePuedeDeshacer, cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta,
+    deshacer_envio, encolar_envio, firma_por_defecto, firmas_de, original_de, segundos_para_deshacer,
 )
 from correo.sanitizar import html_a_texto, texto_a_html, tiene_imagenes_remotas
 
@@ -520,6 +520,7 @@ class ResponderView(APIView):
                 'id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(),
                 'estado_envio': serializers.CharField(), 'asunto': serializers.CharField(),
                 'para': PersonaSerializer(many=True), 'cc': PersonaSerializer(many=True),
+                'deshacer_segundos': serializers.IntegerField(),
             }),
             400: OpenApiResponse(description='Errores por campo: {"para": [...], "texto": [...]}.'),
             429: OpenApiResponse(ErrorSerializer, description='Demasiados envíos seguidos.'),
@@ -571,7 +572,7 @@ class ResponderView(APIView):
             encolar_envio(b, request.user, cita_html(b, original))
         datos = {
             'id': b.pk, 'hilo_id': b.hilo_id, 'estado_envio': Mensaje.EN_COLA, 'asunto': b.asunto,
-            'para': _personas(b.para), 'cc': _personas(b.cc),
+            'para': _personas(b.para), 'cc': _personas(b.cc), 'deshacer_segundos': segundos_para_deshacer(),
         }
         if llave:
             cache.set(llave, datos, timeout=60 * 60)
@@ -856,7 +857,8 @@ class EnviarBorradorView(APIView):
         description='Pasa a la Bandeja de salida y la cola de Celery lo envía, igual que en la web.',
         request=None,
         responses={202: inline_serializer('BorradorEnCola', {
-            'id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(), 'estado_envio': serializers.CharField()}),
+            'id': serializers.IntegerField(), 'hilo_id': serializers.IntegerField(), 'estado_envio': serializers.CharField(),
+            'deshacer_segundos': serializers.IntegerField()}),
             400: OpenApiResponse(description='Sin destinatarios o adjuntos de más de 25 MB.'), **ERRORES},
     )
     def post(self, request, pk):
@@ -866,8 +868,28 @@ class EnviarBorradorView(APIView):
         if sum(a.tamano for a in b.adjuntos.all()) > MAX_BYTES:
             return Response({'adjuntos': ['Los adjuntos superan los 25 MB.']}, status=status.HTTP_400_BAD_REQUEST)
         encolar_envio(b, request.user, cita_html(b, original_de(b)))
-        return Response({'id': b.pk, 'hilo_id': b.hilo_id, 'estado_envio': Mensaje.EN_COLA},
+        return Response({'id': b.pk, 'hilo_id': b.hilo_id, 'estado_envio': Mensaje.EN_COLA,
+                         'deshacer_segundos': segundos_para_deshacer()},
                         status=status.HTTP_202_ACCEPTED)
+
+
+class DeshacerEnvioView(APIView):
+    @extend_schema(
+        tags=[TAG], operation_id='correo_deshacer_envio', summary='Deshacer el envío',
+        description='Mientras el mensaje espera en la Bandeja de salida (`deshacer_segundos` de la respuesta de '
+                    'enviar o responder), quien lo envió lo devuelve a Borradores con lo escrito y los adjuntos, '
+                    'igual que «Deshacer» en la web (HU-LIMS-62). Devuelve el borrador para reabrirlo.',
+        request=None,
+        responses={200: BorradorSerializer,
+                   409: OpenApiResponse(ErrorSerializer, description='Ya se envió o se está enviando.'), **ERRORES},
+    )
+    def post(self, request, pk):
+        m = exigir_mensaje(request.user, pk, GESTIONA)
+        try:
+            b = deshacer_envio(m, request.user)
+        except NoSePuedeDeshacer as e:
+            return Response({'detail': str(e)}, status=status.HTTP_409_CONFLICT)
+        return Response(_borrador(b))
 
 
 class ContactosView(APIView):

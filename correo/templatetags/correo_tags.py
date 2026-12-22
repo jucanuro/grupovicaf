@@ -124,3 +124,10 @@ def url_dashboard_lab(context):
 
     from correo.enlaces import url_lab
     return url_lab(context['request'], reverse('dashboard', urlconf='grupovicaf.urls_lab'))
+
+
+@register.simple_tag
+def segundos_deshacer():
+    """Lapso del botón «Deshacer» en el aviso de envío (HU-LIMS-62)."""
+    from correo.respuestas import segundos_para_deshacer
+    return segundos_para_deshacer()

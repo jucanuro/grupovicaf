@@ -1992,6 +1992,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: No existe o no es de tus cuentas.
+  /api/v1/correo/mensajes/{id}/deshacer/:
+    post:
+      operationId: correo_deshacer_envio
+      description: Mientras el mensaje espera en la Bandeja de salida (`deshacer_segundos`
+        de la respuesta de enviar o responder), quien lo envió lo devuelve a Borradores
+        con lo escrito y los adjuntos, igual que «Deshacer» en la web (HU-LIMS-62).
+        Devuelve el borrador para reabrirlo.
+      summary: Deshacer el envío
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Correo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Borrador'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Ya se envió o se está enviando.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Sin token o token vencido.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Clave temporal o rol insuficiente en la cuenta.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: No existe o no es de tus cuentas.
   /api/v1/correo/mensajes/{id}/reintentar/:
     post:
       operationId: correo_mensaje_reintentar
@@ -3415,7 +3464,10 @@ components:
           type: integer
         estado_envio:
           type: string
+        deshacer_segundos:
+          type: integer
       required:
+      - deshacer_segundos
       - estado_envio
       - hilo_id
       - id
@@ -5329,9 +5381,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Persona'
+        deshacer_segundos:
+          type: integer
       required:
       - asunto
       - cc
+      - deshacer_segundos
       - estado_envio
       - hilo_id
       - id
