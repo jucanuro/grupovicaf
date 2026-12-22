@@ -93,6 +93,11 @@ y quejas de SES (`procesar_evento_ses`: rebote permanente = «Falló el envío»
 `CORREO_SES_CONFIG_SET` añade la cabecera de conjunto de configuración. Guía:
 `deploy/cloudflare/README.md`.
 
+**Barra lateral y modo oscuro (pedido de Frank, 2026-12-22).** Bajo el calendario pequeño va «Actividades para hoy»
+(`correo_tags.actividades_de_hoy`: las del día que la persona ve según `actividades/visibilidad.py`, sin canceladas, hasta 6
+y «y N más»; solo con `calendario.ver`; enlazan al calendario del LIMS en ese día). El cuerpo del correo (iframe) va siempre
+sobre blanco, también en modo oscuro (se deshizo el oscurecido del PR #163); solo la interfaz es oscura.
+
 **Redactar flotante y divisoria (HU-LIMS-60/61, escritorio ≥ 1024 px).** «Nuevo correo», «Responder…», «Reenviar» y los
 borradores abren el mismo redactor (`correo/_redactor.html`) en una ventana flotante abajo a la derecha
 (`static/correo/js/redactar_flotante.js`): un marco con `/redactar/<pk>/?flotante=1` (`redactar_flotante.html`, única vista con

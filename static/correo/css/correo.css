@@ -913,9 +913,8 @@ a.adjunto:hover { border-color: var(--acento); background: var(--acento-suave); 
 /* =====================================================================
    Modo oscuro (static/js/tema.js pone html.dark). Se cambian los tokens y
    los pocos colores escritos a mano. El cuerpo de cada correo (iframe) se
-   oscurece dentro del propio iframe (correo/cuerpo.html, clase `oscuro`
-   que pone el servidor y sincroniza correo.js): sin manchas blancas de la
-   firma ni del texto citado; las imágenes conservan sus colores.
+   sigue mostrando sobre blanco, como en Outlook: el HTML del remitente
+   supone fondo blanco (Frank, 2026-12-22: oscurecido se leía peor).
    ===================================================================== */
 html:not(.dark) .tema-solo-oscuro,
 html.dark .tema-solo-claro { display: none !important; }
@@ -996,7 +995,8 @@ html.dark .lectura__vacia svg { color: #334359; }
 html.dark .mensaje { box-shadow: none; }
 html.dark .mensaje__cabeza:hover { background: #142036; }
 html.dark .mensaje__barra { border-bottom-color: var(--linea); }
-html.dark .mensaje__iframe { background: transparent; border-radius: 8px; }
+/* Hoja blanca con margen interno para que el texto no toque el borde sobre el fondo oscuro. */
+html.dark .mensaje__iframe { background: #fff; border-radius: 8px; padding: 10px 14px; width: calc(100% - 60px); }
 html.dark .aviso--rojo { border-color: rgba(239, 68, 68, .4); }
 html.dark .aviso--ambar { border-color: rgba(245, 158, 11, .35); }
 html.dark .aviso--suave { background: #162133; }
@@ -1120,6 +1120,19 @@ a.mini-cal__dia--hoy:hover { background: #F25C2F; filter: brightness(.95); }
 .mini-cal__dia--finde { font-weight: 700; }
 .mini-cal__dia--fuera { color: var(--tinta-3); font-weight: 400; opacity: .6; }
 .mini-cal__dia--hoy { background: #F25C2F; color: #fff; font-weight: 700; opacity: 1; }
+/* Actividades para hoy bajo el calendario (correo_tags.actividades_de_hoy). */
+.hoy-act { margin: 10px 4px 0; padding: 10px 8px; border-radius: 14px; background: var(--hover); }
+.hoy-act__titulo { display: block; margin: 0 4px 6px; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--tinta-3); text-decoration: none; }
+.hoy-act__titulo:hover { color: var(--acento); }
+.hoy-act__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.hoy-act__fila { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 6px; border-radius: 8px; color: var(--tinta); text-decoration: none; font-size: 12.5px; }
+.hoy-act__fila:hover { background: var(--activa); }
+.hoy-act__hora { font-size: 11.5px; font-weight: 700; color: #F25C2F; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hoy-act__texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoy-act__punto { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #EF4444; vertical-align: middle; }
+.hoy-act__fila--hecha .hoy-act__texto { text-decoration: line-through; color: var(--tinta-3); }
+.hoy-act__mas { display: block; margin: 4px 6px 0; font-size: 12px; font-weight: 600; color: var(--acento); text-decoration: none; }
+.hoy-act__vacio { margin: 2px 6px; font-size: 12px; color: var(--tinta-3); }
 
 /* Adjuntar cotización: texto legible en modo claro y oscuro */
 .dialogo { background: var(--blanco); color: var(--tinta); }
@@ -1316,6 +1329,7 @@ body:has(.app), body:has(.completo) { overflow: hidden; }
 .app--lateral-plegado .lateral__cal:hover { background: var(--hover); color: var(--acento); }
 .app--lateral-plegado .lateral__cal svg { width: 20px; height: 20px; }
 .app--lateral-plegado .mini-cal { display: none; }
+.app--lateral-plegado .hoy-act { display: none; }
 .app--lateral-plegado .mini-cal.mini-cal--flotante { display: block; position: fixed; left: 72px; bottom: 14px; width: 248px; z-index: 45; padding: 10px; background: var(--blanco); border: 1px solid var(--linea); border-radius: 12px; box-shadow: 0 12px 34px rgba(15, 23, 42, .2); }
 
 /* Ventanas flotantes (popover) */

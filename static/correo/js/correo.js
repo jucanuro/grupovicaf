@@ -110,21 +110,8 @@
             }
         } catch (err) { /* sin acceso: queda el alto por defecto */ }
     };
-    // Modo oscuro dentro del cuerpo (correo/cuerpo.html, clase `oscuro`): sigue al de la página.
-    var temaCuerpo = function (iframe) {
-        try {
-            var doc = iframe.contentDocument;
-            if (doc && doc.documentElement) {
-                doc.documentElement.classList.toggle('oscuro', document.documentElement.classList.contains('dark'));
-            }
-        } catch (err) { /* sin acceso: queda como lo pintó el servidor */ }
-    };
-    document.addEventListener('vicaf:tema', function () {
-        document.querySelectorAll('iframe[data-cuerpo]').forEach(temaCuerpo);
-    });
     document.querySelectorAll('iframe[data-cuerpo]').forEach(function (iframe) {
         iframe.addEventListener('load', function () {
-            temaCuerpo(iframe);
             ajustar(iframe);
             // Las imágenes cargan después: reajustar.
             try {
@@ -133,7 +120,6 @@
                 });
             } catch (err) { /* nada */ }
         });
-        temaCuerpo(iframe);
         ajustar(iframe);
     });
 
