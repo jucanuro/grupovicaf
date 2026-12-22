@@ -1035,7 +1035,7 @@ class ExamenEnLineaCapacitadorTests(Base):
         self.entrar(self.rrhh)
         r = self.client.get(url('examen', cap.pk))
         self.assertContains(r, 'El capacitador armó este borrador en línea')
-        self.assertContains(r, 'Enunciado">Pregunta 1</textarea>')
+        self.assertContains(r, 'Escribe la pregunta">Pregunta 1</textarea>')
         with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 10)):
             self.client.post(url('examen', cap.pk), post_editor(preguntas_validas(), 'publicar'))
         examen = cap.examen_vigente()
@@ -1087,3 +1087,17 @@ class ExamenEnLineaCapacitadorTests(Base):
         cap = self.ejecutada()
         op.guardar_examen(cap, preguntas_validas()[:2], publicar=False, actor=self.u_rrhh)
         self.assertEqual(op.estado_capacitacion(cap)[0], 'Revisión de RR. HH.')
+
+    def test_hasta_seis_alternativas_y_sin_repetidas(self):
+        cap = self.ejecutada()
+        preguntas = preguntas_validas()
+        preguntas[0]['opciones'] = [{'texto': f'Opción {k}', 'correcta': k == 6} for k in range(1, 7)]
+        self.entrar(self.capacitador)
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas, 'entregar'))
+        p1 = cap.examenes.get().preguntas.get(orden=1)
+        self.assertEqual(p1.opciones.count(), 6)
+        self.assertTrue(p1.opciones.get(orden=6).correcta)
+        repetidas = preguntas_validas()
+        repetidas[2]['opciones'][1]['texto'] = '  CORRECTA '
+        with self.assertRaisesMessage(ValidationError, 'alternativas repetidas'):
+            op.armar_examen_capacitador(cap, repetidas, entregar=True, actor=self.u_cap)

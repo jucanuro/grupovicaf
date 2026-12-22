@@ -335,6 +335,9 @@ def _validar_preguntas(preguntas, completo):
                 raise ValidationError(f'La pregunta {i} necesita al menos 2 alternativas.')
             if sum(1 for o in opciones if o['correcta']) != 1:
                 raise ValidationError(f'Marca una sola respuesta correcta en la pregunta {i}.')
+            textos = [reglas.normalizar(o['texto']) for o in opciones]
+            if len(set(textos)) != len(textos):
+                raise ValidationError(f'La pregunta {i} tiene alternativas repetidas.')
 
 
 def _escribir(examen, preguntas):

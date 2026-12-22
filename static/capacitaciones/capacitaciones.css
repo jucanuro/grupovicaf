@@ -101,6 +101,11 @@ label.eleccion[hidden]{display:none}
 .editor .pregunta[data-tipo=vf] [data-solo~=vf],
 .editor .pregunta[data-tipo=corta] [data-solo~=corta]{display:block}
 .editor .pregunta[data-tipo=alternativas] .opciones[data-solo]{display:grid}
+.editor [hidden]{display:none!important}
+.editor .pregunta .fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.editor .pregunta .fila h3{margin:0;flex:1}
+.editor .pregunta .fila select{width:auto;margin:0}
+.editor .opcion [data-quitar-opcion]{flex:none}
 /* Ingreso */
 main.ingreso,.ingreso{max-width:420px;margin:7vh auto}
 .ingreso .logo{display:block;width:190px;height:auto;margin:0 auto 16px}

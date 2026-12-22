@@ -609,7 +609,7 @@ def _leer_preguntas(post):
             opciones = [{'texto': t, 'correcta': correcta == t} for t in ('Verdadero', 'Falso')]
         else:
             opciones = [{'texto': post.get(f'opcion_{i}_{j}', ''), 'correcta': correcta == str(j)}
-                        for j in range(1, 5)]
+                        for j in range(1, reglas.MAX_OPCIONES + 1)]
         preguntas.append({'tipo': tipo, 'texto': post.get(f'texto_{i}', ''),
                           'respuesta_corta': post.get(f'corta_{i}', ''), 'opciones': opciones})
     return preguntas
@@ -621,11 +621,11 @@ def _filas_editor(preguntas):
         p = preguntas[i - 1] if i <= len(preguntas) else {'tipo': Pregunta.ALTERNATIVAS, 'texto': '',
                                                           'respuesta_corta': '', 'opciones': []}
         opciones = [o['texto'] for o in p['opciones']] if p['tipo'] == Pregunta.ALTERNATIVAS else []
-        opciones += [''] * (4 - len(opciones))
+        opciones += [''] * (reglas.MAX_OPCIONES - len(opciones))
         correcta = next((str(j) if p['tipo'] == Pregunta.ALTERNATIVAS else o['texto']
                          for j, o in enumerate(p['opciones'], 1) if o['correcta']), '')
         filas.append({'n': i, 'tipo': p['tipo'], 'texto': p['texto'], 'corta': p.get('respuesta_corta', ''),
-                      'opciones': list(enumerate(opciones[:4], 1)), 'correcta': correcta})
+                      'opciones': list(enumerate(opciones[:reglas.MAX_OPCIONES], 1)), 'correcta': correcta})
     return filas
 
 
