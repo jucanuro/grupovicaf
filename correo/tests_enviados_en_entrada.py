@@ -8,12 +8,14 @@ from io import StringIO
 from unittest import mock
 
 from django.core.management import call_command
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 from django.utils import timezone
 
 from .envio import construir_mime, id_de_respuesta
+from .avisos import resumen_avisos
 from .mensajeria import crear_mensaje
-from .models import Carpeta, EventoMensaje, Mensaje
+from .models import AccesoCuenta, Carpeta, CuentaCorreo, EventoMensaje, Mensaje
+from .presentacion import filas_de_hilos
 from .recepcion import RecepcionEML
 from .tasks import enviar_mensaje, procesar_evento_ses
 from .tests_correo_real import eml
@@ -162,3 +164,64 @@ class ReubicarEnviadosTests(BasePlataforma):
         self.assertTrue(EventoMensaje.objects.filter(mensaje=self.externo, tipo=EventoMensaje.MOVIO).exists())
         # Idempotente
         self.assertIn('0 a Enviados y 0 copias', self.correr('--aplicar'))
+
+
+class EntreCuentasPropiasTests(BasePlataforma):
+    """Quien gestiona informes@ y tiene su cuenta personal: lo que se manda a sí misma no le sale como recibido."""
+
+    def setUp(self):
+        super().setUp()
+        self.gina = CuentaCorreo.objects.create(direccion='gina@grupovicaf.com', nombre='Gina', slug='gina', personal=True)
+        AccesoCuenta.objects.create(usuario=self.gestor, cuenta=self.gina, rol=AccesoCuenta.GESTIONA)
+
+    def enviar(self, cuenta, para, asunto, por):
+        m = crear_mensaje(cuenta, 'enviados', de=cuenta.direccion, para=[{'nombre': '', 'correo': para}],
+                          asunto=asunto, html='<p>Hola</p>', estado=Mensaje.ENVIADO, creado_por=por)
+        return RecepcionEML().recibir(copia_de_ses(m, f'<{asunto.replace(" ", "")}-ses@email.amazonses.com>'))
+
+    def asuntos_en_entrada(self, usuario):
+        peticion = RequestFactory().get('/')
+        peticion.user = usuario
+        filas, _ = filas_de_hilos(peticion, {'carpeta__tipo': 'entrada'}, '/')
+        return [f['mensaje'].asunto for f in filas]
+
+    def test_de_su_cuenta_personal_a_informes_no_le_aparece_a_ella(self):
+        [copia] = self.enviar(self.gina, 'informes@grupovicaf.com', 'Valorizacion 002', self.gestor)
+        self.assertEqual((copia.cuenta, copia.enviado_por, copia.leido), (self.informes, self.gestor, False))
+        self.assertNotIn('Valorizacion 002', self.asuntos_en_entrada(self.gestor))
+        self.assertIn('Valorizacion 002', self.asuntos_en_entrada(self.lector))  # el resto de informes@ sí lo ve
+
+    def test_de_informes_a_su_cuenta_personal_queda_leido_y_oculto(self):
+        [copia] = self.enviar(self.informes, 'gina@grupovicaf.com', 'Duplicidad de pago', self.gestor)
+        self.assertEqual((copia.cuenta, copia.enviado_por, copia.leido), (self.gina, self.gestor, True))
+        self.assertNotIn('Duplicidad de pago', self.asuntos_en_entrada(self.gestor))
+
+    def test_lo_que_envio_otra_persona_si_le_aparece(self):
+        self.enviar(self.informes, 'gina@grupovicaf.com', 'Aviso de Luis', self.lector)
+        self.assertIn('Aviso de Luis', self.asuntos_en_entrada(self.gestor))
+
+    def test_la_conversacion_sigue_visible_con_lo_que_le_escribieron(self):
+        [copia] = self.enviar(self.gina, 'informes@grupovicaf.com', 'Consulta', self.gestor)
+        crear_mensaje(self.informes, 'entrada', de='ana@cliente.example', asunto='RE: Consulta', hilo=copia.hilo,
+                      fecha=copia.fecha - timedelta(minutes=1), html='<p>Respuesta</p>')
+        filas = self.asuntos_en_entrada(self.gestor)
+        self.assertIn('RE: Consulta', filas)
+        self.assertNotIn('Consulta', filas)
+
+    @override_settings(ROOT_URLCONF='grupovicaf.urls_correo')
+    def test_avisos_no_cuentan_lo_propio(self):
+        [copia] = self.enviar(self.gina, 'informes@grupovicaf.com', 'Sin aviso', self.gestor)
+        self.assertNotIn(copia.pk, [f['id'] for f in resumen_avisos(self.gestor, desde=0)['nuevos']])
+        self.assertIn(copia.pk, [f['id'] for f in resumen_avisos(self.lector, desde=0)['nuevos']])
+
+    def test_comando_anota_lo_ya_recibido(self):
+        m = crear_mensaje(self.gina, 'enviados', de='gina@grupovicaf.com', asunto='Viejo', estado=Mensaje.ENVIADO,
+                          para=[{'nombre': '', 'correo': 'informes@grupovicaf.com'}], creado_por=self.gestor)
+        viejo = crear_mensaje(self.informes, 'entrada', de='gina@grupovicaf.com', asunto='Viejo', fecha=m.fecha,
+                              message_id='<viejo-ses@email.amazonses.com>')
+        call_command('reubicar_enviados', stdout=StringIO())
+        viejo.refresh_from_db()
+        self.assertIsNone(viejo.enviado_por)
+        call_command('reubicar_enviados', '--aplicar', stdout=StringIO())
+        viejo.refresh_from_db()
+        self.assertEqual((viejo.enviado_por, viejo.carpeta.tipo), (self.gestor, 'entrada'))

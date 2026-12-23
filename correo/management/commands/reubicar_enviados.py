@@ -14,13 +14,17 @@ Para cada mensaje de la Bandeja de entrada cuyo remitente es la misma cuenta:
 - si no lo está (salió desde otro programa), pasa a Enviados como enviado.
 Los que llegaron sin firma (`sin_verificar`) solo se informan: podrían ser suplantaciones.
 Cada movimiento queda en la bitácora del hilo. Es idempotente.
+
+Además, a lo recibido de otra cuenta VICAF le anota quién lo envió desde el sistema (`enviado_por`): a esa
+persona ya no se le muestra como recibido (p. ej. lo que Raquel mandó de su cuenta personal a informes@ no
+aparece en su Bandeja unificada). Si llegó a su propia cuenta personal, queda leído.
 """
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import F
 
 from correo.mensajeria import carpeta, registrar_evento
-from correo.models import Carpeta, CuentaCorreo, EventoMensaje, Mensaje
+from correo.models import AccesoCuenta, Carpeta, CuentaCorreo, EventoMensaje, Mensaje
 from correo.recepcion import enviado_original
 
 
@@ -66,8 +70,32 @@ class Command(BaseCommand):
                     Mensaje.objects.filter(pk=m.pk).update(**cambios)
                     registrar_evento(m.hilo, EventoMensaje.MOVIO, None, m, carpeta=nueva.nombre,
                                      motivo='Correo propio que había entrado a la Bandeja de entrada')
+        anotados = self.anotar_remitentes(cuentas, aplicar)
         estilo = self.style.SUCCESS if aplicar else self.style.WARNING
         verbo = 'movidos' if aplicar else 'por mover'
         self.stdout.write(estilo(
-            f'{a_enviados} a Enviados y {a_papelera} copias a la Papelera {verbo}; {dudosos} sin firma no se tocan.'
+            f'{a_enviados} a Enviados y {a_papelera} copias a la Papelera {verbo}; {dudosos} sin firma no se tocan; '
+            f'{anotados} recibidos de otra cuenta VICAF {"anotados" if aplicar else "por anotar"} con quién los envió.'
             + ('' if aplicar else ' Corre con --aplicar para moverlos.')))
+
+    def anotar_remitentes(self, cuentas, aplicar):
+        por_direccion = {c.direccion: c for c in CuentaCorreo.objects.all()}
+        recibidos = (Mensaje.objects.filter(cuenta__in=cuentas, estado_envio=Mensaje.RECIBIDO, enviado_por__isnull=True,
+                                            de__in=list(por_direccion))
+                     .exclude(de=F('cuenta__direccion')).exclude(carpeta__tipo=Carpeta.SPAM).select_related('cuenta'))
+        anotados = 0
+        for m in recibidos.order_by('fecha'):
+            original = enviado_original(por_direccion[m.de], message_id=m.message_id, asunto=m.asunto, fecha=m.fecha)
+            if original is None or original.creado_por_id is None:
+                continue
+            anotados += 1
+            propia = m.cuenta.personal and AccesoCuenta.objects.filter(
+                cuenta=m.cuenta, usuario_id=original.creado_por_id).exists()
+            self.stdout.write(f'  {m.cuenta.direccion} #{m.pk} {m.fecha:%Y-%m-%d %H:%M} {m.asunto[:50]!r}: '
+                              f'lo envió {original.creado_por} desde {m.de}' + (' (queda leído)' if propia else ''))
+            if aplicar:
+                cambios = {'enviado_por_id': original.creado_por_id}
+                if propia:
+                    cambios['leido'] = True
+                Mensaje.objects.filter(pk=m.pk).update(**cambios)
+        return anotados

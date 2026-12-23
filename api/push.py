@@ -67,4 +67,4 @@ def destinatarios(mensaje):
     usuarios = get_user_model().objects.filter(
         is_active=True, accesos_correo__cuenta=mensaje.cuenta, dispositivos_app__activo=True,
     ).distinct()
-    return [u for u in usuarios if puede_usar_correo(u)]
+    return [u for u in usuarios if puede_usar_correo(u) and u.pk != mensaje.enviado_por_id]
