@@ -150,7 +150,11 @@ def portal(request):
         info['recuperacion'] = getattr(conv, 'recuperacion', None)
         mias.append(info)
     a_cargo = (perfil.capacitaciones_a_cargo.exclude(estado=Capacitacion.CANCELADA)
-               .annotate(n_examenes=Count('examenes'),
+               .annotate(n_examenes=Count('examenes', filter=Q(examenes__entregado_en__isnull=False)
+                                          | ~Q(examenes__estado=Examen.BORRADOR), distinct=True),
+                         n_publicados=Count('examenes', filter=Q(examenes__estado=Examen.PUBLICADO), distinct=True),
+                         n_borradores=Count('examenes', filter=Q(examenes__estado=Examen.BORRADOR,
+                                                                 examenes__entregado_en__isnull=True), distinct=True),
                          n_entregados=Count('evidencias', filter=Q(evidencias__tipo=Evidencia.EXAMEN_CAPACITADOR)))
                .order_by('-fecha_programada'))
     recuperaciones = (Recuperacion.objects.filter(responsable=perfil)
@@ -254,17 +258,43 @@ def registrar_ejecucion(request, pk):
 
 @requiere_perfil
 def entregar_examen(request, pk):
+    """El capacitador entrega el examen: lo arma en línea (preguntas con su clave, como un formulario; el sistema
+    califica solo) o, si prefiere, adjunta el archivo para que RR. HH. lo transcriba (como el piloto)."""
     cap = _a_mi_cargo(request, pk)
-    form = EntregarExamenForm(request.POST or None, request.FILES or None)
-    if request.method == 'POST' and form.is_valid():
+    publicado = cap.examen_vigente()
+    examen = cap.examenes.filter(estado=Examen.BORRADOR).order_by('-version').first()
+    preguntas = op.preguntas_de(examen) if examen else []
+    accion = request.POST.get('accion') if request.method == 'POST' else None
+    form = EntregarExamenForm(request.POST or None, request.FILES or None) if accion == 'archivo' else \
+        EntregarExamenForm()
+    if accion == 'archivo':
+        if form.is_valid():
+            try:
+                op.entregar_examen(cap, form.cleaned_data['examen'], actor=request.user, request=request)
+            except ValidationError as exc:
+                _error(request, exc)
+            else:
+                messages.success(request, 'Examen entregado a RR. HH.')
+                return redirect('portal')
+    elif accion in ('borrador', 'entregar'):
+        preguntas = _leer_preguntas(request.POST)
         try:
-            op.entregar_examen(cap, form.cleaned_data['examen'], actor=request.user, request=request)
+            op.armar_examen_capacitador(cap, preguntas, entregar=accion == 'entregar', actor=request.user,
+                                        request=request)
         except ValidationError as exc:
             _error(request, exc)
         else:
-            messages.success(request, 'Examen entregado a RR. HH.')
-            return redirect('portal')
-    return mostrar(request, 'entregar_examen.html', {'cap': cap, 'form': form})
+            if accion == 'entregar':
+                messages.success(request, 'Examen entregado a RR. HH. Lo revisará y lo publicará para el personal.')
+                return redirect(f"{op.enlace('portal')}?vista=a_cargo")
+            messages.success(request, 'Borrador guardado. Puedes seguir después.')
+            return redirect('entregar_examen', cap.pk)
+    return mostrar(request, 'entregar_examen.html', {
+        'cap': cap, 'form': form, 'publicado': publicado, 'examen': examen, 'filas': _filas_editor(preguntas),
+        'tipos': Pregunta.TIPOS, 'n_preguntas': reglas.PREGUNTAS, 'admin': acceso.es_admin(request.user),
+        'archivos': cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR),
+        'abrir_archivo': accion == 'archivo',
+    })
 
 
 @requiere_perfil
@@ -579,7 +609,7 @@ def _leer_preguntas(post):
             opciones = [{'texto': t, 'correcta': correcta == t} for t in ('Verdadero', 'Falso')]
         else:
             opciones = [{'texto': post.get(f'opcion_{i}_{j}', ''), 'correcta': correcta == str(j)}
-                        for j in range(1, 5)]
+                        for j in range(1, reglas.MAX_OPCIONES + 1)]
         preguntas.append({'tipo': tipo, 'texto': post.get(f'texto_{i}', ''),
                           'respuesta_corta': post.get(f'corta_{i}', ''), 'opciones': opciones})
     return preguntas
@@ -591,11 +621,11 @@ def _filas_editor(preguntas):
         p = preguntas[i - 1] if i <= len(preguntas) else {'tipo': Pregunta.ALTERNATIVAS, 'texto': '',
                                                           'respuesta_corta': '', 'opciones': []}
         opciones = [o['texto'] for o in p['opciones']] if p['tipo'] == Pregunta.ALTERNATIVAS else []
-        opciones += [''] * (4 - len(opciones))
+        opciones += [''] * (reglas.MAX_OPCIONES - len(opciones))
         correcta = next((str(j) if p['tipo'] == Pregunta.ALTERNATIVAS else o['texto']
                          for j, o in enumerate(p['opciones'], 1) if o['correcta']), '')
         filas.append({'n': i, 'tipo': p['tipo'], 'texto': p['texto'], 'corta': p.get('respuesta_corta', ''),
-                      'opciones': list(enumerate(opciones[:4], 1)), 'correcta': correcta})
+                      'opciones': list(enumerate(opciones[:reglas.MAX_OPCIONES], 1)), 'correcta': correcta})
     return filas
 
 
@@ -632,18 +662,22 @@ def examen(request, pk):
         'cap': cap, 'filas': _filas_editor(preguntas), 'vigente': vigente, 'borrador': borrador,
         'respondido': respondido, 'pedir_confirmacion': pedir_confirmacion, 'tipos': Pregunta.TIPOS,
         'examen_capacitador': cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR),
+        'armado_por_capacitador': bool(borrador and cap.capacitador_id
+                                       and borrador.creado_por_id == cap.capacitador.user.pk),
+        'n_preguntas': reglas.PREGUNTAS,
     })
 
 
-@requiere_admin
+@requiere_perfil
 def examen_previa(request, pk):
-    cap = get_object_or_404(Capacitacion, pk=pk)
+    cap = _a_mi_cargo(request, pk)
     examen = (cap.examenes.filter(estado=Examen.BORRADOR).order_by('-version').first() or cap.examen_vigente())
     if examen is None:
         raise Http404
     return mostrar(request, 'examen.html', {
         'cap': cap, 'examen': examen, 'preguntas': list(examen.preguntas.prefetch_related('opciones')),
         'criterios': reglas.CRITERIOS_REACCION, 'escala': reglas.ESCALA, 'previa': True,
+        'desde_capacitador': request.GET.get('desde') == 'capacitador' or not acceso.es_admin(request.user),
         'peso': cap.peso_reaccion, 'peso_conocimiento': 100 - cap.peso_reaccion,
     })
 

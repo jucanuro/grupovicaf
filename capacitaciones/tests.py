@@ -974,3 +974,130 @@ class AltaDesdeFichaTests(Base):
         cap.refresh_from_db()
         self.assertEqual(cap.horario, '08:32 – 09:32')
         self.assertNotContains(self.client.get(url('capacitacion', cap.pk)), 'step="300"')
+
+
+def post_editor(preguntas, accion):
+    """Lo que manda el formulario del editor (el de RR. HH. y el del capacitador)."""
+    datos = {'accion': accion}
+    for i, p in enumerate(preguntas, 1):
+        datos[f'tipo_{i}'] = p['tipo']
+        datos[f'texto_{i}'] = p['texto']
+        datos[f'corta_{i}'] = p['respuesta_corta']
+        for j, o in enumerate(p['opciones'], 1):
+            if p['tipo'] == Pregunta.ALTERNATIVAS:
+                datos[f'opcion_{i}_{j}'] = o['texto']
+            if o['correcta']:
+                datos[f'correcta_{i}'] = o['texto'] if p['tipo'] == Pregunta.VF else str(j)
+    return datos
+
+
+class ExamenEnLineaCapacitadorTests(Base):
+    """Pedido de RR. HH. (2026-12-22): el capacitador crea el examen en la plataforma, como un formulario con su
+    clave, en vez de solo subir un archivo; RR. HH. lo revisa y publica y el sistema califica solo."""
+
+    def test_pantalla_ofrece_crear_en_linea_y_adjuntar_archivo(self):
+        cap = self.ejecutada()
+        self.entrar(self.capacitador)
+        r = self.client.get(url('entregar_examen', cap.pk))
+        self.assertContains(r, 'name="texto_10"')
+        self.assertContains(r, 'Entregar a RR. HH.')
+        self.assertContains(r, 'adjuntar el examen en un archivo')
+
+    def test_borrador_no_cuenta_como_entregado_y_entregar_avisa_a_rrhh(self):
+        cap = self.ejecutada()
+        self.entrar(self.capacitador)
+        r = self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas()[:4], 'borrador'))
+        self.assertRedirects(r, url('entregar_examen', cap.pk))
+        examen = cap.examenes.get()
+        self.assertEqual((examen.estado, examen.entregado_en), (Examen.BORRADOR, None))
+        self.assertEqual(examen.preguntas.count(), 4)
+        self.assertEqual(op.estado_capacitacion(cap)[0], 'Preparar examen')
+        self.assertContains(self.client.get(url('portal') + '?vista=a_cargo'), 'Continuar examen')
+        # Incompleto: no se entrega.
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas()[:4], 'entregar'))
+        examen.refresh_from_db()
+        self.assertIsNone(examen.entregado_en)
+        self.assertFalse(Aviso.objects.filter(tipo='examen_entregado').exists())
+        r = self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas(), 'entregar'))
+        self.assertRedirects(r, url('portal') + '?vista=a_cargo')
+        examen.refresh_from_db()
+        self.assertIsNotNone(examen.entregado_en)
+        self.assertEqual(examen.estado, Examen.BORRADOR)  # el personal aún no lo ve
+        self.assertEqual(examen.preguntas.count(), 10)
+        self.assertEqual(op.estado_capacitacion(cap)[0], 'Revisión de RR. HH.')
+        self.assertTrue(Aviso.objects.filter(tipo='examen_entregado', perfil=self.rrhh).exists())
+        self.assertContains(self.client.get(url('portal') + '?vista=a_cargo'), 'Examen entregado')
+
+    def test_rrhh_publica_lo_armado_y_se_califica_solo(self):
+        cap = self.ejecutada()
+        self.entrar(self.capacitador)
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas(), 'entregar'))
+        self.entrar(self.rrhh)
+        r = self.client.get(url('examen', cap.pk))
+        self.assertContains(r, 'El capacitador armó este borrador en línea')
+        self.assertContains(r, 'Escribe la pregunta">Pregunta 1</textarea>')
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 10)):
+            self.client.post(url('examen', cap.pk), post_editor(preguntas_validas(), 'publicar'))
+        examen = cap.examen_vigente()
+        self.assertIsNotNone(examen)
+        conv = cap.convocatorias.get(perfil=self.ana)
+        self.entrar(self.ana)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 12, 11)):
+            self.client.post(url('dar_examen', conv.pk), self.respuestas_post(examen, buenas=8))
+        res = Resultado.objects.get(convocatoria=conv)
+        self.assertEqual(res.aciertos, 8)
+
+    def test_antes_de_la_ejecucion_solo_borrador(self):
+        cap = self.capacitacion()
+        self.entrar(self.capacitador)
+        r = self.client.get(url('entregar_examen', cap.pk))
+        self.assertNotContains(r, 'value="entregar"')
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas(), 'entregar'))
+        self.assertFalse(cap.examenes.filter(entregado_en__isnull=False).exists())
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas(), 'borrador'))
+        self.assertEqual(cap.examenes.get().preguntas.count(), 10)
+
+    def test_publicado_ya_no_se_cambia_desde_el_capacitador(self):
+        cap = self.con_examen()
+        self.entrar(self.capacitador)
+        r = self.client.get(url('entregar_examen', cap.pk))
+        self.assertContains(r, 'Examen publicado')
+        self.assertNotContains(r, 'name="texto_1"')
+        with self.assertRaises(ValidationError):
+            op.armar_examen_capacitador(cap, preguntas_validas(), entregar=False, actor=self.u_cap)
+
+    def test_vista_previa_del_capacitador_y_no_de_otros(self):
+        cap = self.ejecutada()
+        self.entrar(self.capacitador)
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas_validas(), 'borrador'))
+        r = self.client.get(url('examen_previa', cap.pk))
+        self.assertContains(r, 'Vista previa')
+        self.assertContains(r, url('entregar_examen', cap.pk))
+        self.entrar(self.ana)
+        self.assertEqual(self.client.get(url('examen_previa', cap.pk)).status_code, 403)
+
+    def test_archivo_sigue_funcionando(self):
+        cap = self.ejecutada()
+        self.entrar(self.capacitador)
+        r = self.client.post(url('entregar_examen', cap.pk), {'accion': 'archivo', 'examen': pdf('examen.pdf')})
+        self.assertRedirects(r, url('portal'))
+        self.assertEqual(op.estado_capacitacion(cap)[0], 'Revisión de RR. HH.')
+
+    def test_borrador_de_rrhh_sigue_contando_como_entregado(self):
+        cap = self.ejecutada()
+        op.guardar_examen(cap, preguntas_validas()[:2], publicar=False, actor=self.u_rrhh)
+        self.assertEqual(op.estado_capacitacion(cap)[0], 'Revisión de RR. HH.')
+
+    def test_hasta_seis_alternativas_y_sin_repetidas(self):
+        cap = self.ejecutada()
+        preguntas = preguntas_validas()
+        preguntas[0]['opciones'] = [{'texto': f'Opción {k}', 'correcta': k == 6} for k in range(1, 7)]
+        self.entrar(self.capacitador)
+        self.client.post(url('entregar_examen', cap.pk), post_editor(preguntas, 'entregar'))
+        p1 = cap.examenes.get().preguntas.get(orden=1)
+        self.assertEqual(p1.opciones.count(), 6)
+        self.assertTrue(p1.opciones.get(orden=6).correcta)
+        repetidas = preguntas_validas()
+        repetidas[2]['opciones'][1]['texto'] = '  CORRECTA '
+        with self.assertRaisesMessage(ValidationError, 'alternativas repetidas'):
+            op.armar_examen_capacitador(cap, repetidas, entregar=True, actor=self.u_cap)

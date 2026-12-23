@@ -202,14 +202,117 @@
       });
     });
   });
-  // Editor de examen: muestra los campos del tipo elegido.
-  document.querySelectorAll('.editor .pregunta').forEach(function (p) {
-    var sel = p.querySelector('select[data-tipo]');
-    if (!sel) return;
-    var aplicar = function () { p.setAttribute('data-tipo', sel.value); };
-    sel.addEventListener('change', aplicar);
-    aplicar();
-  });
+  // Editor de examen, como el piloto: muestra los campos del tipo elegido, agrega y quita preguntas (hasta 10) y
+  // alternativas. Lo que se envía son los mismos campos numerados de siempre: al quitar algo se renumera todo.
+  var editor = document.querySelector('[data-preguntas]');
+  if (editor) {
+    var MAX = parseInt(editor.getAttribute('data-max'), 10) || 10;
+    var MIN_OPC = 2;
+    var secciones = function () { return Array.prototype.slice.call(editor.querySelectorAll('[data-pregunta]')); };
+    var visibles = function () { return secciones().filter(function (s) { return !s.hidden; }); };
+    var filasOpc = function (s) { return Array.prototype.slice.call(s.querySelectorAll('[data-opcion]')); };
+    var conTexto = function (el) { return !!(el.value || '').trim(); };
+    var ocupada = function (s) {
+      return conTexto(s.querySelector('textarea')) ||
+        Array.prototype.some.call(s.querySelectorAll('input[type=text]'), conTexto);
+    };
+    var renombrar = function () {
+      // Dos pasadas: dos grupos de radios con el mismo nombre se desmarcarían entre sí.
+      secciones().forEach(function (s, k) {
+        s.querySelectorAll('[name]').forEach(function (el) { el.name = 'tmp' + k + '-' + el.name; });
+      });
+      secciones().forEach(function (s, k) {
+        var n = k + 1;
+        s.querySelector('[data-titulo]').textContent = 'Pregunta ' + n;
+        s.querySelectorAll('[name]').forEach(function (el) {
+          el.name = el.name.replace(/^tmp\d+-([a-z]+)_\d+/, '$1_' + n);
+        });
+        filasOpc(s).forEach(function (fila, j) {
+          var radio = fila.querySelector('input[type=radio]');
+          var texto = fila.querySelector('input[type=text]');
+          radio.value = String(j + 1);
+          texto.name = 'opcion_' + n + '_' + (j + 1);
+          texto.placeholder = 'Opción ' + (j + 1);
+        });
+      });
+    };
+    var pintar = function () {
+      var vis = visibles();
+      vis.forEach(function (s) {
+        s.querySelector('[data-quitar-pregunta]').hidden = vis.length <= 1;
+        var opc = filasOpc(s);
+        var abiertas = opc.filter(function (f) { return !f.hidden; });
+        abiertas.forEach(function (f) { f.querySelector('[data-quitar-opcion]').hidden = abiertas.length <= MIN_OPC; });
+        s.querySelector('[data-mas-opcion]').hidden = abiertas.length >= opc.length;
+      });
+      var agregar = editor.querySelector('[data-agregar-pregunta]');
+      agregar.hidden = false;
+      agregar.disabled = vis.length >= MAX;
+      editor.querySelector('[data-contador]').textContent = vis.length + ' de ' + MAX + ' preguntas';
+    };
+    var limpiarOpcion = function (fila) {
+      fila.querySelector('input[type=text]').value = '';
+      fila.querySelector('input[type=radio]').checked = false;
+    };
+    // Arranque: se ven las preguntas hasta la última con algo escrito (al menos una) y, en cada una, las
+    // alternativas escritas o marcadas (al menos dos).
+    var ultima = 0;
+    secciones().forEach(function (s, k) { if (ocupada(s)) ultima = k; });
+    secciones().forEach(function (s, k) {
+      s.hidden = k > ultima;
+      var opc = filasOpc(s);
+      var hasta = MIN_OPC - 1;
+      opc.forEach(function (f, j) {
+        if (conTexto(f.querySelector('input[type=text]')) || f.querySelector('input[type=radio]').checked) {
+          hasta = Math.max(hasta, j);
+        }
+      });
+      opc.forEach(function (f, j) { f.hidden = j > hasta; });
+      var sel = s.querySelector('select[data-tipo]');
+      s.setAttribute('data-tipo', sel.value);
+      sel.addEventListener('change', function () {
+        s.setAttribute('data-tipo', sel.value);
+        s.querySelectorAll('input[type=radio]').forEach(function (r) { r.checked = false; });
+      });
+    });
+    editor.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || !editor.contains(b)) return;
+      var s = b.closest('[data-pregunta]');
+      if (b.hasAttribute('data-agregar-pregunta')) {
+        var libre = secciones().filter(function (x) { return x.hidden; })[0];
+        if (!libre) return;
+        libre.hidden = false;
+        libre.querySelector('textarea').focus();
+      } else if (b.hasAttribute('data-quitar-pregunta')) {
+        if (ocupada(s) && !window.confirm('¿Quitar esta pregunta?')) return;
+        s.querySelector('textarea').value = '';
+        s.querySelectorAll('input[type=text]').forEach(function (i) { i.value = ''; });
+        s.querySelectorAll('input[type=radio]').forEach(function (r) { r.checked = false; });
+        var sel = s.querySelector('select[data-tipo]');
+        sel.selectedIndex = 0;
+        s.setAttribute('data-tipo', sel.value);
+        filasOpc(s).forEach(function (f, j) { f.hidden = j >= MIN_OPC; });
+        s.hidden = true;
+        editor.insertBefore(s, editor.querySelector('[data-agregar-pregunta]').parentNode);
+        renombrar();
+      } else if (b.hasAttribute('data-mas-opcion')) {
+        var oculta = filasOpc(s).filter(function (f) { return f.hidden; })[0];
+        if (oculta) { oculta.hidden = false; oculta.querySelector('input[type=text]').focus(); }
+      } else if (b.hasAttribute('data-quitar-opcion')) {
+        var fila = b.closest('[data-opcion]');
+        limpiarOpcion(fila);
+        fila.hidden = true;
+        fila.parentNode.insertBefore(fila, s.querySelector('[data-mas-opcion]').parentNode);
+        renombrar();
+      } else {
+        return;
+      }
+      pintar();
+    });
+    renombrar();
+    pintar();
+  }
   // Diálogos (cancelar, ampliar plazo).
   document.querySelectorAll('[data-abrir]').forEach(function (b) {
     b.addEventListener('click', function () {

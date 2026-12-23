@@ -13,6 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils import timezone
 
 PREGUNTAS = 10
+MAX_OPCIONES = 6   # alternativas por pregunta (el piloto agrega con «+ Opción»)
 CRITERIOS_REACCION = [
     ('claridad', 'Claridad del contenido'),
     ('utilidad', 'Utilidad para mi trabajo'),
