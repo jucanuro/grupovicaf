@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/cliente.dart';
+import '../api/correo_api.dart';
 import '../formatos.dart';
 import '../modelos/correo.dart';
 import '../servicios.dart';
@@ -11,6 +12,53 @@ import '../tema.dart';
 import '../widgets/comunes.dart';
 import '../widgets/cuerpo_html.dart';
 import '../widgets/destinatarios.dart';
+
+/// Aviso tras enviar con «Deshacer» durante `segundos` (HU-LIMS-62, como la web): el envío espera en el
+/// servidor; si se pulsa a tiempo, el mensaje vuelve a Borradores y se reabre aquí con todo lo escrito
+/// y los adjuntos. Usa el navegador y los avisos de la app (la pantalla de redactar ya se cerró).
+void avisarEnviado(
+  ScaffoldMessengerState avisos,
+  NavigatorState nav,
+  CorreoApi correo,
+  int id,
+  int segundos,
+  Color colorError,
+) {
+  avisos.hideCurrentSnackBar();
+  if (segundos <= 0) {
+    avisos.showSnackBar(
+      const SnackBar(
+        content: Text('Enviando… queda en la Bandeja de salida hasta que salga.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return;
+  }
+  avisos.showSnackBar(
+    SnackBar(
+      content: const Text('Mensaje enviado.'),
+      behavior: SnackBarBehavior.floating,
+      duration: Duration(seconds: segundos),
+      persist: false,
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () async {
+          try {
+            final b = await correo.deshacerEnvio(id);
+            avisos.showSnackBar(
+              const SnackBar(content: Text('Envío deshecho. Volvió a Borradores.'), behavior: SnackBarBehavior.floating),
+            );
+            unawaited(nav.push(MaterialPageRoute<bool>(builder: (_) => PantallaRedactar(borradorId: b.id))));
+          } on ApiError catch (e) {
+            avisos.showSnackBar(
+              SnackBar(content: Text(e.mensaje), backgroundColor: colorError, behavior: SnackBarBehavior.floating),
+            );
+          }
+        },
+      ),
+    ),
+  );
+}
 
 /// Redactar, responder, reenviar o seguir un borrador: siempre es un borrador en el servidor
 /// (se guarda solo y queda en Borradores si sales). El servidor pone destinatarios, asunto, firma y
@@ -340,8 +388,15 @@ class _PantallaRedactarState extends State<PantallaRedactar> {
     try {
       await _guardar();
       if (!mounted) return;
-      await context.correo.enviarBorrador(_b!.id);
-      if (mounted) Navigator.pop(context, true);
+      final correo = context.correo;
+      final nav = Navigator.of(context);
+      final avisos = ScaffoldMessenger.of(context);
+      final colorError = context.col.error;
+      final id = _b!.id;
+      final segundos = await correo.enviarBorrador(id);
+      if (!mounted) return;
+      avisarEnviado(avisos, nav, correo, id, segundos, colorError);
+      Navigator.pop(context, true);
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _errores = e.campos);

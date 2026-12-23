@@ -74,7 +74,8 @@ aparte: editar el texto nunca la borra.
 | GET · PATCH · DELETE | `correo/borradores/<id>/` | gestiona | Ver, guardar solo los campos enviados (la cuenta no cambia), descartar (204). |
 | POST | `correo/borradores/<id>/adjuntos/` | gestiona | `multipart/form-data` con `archivo` (foto de la cámara o archivo). Hasta 25 MB en total. → 201 borrador. |
 | DELETE | `correo/borradores/<id>/adjuntos/<adjunto_id>/` | gestiona | Quita el adjunto → borrador. |
-| POST | `correo/borradores/<id>/enviar/` | gestiona | **202** `{id, hilo_id, estado_envio: "en_cola"}`. 400 sin destinatarios o con más de 25 MB. |
+| POST | `correo/borradores/<id>/enviar/` | gestiona | **202** `{id, hilo_id, estado_envio: "en_cola", deshacer_segundos}`. 400 sin destinatarios o con más de 25 MB. |
+| POST | `correo/mensajes/<id>/deshacer/` | quien lo envió | «Deshacer» (HU-LIMS-62): mientras espera en la Bandeja de salida (`deshacer_segundos`, 10 por defecto) vuelve a Borradores con lo escrito y los adjuntos; devuelve el borrador. **409** si ya salió o se está enviando. También sirve para `hilos/<id>/responder/`. |
 | GET | `correo/contactos/?q=` | — | Sugerencias para Para/CC: recientes, cuentas y equipo VICAF, clientes del LIMS (con `clientes.ver`). |
 | GET | `correo/buscar/?q=&cuenta=&carpeta=&de=&para=&desde=&hasta=&adjunto=1&p=` | lectura | La búsqueda de la web, solo en mis cuentas, hasta 100 resultados de 20 en 20. Sin filtros, vacía. Abrir un resultado = `correo/hilos/<hilo_id>/`. |
 

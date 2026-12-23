@@ -3,6 +3,7 @@ import hashlib
 import logging
 
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from celery import shared_task
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -16,8 +17,11 @@ MAX_INTENTOS = 5
 
 
 @shared_task(queue='correo')
-def enviar_mensaje(mensaje_id):
+def enviar_mensaje(mensaje_id, turno=None):
     """Bandeja de salida -> Enviados.
+
+    `turno` (la fecha en que se puso en la cola, ISO) evita que una tarea vieja
+    envíe un mensaje que se deshizo y se volvió a enviar: solo vale la última (HU-LIMS-62).
 
     Si el servidor falla de forma temporal (sin conexión, 4xx), el mensaje sigue
     en la Bandeja de salida y se reintenta solo (1, 2, 3, 4 min). Un rechazo
@@ -29,9 +33,12 @@ def enviar_mensaje(mensaje_id):
         ).first()
         if mensaje is None:
             return 'nada que enviar'
+        if turno and mensaje.fecha != parse_datetime(turno):
+            return 'reemplazado por un envío posterior'
         mensaje.intentos += 1
         resultado = servicio_envio().enviar(mensaje)
-        campos = ['intentos', 'estado_envio', 'carpeta', 'ultimo_error', 'actualizado_en']
+        campos = ['intentos', 'estado_envio', 'carpeta', 'ultimo_error', 'actualizado_en', 'cuerpo_antes_de_enviar']
+        mensaje.cuerpo_antes_de_enviar = ''  # ya hubo un intento: no se puede deshacer
         reintentar = False
         if resultado.ok:
             mensaje.estado_envio = Mensaje.ENVIADO

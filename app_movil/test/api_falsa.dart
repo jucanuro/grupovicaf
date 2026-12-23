@@ -238,7 +238,9 @@ class ApiFalsa {
         final d = jsonDecode(r.body) as Map<String, dynamic>;
         return _json({...borrador(respuesta: true), 'cuerpo_texto': d['texto'] ?? ''});
       case ('POST', 'correo/borradores/90/enviar/'):
-        return _json({'id': 90, 'estado_envio': 'en_cola'}, 202);
+        return _json({'id': 90, 'estado_envio': 'en_cola', 'deshacer_segundos': 10}, 202);
+      case ('POST', 'correo/mensajes/90/deshacer/'):
+        return _json(borrador(respuesta: true));
       case ('POST', 'correo/acciones/'):
         final d = jsonDecode(r.body) as Map<String, dynamic>;
         return _json({'detail': '${(d['hilos'] as List).length} conversación archivada.'});

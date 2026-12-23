@@ -102,6 +102,14 @@ responden `redactar_flotante_listo.html`, que avisa a la bandeja por `postMessag
 ventana sobre la bandeja de su cuenta (`?completo=1` sigue a pantalla completa). En el celular nada cambia. La línea entre lista y
 lectura se arrastra (`static/correo/js/divisoria.js`, `--ancho-lista`, `localStorage` `correo.ancho_lista`, doble clic restablece).
 
+**Deshacer el envío (HU-LIMS-62, pedido del Gerente 2026-12-22).** `encolar_envio` (`correo/respuestas.py`) guarda el cuerpo sin la
+cita en `Mensaje.cuerpo_antes_de_enviar` y lanza `enviar_mensaje` con `countdown=CORREO_DESHACER_SEGUNDOS` (10; 0 lo apaga) y un «turno»
+(la fecha de puesta en cola: una tarea vieja no envía un mensaje deshecho y vuelto a enviar). `deshacer_envio` (mismo bloqueo de fila que
+la tarea, `nowait`) solo para quien lo envió y antes del primer intento: vuelve a Borradores con lo escrito y los adjuntos, quita el
+evento de envío y deja «deshizo el envío». Web: el aviso de la bandeja (`_app.html`, marca `deshacer:<pk>`) y el de la ventana flotante
+traen «Deshacer (N)» → `POST /redactar/<pk>/deshacer/` y reabren el borrador. App: `POST correo/mensajes/<id>/deshacer/` desde el aviso
+del redactor (`avisarEnviado`). «Reintentar» un fallido no espera ni se deshace.
+
 **Resultados de ensayo (fase 1).** Cada línea de la solicitud
 (`DetalleSolicitudEnsayo`) tiene un `ResultadoEnsayo` (antes `EnsayoCompresion`)
 con `plantilla`: «compresion» (ASTM C39 / EC001, lo de abajo) o «general»

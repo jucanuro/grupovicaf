@@ -358,6 +358,15 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--acento);
 }
 .avisos__item--error { background: var(--rojo); }
 .avisos__item--success { background: #14532D; }
+/* Aviso de envío con «Deshacer» (HU-LIMS-62). */
+.avisos__item--deshacer { display: flex; align-items: center; gap: 14px; }
+.avisos__item--deshacer > span { flex: 1; }
+.avisos__deshacer {
+    border: 0; background: transparent; color: #BBF7D0; font: inherit; font-weight: 700; cursor: pointer;
+    padding: 4px 6px; border-radius: 6px; white-space: nowrap;
+}
+.avisos__deshacer:hover, .avisos__deshacer:focus-visible { background: rgba(255,255,255,.14); color: #fff; }
+.avisos__deshacer:disabled { opacity: .7; cursor: default; }
 
 /* Marco: una sola superficie, paneles separados por líneas finas. */
 .app { display: grid; grid-template-columns: var(--ancho-lateral) minmax(0, 1fr); height: calc(100vh - var(--alto-barra)); background: var(--blanco); }

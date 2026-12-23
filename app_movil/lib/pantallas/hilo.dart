@@ -126,7 +126,7 @@ class _PantallaHiloState extends State<PantallaHilo> {
   // ------------------------------------------------------------ responder
 
   Future<void> _responder(String modo, Mensaje m, {int? plantilla}) async {
-    final enviado = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => PantallaRedactar(responderA: m.id, modo: modo, plantilla: plantilla),
@@ -134,7 +134,7 @@ class _PantallaHiloState extends State<PantallaHilo> {
     );
     if (!mounted) return;
     _cambio = true;
-    if (enviado == true) avisar(context, 'Enviando… lo verás en la conversación en unos segundos.');
+    // El aviso «Mensaje enviado · Deshacer» lo pone el redactor (HU-LIMS-62).
     _cargar();
   }
 
