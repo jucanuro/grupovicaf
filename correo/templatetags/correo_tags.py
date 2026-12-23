@@ -131,3 +131,41 @@ def segundos_deshacer():
     """Lapso del botón «Deshacer» en el aviso de envío (HU-LIMS-62)."""
     from correo.respuestas import segundos_para_deshacer
     return segundos_para_deshacer()
+
+
+@register.simple_tag(takes_context=True)
+def actividades_de_hoy(context, limite=6):
+    """Actividades de hoy del calendario del LIMS para la barra lateral del correo (pedido de Frank,
+    2026-12-22). Mismas reglas de visibilidad que el calendario (``actividades/visibilidad.py``);
+    sin el permiso ``calendario.ver`` devuelve ``None`` y no se muestra el bloque."""
+    from datetime import datetime, time, timedelta
+
+    from actividades.visibilidad import actividades_visibles
+    from trabajadores.permissions import trabajador_tiene_permiso
+
+    user = context['request'].user
+    if not user.is_authenticated or not trabajador_tiene_permiso(user, 'calendario.ver'):
+        return None
+    hoy = timezone.localdate()
+    tz = timezone.get_current_timezone()
+    desde = timezone.make_aware(datetime.combine(hoy, time.min), tz)
+    hasta = desde + timedelta(days=1)
+    consulta = (actividades_visibles(user)
+                .filter(es_visible=True, fecha_inicio__lt=hasta, fecha_fin__gte=desde)
+                .exclude(estado='CANCELADA')
+                .only('id', 'titulo', 'fecha_inicio', 'fecha_fin', 'todo_el_dia', 'estado', 'prioridad')
+                .order_by('-todo_el_dia', 'fecha_inicio', 'id'))
+    total = consulta.count()
+    filas = []
+    for a in consulta[:limite]:
+        inicio = timezone.localtime(a.fecha_inicio)
+        if a.todo_el_dia or inicio.date() < hoy:
+            hora = 'Todo el día'
+        else:
+            hora = inicio.strftime('%H:%M')
+        filas.append({
+            'titulo': a.titulo, 'hora': hora,
+            'hecha': a.estado == 'COMPLETADA',
+            'urgente': a.prioridad in ('ALTA', 'URGENTE'),
+        })
+    return {'filas': filas, 'mas': max(total - len(filas), 0), 'fecha': hoy.isoformat()}
