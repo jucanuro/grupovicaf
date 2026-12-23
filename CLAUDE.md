@@ -615,6 +615,11 @@ E2E_PYTHON=venv/bin/python npm run test:e2e   # levanta lab y web, siembra y pru
 Detalle en `e2e/README.md`. Datos fijos con `python manage.py sembrar_e2e`
 (solo `DEBUG=True`). Job `e2e` en `.github/workflows/ci.yml`.
 
+Para probar a mano todo el flujo del LIMS (cotización → proyecto → muestras → solicitud → resultados con
+sesión, medidas y fotos → revisión → informe emitido con PDF y QR): `python manage.py sembrar_flujo_prueba
+[--reset]` (solo `DEBUG=True`; usuarios `prueba.*`, clave `Prueba.2026`; marca RUC `209991…`,
+`PRB-OTE-2026-0NN`, `SOL-PRB-2026-0NN`; `--reset` borra solo eso). Escenarios en el docstring del comando.
+
 ### Restaurar/migrar datos al Postgres del contenedor
 
 **Estado: hecho.** `db.sqlite3` (backup, no se borra) ya se migró al Postgres
