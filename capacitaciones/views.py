@@ -20,7 +20,8 @@ from . import acceso, archivos, operaciones as op, reglas
 from .acceso import requiere_admin, requiere_perfil, requiere_ver_todo
 from .avisos import sin_leer
 from .forms import (AmpliarForm, CancelarForm, CapacitacionForm, CodigoForm, ConfirmarRecuperacionForm,
-                    EjecucionForm, EntregarExamenForm, IngresarForm, PersonaForm, RecuperacionForm, ReprogramarForm)
+                    EjecucionForm, EntregarExamenForm, FotosForm, IngresarForm, PersonaForm, RecuperacionForm,
+                    ReprogramarForm)
 from .models import (Aviso, Capacitacion, Convocatoria, EventoCapacitacion, Evidencia, Examen, PerfilCapacitacion,
                      Pregunta, Recuperacion, Reprogramacion, Resultado, SolicitudReapertura)
 
@@ -245,7 +246,7 @@ def registrar_ejecucion(request, pk):
     if request.method == 'POST' and form.is_valid():
         try:
             op.registrar_ejecucion(cap, fecha_real=form.cleaned_data['fecha_real'],
-                                   asistentes=list(form.cleaned_data['asistentes']), foto=form.cleaned_data['foto'],
+                                   asistentes=list(form.cleaned_data['asistentes']), fotos=form.cleaned_data['fotos'],
                                    registro=form.cleaned_data['registro'], actor=request.user, request=request)
         except (ValidationError, op.Conflicto) as exc:
             _error(request, exc)
@@ -416,7 +417,8 @@ def _resumen(cap, hoy):
     return {'cap': cap, 'estado': etapa, 'clase': CLASE_ETAPA[etapa],
             'convocados': sum(1 for c in convs if c.convocado), 'asistentes': sum(1 for c in convs if c.asistio),
             'respondidos': respondidos, 'promedio': promedio if completo else None,
-            'eficaz': etapa == 'Eficaz', 'reprogramada': bool(cap.reprogramaciones.all())}
+            'eficaz': etapa == 'Eficaz', 'reprogramada': bool(cap.reprogramaciones.all()),
+            'borrable': cap.estado != Capacitacion.EJECUTADA and not cap.evidencias.all() and not cap.examenes.all()}
 
 
 def _filas_plan(g, hoy):
@@ -495,9 +497,6 @@ def plan(request):
 def capacitacion_form(request, pk=None):
     cap = get_object_or_404(Capacitacion, pk=pk) if pk else None
     origen = None
-    if cap and cap.estado != Capacitacion.PROGRAMADA:
-        messages.error(request, 'Solo se edita una capacitación programada.')
-        return redirect('capacitacion', cap.pk)
     inicial = {}
     if not cap and request.GET.get('origen'):
         origen = get_object_or_404(Capacitacion, pk=request.GET['origen'])
@@ -508,8 +507,14 @@ def capacitacion_form(request, pk=None):
     form = CapacitacionForm(request.POST or None, instance=cap, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         from .forms import correo_lims
+        altas = []
         try:
             with transaction.atomic():
+                if form.solo_datos:  # ya dictada o cancelada: solo sus datos
+                    nueva = op.guardar_capacitacion(form.save(commit=False), None, actor=request.user,
+                                                    request=request)
+                    messages.success(request, 'Datos de la capacitación actualizados.')
+                    return redirect('capacitacion', nueva.pk)
                 # Personal del LIMS elegido que aún no estaba en capacitaciones: se da de alta con su ficha.
                 altas = [op.alta_persona(nombre=t.nombre_completo, correo=correo_lims(t), trabajador=t,
                                          actor=request.user, request=request)
@@ -523,7 +528,54 @@ def capacitacion_form(request, pk=None):
             if altas:
                 messages.info(request, f'Se agregó al personal de capacitaciones: {", ".join(p.nombre for p in altas)}.')
             return redirect('capacitacion', nueva.pk)
-    return mostrar(request, 'capacitacion_form.html', {'form': form, 'cap': cap, 'origen': origen})
+    return mostrar(request, 'capacitacion_form.html', {'form': form, 'cap': cap, 'origen': origen,
+                                                       'solo_datos': form.solo_datos})
+
+
+@requiere_admin
+@require_POST
+def eliminar(request, pk):
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    tema = cap.tema
+    try:
+        op.eliminar(cap, motivo=request.POST.get('motivo', ''), actor=request.user, request=request)
+    except ValidationError as exc:
+        _error(request, exc)
+        return redirect('capacitacion', pk)
+    messages.success(request, f'Capacitación «{tema}» eliminada.')
+    return redirect('plan')
+
+
+@requiere_perfil
+@require_POST
+def agregar_fotos(request, pk):
+    cap = _a_mi_cargo(request, pk)
+    form = FotosForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            op.agregar_fotos(cap, form.cleaned_data['fotos'], actor=request.user, request=request)
+        except ValidationError as exc:
+            _error(request, exc)
+        else:
+            n = len(form.cleaned_data['fotos'])
+            messages.success(request, f'{n} foto{"s" if n != 1 else ""} agregada{"s" if n != 1 else ""}.')
+    else:
+        for errores in form.errors.values():
+            messages.error(request, ' '.join(errores))
+    return redirect('capacitacion', pk) if acceso.ve_todo(request.user) else redirect('portal')
+
+
+@requiere_admin
+@require_POST
+def quitar_foto(request, pk):
+    ev = get_object_or_404(Evidencia, pk=pk)
+    try:
+        op.quitar_foto(ev, actor=request.user, request=request)
+    except ValidationError as exc:
+        _error(request, exc)
+    else:
+        messages.success(request, 'Foto quitada.')
+    return redirect('capacitacion', ev.capacitacion_id)
 
 
 @requiere_ver_todo
@@ -553,7 +605,10 @@ def capacitacion(request, pk):
         'volver_a_dictar': etapa == 'Volver a dictar', 'peso_conocimiento': 100 - cap.peso_reaccion, 'repeticiones': cap.repeticiones.all(),
         'grupos': [(k, nombre, conteo[k]) for k, nombre in GRUPOS_SEGUIMIENTO],
         'por_retroalimentar': [i for i in personas if 'no_eficaz' in i['grupos']],
-        'evidencias': cap.evidencias.all(), 'reprogramaciones': cap.reprogramaciones.select_related('actor'),
+        'evidencias': [e for e in cap.evidencias.all() if e.tipo != Evidencia.FOTO_SESION],
+        'fotos': [e for e in cap.evidencias.all() if e.tipo == Evidencia.FOTO_SESION],
+        'fotos_form': FotosForm(), 'borrable': op.se_puede_eliminar(cap),
+        'reprogramaciones': cap.reprogramaciones.select_related('actor'),
         'borrador': cap.examenes.filter(estado=Examen.BORRADOR).first(),
         'reaperturas': SolicitudReapertura.objects.filter(convocatoria__capacitacion=cap,
                                                           estado=SolicitudReapertura.PENDIENTE)

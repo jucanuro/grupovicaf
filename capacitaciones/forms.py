@@ -113,10 +113,24 @@ class CapacitacionForm(forms.ModelForm):
         self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
         self.fields['tipo'].label = 'Origen'
         self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
+        if self.instance.capacitador_id:  # quien ya dictó sigue elegible aunque hoy esté de baja
+            self.fields['capacitador'].queryset = activos() | PerfilCapacitacion.objects.filter(
+                pk=self.instance.capacitador_id)
         if self.instance.pk:
             self.fields['fecha_programada'].disabled = True
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
+        if self.solo_datos:
+            # Ya dictada o cancelada: se corrigen sus datos; la convocatoria y la asistencia quedan como están.
+            self.fields['fecha_programada'].help_text = ''
+            for campo in ('convocados', 'todos', 'del_lims', 'por_correo'):
+                del self.fields[campo]
+            return
+        if self.instance.pk:
             self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
+
+    @property
+    def solo_datos(self):
+        return bool(self.instance.pk) and self.instance.estado != Capacitacion.PROGRAMADA
 
     def clean_por_correo(self):
         """Correos pegados → perfiles activos. Como el piloto, solo se convoca a personal registrado y activo:
@@ -151,6 +165,9 @@ class CapacitacionForm(forms.ModelForm):
         datos = super().clean()
         if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
             self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
+        if self.solo_datos:
+            datos['convocados'] = None
+            return datos
         convocados = list(activos()) if datos.get('todos') else list(datos.get('convocados') or [])
         nuevos = list(datos.get('del_lims') or [])
         usados = set(PerfilCapacitacion.objects.filter(correo_acceso__in=[correo_lims(t) for t in nuevos])
@@ -179,11 +196,39 @@ class CancelarForm(forms.Form):
     motivo = forms.CharField(label='Motivo de la cancelación', max_length=200)
 
 
+# Fotos de la sesión: varias por envío, como etiquetas (pedido de RR. HH., 2026-12-22). Sin tope fijo de fotos por
+# capacitación; por envío se acepta hasta MAX_FOTOS para no saturar el servidor (cada una hasta 10 MB).
+MAX_FOTOS = 30
+
+
+class VariosArchivos(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class VariasFotosField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', VariosArchivos(attrs={'accept': 'image/*', 'multiple': True, 'data-fotos': ''}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        unico = super().clean
+        if isinstance(data, (list, tuple)) and data:
+            if len(data) > MAX_FOTOS:
+                raise ValidationError(f'Sube hasta {MAX_FOTOS} fotos a la vez.')
+            return [unico(d, initial) for d in data]
+        resultado = unico(data, initial)
+        return [resultado] if resultado else []
+
+
+class FotosForm(forms.Form):
+    fotos = VariasFotosField(label='Fotos de la sesión')
+
+
 class EjecucionForm(forms.Form):
     fecha_real = forms.DateField(label='Fecha en que se dictó', widget=FECHA)
     asistentes = PersonasChoice(queryset=PerfilCapacitacion.objects.none(), widget=forms.CheckboxSelectMultiple,
                                 label='Asistentes')
-    foto = forms.FileField(label='Foto de la sesión', widget=forms.ClearableFileInput(attrs={'accept': 'image/*'}))
+    fotos = VariasFotosField(label='Fotos de la sesión', help_text='Agrega una o varias; puedes sumar más después.')
     registro = forms.FileField(label='Registro de asistencia firmado (foto o PDF)',
                                widget=forms.ClearableFileInput(attrs={'accept': 'image/*,application/pdf'}))
 

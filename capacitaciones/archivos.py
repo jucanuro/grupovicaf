@@ -48,3 +48,13 @@ def guardar(archivo, capacitacion, tipo, usuario):
 
 def abrir(evidencia):
     return obtener_almacen().open(evidencia.archivo, 'rb')
+
+
+def borrar(rutas):
+    """Quita archivos del almacén (tras borrar su registro). Uno que ya no está no es un error."""
+    almacen = obtener_almacen()
+    for ruta in rutas:
+        try:
+            almacen.delete(ruta)
+        except Exception:  # noqa: BLE001 — el registro ya se borró; un archivo huérfano no debe romper nada
+            pass

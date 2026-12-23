@@ -271,3 +271,47 @@ label{font-size:14px}
   .dos-graficos{grid-template-columns:1fr}
   .hbar{grid-template-columns:minmax(0,1fr) 35% 30px}
 }
+
+/* ===== Iconos, editar/eliminar en el plan y fotos como etiquetas (pedido de RR. HH., 2026-12-22) ===== */
+.ico{flex:none;vertical-align:-3px}
+h1 .ico,h2 .ico{width:20px;height:20px;margin-right:4px;vertical-align:-3px}
+h2 .ico{color:var(--azul)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.acciones--fin{margin-left:auto}
+.icono-btn.peligro{color:var(--rojo-t)}
+.icono-btn.peligro:hover{border-color:#e6b3b3;background:var(--rojo-f)}
+.btn.icono .ico,button .ico{margin-left:-2px}
+/* Plan en lista: el tema abre la ficha (toda la fila es clicable) y a la derecha Editar / Eliminar. */
+.linea.lp{grid-template-columns:100px minmax(0,1fr) 170px 140px 110px 86px;position:relative}
+.linea.lp .linea__ir{color:inherit;text-decoration:none}
+.linea.lp .linea__ir::after{content:"";position:absolute;inset:0}
+.linea.lp .linea__ir:focus-visible{outline:0}.linea.lp .linea__ir:focus-visible::after{outline:2px solid var(--azul);border-radius:10px}
+.linea__acciones{display:flex;gap:6px;justify-content:flex-end;position:relative;z-index:1}
+.linea__acciones .icono-btn{width:34px;height:34px;min-height:0;opacity:.55;transition:opacity .15s}
+.linea__acciones form{margin:0}
+[data-fotos-enviar][hidden],[data-fotos-boton][hidden]{display:none}
+.linea.lp:hover .linea__acciones .icono-btn,.linea__acciones .icono-btn:focus-visible{opacity:1}
+/* Fotos de la sesión */
+.fotos__lista{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}
+.fotos__lista:empty{display:none}
+.foto-tag{display:inline-flex;align-items:center;gap:8px;max-width:260px;padding:4px 4px 4px 4px;border:1px solid #d6ddf2;
+  border-radius:12px;background:var(--azul-9);color:var(--azul);font-size:13px;font-weight:600}
+.foto-tag img{width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none;background:#fff}
+.foto-tag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.foto-tag small{display:block;font-weight:500;color:var(--suave)}
+.fotos__barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fotos__agregar{border-style:dashed;border-color:#b9c3dd;color:var(--azul)}
+.fotos__agregar:hover{background:var(--azul-9);border-color:var(--azul)}
+.fotos input[type=file].oculto{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0}
+.galeria__item{margin:0;border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:#fff;box-shadow:var(--sombra)}
+.galeria__item img{display:block;width:100%;height:120px;object-fit:cover;background:#eef1f7}
+.galeria__item figcaption{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12.5px;color:var(--suave)}
+.galeria__item figcaption span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.galeria__item figcaption form{margin:0}
+.galeria__item .icono-btn{width:30px;height:30px;min-height:0}
+.fotos-agregar{margin-top:6px;padding-top:10px;border-top:1px dashed var(--borde)}
+@media(max-width:780px){.linea.lp{grid-template-columns:1fr}
+  .linea.lp>span:nth-child(2){padding-right:84px}
+  .linea.lp .linea__acciones{position:absolute;top:10px;right:10px;grid-column:auto}
+  .linea__acciones .icono-btn{opacity:1}.acciones--fin{margin-left:0}}
