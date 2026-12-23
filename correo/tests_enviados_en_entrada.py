@@ -15,7 +15,8 @@ from .envio import construir_mime, id_de_respuesta
 from .avisos import resumen_avisos
 from .mensajeria import crear_mensaje
 from .models import AccesoCuenta, Carpeta, CuentaCorreo, EventoMensaje, Mensaje
-from .presentacion import filas_de_hilos
+from .cuentas import cuentas_de
+from .presentacion import filas_de_hilos, panel_cuentas
 from .recepcion import RecepcionEML
 from .tasks import enviar_mensaje, procesar_evento_ses
 from .tests_correo_real import eml
@@ -195,6 +196,14 @@ class EntreCuentasPropiasTests(BasePlataforma):
         [copia] = self.enviar(self.informes, 'gina@grupovicaf.com', 'Duplicidad de pago', self.gestor)
         self.assertEqual((copia.cuenta, copia.enviado_por, copia.leido), (self.gina, self.gestor, True))
         self.assertNotIn('Duplicidad de pago', self.asuntos_en_entrada(self.gestor))
+
+    def test_contadores_no_cuentan_lo_propio(self):
+        self.enviar(self.gina, 'informes@grupovicaf.com', 'Contador', self.gestor)
+        self.assertEqual(cuentas_de(self.gestor).get(pk=self.informes.pk).no_leidos, 1)  # solo el de setUp
+        self.assertEqual(cuentas_de(self.lector).get(pk=self.informes.pk).no_leidos, 2)
+        entrada = next(c for c in next(c for c in panel_cuentas(self.gestor) if c.pk == self.informes.pk).lista_carpetas
+                       if c.tipo == 'entrada')
+        self.assertEqual(entrada.contador, 1)
 
     def test_lo_que_envio_otra_persona_si_le_aparece(self):
         self.enviar(self.informes, 'gina@grupovicaf.com', 'Aviso de Luis', self.lector)

@@ -21,7 +21,10 @@ def cuentas_de(user):
     return (
         CuentaCorreo.objects.filter(activa=True, accesos__usuario=user)
         .annotate(no_leidos=Count(
-            'mensajes', filter=Q(mensajes__leido=False, mensajes__carpeta__tipo='entrada'), distinct=True,
+            'mensajes', distinct=True,
+            # Lo que la persona envió a otra cuenta suya no le cuenta como nuevo (ver Mensaje.enviado_por).
+            filter=Q(mensajes__leido=False, mensajes__carpeta__tipo='entrada') & (
+                Q(mensajes__enviado_por__isnull=True) | ~Q(mensajes__enviado_por=user.pk)),
         ))
         .order_by('nombre')
     )
