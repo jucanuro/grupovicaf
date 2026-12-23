@@ -268,6 +268,8 @@ CORREO_FILTRAR_SUPLANTACION = os.environ.get('CORREO_FILTRAR_SUPLANTACION', 'Fal
 CORREO_URL_FIRMADA_SEGUNDOS = int(os.environ.get('CORREO_URL_FIRMADA_SEGUNDOS') or 300)
 # Límite total de adjuntos al redactar.
 CORREO_MAX_ADJUNTOS_BYTES = 25 * 1024 * 1024
+# Segundos que el envío espera en la cola para que «Deshacer» lo pueda frenar (HU-LIMS-62).
+CORREO_DESHACER_SEGUNDOS = int(os.environ.get('CORREO_DESHACER_SEGUNDOS') or 10)
 # Envío: 'simulado' (no sale nada) o 'smtp'. En dev el SMTP es Mailpit
 # (docker-compose.dev.yml); en producción, el SMTP de Amazon SES (Paso 5).
 # Es un SMTP aparte de EMAIL_* (avisos del sistema y formulario de contacto).

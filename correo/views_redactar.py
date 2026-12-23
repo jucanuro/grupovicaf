@@ -33,8 +33,8 @@ from .mensajeria import (
 )
 from .busqueda import indexar
 from .respuestas import (  # noqa: F401 (firma_por_defecto y _fmt se importan desde aquí)
-    _fmt, cita_html as _cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta, encolar_envio, firma_por_defecto,
-    firmas_de, original_de,
+    NoSePuedeDeshacer, _fmt, cita_html as _cita_html, copiar_adjuntos, cuentas_para_enviar, datos_respuesta,
+    deshacer_envio, encolar_envio, firma_por_defecto, firmas_de, original_de, segundos_para_deshacer,
 )
 from .directorio import sugerir
 from . import seguimiento
@@ -66,11 +66,23 @@ def _ir_al_borrador(request, b):
     return redirect(url + '?flotante=1' if _es_flotante(request) else url)
 
 
-def _flotante_listo(request, accion, texto, cuenta, pk):
-    """Fin de una ventana flotante: la página avisa a la bandeja (redactar_flotante_listo.js)."""
+def _flotante_listo(request, accion, texto, cuenta, pk, deshacer=False):
+    """Fin de una ventana flotante: la página avisa a la bandeja (redactar_flotante_listo.js).
+
+    Con `deshacer`, el aviso de la bandeja trae «Deshacer» por `segundos_para_deshacer()` (HU-LIMS-62)."""
     return _enmarcable(render(request, 'correo/redactar_flotante_listo.html', {
         'accion': accion, 'texto': texto, 'pk': pk, 'volver': reverse('bandeja_cuenta', args=[cuenta.slug]),
+        'deshacer_url': reverse('borrador_deshacer', args=[pk]) if deshacer else '',
+        'segundos': segundos_para_deshacer(),
     }))
+
+
+TEXTO_ENVIADO = 'Mensaje enviado.'
+TEXTO_EN_SALIDA = 'Mensaje en la Bandeja de salida. Se enviará en unos segundos.'
+
+
+def _texto_enviado():
+    return TEXTO_ENVIADO if segundos_para_deshacer() else TEXTO_EN_SALIDA
 
 
 PARTE = re.compile(r'(?:"[^"]*"|<[^>]*>|[^,;"<])+')
@@ -350,10 +362,32 @@ def enviar(request, pk):
         return _ir_al_borrador(request, b)
 
     encolar_envio(b, request.user, _cita_html(b, _original(b)))
+    deshacer = segundos_para_deshacer() > 0
     if _es_flotante(request):
-        return _flotante_listo(request, 'enviado', 'Mensaje en la Bandeja de salida. Se enviará en unos segundos.', b.cuenta, b.pk)
-    messages.success(request, 'Mensaje en la Bandeja de salida. Se enviará en unos segundos.')
+        return _flotante_listo(request, 'enviado', _texto_enviado(), b.cuenta, b.pk, deshacer=deshacer)
+    # El aviso de la bandeja lleva «Deshacer» (correo/_app.html lee la marca `deshacer:<pk>`).
+    messages.success(request, _texto_enviado(), extra_tags=f'deshacer:{b.pk}' if deshacer else '')
     return redirect('bandeja_cuenta', b.cuenta.slug)
+
+
+@require_POST
+@correo_requerido
+def deshacer(request, pk):
+    """«Deshacer» del aviso de envío (HU-LIMS-62): el mensaje vuelve a Borradores tal como estaba."""
+    m = exigir_mensaje(request.user, pk, GESTIONA)
+    por_fetch = request.headers.get('x-requested-with') == 'fetch'
+    try:
+        b = deshacer_envio(m, request.user)
+    except NoSePuedeDeshacer as e:
+        if por_fetch:
+            return JsonResponse({'ok': False, 'error': str(e)}, status=409)
+        messages.error(request, str(e))
+        return redirect('bandeja_cuenta', m.cuenta.slug)
+    texto = 'Envío deshecho. El mensaje volvió a Borradores.'
+    if por_fetch:
+        return JsonResponse({'ok': True, 'pk': b.pk, 'texto': texto, 'url': reverse('borrador', args=[b.pk])})
+    messages.success(request, texto)
+    return redirect('borrador', b.pk)
 
 
 @require_POST

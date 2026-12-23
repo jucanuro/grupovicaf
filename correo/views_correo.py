@@ -272,10 +272,9 @@ def mensaje_cuerpo(request, pk):
     mensaje = exigir_mensaje(request.user, pk)
     imagenes = request.GET.get('imagenes') == '1'
     html = _cuerpo_para_mostrar(mensaje, imagenes)
-    # Tema elegido (cookie de static/js/tema.js) para pintar ya oscuro y sin destello;
-    # correo.js lo corrige al cargar si se sigue el modo del sistema o se cambia en vivo.
-    oscuro = request.COOKIES.get('vicaf_tema') == 'oscuro'
-    respuesta = HttpResponse(render_to_string('correo/cuerpo.html', {'html': html, 'oscuro': oscuro}))
+    # El cuerpo va siempre sobre blanco, también en modo oscuro (pedido de Frank 2026-12-22:
+    # el HTML del remitente supone fondo blanco y oscurecido se lee peor).
+    respuesta = HttpResponse(render_to_string('correo/cuerpo.html', {'html': html}))
     respuesta['Content-Security-Policy'] = _csp_cuerpo(request, imagenes)
     respuesta['Cache-Control'] = 'private, no-store'
     return respuesta

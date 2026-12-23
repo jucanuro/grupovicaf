@@ -185,6 +185,8 @@ class Mensaje(models.Model):
     tamano = models.PositiveIntegerField(default=0)
 
     estado_envio = models.CharField(max_length=10, choices=ESTADOS, default=RECIBIDO)
+    cuerpo_antes_de_enviar = models.TextField(
+        blank=True, help_text='Cuerpo del borrador sin la cita, mientras se puede deshacer el envío (HU-LIMS-62).')
     intentos = models.PositiveSmallIntegerField(default=0)
     ultimo_error = models.TextField(blank=True)
     creado_por = models.ForeignKey(
@@ -289,6 +291,7 @@ class EventoMensaje(models.Model):
     ARCHIVO, ELIMINO, ENVIO, ATENDIO, MARCO = 'archivo', 'elimino', 'envio', 'atendio', 'marco'
     ESTADO, PRIORIDAD, ETIQUETA, NOTA = 'estado', 'prioridad', 'etiqueta', 'nota'
     VINCULO, TAREA, PLAZO, REQUERIM = 'vinculo', 'tarea', 'plazo', 'requerim'
+    DESHIZO = 'deshizo'
     TIPOS = [
         (ABRIO, 'abrió'),
         (RESPONDIO, 'respondió'),
@@ -308,6 +311,7 @@ class EventoMensaje(models.Model):
         (TAREA, 'creó una tarea'),
         (PLAZO, 'cambió el vencimiento'),
         (REQUERIM, 'registró un requerimiento'),
+        (DESHIZO, 'deshizo el envío'),
     ]
 
     hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='eventos')

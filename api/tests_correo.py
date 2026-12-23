@@ -412,3 +412,43 @@ class BuscarYContactosTests(BaseAPICorreo):
         self.assertIn('ana@cliente.example', [c['correo'] for c in r.json()])
         self.assertNotIn('obra@otra.example', [c['correo'] for c in self.como(self.gestor).get(
             self.url('correo_contactos')).json()])
+
+
+class DeshacerEnvioTests(BaseAPICorreo):
+    """HU-LIMS-62: la app deshace el envío igual que la web (vuelve a Borradores con todo)."""
+
+    def test_enviar_borrador_y_deshacer(self):
+        api = self.como(self.gestor)
+        b = api.post(self.url('correo_borradores'), {'cuenta': 'informes', 'para': ['obra@cliente.example'],
+                                                     'asunto': 'Informe', 'texto': 'Va el informe.'}, format='json').json()
+        archivo = SimpleUploadedFile('informe.pdf', b'%PDF', content_type='application/pdf')
+        api.post(self.url('correo_borrador_adjuntos', b['id']), {'archivo': archivo}, format='multipart')
+        r = api.post(self.url('correo_borrador_enviar', b['id']))  # sin on_commit: sigue en la cola
+        self.assertEqual(r.status_code, 202)
+        self.assertEqual(r.json()['deshacer_segundos'], 10)
+
+        r = api.post(self.url('correo_deshacer_envio', b['id']))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['id'], b['id'])
+        self.assertIn('Va el informe.', r.json()['cuerpo_texto'])
+        self.assertEqual([a['nombre'] for a in r.json()['adjuntos']], ['informe.pdf'])
+        self.assertEqual(api.get(self.url('correo_borrador', b['id'])).status_code, 200)
+        self.assertEqual(api.post(self.url('correo_deshacer_envio', b['id'])).status_code, 409)
+
+    def test_respuesta_rapida_se_deshace_y_queda_como_borrador(self):
+        api = self.como(self.gestor)
+        r = api.post(self.url('correo_responder', self.m.hilo_id), {'texto': 'Le confirmo.'}, format='json')
+        self.assertEqual(r.status_code, 202)
+        self.assertEqual(r.json()['deshacer_segundos'], 10)
+        pk = r.json()['id']
+        self.assertEqual(self.como(self.jefe).post(self.url('correo_deshacer_envio', pk)).status_code, 409)
+        self.assertEqual(self.como(self.ajeno).post(self.url('correo_deshacer_envio', pk)).status_code, 404)
+        r = self.como(self.gestor).post(self.url('correo_deshacer_envio', pk))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['modo'], 'responder')
+        self.assertNotIn('Necesitamos ensayar', r.json()['cuerpo_texto'])
+
+    def test_ya_enviado_no_se_deshace(self):
+        r = self.responder(self.gestor, self.m.hilo_id)  # con on_commit: sale enseguida
+        r = self.como(self.gestor).post(self.url('correo_deshacer_envio', r.json()['id']))
+        self.assertEqual(r.status_code, 409)

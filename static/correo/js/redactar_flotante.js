@@ -32,18 +32,60 @@
     };
 
     // ------------------------------------------------------------- avisos
-    var avisar = function (texto, tipo) {
+    var avisar = function (texto, tipo, deshacer) {
         var caja = document.createElement('div');
         caja.className = 'avisos avisos--izq';
         caja.setAttribute('role', 'status');
         caja.setAttribute('data-aviso-flotante', '');
         var p = document.createElement('p');
         p.className = 'avisos__item avisos__item--' + (tipo || 'success');
-        p.textContent = texto;
+        var span = document.createElement('span');
+        span.textContent = texto;
+        p.appendChild(span);
         caja.appendChild(p);
         document.body.appendChild(caja);
-        window.setTimeout(function () { caja.classList.add('avisos--ocultar'); }, 4500);
-        window.setTimeout(function () { caja.remove(); }, 5200);
+        var cerrar = function (ms) {
+            window.setTimeout(function () { caja.classList.add('avisos--ocultar'); }, ms);
+            window.setTimeout(function () { caja.remove(); }, ms + 700);
+        };
+        if (!deshacer || !(deshacer.segundos > 0)) { cerrar(4500); return; }
+        // «Deshacer» (HU-LIMS-62): el envío espera en el servidor; si se pulsa a tiempo vuelve a Borradores
+        // y se reabre en una ventana con todo lo escrito y los adjuntos.
+        p.classList.add('avisos__item--deshacer');
+        var boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'avisos__deshacer';
+        p.appendChild(boton);
+        var restan = deshacer.segundos;
+        var pintar = function () { boton.textContent = 'Deshacer (' + restan + ')'; };
+        pintar();
+        var reloj = window.setInterval(function () {
+            restan -= 1;
+            if (restan > 0) { pintar(); return; }
+            window.clearInterval(reloj);
+            boton.remove();
+            cerrar(2500);
+        }, 1000);
+        boton.addEventListener('click', function () {
+            window.clearInterval(reloj);
+            boton.disabled = true;
+            boton.textContent = 'Deshaciendo…';
+            fetch(deshacer.url, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'X-CSRFToken': deshacer.csrf, 'x-requested-with': 'fetch' }
+            }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); }).then(function (d) {
+                caja.remove();
+                if (d.ok) {
+                    abrir(urlBorrador(d.pk), String(d.pk), false);
+                    avisar(d.texto || 'Envío deshecho.');
+                } else {
+                    avisar(d.error || 'No se pudo deshacer el envío.', 'error');
+                }
+            }).catch(function () {
+                caja.remove();
+                avisar('No se pudo deshacer el envío (sin conexión).', 'error');
+            });
+        });
     };
 
     // ------------------------------------------------------------ estado
@@ -201,7 +243,9 @@
             recordar();
         } else if (e.data.evento === 'listo') {
             quitar(v);
-            avisar(e.data.texto || 'Listo.');
+            avisar(e.data.texto || 'Listo.', null, e.data.deshacer ? {
+                url: e.data.deshacer, segundos: e.data.segundos, csrf: e.data.csrf
+            } : null);
         }
     });
     velo.addEventListener('click', function () { ventanas.forEach(function (v) { if (v.exp) { expandir(v, false); } }); });

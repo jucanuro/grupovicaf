@@ -91,7 +91,15 @@ class CorreoApi {
   Future<Borrador> quitarAdjunto(int borrador, int adjunto) async =>
       Borrador.json(await c.delete('correo/borradores/$borrador/adjuntos/$adjunto/'));
 
-  Future<void> enviarBorrador(int id) => c.post('correo/borradores/$id/enviar/');
+  /// Pone el borrador en la Bandeja de salida. Devuelve los segundos en que se puede deshacer (0 = no se puede).
+  Future<int> enviarBorrador(int id) async {
+    final d = await c.post('correo/borradores/$id/enviar/');
+    return d is Map<String, dynamic> ? (d['deshacer_segundos'] as int? ?? 0) : 0;
+  }
+
+  /// «Deshacer» del envío (HU-LIMS-62): el mensaje vuelve a Borradores con lo escrito y los adjuntos.
+  /// Si ya salió, el servidor responde 409 (ApiError con el motivo).
+  Future<Borrador> deshacerEnvio(int id) async => Borrador.json(await c.post('correo/mensajes/$id/deshacer/'));
 
   Future<List<Contacto>> contactos(String q) async =>
       ((await c.get('correo/contactos/', query: {'q': q})) as List).map((e) => Contacto.json(e as Map<String, dynamic>)).toList();

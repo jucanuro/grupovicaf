@@ -88,7 +88,7 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
     final e = _e!;
     final cuenta = e.cuenta;
     if (cuenta == null) return;
-    final enviado = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) =>
@@ -96,7 +96,7 @@ class _PantallaBandejaState extends State<PantallaBandeja> {
       ),
     );
     if (!mounted) return;
-    if (enviado == true) avisar(context, 'Enviando… queda en la Bandeja de salida hasta que salga.');
+    // El aviso «Mensaje enviado · Deshacer» lo pone el redactor (HU-LIMS-62).
     e.refrescar();
   }
 
