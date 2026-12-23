@@ -153,6 +153,62 @@ test.describe('plataforma de correo', () => {
         expect(violaciones).toEqual([]);
     });
 
+    test('destinatarios: elegir varios en Para y arrastrarlos a CC y CCO, como Gmail', async ({ page }) => {
+        const violaciones = vigilarCsp(page);
+        const origen = await abrirCorreo(page, 'informes');
+        await page.goto(`${origen}/redactar/?cuenta=informes&flotante=1`);
+        const para = page.locator('#r-para');
+        await para.focus();
+        await para.pressSequentially('a@cliente.example, b@cliente.example, c@cliente.example, d@cliente.example,');
+        const enPara = page.locator('.autocompletar:has(#r-para) .ficha');
+        await expect(enPara).toHaveCount(4);
+        const ficha = (correo) => page.locator(`.ficha[data-correo="${correo}"]`);
+        // Arrastre a mano: las filas CC/CCO ocultas aparecen recién al empezar a arrastrar.
+        const arrastrar = async (desde, hasta) => {
+            await desde.hover();
+            await page.mouse.down();
+            await page.mouse.move(10, 10, { steps: 5 });
+            await expect(page.locator('#r-cc')).toBeVisible();
+            await expect(page.locator('#r-cco')).toBeVisible();
+            await hasta.hover();
+            await page.mouse.up();
+        };
+
+        // Clic elige una; Ctrl+clic suma otra; Mayús+clic elige un rango.
+        await ficha('b@cliente.example').click();
+        await expect(page.locator('.ficha--elegida')).toHaveCount(1);
+        await ficha('c@cliente.example').click({ modifiers: ['Control'] });
+        await expect(page.locator('.ficha--elegida')).toHaveCount(2);
+
+        // Con CC oculto: al arrastrar se abre la fila y se suelta ahí (o sobre su etiqueta).
+        await expect(page.locator('#r-cc')).toBeHidden();
+        await arrastrar(ficha('b@cliente.example'), page.locator('#r-cc'));
+        await expect(page.locator('#fila-cc .ficha')).toHaveCount(2);
+        await expect(enPara).toHaveCount(2);
+        await expect(page.locator('input[type="hidden"][name="cc"]')).toHaveValue('b@cliente.example, c@cliente.example');
+        await expect(page.locator('input[type="hidden"][name="para"]')).toHaveValue('a@cliente.example, d@cliente.example');
+        // CCO no recibió nada: vuelve a ocultarse.
+        await expect(page.locator('#r-cco')).toBeHidden();
+
+        // Una sola ficha sin elegir antes también se arrastra (de CC a CCO).
+        await arrastrar(ficha('c@cliente.example'), page.locator('#r-cco'));
+        await expect(page.locator('input[type="hidden"][name="cco"]')).toHaveValue('c@cliente.example');
+        await expect(page.locator('input[type="hidden"][name="cc"]')).toHaveValue('b@cliente.example');
+
+        // Y de vuelta a Para, soltando sobre su etiqueta.
+        await arrastrar(ficha('b@cliente.example'), page.locator('label[for="r-para"]'));
+        await expect(page.locator('input[type="hidden"][name="para"]')).toHaveValue('a@cliente.example, d@cliente.example, b@cliente.example');
+        await expect(page.locator('input[type="hidden"][name="cc"]')).toHaveValue('');
+
+        // Lo movido se guarda en el borrador.
+        await page.evaluate(() => window.vicafRedactar.guardar());
+        const pk = await page.locator('#form-redactar').getAttribute('data-pk');
+        await page.goto(`${origen}/redactar/${pk}/?flotante=1`);
+        await expect(page.locator('input[type="hidden"][name="cco"]')).toHaveValue('c@cliente.example');
+        await expect(page.locator('#r-cco')).toBeVisible();
+        expect(violaciones).toEqual([]);
+    });
+
     test('la Bandeja de salida muestra el envío fallido y permite reintentar', async ({ page }) => {
         await abrirCorreo(page, 'informes');
         await page.locator('.grupo-cuenta[data-cuenta="informes"]').getByRole('link', { name: /Bandeja de salida/ }).click();

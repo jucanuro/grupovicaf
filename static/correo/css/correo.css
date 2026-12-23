@@ -760,6 +760,12 @@ a.adjunto:hover { border-color: var(--acento); background: var(--acento-suave); 
 .ficha__quitar { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
     background: transparent; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
 .ficha__quitar:hover { background: rgba(15, 23, 42, .12); }
+/* Elegir y arrastrar fichas entre Para, CC y CCO (como Gmail). */
+.ficha[draggable="true"] { cursor: grab; }
+.ficha--elegida, .ficha--elegida:hover { background: var(--acento); color: var(--blanco); }
+.ficha--fantasma { position: fixed; top: -100px; left: -100px; padding: 0 12px; font-weight: 600; }
+.redactor--arrastrando .destinatarios { border-style: dashed; }
+.destinatarios.destinatarios--soltar { border-color: var(--acento); background: #EFF6FF; outline: 2px dashed var(--acento); outline-offset: 1px; }
 .editor__barra.ql-toolbar.ql-snow { border: 1px solid var(--borde); border-radius: 12px 12px 0 0; background: #F8FAFC; font-family: var(--texto); }
 .editor.ql-container.ql-snow { border: 1px solid var(--borde); border-top: 0; border-radius: 0 0 12px 12px; font-family: var(--texto); font-size: 15px; }
 .editor .ql-editor { min-height: 280px; line-height: 1.4; }
@@ -1018,6 +1024,8 @@ html.dark .ficha { background: #1B273B; }
 html.dark .ficha:hover { background: #24324A; }
 html.dark .ficha--invalida { border-color: rgba(239, 68, 68, .5); }
 html.dark .ficha__quitar:hover { background: rgba(255, 255, 255, .12); }
+html.dark .ficha--elegida, html.dark .ficha--elegida:hover { background: #2563EB; color: #fff; }
+html.dark .destinatarios.destinatarios--soltar { background: rgba(37, 99, 235, .15); }
 html.dark .cita { background: #162133; }
 html.dark .dialogo::backdrop { background: rgba(0, 0, 0, .55); }
 
