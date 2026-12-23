@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from trabajadores.testing import crear_trabajador, rol_con_permisos
 
-from . import acceso, operaciones as op, reglas
+from . import acceso, archivos, operaciones as op, reglas
 from .middleware import URLCONF
 from .models import (Aviso, Capacitacion, CodigoAcceso, Convocatoria, EventoCapacitacion, Evidencia, Examen,
                      PerfilCapacitacion, Pregunta, Recuperacion, Resultado, SolicitudReapertura)
@@ -1189,3 +1189,64 @@ class ExamenEnLineaCapacitadorTests(Base):
         repetidas[2]['opciones'][1]['texto'] = '  CORRECTA '
         with self.assertRaisesMessage(ValidationError, 'alternativas repetidas'):
             op.armar_examen_capacitador(cap, repetidas, entregar=True, actor=self.u_cap)
+
+
+class CorregirEvidenciaTests(Base):
+    """Pedido del Gerente (2026-12-23): las otras evidencias las sube el capacitador, pero solo RR. HH. las corrige.
+    Nada se borra: el archivo anterior queda en el almacén y la bitácora guarda el cambio y el motivo."""
+
+    def registro(self, cap):
+        return cap.evidencias.get(tipo=Evidencia.REGISTRO_FIRMADO)
+
+    def test_rrhh_reemplaza_archivo_y_queda_en_historial(self):
+        cap = self.ejecutada()
+        ev = self.registro(cap)
+        ruta_vieja, sha_viejo = ev.archivo, ev.sha256
+        self.entrar(self.rrhh)
+        html = self.client.get(url('capacitacion', cap.pk)).content.decode()
+        self.assertIn('Otras evidencias', html)
+        self.assertIn(f'dlg-ev-{ev.pk}', html)
+        nuevo = SimpleUploadedFile('asistencia-corregida.pdf', b'%PDF-1.4 otro contenido', 'application/pdf')
+        r = self.client.post(url('corregir_evidencia', ev.pk), {'archivo': nuevo, 'motivo': 'Se subió la lista equivocada'})
+        self.assertRedirects(r, url('capacitacion', cap.pk))
+        ev.refresh_from_db()
+        self.assertEqual(ev.nombre, 'asistencia-corregida.pdf')
+        self.assertNotEqual(ev.sha256, sha_viejo)
+        self.assertEqual(ev.subido_por, self.u_rrhh)
+        self.assertTrue(archivos.obtener_almacen().exists(ruta_vieja))  # el anterior no se borra
+        evento = cap.eventos.get(accion__startswith='Evidencia corregida')
+        self.assertEqual(evento.cambios['ruta_anterior'][0], ruta_vieja)
+        self.assertEqual(evento.cambios['motivo'][1], 'Se subió la lista equivocada')
+
+    def test_rrhh_cambia_tipo_entre_registro_y_examen(self):
+        cap = self.ejecutada()
+        ev = self.registro(cap)
+        self.entrar(self.rrhh)
+        self.client.post(url('corregir_evidencia', ev.pk), {'tipo': Evidencia.EXAMEN_CAPACITADOR, 'motivo': 'Era el examen'})
+        ev.refresh_from_db()
+        self.assertEqual(ev.tipo, Evidencia.EXAMEN_CAPACITADOR)
+
+    def test_sin_motivo_o_sin_cambio_no_corrige(self):
+        cap = self.ejecutada()
+        ev = self.registro(cap)
+        self.entrar(self.rrhh)
+        self.client.post(url('corregir_evidencia', ev.pk), {'archivo': pdf(), 'motivo': ''})
+        self.client.post(url('corregir_evidencia', ev.pk), {'motivo': 'Nada que cambiar'})
+        ev.refresh_from_db()
+        self.assertFalse(cap.eventos.filter(accion__startswith='Evidencia corregida').exists())
+        with self.assertRaises(ValidationError):
+            op.corregir_evidencia(cap.evidencias.get(tipo=Evidencia.FOTO_SESION), motivo='x', archivo=pdf())
+
+    def test_capacitador_solo_sube_no_corrige(self):
+        cap = self.ejecutada()
+        ev = self.registro(cap)
+        sha = ev.sha256
+        for perfil in (self.capacitador, self.ana):
+            self.entrar(perfil)
+            r = self.client.post(url('corregir_evidencia', ev.pk), {'archivo': pdf(), 'motivo': 'Quiero cambiarlo'})
+            self.assertEqual(r.status_code, 403)
+        ev.refresh_from_db()
+        self.assertEqual(ev.sha256, sha)
+        # Sigue pudiendo subir lo suyo (el examen).
+        self.entrar(self.capacitador)
+        self.assertEqual(self.client.get(url('entregar_examen', cap.pk)).status_code, 200)

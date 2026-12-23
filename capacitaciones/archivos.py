@@ -34,16 +34,21 @@ def validar(archivo, *, solo_imagen=False):
         raise ValidationError('Tipo de archivo no admitido.' if not solo_imagen else 'Debe ser una foto.')
 
 
-def guardar(archivo, capacitacion, tipo, usuario):
+def almacenar(archivo, capacitacion, tipo):
+    """Sube el archivo al almacén privado y devuelve los campos de la Evidencia (sin crearla)."""
     validar(archivo)
     contenido = archivo.read()
     ext = os.path.splitext(archivo.name)[1].lower()
     ruta = f'capacitaciones/{capacitacion.pk}/{tipo}/{uuid.uuid4().hex}{ext}'
     nombre_guardado = obtener_almacen().save(ruta, ContentFile(contenido))
-    return Evidencia.objects.create(
-        capacitacion=capacitacion, tipo=tipo, archivo=nombre_guardado, nombre=os.path.basename(archivo.name)[:255],
-        tipo_mime=mimetypes.guess_type(archivo.name)[0] or 'application/octet-stream', tamano=len(contenido),
-        sha256=hashlib.sha256(contenido).hexdigest(), subido_por=usuario)
+    return {'archivo': nombre_guardado, 'nombre': os.path.basename(archivo.name)[:255],
+            'tipo_mime': mimetypes.guess_type(archivo.name)[0] or 'application/octet-stream',
+            'tamano': len(contenido), 'sha256': hashlib.sha256(contenido).hexdigest()}
+
+
+def guardar(archivo, capacitacion, tipo, usuario):
+    return Evidencia.objects.create(capacitacion=capacitacion, tipo=tipo, subido_por=usuario,
+                                    **almacenar(archivo, capacitacion, tipo))
 
 
 def abrir(evidencia):
