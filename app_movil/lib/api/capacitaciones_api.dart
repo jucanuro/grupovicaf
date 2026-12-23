@@ -92,6 +92,15 @@ class CapacitacionesApi {
   Future<List<int>> evidencia(int id) => c.bytes('$_b/evidencias/$id/');
   Future<void> quitarFoto(int id) async => c.delete('$_b/evidencias/$id/');
 
+  /// Solo RR. HH.: reemplaza el archivo y/o cambia el tipo (registro firmado ↔ examen) con motivo; nada se borra.
+  Future<String> corregirEvidencia(int id, {required String motivo, String? tipo, ArchivoSubir? archivo}) async => _detalle(
+    await c.multipart(
+      '$_b/evidencias/$id/',
+      {'motivo': motivo, 'tipo': ?tipo},
+      [if (archivo != null) ArchivoSubir('archivo', archivo.nombre, archivo.bytes)],
+    ),
+  );
+
   Future<(List<Aviso>, int, int)> avisos({bool soloSinLeer = false, int desde = 0}) async {
     final r = await c.get('$_b/avisos/', query: {if (soloSinLeer) 'solo': 'sin_leer', 'desde': '$desde'}) as Map<String, dynamic>;
     return (

@@ -259,6 +259,27 @@ class RrhhTests(BaseApi):
         self.assertEqual(r.status_code, 400)
         self.assertTrue(Capacitacion.objects.filter(pk=cap.pk).exists())
 
+    def test_corregir_evidencia_solo_rrhh_y_sin_borrar(self):
+        cap = self.ejecutada()
+        ev = cap.evidencias.get(tipo=Evidencia.REGISTRO_FIRMADO)
+        sha_viejo = ev.sha256
+        # El capacitador solo sube: no corrige.
+        r = self.como(self.u_cap).post(self.url('cap_evidencia', ev.pk), {'motivo': 'x'}, format='multipart')
+        self.assertEqual(r.status_code, 403)
+        api = self.como(self.u_rrhh)
+        ficha = api.get(self.url('cap_capacitacion', cap.pk)).json()
+        fila = next(e for e in ficha['evidencias'] if e['id'] == ev.pk)
+        self.assertEqual(len(fila['tipos_corregir']), 2)
+        self.assertEqual(api.post(self.url('cap_evidencia', ev.pk), {'archivo': SimpleUploadedFile(
+            'a.pdf', b'%PDF-1.4 a', 'application/pdf')}, format='multipart').status_code, 400)  # sin motivo
+        r = api.post(self.url('cap_evidencia', ev.pk), {'motivo': 'Lista equivocada', 'archivo': SimpleUploadedFile(
+            'corregida.pdf', b'%PDF-1.4 otro', 'application/pdf')}, format='multipart')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['evidencia']['nombre'], 'corregida.pdf')
+        ev.refresh_from_db()
+        self.assertNotEqual(ev.sha256, sha_viejo)
+        self.assertTrue(Evidencia.objects.filter(pk=ev.pk).exists())
+
     def test_eliminar_creada_por_error(self):
         cap = self.capacitacion(fecha=date(2027, 1, 10))
         api = self.como(self.u_rrhh)

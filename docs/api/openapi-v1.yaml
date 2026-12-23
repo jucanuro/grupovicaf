@@ -593,8 +593,8 @@ paths:
   /api/v1/capacitaciones/evidencias/{id}/:
     get:
       operationId: capacitaciones_evidencias_retrieve
-      description: GET el archivo (fotos en la app); DELETE quita una foto de la sesión
-        (RR. HH.; queda al menos una).
+      description: GET el archivo (fotos en la app); POST la corrige (RR. HH.); DELETE
+        quita una foto de la sesión (queda una).
       parameters:
       - in: path
         name: id
@@ -613,10 +613,42 @@ paths:
                 type: string
                 format: binary
           description: ''
+    post:
+      operationId: capacitaciones_evidencias_create
+      description: 'Solo RR. HH. corrige una evidencia ya subida (multipart: motivo,
+        archivo y/o tipo); nada se borra.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
     delete:
       operationId: capacitaciones_evidencias_destroy
-      description: GET el archivo (fotos en la app); DELETE quita una foto de la sesión
-        (RR. HH.; queda al menos una).
+      description: GET el archivo (fotos en la app); POST la corrige (RR. HH.); DELETE
+        quita una foto de la sesión (queda una).
       parameters:
       - in: path
         name: id

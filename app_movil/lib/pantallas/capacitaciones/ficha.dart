@@ -401,12 +401,33 @@ class _PantallaFichaState extends State<PantallaFicha> {
             leading: Icon(e.esImagen ? Icons.image_rounded : Icons.description_rounded),
             title: Text(e.tipoVisible),
             subtitle: Text(e.nombre),
-            trailing: const Icon(Icons.open_in_new_rounded),
+            trailing: f.puedeHacer('editar') && e.tipo != 'foto_sesion'
+                ? IconButton(
+                    key: Key('cap-corregir-ev-${e.id}'),
+                    tooltip: 'Corregir',
+                    icon: const Icon(Icons.edit_document),
+                    onPressed: () => _corregir(e),
+                  )
+                : const Icon(Icons.open_in_new_rounded),
             onTap: () => abrirEnNavegador(context, '/evidencias/${e.id}/?ver=1'),
           ),
       ],
     ),
   );
+
+  /// Solo RR. HH. corrige una evidencia ya subida (pedido del Gerente 2026-12-23): archivo nuevo y/o tipo, con motivo.
+  /// El archivo anterior queda guardado y la bitácora registra el cambio.
+  Future<void> _corregir(Evidencia e) async {
+    final r = await showModalBottomSheet<(String, String?, ArchivoSubir?)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CorregirEvidencia(e),
+    );
+    if (r == null || !mounted) return;
+    final api = context.capacitaciones;
+    await _accion(() => api.corregirEvidencia(e.id, motivo: r.$1, tipo: r.$2, archivo: r.$3));
+  }
 
   Widget _reprogramaciones(Ficha f, Colores c) => Seccion(
     icono: Icons.event_repeat_rounded,
@@ -646,6 +667,81 @@ class _PantallaResultadoCapState extends State<PantallaResultadoCap> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _CorregirEvidencia extends StatefulWidget {
+  const _CorregirEvidencia(this.e);
+  final Evidencia e;
+
+  @override
+  State<_CorregirEvidencia> createState() => _CorregirEvidenciaState();
+}
+
+class _CorregirEvidenciaState extends State<_CorregirEvidencia> {
+  final _motivo = TextEditingController();
+  late String _tipo = widget.e.tipo;
+  ArchivoSubir? _archivo;
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.e;
+    final c = context.col;
+    final cambia = _archivo != null || _tipo != e.tipo;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Corregir ${e.tipoVisible.toLowerCase()}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Actual: ${e.nombre}. El archivo anterior queda guardado en el historial.', style: TextStyle(color: c.suave)),
+          if (e.tiposCorregir.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: const Key('cap-ev-tipo'),
+              initialValue: _tipo,
+              decoration: const InputDecoration(labelText: 'Tipo'),
+              items: [for (final t in e.tiposCorregir) DropdownMenuItem(value: t.valor, child: Text(t.texto))],
+              onChanged: (v) => setState(() => _tipo = v!),
+            ),
+          ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('cap-ev-archivo'),
+            icon: const Icon(Icons.attach_file_rounded),
+            label: Text(_archivo?.nombre ?? 'Elegir archivo nuevo (opcional)', overflow: TextOverflow.ellipsis),
+            onPressed: () async {
+              final a = await elegirDocumento(context, 'Archivo nuevo');
+              if (a != null && mounted) setState(() => _archivo = a);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('cap-ev-motivo'),
+            controller: _motivo,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Motivo de la corrección'),
+            onChanged: (_) => setState(() {}),
+          ),
+          FilledButton(
+            key: const Key('cap-ev-guardar'),
+            onPressed: cambia && _motivo.text.trim().isNotEmpty
+                ? () => Navigator.pop(context, (_motivo.text.trim(), _tipo != e.tipo ? _tipo : null, _archivo))
+                : null,
+            child: const Text('Guardar corrección'),
+          ),
+        ],
       ),
     );
   }

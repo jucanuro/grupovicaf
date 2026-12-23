@@ -31,7 +31,7 @@ from rest_framework.views import APIView
 from capacitaciones import acceso, archivos, operaciones as op, reglas
 from capacitaciones import views as web
 from capacitaciones.avisos import sin_leer
-from capacitaciones.forms import (AmpliarForm, CancelarForm, CapacitacionForm, ConfiguracionForm,
+from capacitaciones.forms import (AmpliarForm, CancelarForm, CapacitacionForm, ConfiguracionForm, CorregirEvidenciaForm,
                                   ConfirmarRecuperacionForm, EjecucionForm, EntregarExamenForm, FotosForm, HoraForm,
                                   PersonaForm, RecuperacionForm, ReprogramarForm, correo_lims, personal_lims_sin_perfil)
 from capacitaciones.middleware import URLCONF
@@ -118,7 +118,9 @@ def _cap_corta(cap):
 def _evidencia(ev):
     return {'id': ev.pk, 'tipo': ev.tipo, 'tipo_visible': ev.get_tipo_display(), 'nombre': ev.nombre,
             'tipo_mime': ev.tipo_mime, 'tamano': ev.tamano, 'es_imagen': ev.tipo_mime.startswith('image/'),
-            'creado': ev.creado}
+            'creado': ev.creado,
+            'tipos_corregir': ([{'valor': k, 'texto': v} for k, v in Evidencia.TIPOS if k in op.TIPOS_INTERCAMBIABLES]
+                               if ev.tipo in op.TIPOS_INTERCAMBIABLES else [])}
 
 
 def _resultado(r):
@@ -462,7 +464,9 @@ class RecuperacionView(APIView):
 
 
 class EvidenciaView(APIView):
-    """GET el archivo (fotos en la app); DELETE quita una foto de la sesión (RR. HH.; queda al menos una)."""
+    """GET el archivo (fotos en la app); POST la corrige (RR. HH.); DELETE quita una foto de la sesión (queda una)."""
+
+    parser_classes = [MultiPartParser, FormParser]
 
     @extend_schema(tags=[TAG], responses={(200, 'application/octet-stream'): OpenApiTypes.BINARY})
     def get(self, request, pk):
@@ -479,6 +483,22 @@ class EvidenciaView(APIView):
             return FileResponse(archivos.abrir(ev), filename=ev.nombre, content_type=ev.tipo_mime)
         except (FileNotFoundError, OSError):
             raise Http404
+
+    @ESQUEMA
+    def post(self, request, pk):
+        """Solo RR. HH. corrige una evidencia ya subida (multipart: motivo, archivo y/o tipo); nada se borra."""
+        _exigir_admin(request)
+        ev = get_object_or_404(Evidencia, pk=pk)
+        form = CorregirEvidenciaForm(request.data, request.FILES, evidencia=ev)
+        if not form.is_valid():
+            return _errores(form)
+        try:
+            ev = op.corregir_evidencia(ev, motivo=form.cleaned_data['motivo'], archivo=form.cleaned_data.get('archivo'),
+                                       tipo=form.cleaned_data.get('tipo'), actor=request.user, request=request)
+        except ValidationError as exc:
+            return _errores(exc)
+        return Response({'detail': 'Evidencia corregida. El archivo anterior queda guardado en el historial.',
+                         'evidencia': _evidencia(ev)})
 
     @ESQUEMA
     def delete(self, request, pk):

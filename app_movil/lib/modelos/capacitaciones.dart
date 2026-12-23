@@ -268,6 +268,9 @@ class Evidencia {
   String get tipoVisible => j['tipo_visible'] as String? ?? '';
   String get nombre => j['nombre'] as String? ?? '';
   bool get esImagen => j['es_imagen'] as bool? ?? false;
+
+  /// Tipos a los que RR. HH. puede pasarla (registro firmado ↔ examen); vacío si el tipo no cambia.
+  List<Eleccion> get tiposCorregir => Eleccion.lista(j['tipos_corregir']);
 }
 
 class FilaPlan extends CapCorta {

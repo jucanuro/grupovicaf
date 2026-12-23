@@ -476,7 +476,7 @@ de cada técnico con «Abrir», «Medir y pesar todas primero» (`lims/solicitud
 `medidas_lote`; `PantallaMedidas(ruta:)` sirve a la hoja del día y a la solicitud) y cada ensayo (en proceso / por registrar /
 terminados, fotos N de 6) abre su registro (`PantallaRegistro`). Pantalla `resultados_solicitud.dart`.
 **Capacitaciones en la app** (Decisión Gerente 2026-12-23, DP-APP-30/31 A y luego «lo que tiene escritorio en modo app»):
-`api/capacitaciones.py` (`/api/v1/capacitaciones/…`, 34 rutas) sobre `capacitaciones/operaciones.py`, los mismos formularios y
+`api/capacitaciones.py` (`/api/v1/capacitaciones/…`, 35 rutas; RR. HH. corrige evidencias con POST `evidencias/<id>/`) sobre `capacitaciones/operaciones.py`, los mismos formularios y
 `capacitaciones/acceso.py` (sin reglas propias; `views.datos_indicadores` lo comparten web y API). Solo usuarios del LIMS con
 `PerfilCapacitacion`; el personal sin clave sigue entrando con el código en la web. Descargas por `capacitaciones/enlace/`
 (enlace firmado de un solo uso a la web). Pantallas en `app_movil/lib/pantallas/capacitaciones/`.
