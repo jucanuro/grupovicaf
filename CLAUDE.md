@@ -475,6 +475,11 @@ solicitud iniciada muestra lo mismo que `/proyectos/resultados/solicitud/<id>/` 
 de cada técnico con «Abrir», «Medir y pesar todas primero» (`lims/solicitudes/<id>/medidas/`, `lineas_medidas_solicitud` + la misma
 `medidas_lote`; `PantallaMedidas(ruta:)` sirve a la hoja del día y a la solicitud) y cada ensayo (en proceso / por registrar /
 terminados, fotos N de 6) abre su registro (`PantallaRegistro`). Pantalla `resultados_solicitud.dart`.
+**Capacitaciones en la app** (Decisión Gerente 2026-12-23, DP-APP-30/31 A y luego «lo que tiene escritorio en modo app»):
+`api/capacitaciones.py` (`/api/v1/capacitaciones/…`, 35 rutas; RR. HH. corrige evidencias con POST `evidencias/<id>/`) sobre `capacitaciones/operaciones.py`, los mismos formularios y
+`capacitaciones/acceso.py` (sin reglas propias; `views.datos_indicadores` lo comparten web y API). Solo usuarios del LIMS con
+`PerfilCapacitacion`; el personal sin clave sigue entrando con el código en la web. Descargas por `capacitaciones/enlace/`
+(enlace firmado de un solo uso a la web). Pantallas en `app_movil/lib/pantallas/capacitaciones/`.
 Guía en `app_movil/README.md`. Si cambia un endpoint, actualizar `app_movil/lib/api/` y `test/datos.dart`.
 **Oferta técnico-económica (FOR-001 v7).** El PDF de la cotización
 (`servicios/oferta_pdf.py` + `templates/servicios/oferta_pdf.html`, WeasyPrint)

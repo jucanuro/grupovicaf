@@ -33,6 +33,11 @@ class ApiError implements Exception {
         final v = e.value;
         if (e.key == 'detail' && v is String) {
           mensaje = v;
+        } else if (e.key == 'errores' && v is Map) {
+          // Errores por campo de los formularios de capacitaciones: {"errores": {"tema": ["…"]}}.
+          for (final f in v.entries) {
+            if (f.value is List) campos['${f.key}'] = (f.value as List).map((x) => '$x').toList();
+          }
         } else if (v is List) {
           campos['${e.key}'] = v.map((x) => '$x').toList();
         } else if (v is String) {
@@ -55,6 +60,14 @@ class ApiError implements Exception {
 
   @override
   String toString() => mensaje;
+}
+
+/// Un archivo para [ApiCliente.multipart].
+class ArchivoSubir {
+  const ArchivoSubir(this.campo, this.nombre, this.bytes);
+  final String campo;
+  final String nombre;
+  final List<int> bytes;
 }
 
 /// Dónde se guardan los tokens. En el celular, el almacenamiento cifrado de Android.
@@ -170,6 +183,27 @@ class ApiCliente {
   Future<dynamic> subirFoto(String ruta, List<int> bytes, {String nombre = 'foto.jpg'}) => _enviar(() {
     final r = http.MultipartRequest('POST', uri(ruta));
     r.files.add(http.MultipartFile.fromBytes('foto', bytes, filename: nombre));
+    return r;
+  });
+
+  /// Formulario multipart con campos (un `List` repite el campo) y varios archivos (capacitaciones: fotos de la
+  /// sesión, registro firmado). Mismos nombres de campo que el formulario de escritorio.
+  Future<dynamic> multipart(String ruta, Map<String, Object?> campos, List<ArchivoSubir> archivos) => _enviar(() {
+    final r = http.MultipartRequest('POST', uri(ruta));
+    for (final e in campos.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      if (v is Iterable) {
+        for (final x in v) {
+          r.files.add(http.MultipartFile.fromString(e.key, '$x'));
+        }
+      } else {
+        r.fields[e.key] = '$v';
+      }
+    }
+    for (final a in archivos) {
+      r.files.add(http.MultipartFile.fromBytes(a.campo, a.bytes, filename: a.nombre));
+    }
     return r;
   });
 

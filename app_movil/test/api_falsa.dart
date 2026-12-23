@@ -400,8 +400,34 @@ class ApiFalsa {
         actividadesHoy.removeAt(0);
         return _json(null, 204);
     }
+    if (ruta.startsWith('capacitaciones/')) return _capacitaciones(r, ruta);
     return _json({'detail': 'No encontrado.'}, 404);
   });
+
+  /// Respuestas enviadas a la evaluación de capacitaciones.
+  final evaluacionesEnviadas = <Map<String, dynamic>>[];
+  final examenesGuardados = <Map<String, dynamic>>[];
+  bool capAdmin = false;
+
+  http.Response _capacitaciones(http.Request r, String ruta) {
+    switch ((r.method, ruta)) {
+      case ('GET', 'capacitaciones/inicio/'):
+        return _json(capInicio(admin: capAdmin));
+      case ('GET', 'capacitaciones/portal/'):
+        return _json(capPortal(respondida: evaluacionesEnviadas.isNotEmpty));
+      case ('GET', 'capacitaciones/mis/301/examen/'):
+        return _json(capEvaluacion());
+      case ('POST', 'capacitaciones/mis/301/examen/'):
+        evaluacionesEnviadas.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return _json({'detail': 'Evaluación enviada.', 'resultado': capResultado()}, 201);
+      case ('GET', 'capacitaciones/dictar/12/examen/'):
+        return _json(capEditorExamen());
+      case ('POST', 'capacitaciones/dictar/12/examen/'):
+        examenesGuardados.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return _json({'detail': 'Examen entregado a RR. HH.'});
+    }
+    return _json({'detail': 'No encontrado.'}, 404);
+  }
 
   ApiCliente api({AlmacenMemoria? almacen}) =>
       ApiCliente(base: 'https://lab.test/api/v1', cliente: cliente, almacen: almacen ?? AlmacenMemoria());

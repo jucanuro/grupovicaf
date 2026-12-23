@@ -25,6 +25,7 @@ tipo píldora e iconos redondeados. Paridad con el correo de escritorio: `../doc
 | Contacto | `lib/pantallas/contacto.dart` | Historial con la persona o su empresa y sus cotizaciones. |
 | Pendientes | `lib/pantallas/pendientes.dart` | Plazos y tareas del correo (todos o míos), vencidos primero. |
 | Más | `lib/pantallas/mas.dart` | Perfil, tema (sistema/claro/oscuro), firmas, cambiar contraseña, cerrar sesión. |
+| Capacitaciones | `lib/pantallas/capacitaciones/` | Más → Capacitaciones (HU-APP-40 a 45, paridad con `capacitaciones.<dominio>`; solo usuarios del LIMS con perfil de capacitaciones). Portal (Pendientes, Mis capacitaciones, A mi cargo, Resultados), responder la evaluación (la nota la calcula el servidor), registrar ejecución con asistencia y fotos, examen en línea del capacitador, recuperaciones, avisos y, para RR. HH., plan, ficha, programar/editar, reprogramar, definir hora, cancelar, eliminar (solo lo que el servidor permite: con evidencias solo se cancela), publicar examen, resultados y retroalimentación, indicadores, inasistencias, personal, historial, configuración y descargas (CSV/Excel/FOR-008/ZIP por enlace firmado de 60 s). API `api/capacitaciones.py`. El ingreso por código sigue solo en la web. |
 | Avisos | `lib/push.dart` | FCM: solo remitente y asunto; tocar el aviso abre el hilo. Apagado si no se compila con Firebase. |
 
 Seguridad: tokens en el almacenamiento cifrado de Android (`flutter_secure_storage`), el
