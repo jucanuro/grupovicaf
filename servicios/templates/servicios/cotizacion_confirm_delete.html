@@ -13,8 +13,12 @@
             </h2>
             
             <p class="text-gray-600 mb-6">
-                Estás a punto de eliminar la cotización **{{ object.numero_cotizacion }}** del cliente **{{ object.cliente.razon_social }}**.
+                Estás a punto de eliminar la cotización <strong>{{ cotizacion.numero_oferta }}</strong> del cliente <strong>{{ cotizacion.cliente.razon_social }}</strong>.
             </p>
+
+            {% if error %}
+            <p class="text-red-700 font-semibold p-3 mb-4 border border-red-300 bg-red-100 rounded-md" role="alert">{{ error }}</p>
+            {% endif %}
 
             <p class="text-red-600 font-semibold p-3 border border-red-200 bg-red-50 rounded-md">
                 Esta acción es irreversible. ¿Estás absolutamente seguro de que deseas continuar?
@@ -25,7 +29,7 @@
             {% csrf_token %}
             
             <div class="flex justify-end space-x-4">
-                <a href="{% url 'cotizaciones:detalle' pk=object.pk %}" class="btn btn-secondary bg-gray-200 text-gray-700 hover:bg-gray-300 px-4 py-2 rounded-lg transition duration-150 ease-in-out">
+                <a href="{% url 'servicios:lista_cotizaciones' %}" class="btn btn-secondary bg-gray-200 text-gray-700 hover:bg-gray-300 px-4 py-2 rounded-lg transition duration-150 ease-in-out">
                     Cancelar
                 </a>
 
