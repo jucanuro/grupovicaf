@@ -106,6 +106,9 @@ Borradores), hasta 3 abiertas; se recuerdan en `sessionStorage` y vuelven al cam
 responden `redactar_flotante_listo.html`, que avisa a la bandeja por `postMessage`. Un borrador abierto por enlace directo pasa a
 ventana sobre la bandeja de su cuenta (`?completo=1` sigue a pantalla completa). En el celular nada cambia. La línea entre lista y
 lectura se arrastra (`static/correo/js/divisoria.js`, `--ancho-lista`, `localStorage` `correo.ancho_lista`, doble clic restablece).
+**Arrastrar destinatarios (pedido del Gerente 2026-12-23).** Las fichas de Para/CC/CCO se eligen (clic, Ctrl/Cmd+clic, Mayús+clic) y se
+arrastran a otro campo o a su etiqueta, como Gmail (`redactar.js`, `mover`); al arrastrar se abren CC/CCO ocultos y se vuelven a ocultar
+si no reciben nada. Supr/Retroceso con varias elegidas las quita todas.
 
 **Vista previa de Excel como en Excel (pedido del Gerente 2026-12-23).** `correo/vista_documento.py` dibuja cada hoja de un
 xlsx/xls como la cuadrícula de Excel (letras A, B, C… y números de fila fijos, cuadrícula, anchos y altos, colores con tinte HLS,

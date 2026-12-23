@@ -477,6 +477,57 @@
         return (/[,;<>@]/.test(nombre) ? '"' + nombre + '"' : nombre) + ' <' + p.correo + '>';
     };
     var campos = [];
+    var filas = {};   // CC y CCO: mostrar/ocultar su fila (abajo).
+    var arrastre = null;
+    var TIPO_ARRASTRE = 'application/x-vicaf-destinatarios';
+    // Fichas elegidas (clic, Ctrl/Cmd+clic, Mayús+clic) para arrastrarlas a otro campo, como Gmail.
+    var marcarElegidas = function () {
+        campos.forEach(function (c) {
+            Array.prototype.forEach.call(c.fichas.children, function (f) {
+                var si = c.elegidas.indexOf(f.dataset.correo) >= 0;
+                f.classList.toggle('ficha--elegida', si);
+                f.setAttribute('aria-selected', si ? 'true' : 'false');
+            });
+        });
+    };
+    var soltarSeleccion = function (salvo) {
+        campos.forEach(function (c) { if (c !== salvo) { c.elegidas = []; } });
+    };
+    // Pasa los correos de un campo a otro, sin repetir los que ya estaban allí.
+    var mover = function (origen, destino, correos) {
+        if (!origen || origen === destino || !correos.length) { return; }
+        var pasan = origen.personas.filter(function (p) { return correos.indexOf(p.correo) >= 0; });
+        origen.personas = origen.personas.filter(function (p) { return correos.indexOf(p.correo) < 0; });
+        pasan.forEach(function (p) {
+            if (!destino.personas.some(function (q) { return q.correo === p.correo; })) { destino.personas.push(p); }
+        });
+        soltarSeleccion(null);   // Tras soltar no queda nada elegido (como Gmail).
+        if (filas[destino.nombre]) { filas[destino.nombre].mostrar(false); filas[destino.nombre].auto = false; }
+        origen.cambio();
+        destino.cambio();
+    };
+    var empezarArrastre = function () {
+        form.classList.add('redactor--arrastrando');
+        // Las filas CC/CCO ocultas se abren mientras se arrastra, para poder soltar ahí.
+        Object.keys(filas).forEach(function (k) {
+            if (!filas[k].visible()) { filas[k].mostrar(false); filas[k].auto = true; }
+        });
+    };
+    var terminarArrastre = function () {
+        arrastre = null;
+        form.classList.remove('redactor--arrastrando');
+        campos.forEach(function (c) { c.caja.classList.remove('destinatarios--soltar'); });
+        Object.keys(filas).forEach(function (k) {
+            var f = filas[k];
+            if (f.auto && !f.oculto.value.trim()) { f.ocultar(); }
+            f.auto = false;
+        });
+    };
+    document.addEventListener('mousedown', function (e) {
+        if (!e.target.closest || !e.target.closest('.ficha')) {
+            if (campos.some(function (c) { return c.elegidas.length; })) { soltarSeleccion(null); marcarElegidas(); }
+        }
+    });
     var elegidos = function () {
         var todos = [];
         campos.forEach(function (c) { c.personas.forEach(function (p) { todos.push(p.correo); }); });
@@ -497,7 +548,7 @@
         caja.classList.add('destinatarios');
         var fichas = crear('span', { 'class': 'destinatarios__fichas' });
         caja.insertBefore(fichas, input);
-        var campo = { input: input, personas: [] };
+        var campo = { input: input, personas: [], elegidas: [], fichas: fichas, caja: caja, nombre: oculto.name };
         campos.push(campo);
         var etiqueta = (document.querySelector('label[for="' + input.id + '"]') || {}).textContent || '';
         var opciones = [];
@@ -515,9 +566,11 @@
             fichas.textContent = '';
             campo.personas.forEach(function (p, i) {
                 var valido = CORREO.test(p.correo);
+                var elegida = campo.elegidas.indexOf(p.correo) >= 0;
                 var ficha = crear('span', {
-                    'class': 'ficha' + (valido ? '' : ' ficha--invalida'), tabindex: '-1', 'data-correo': p.correo,
-                    title: valido ? p.correo : p.correo + ' no es un correo válido',
+                    'class': 'ficha' + (valido ? '' : ' ficha--invalida') + (elegida ? ' ficha--elegida' : ''),
+                    tabindex: '-1', 'data-correo': p.correo, draggable: 'true', 'aria-selected': elegida ? 'true' : 'false',
+                    title: (valido ? p.correo : p.correo + ' no es un correo válido') + ' · arrastra para pasarlo a otro campo',
                 });
                 ficha.appendChild(crear('span', { 'class': 'ficha__texto' }, p.nombre || p.correo));
                 var quitar = crear('button', {
@@ -526,8 +579,49 @@
                 }, '×');
                 quitar.addEventListener('click', function () { borrar(i); input.focus(); });
                 ficha.appendChild(quitar);
+                ficha.addEventListener('click', function (e) {
+                    if (e.target.closest('.ficha__quitar')) { return; }
+                    if (e.shiftKey && campo.ancla) {
+                        var a = campo.personas.findIndex(function (q) { return q.correo === campo.ancla; });
+                        if (a < 0) { a = i; }
+                        campo.elegidas = campo.personas.slice(Math.min(a, i), Math.max(a, i) + 1).map(function (q) { return q.correo; });
+                    } else if (e.ctrlKey || e.metaKey) {
+                        var k = campo.elegidas.indexOf(p.correo);
+                        if (k >= 0) { campo.elegidas.splice(k, 1); } else { campo.elegidas.push(p.correo); }
+                        campo.ancla = p.correo;
+                    } else {
+                        campo.elegidas = [p.correo];
+                        campo.ancla = p.correo;
+                    }
+                    soltarSeleccion(campo);
+                    marcarElegidas();
+                });
+                ficha.addEventListener('dragstart', function (e) {
+                    if (campo.elegidas.indexOf(p.correo) < 0) { soltarSeleccion(null); campo.elegidas = [p.correo]; marcarElegidas(); }
+                    var van = campo.personas.filter(function (q) { return campo.elegidas.indexOf(q.correo) >= 0; });
+                    arrastre = { origen: campo, correos: van.map(function (q) { return q.correo; }) };
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData(TIPO_ARRASTRE, arrastre.correos.join(','));
+                    e.dataTransfer.setData('text/plain', van.map(formatear).join(', '));
+                    if (van.length > 1 && e.dataTransfer.setDragImage) {
+                        var imagen = crear('span', { 'class': 'ficha ficha--elegida ficha--fantasma' }, van.length + ' destinatarios');
+                        document.body.appendChild(imagen);
+                        e.dataTransfer.setDragImage(imagen, 12, 14);
+                        window.setTimeout(function () { imagen.remove(); }, 0);
+                    }
+                    // Abrir CC/CCO cambia el diseño: se hace después de que el navegador tomó la imagen.
+                    window.setTimeout(empezarArrastre, 0);
+                });
+                ficha.addEventListener('dragend', terminarArrastre);
                 ficha.addEventListener('keydown', function (e) {
-                    if (e.key === 'Backspace' || e.key === 'Delete') {
+                    var varias = campo.elegidas.length > 1 && campo.elegidas.indexOf(p.correo) >= 0;
+                    if ((e.key === 'Backspace' || e.key === 'Delete') && varias) {
+                        e.preventDefault();
+                        campo.personas = campo.personas.filter(function (q) { return campo.elegidas.indexOf(q.correo) < 0; });
+                        campo.elegidas = [];
+                        cambio();
+                        input.focus();
+                    } else if (e.key === 'Backspace' || e.key === 'Delete') {
                         e.preventDefault(); borrar(i);
                         var resto = fichas.children;
                         if (resto.length) { resto[Math.min(i, resto.length - 1)].focus(); } else { input.focus(); }
@@ -541,6 +635,29 @@
             volcar();
         };
         var cambio = function () { sucio = true; pintar(); };
+        campo.cambio = cambio;
+        // Soltar fichas de otro campo aquí (la caja o su etiqueta «Para», «CC», «CCO»).
+        var zonas = [caja];
+        var rotulo = document.querySelector('label[for="' + input.id + '"]');
+        if (rotulo) { zonas.push(rotulo); }
+        zonas.forEach(function (zona) {
+            zona.addEventListener('dragover', function (e) {
+                if (!arrastre || arrastre.origen === campo) { return; }
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                caja.classList.add('destinatarios--soltar');
+            });
+            zona.addEventListener('dragleave', function (e) {
+                if (!zona.contains(e.relatedTarget)) { caja.classList.remove('destinatarios--soltar'); }
+            });
+            zona.addEventListener('drop', function (e) {
+                if (!arrastre) { return; }
+                e.preventDefault();
+                var a = arrastre;
+                terminarArrastre();
+                mover(a.origen, campo, a.correos);
+            });
+        });
         var borrar = function (i) { campo.personas.splice(i, 1); cambio(); };
         var editar = function (i) {
             var p = campo.personas.splice(i, 1)[0];
@@ -672,6 +789,13 @@
             boton.hidden = true;
             if (enfocar) { document.getElementById('r-' + campo).focus(); }
         };
+        if (oculto) {
+            filas[campo] = {
+                oculto: oculto, mostrar: mostrar, auto: false,
+                visible: function () { return boton.hidden; },
+                ocultar: function () { partes.forEach(function (el) { el.hidden = true; }); boton.hidden = false; },
+            };
+        }
         if (oculto && oculto.value.trim()) { mostrar(false); }
         else { partes.forEach(function (el) { el.hidden = true; }); }
         boton.addEventListener('click', function () { mostrar(true); });
