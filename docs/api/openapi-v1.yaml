@@ -326,6 +326,1050 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: 'Refresh inválido, vencido o ya usado: volver al login.'
+  /api/v1/capacitaciones/avisos/:
+    get:
+      operationId: capacitaciones_avisos_retrieve
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/avisos/{id}/leido/:
+    post:
+      operationId: capacitaciones_avisos_leido_create
+      description: POST cambia leído/no leído (como la campana web).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/avisos/todos-leidos/:
+    post:
+      operationId: capacitaciones_avisos_todos_leidos_create
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/configuracion/:
+    get:
+      operationId: capacitaciones_configuracion_retrieve
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: capacitaciones_configuracion_update
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/convocatorias/{id}/ampliar/:
+    post:
+      operationId: capacitaciones_convocatorias_ampliar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/dictar/{id}/ejecucion/:
+    get:
+      operationId: capacitaciones_dictar_ejecucion_retrieve
+      description: |-
+        GET datos para registrar (convocados, personal activo); POST multipart: fecha_real, asistentes[], fotos[],
+        registro (mismo `EjecucionForm` de la web).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_dictar_ejecucion_create
+      description: |-
+        GET datos para registrar (convocados, personal activo); POST multipart: fecha_real, asistentes[], fotos[],
+        registro (mismo `EjecucionForm` de la web).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/dictar/{id}/examen/:
+    get:
+      operationId: capacitaciones_dictar_examen_retrieve
+      description: |-
+        El capacitador arma el examen en línea (10 preguntas con su clave) o adjunta el archivo.
+        POST JSON {accion: borrador|entregar, preguntas: [...]} o multipart {accion: archivo, examen: archivo}.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_dictar_examen_create
+      description: |-
+        El capacitador arma el examen en línea (10 preguntas con su clave) o adjunta el archivo.
+        POST JSON {accion: borrador|entregar, preguntas: [...]} o multipart {accion: archivo, examen: archivo}.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/enlace/:
+    post:
+      operationId: capacitaciones_enlace_create
+      description: |-
+        POST {destino: "/plan/5/expediente.zip"} → enlace firmado de un solo uso (60 s) que abre esa descarga en el
+        navegador con la sesión de capacitaciones (mismo mecanismo que el icono del LIMS).
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/evidencias/{id}/:
+    get:
+      operationId: capacitaciones_evidencias_retrieve
+      description: GET el archivo (fotos en la app); DELETE quita una foto de la sesión
+        (RR. HH.; queda al menos una).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    delete:
+      operationId: capacitaciones_evidencias_destroy
+      description: GET el archivo (fotos en la app); DELETE quita una foto de la sesión
+        (RR. HH.; queda al menos una).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/capacitaciones/expedientes/:
+    post:
+      operationId: capacitaciones_expedientes_create
+      description: 'Expedientes ZIP de lo filtrado en el plan: Celery los arma y llega
+        un aviso con el enlace (como la web).'
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/historial/:
+    get:
+      operationId: capacitaciones_historial_retrieve
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/inasistencias/:
+    get:
+      operationId: capacitaciones_inasistencias_retrieve
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/indicadores/:
+    get:
+      operationId: capacitaciones_indicadores_retrieve
+      description: Los mismos números de la pantalla Indicadores (`views.datos_indicadores`).
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/inicio/:
+    get:
+      operationId: capacitaciones_inicio_retrieve
+      description: Quién soy en capacitaciones y qué puedo hacer.
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/mis/{id}/examen/:
+    get:
+      operationId: capacitaciones_mis_examen_retrieve
+      description: GET la evaluación abierta (sin la clave); POST las respuestas (la
+        nota la calcula el servidor).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_mis_examen_create
+      description: GET la evaluación abierta (sin la clave); POST las respuestas (la
+        nota la calcula el servidor).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/mis/{id}/reapertura/:
+    post:
+      operationId: capacitaciones_mis_reapertura_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/opciones/:
+    get:
+      operationId: capacitaciones_opciones_retrieve
+      description: 'Listas para los formularios de RR. HH.: personal activo, personal
+        del LIMS sin perfil, tipos y categorías.'
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/personal/:
+    get:
+      operationId: capacitaciones_personal_retrieve
+      description: GET ?estado=activos|bajas|todos&q=; POST alta (trabajador del LIMS
+        o nombre + correo).
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_personal_create
+      description: GET ?estado=activos|bajas|todos&q=; POST alta (trabajador del LIMS
+        o nombre + correo).
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/personal/{id}/:
+    post:
+      operationId: capacitaciones_persona_estado
+      description: 'PUT edita correo, cargo y área; POST {activo: bool} da de baja
+        o reactiva.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: capacitaciones_personal_update
+      description: 'PUT edita correo, cargo y área; POST {activo: bool} da de baja
+        o reactiva.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/:
+    get:
+      operationId: capacitaciones_plan_retrieve
+      description: |-
+        GET el plan (mismos filtros que la web: anio, mes, tipo, clase, capacitador, q, estado);
+        POST programa una capacitación nueva (RR. HH.).
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_plan_create
+      description: |-
+        GET el plan (mismos filtros que la web: anio, mes, tipo, clase, capacitador, q, estado);
+        POST programa una capacitación nueva (RR. HH.).
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/:
+    get:
+      operationId: capacitaciones_ficha
+      description: GET la ficha (seguimiento, evidencias, reprogramaciones, bitácora);
+        PUT edita (RR. HH.).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    put:
+      operationId: capacitaciones_plan_update
+      description: GET la ficha (seguimiento, evidencias, reprogramaciones, bitácora);
+        PUT edita (RR. HH.).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/cancelar/:
+    post:
+      operationId: capacitaciones_plan_cancelar_create
+      description: Anula la capacitación (conserva evidencias y examen). Pide motivo.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/eliminar/:
+    post:
+      operationId: capacitaciones_plan_eliminar_create
+      description: 'Solo lo creado por error (regla estricta del Gerente 2026-12-23):
+        `op.eliminar` decide.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/examen/:
+    get:
+      operationId: capacitaciones_plan_examen_retrieve
+      description: |-
+        Editor de RR. HH.: GET las 10 preguntas con clave; POST {accion: guardar|publicar, preguntas, confirmar}.
+        409 `necesita_confirmacion` o `plazo_vencido` como la web.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_plan_examen_create
+      description: |-
+        Editor de RR. HH.: GET las 10 preguntas con clave; POST {accion: guardar|publicar, preguntas, confirmar}.
+        409 `necesita_confirmacion` o `plazo_vencido` como la web.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/fotos/:
+    post:
+      operationId: capacitaciones_plan_fotos_create
+      description: 'POST multipart `fotos` (varias): más fotos de la sesión (capacitador
+        o RR. HH.).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/hora/:
+    post:
+      operationId: capacitaciones_plan_hora_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/reabrir/:
+    post:
+      operationId: capacitaciones_plan_reabrir_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/plan/{id}/reprogramar/:
+    post:
+      operationId: capacitaciones_plan_reprogramar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/portal/:
+    get:
+      operationId: capacitaciones_portal_retrieve
+      description: Pendientes, mis capacitaciones, a mi cargo, recuperaciones y resultados
+        (= portal web).
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/reaperturas/{id}/:
+    post:
+      operationId: capacitaciones_reaperturas_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/recuperaciones/{id}/:
+    get:
+      operationId: capacitaciones_recuperaciones_retrieve
+      description: RR. HH. edita todo; el responsable solo confirma que se cumplió
+        (como la web).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+    post:
+      operationId: capacitaciones_recuperaciones_create
+      description: RR. HH. edita todo; el responsable solo confirma que se cumplió
+        (como la web).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/resultados/{id}/:
+    get:
+      operationId: capacitaciones_resultados_retrieve
+      description: Detalle de una evaluación (reacción, respuestas, retroalimentación).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/capacitaciones/resultados/{id}/retroalimentacion/:
+    post:
+      operationId: capacitaciones_resultados_retroalimentacion_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Capacitaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/correo/acciones/:
     post:
       operationId: correo_acciones

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import agenda, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, programa, registro, views
+from . import agenda, capacitaciones as cap, correo, correo_gestion as g, dashboard, dispositivos, ensayos, muestras, panel, programa, registro, views
 
 app_name = 'api'
 
@@ -49,6 +49,41 @@ urlpatterns = [
     path('correo/clientes/', g.ClientesView.as_view(), name='correo_clientes'),
     path('correo/cotizaciones/', g.CotizacionesView.as_view(), name='correo_cotizaciones'),
     path('correo/contacto/', g.ContactoView.as_view(), name='correo_contacto'),
+    # Capacitaciones del personal ([Decisión Gerente 2026-12-23]: paridad con escritorio, HU-APP-40 a 45)
+    path('capacitaciones/inicio/', cap.InicioView.as_view(), name='cap_inicio'),
+    path('capacitaciones/portal/', cap.PortalView.as_view(), name='cap_portal'),
+    path('capacitaciones/mis/<int:pk>/examen/', cap.DarExamenView.as_view(), name='cap_dar_examen'),
+    path('capacitaciones/mis/<int:pk>/reapertura/', cap.ReaperturaView.as_view(), name='cap_pedir_reapertura'),
+    path('capacitaciones/dictar/<int:pk>/ejecucion/', cap.EjecucionView.as_view(), name='cap_ejecucion'),
+    path('capacitaciones/dictar/<int:pk>/examen/', cap.ExamenCapacitadorView.as_view(), name='cap_entregar_examen'),
+    path('capacitaciones/plan/<int:pk>/fotos/', cap.FotosView.as_view(), name='cap_fotos'),
+    path('capacitaciones/recuperaciones/<int:pk>/', cap.RecuperacionView.as_view(), name='cap_recuperacion'),
+    path('capacitaciones/evidencias/<int:pk>/', cap.EvidenciaView.as_view(), name='cap_evidencia'),
+    path('capacitaciones/avisos/', cap.AvisosView.as_view(), name='cap_avisos'),
+    path('capacitaciones/avisos/<int:pk>/leido/', cap.AvisoLeidoView.as_view(), name='cap_aviso_leido'),
+    path('capacitaciones/avisos/todos-leidos/', cap.AvisosLeidosView.as_view(), name='cap_avisos_leidos'),
+    path('capacitaciones/opciones/', cap.OpcionesView.as_view(), name='cap_opciones'),
+    path('capacitaciones/plan/', cap.PlanView.as_view(), name='cap_plan'),
+    path('capacitaciones/plan/<int:pk>/', cap.CapacitacionView.as_view(), name='cap_capacitacion'),
+    path('capacitaciones/plan/<int:pk>/reprogramar/', cap.ReprogramarView.as_view(), name='cap_reprogramar'),
+    path('capacitaciones/plan/<int:pk>/hora/', cap.HoraView.as_view(), name='cap_hora'),
+    path('capacitaciones/plan/<int:pk>/cancelar/', cap.CancelarView.as_view(), name='cap_cancelar'),
+    path('capacitaciones/plan/<int:pk>/eliminar/', cap.EliminarView.as_view(), name='cap_eliminar'),
+    path('capacitaciones/plan/<int:pk>/reabrir/', cap.ReabrirView.as_view(), name='cap_reabrir'),
+    path('capacitaciones/plan/<int:pk>/examen/', cap.ExamenAdminView.as_view(), name='cap_examen'),
+    path('capacitaciones/resultados/<int:pk>/', cap.ResultadoView.as_view(), name='cap_resultado'),
+    path('capacitaciones/resultados/<int:pk>/retroalimentacion/', cap.RetroalimentacionView.as_view(),
+         name='cap_retroalimentacion'),
+    path('capacitaciones/reaperturas/<int:pk>/', cap.ResolverReaperturaView.as_view(), name='cap_resolver_reapertura'),
+    path('capacitaciones/convocatorias/<int:pk>/ampliar/', cap.AmpliarView.as_view(), name='cap_ampliar'),
+    path('capacitaciones/personal/', cap.PersonalView.as_view(), name='cap_personal'),
+    path('capacitaciones/personal/<int:pk>/', cap.PersonaView.as_view(), name='cap_persona'),
+    path('capacitaciones/historial/', cap.HistorialView.as_view(), name='cap_historial'),
+    path('capacitaciones/indicadores/', cap.IndicadoresView.as_view(), name='cap_indicadores'),
+    path('capacitaciones/inasistencias/', cap.InasistenciasView.as_view(), name='cap_inasistencias'),
+    path('capacitaciones/configuracion/', cap.ConfiguracionView.as_view(), name='cap_configuracion'),
+    path('capacitaciones/expedientes/', cap.ExpedientesLoteView.as_view(), name='cap_expedientes'),
+    path('capacitaciones/enlace/', cap.EnlaceView.as_view(), name='cap_enlace'),
     path('agenda/calendarios/', agenda.CalendariosView.as_view(), name='agenda_calendarios'),
     path('agenda/personas/', agenda.PersonasView.as_view(), name='agenda_personas'),
     path('agenda/actividades/', agenda.ActividadesView.as_view(), name='agenda_actividades'),

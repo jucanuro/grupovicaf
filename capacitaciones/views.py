@@ -996,8 +996,12 @@ def _anillo(titulo, n, d, color):
 
 @requiere_ver_todo
 def indicadores(request):
-    hoy = reglas.hoy()
-    g = request.GET
+    return mostrar(request, 'indicadores.html', datos_indicadores(request.GET))
+
+
+def datos_indicadores(g, hoy=None):
+    """Indicadores del año/mes/tipo de `g` (también los sirve la API de la app)."""
+    hoy = hoy or reglas.hoy()
     anios = sorted({d.year for d in Capacitacion.objects.values_list('fecha_programada', flat=True)} | {hoy.year})
     anio = int(g.get('anio') or hoy.year)
     mes = int(g.get('mes') or 0)
@@ -1095,7 +1099,7 @@ def indicadores(request):
             motivos.append({'nombre': nombre, 'items': items, 'n': len(items),
                             'pct': f'{100 * len(items) / len(posterg):.1f}'.replace('.', ',')})
     motivos.sort(key=lambda m: -m['n'])
-    return mostrar(request, 'indicadores.html', {
+    return {
         'anios': anios, 'anio': anio, 'mes': mes, 'tipo': tipo, 'meses': list(enumerate(MESES, 1)),
         'nombre_mes': MESES[mes - 1] if mes else 'Todo el año', 'tipos': Capacitacion.CLASIFICACIONES,
         'anillos': anillos, 'barras': barras, 'por_mes': not mes,
@@ -1110,15 +1114,15 @@ def indicadores(request):
         'casos_participante': metrica in POR_PARTICIPANTE,
         'motivos': motivos, 'n_posterg': len(posterg), 'n_afectadas': len({r.capacitacion_id for r in posterg}),
         'filtro_base': f'anio={anio}&mes={mes or ""}&tipo={tipo}',
-    })
+    }
 
 
 ESTADOS_INASISTENCIA = ['Pendiente', 'Programada', 'Atrasada', 'Recuperada', 'Exonerada']
 
 
-def _inasistencias(request, hoy):
+def _inasistencias(request, hoy, g=None):
     from . import expedientes
-    g = request.GET
+    g = request.GET if g is None else g
     qs = (Convocatoria.objects.filter(convocado=True, asistio=False, capacitacion__estado=Capacitacion.EJECUTADA)
           .select_related('perfil__trabajador', 'capacitacion', 'recuperacion__responsable__trabajador')
           .order_by('-capacitacion__fecha_real', 'perfil__trabajador__nombre_completo'))
