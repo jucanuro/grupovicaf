@@ -2,9 +2,9 @@
 {% load static %}
 {# Fin de una ventana flotante (enviado o descartado): avisa a la bandeja que la cierre. #}
 {% block title %}Correo VICAF{% endblock %}
-{% block head %}<script src="{% static 'correo/js/redactar_flotante_listo.js' %}" defer></script>{% endblock %}
+{% block head %}<script src="{% static 'correo/js/redactar_flotante_listo.js' %}?v=2" defer></script>{% endblock %}
 {% block body %}
-<main class="flotante-doc flotante-doc--listo" data-flotante-listo data-accion="{{ accion }}" data-pk="{{ pk }}" data-texto="{{ texto }}" data-volver="{{ volver }}">
+<main class="flotante-doc flotante-doc--listo" data-flotante-listo data-accion="{{ accion }}" data-pk="{{ pk }}" data-texto="{{ texto }}" data-volver="{{ volver }}"{% if deshacer_url %} data-deshacer="{{ deshacer_url }}" data-segundos="{{ segundos }}" data-csrf="{{ csrf_token }}"{% endif %}>
     <p>{{ texto }}</p>
     <p><a href="{{ volver }}" target="_top">Volver a la bandeja</a></p>
 </main>

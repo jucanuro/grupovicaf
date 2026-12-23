@@ -62,7 +62,9 @@
     <div class="linea c3"><span><strong>{{ c.tema }}</strong><br><small>{{ c.get_tipo_display }} · {{ c.duracion_horas|floatformat:"-2" }} h</small></span>
       <span>{{ c.fecha|date:"d/m/Y" }}{% if not c.fecha_real and c.hora_inicio %}<br><small>{{ c.horario }}</small>{% endif %}</span>
       <span>{% if c.estado == 'programada' %}<a class="btn chico on" href="{% url 'registrar_ejecucion' c.pk %}">Registrar ejecución</a>
-        {% elif c.n_entregados or c.n_examenes %}<span class="etq verde">Examen entregado</span>
+        {% elif c.n_publicados %}<span class="etq verde">Examen publicado</span>
+        {% elif c.n_entregados or c.n_examenes %}<span class="etq verde">Examen entregado</span> <a class="btn chico" href="{% url 'entregar_examen' c.pk %}">Ver examen</a>
+        {% elif c.n_borradores %}<a class="btn chico on" href="{% url 'entregar_examen' c.pk %}">Continuar examen</a>
         {% else %}<a class="btn chico on" href="{% url 'entregar_examen' c.pk %}">Entregar examen</a>{% endif %}</span></div>
     {% endfor %}
   </div>

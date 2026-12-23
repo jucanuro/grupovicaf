@@ -1,0 +1,27 @@
+{# Preguntas del examen, cada una con su clave. Lo usan RR. HH. y el capacitador. Como el piloto: se agregan y quitan #}
+{# preguntas y alternativas (JS); sin JavaScript se ven las 10 con todas sus alternativas. #}
+<div data-preguntas data-max="{{ n_preguntas }}">
+  {% for f in filas %}
+  <section class="pregunta" data-pregunta data-tipo="{{ f.tipo }}">
+    <div class="fila"><h3 data-titulo>Pregunta {{ f.n }}</h3>
+      <select name="tipo_{{ f.n }}" data-tipo aria-label="Tipo de la pregunta">{% for v, t in tipos %}<option value="{{ v }}" {% if f.tipo == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <button type="button" class="chico" data-quitar-pregunta hidden>Quitar pregunta</button></div>
+    <textarea name="texto_{{ f.n }}" rows="2" aria-label="Enunciado de la pregunta" placeholder="Escribe la pregunta">{{ f.texto }}</textarea>
+    <div class="opciones" data-solo="alternativas">
+      <small class="muted">Marca la respuesta correcta.</small>
+      {% for j, texto in f.opciones %}<div class="opcion" data-opcion><input type="radio" name="correcta_{{ f.n }}" value="{{ j }}" {% if f.tipo == 'alternativas' and f.correcta == j|stringformat:"s" %}checked{% endif %} aria-label="Correcta">
+        <input type="text" name="opcion_{{ f.n }}_{{ j }}" value="{{ texto }}" placeholder="Opción {{ j }}" maxlength="500">
+        <button type="button" class="chico" data-quitar-opcion aria-label="Quitar opción" hidden>×</button></div>{% endfor %}
+      <div><button type="button" class="chico" data-mas-opcion hidden>+ Opción</button></div>
+    </div>
+    <div data-solo="vf">
+      <small class="muted">Marca la respuesta correcta.</small>
+      <label class="eleccion"><input type="radio" name="correcta_{{ f.n }}" value="Verdadero" {% if f.tipo == 'vf' and f.correcta == 'Verdadero' %}checked{% endif %}> Verdadero</label>
+      <label class="eleccion"><input type="radio" name="correcta_{{ f.n }}" value="Falso" {% if f.tipo == 'vf' and f.correcta == 'Falso' %}checked{% endif %}> Falso</label>
+    </div>
+    <div data-solo="corta"><label>Respuesta correcta<input type="text" name="corta_{{ f.n }}" value="{{ f.corta }}" maxlength="300"></label>
+      <small class="muted">Se ignoran mayúsculas y espacios sobrantes. Las tildes sí cuentan.</small></div>
+  </section>
+  {% endfor %}
+  <p class="acciones"><button type="button" data-agregar-pregunta hidden>+ Agregar pregunta</button> <small class="muted" data-contador></small></p>
+</div>

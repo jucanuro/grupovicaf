@@ -6,6 +6,7 @@ import 'package:vicaf/api/cliente.dart';
 import 'package:vicaf/api/correo_api.dart';
 import 'package:vicaf/api/sesion.dart';
 import 'package:vicaf/main.dart';
+import 'package:vicaf/pantallas/redactar.dart';
 
 import 'api_falsa.dart';
 
@@ -100,7 +101,14 @@ void main() {
     expect(cuerpo['texto'], 'Gracias, lo revisamos hoy.');
     expect(cuerpo['para'], ['obra@cliente.example']);
     expect(falsa.rutas, contains('POST correo/borradores/90/enviar/'));
-    expect(find.textContaining('Enviando'), findsOneWidget);
+    // HU-LIMS-62: el aviso trae «Deshacer»; al pulsarlo vuelve a Borradores y se reabre el redactor.
+    expect(find.text('Mensaje enviado.'), findsOneWidget);
+    await t.tap(find.text('Deshacer'));
+    await t.pumpAndSettle();
+    expect(falsa.rutas, contains('POST correo/mensajes/90/deshacer/'));
+    expect(find.textContaining('Envío deshecho'), findsOneWidget);
+    expect(falsa.rutas, contains('GET correo/borradores/90/')); // se reabre el borrador
+    expect(find.byType(PantallaRedactar), findsOneWidget);
   });
 
   testWidgets('seleccionar con pulsación larga y archivar', (t) async {

@@ -4,7 +4,7 @@
 <section class="hero"><small>{% if previa %}Vista previa · versión {{ examen.version }} ({{ examen.get_estado_display|lower }}){% else %}Evaluación de eficacia{% endif %}</small>
   <h1>{{ cap.tema }}</h1>
   <p>{% if info %}Disponible hasta el {{ info.fin|date:"d/m/Y" }}. {% endif %}Se envía una sola vez.</p></section>
-{% if previa %}<p><a class="btn" href="{% url 'examen' cap.pk %}">← Volver al editor</a></p>{% endif %}
+{% if previa %}<p><a class="btn" href="{% if desde_capacitador %}{% url 'entregar_examen' cap.pk %}{% else %}{% url 'examen' cap.pk %}{% endif %}">← Volver al editor</a></p>{% endif %}
 <form method="post" {% if not previa %}data-un-envio data-confirmar="¿Enviar tu evaluación? No podrás cambiarla."{% endif %}>{% csrf_token %}
   <input type="hidden" name="version" value="{{ examen.version }}">
   <section><h2>1. Reacción · {{ peso }} %</h2>

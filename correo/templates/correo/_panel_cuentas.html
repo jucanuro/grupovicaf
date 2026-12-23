@@ -52,4 +52,24 @@
         </div>
         <div class="mini-cal__dias" data-mc-dias role="grid"></div>
     </section>
+    {% actividades_de_hoy as hoy_act %}
+    {% if hoy_act is not None %}
+    {% url_calendario_lab as url_cal %}
+    <section class="hoy-act" aria-label="Actividades para hoy">
+        <a class="hoy-act__titulo" href="{{ url_cal }}?fecha={{ hoy_act.fecha }}" title="Ver hoy en el calendario">Actividades para hoy</a>
+        {% if hoy_act.filas %}
+        <ul class="hoy-act__lista">
+            {% for a in hoy_act.filas %}
+            <li><a class="hoy-act__fila{% if a.hecha %} hoy-act__fila--hecha{% endif %}" href="{{ url_cal }}?fecha={{ hoy_act.fecha }}" title="{{ a.titulo }}">
+                <span class="hoy-act__hora">{{ a.hora }}</span>
+                <span class="hoy-act__texto">{% if a.urgente %}<span class="hoy-act__punto" aria-label="Prioridad alta"></span>{% endif %}{{ a.titulo }}</span>
+            </a></li>
+            {% endfor %}
+        </ul>
+        {% if hoy_act.mas %}<a class="hoy-act__mas" href="{{ url_cal }}?fecha={{ hoy_act.fecha }}">y {{ hoy_act.mas }} más</a>{% endif %}
+        {% else %}
+        <p class="hoy-act__vacio">Nada programado para hoy.</p>
+        {% endif %}
+    </section>
+    {% endif %}
 </nav>

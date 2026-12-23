@@ -1,9 +1,41 @@
 {% extends 'capacitaciones/base.html' %}
 {% block titulo %}Entregar examen{% endblock %}
 {% block contenido %}
-<section class="hero"><small>Capacitador · Entregar examen</small><h1>{{ cap.tema }}</h1><p>RR. HH. prepara con él las 10 preguntas. Solo RR. HH. lo ve.</p></section>
-<form method="post" enctype="multipart/form-data"><section>{% csrf_token %}
-  {% include 'capacitaciones/_campo.html' with campo=form.examen %}
-  <button class="on" type="submit">Entregar</button> <a class="btn" href="{% url 'portal' %}">Cancelar</a>
-</section></form>
+<section class="hero"><small>Capacitador · Entregar examen</small><h1>{{ cap.tema }}</h1>
+  <p>Crea el examen aquí mismo: {{ n_preguntas }} preguntas con su respuesta correcta, como un formulario. El sistema califica
+  solo a cada persona. RR. HH. lo revisa y lo publica; el personal no lo ve antes.</p></section>
+
+{% if publicado %}
+  <section><p><span class="etq verde">Examen publicado · versión {{ publicado.version }}</span></p>
+    <p class="muted">RR. HH. ya lo publicó para el personal. Si hace falta cambiar algo, pídeselo a RR. HH.</p>
+    <p class="acciones"><a class="btn" href="{% url 'examen_previa' cap.pk %}?desde=capacitador">Ver el examen</a>
+      <a class="btn" href="{% url 'portal' %}?vista=a_cargo">← Volver</a></p></section>
+{% else %}
+  <div class="acciones">
+    <a class="btn" href="{% url 'portal' %}?vista=a_cargo">← Volver</a>
+    {% if examen %}<a class="btn" href="{% url 'examen_previa' cap.pk %}?desde=capacitador">Vista previa</a>{% endif %}
+    {% if admin %}<a class="btn" href="{% url 'examen' cap.pk %}">Abrir en el editor de RR. HH. (publicar)</a>{% endif %}
+    {% if examen.entregado_en %}<span class="etq verde">Entregado a RR. HH. el {{ examen.entregado_en|date:"d/m/Y H:i" }}</span>
+    {% elif examen %}<span class="etq">Borrador · aún no entregado</span>{% endif %}
+  </div>
+  {% if cap.estado != 'ejecutada' %}<ul class="mensajes"><li class="info">Puedes ir armando el examen. Lo entregas después de registrar la ejecución.</li></ul>{% endif %}
+
+  <form method="post" class="editor" data-examen-capacitador>{% csrf_token %}
+    {% include 'capacitaciones/_preguntas_editor.html' %}
+    <p class="acciones">
+      <button type="submit" name="accion" value="borrador">Guardar borrador</button>
+      {% if cap.estado == 'ejecutada' %}<button class="on" type="submit" name="accion" value="entregar">{% if examen.entregado_en %}Guardar y volver a entregar{% else %}Entregar a RR. HH.{% endif %}</button>{% endif %}
+    </p>
+  </form>
+
+  <details {% if abrir_archivo %}open{% endif %}>
+    <summary>¿Prefieres adjuntar el examen en un archivo?</summary>
+    <p class="muted">Sube el examen con su clave (PDF, Word, Excel o foto) y RR. HH. lo transcribe aquí.</p>
+    {% for a in archivos %}<p><small>Ya entregaste: {{ a.nombre }} · {{ a.creado|date:"d/m/Y H:i" }}</small></p>{% endfor %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% include 'capacitaciones/_campo.html' with campo=form.examen %}
+      <button {% if cap.estado == 'ejecutada' %}class="on"{% endif %} type="submit" name="accion" value="archivo" {% if cap.estado != 'ejecutada' %}disabled{% endif %}>Entregar archivo</button>
+    </form>
+  </details>
+{% endif %}
 {% endblock %}

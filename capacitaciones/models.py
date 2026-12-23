@@ -242,7 +242,13 @@ class Examen(models.Model):
     estado = models.CharField(max_length=10, choices=ESTADOS, default=BORRADOR)
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
     creado = models.DateTimeField(auto_now_add=True)
+    # Cuándo llegó a RR. HH. Lo que arma RR. HH. cuenta como entregado al guardarlo; lo que arma el capacitador en
+    # línea queda vacío mientras sea su borrador y se llena al tocar «Entregar a RR. HH.».
+    entregado_en = models.DateTimeField(null=True, blank=True)
     publicado_en = models.DateTimeField(null=True, blank=True)
+
+    # Examen que ya cuenta como entregado (publicado, archivado o borrador ya entregado).
+    ENTREGADO = ~Q(estado='borrador') | Q(entregado_en__isnull=False)
 
     class Meta:
         ordering = ['capacitacion', '-version']

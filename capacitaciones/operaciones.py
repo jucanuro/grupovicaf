@@ -184,22 +184,37 @@ def _guardar_datos(cap, anterior, *, actor=None, request=None):
     return anterior
 
 
+def motivo_no_eliminable(cap):
+    """Por qué no se puede eliminar, o '' si se puede (Decisión Gerente 2026-12-23: lo que tiene evidencias queda;
+    solo se anula). Se elimina únicamente lo creado por error: programada o cancelada, sin evidencias ni examen."""
+    if cap.estado == Capacitacion.EJECUTADA:
+        return 'Ya se dictó: su asistencia, fotos y registro firmado son evidencia (ISO 17025).'
+    if cap.evidencias.exists():
+        return 'Tiene evidencias subidas.'
+    if cap.examenes.exists():
+        return 'Tiene un examen preparado.'
+    return ''
+
+
 def se_puede_eliminar(cap):
-    """Se borra mientras nadie haya rendido su examen: con notas, la evidencia de eficacia se conserva
-    (se cancela o se corrige con «Editar»)."""
-    return not Resultado.objects.filter(convocatoria__capacitacion=cap).exists()
+    return not motivo_no_eliminable(cap)
 
 
 @transaction.atomic
-def eliminar(cap, *, actor=None, request=None):
-    """Borra la capacitación con su convocatoria, exámenes sin respuestas, evidencias y su actividad de la Agenda.
-    La bitácora (EventoCapacitacion) se conserva con lo que se borró."""
+def eliminar(cap, *, motivo, actor=None, request=None):
+    """Borra una capacitación creada por error (programada o cancelada, sin evidencias ni examen) con su
+    convocatoria, avisos y actividad de la Agenda. La bitácora (EventoCapacitacion) guarda qué se borró y por qué."""
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
-    if not se_puede_eliminar(cap):
-        raise ValidationError('Ya hay exámenes rendidos: no se puede borrar. Puedes editar sus datos.')
+    razon = motivo_no_eliminable(cap)
+    if razon:
+        raise ValidationError(f'No se puede eliminar. {razon} Si ya no va, cancélala: se conserva todo.')
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValidationError('Indica por qué se elimina.')
     rutas = list(cap.evidencias.values_list('archivo', flat=True))
     resumen = {'tema': [cap.tema, ''], 'fecha': [str(cap.fecha), ''], 'estado': [cap.get_estado_display(), ''],
-               'convocados': [str(cap.convocatorias.count()), ''], 'evidencias': [str(len(rutas)), '']}
+               'convocados': [str(cap.convocatorias.count()), ''], 'evidencias': [str(len(rutas)), ''],
+               'motivo': ['', motivo]}
     from . import agenda
     act = agenda.actividad_de(cap)
     if act is not None:
@@ -349,7 +364,7 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, fotos, registro, actor=N
     for admin in administradores():
         avisar(admin, 'ejecucion_registrada', f'ejecutada:{cap.pk}:{admin.pk}', capacitacion=cap,
                texto=f'{cap.tema} · {fecha_txt(fecha_real)}', enlace=enlace('capacitacion', cap.pk))
-    if cap.capacitador_id and not cap.examenes.exists():
+    if cap.capacitador_id and not cap.examenes.filter(Examen.ENTREGADO).exists():
         avisar(cap.capacitador, 'examen_por_entregar', f'examen_por_entregar:{cap.pk}', capacitacion=cap,
                texto=cap.tema, enlace=enlace('portal'), correo=False)
     auditoria.registrar(actor, 'Registro de ejecución', 'capacitacion', cap.pk, capacitacion=cap, request=request,
@@ -426,6 +441,9 @@ def _validar_preguntas(preguntas, completo):
                 raise ValidationError(f'La pregunta {i} necesita al menos 2 alternativas.')
             if sum(1 for o in opciones if o['correcta']) != 1:
                 raise ValidationError(f'Marca una sola respuesta correcta en la pregunta {i}.')
+            textos = [reglas.normalizar(o['texto']) for o in opciones]
+            if len(set(textos)) != len(textos):
+                raise ValidationError(f'La pregunta {i} tiene alternativas repetidas.')
 
 
 def _escribir(examen, preguntas):
@@ -448,7 +466,7 @@ def _escribir(examen, preguntas):
 
 
 @transaction.atomic
-def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, request=None):
+def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, request=None, entregado=True):
     """Guarda el borrador o publica. Si el examen vigente ya tiene respuestas, editarlo crea una versión nueva
     (con confirmación); al publicarla se archiva la anterior, sus respuestas dejan de contar y esas personas
     vuelven a quedar pendientes con una ventana nueva desde hoy."""
@@ -492,6 +510,9 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
             # Nueva versión: si la evaluación ya había abierto, todos tienen un plazo nuevo desde hoy.
             reabrir = [c for c in elegibles(cap) if _ventana(c)[0] <= hoy]
     _escribir(destino, preguntas)
+    if entregado and destino.entregado_en is None:
+        destino.entregado_en = timezone.now()
+        destino.save(update_fields=['entregado_en'])
     accion = 'Examen guardado como borrador'
     if publicar:
         for conv in reabrir:
@@ -519,6 +540,33 @@ def guardar_examen(cap, preguntas, *, publicar, confirmar=False, actor=None, req
     if publicar:
         transaction.on_commit(lambda: avisar_ventanas(capacitacion=cap))
     return destino
+
+
+@transaction.atomic
+def armar_examen_capacitador(cap, preguntas, *, entregar, actor=None, request=None):
+    """El capacitador arma el examen en línea (como el piloto: «Crear examen en línea»). Queda como borrador
+    hasta que RR. HH. lo revisa y publica; «Entregar» exige las preguntas completas y avisa a RR. HH."""
+    cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    if cap.estado == Capacitacion.CANCELADA:
+        raise ValidationError('La capacitación está cancelada.')
+    if cap.examenes.filter(estado=Examen.PUBLICADO).exists():
+        raise ValidationError('RR. HH. ya publicó el examen. Si hace falta cambiarlo, pídeselo a RR. HH.')
+    if entregar:
+        if cap.estado != Capacitacion.EJECUTADA:
+            raise ValidationError('Primero registra la ejecución. Puedes guardar el borrador por ahora.')
+        _validar_preguntas(preguntas, completo=True)
+    examen = guardar_examen(cap, preguntas, publicar=False, actor=actor, request=request, entregado=False)
+    if entregar:
+        primera = examen.entregado_en is None
+        examen.entregado_en = timezone.now()
+        examen.save(update_fields=['entregado_en'])
+        if primera:
+            for admin in administradores():
+                avisar(admin, 'examen_entregado', f'examen_linea:{examen.pk}:{admin.pk}', capacitacion=cap,
+                       texto=f'{cap.tema} · armado en línea', enlace=enlace('examen', cap.pk))
+        auditoria.registrar(actor, 'Entrega de examen en línea', 'examen', examen.pk, capacitacion=cap,
+                            request=request)
+    return examen
 
 
 def preguntas_de(examen):
@@ -749,7 +797,8 @@ def estado_capacitacion(cap, hoy=None, convs=None):
     convs = [c for c in (convs if convs is not None else cap.convocatorias.select_related('recuperacion'))
              if fecha_base(c)]
     if examen is None:
-        entregado = cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR).exists() or cap.examenes.exists()
+        entregado = (cap.evidencias.filter(tipo=Evidencia.EXAMEN_CAPACITADOR).exists()
+                     or cap.examenes.filter(Examen.ENTREGADO).exists())
         return ('Revisión de RR. HH.' if entregado else 'Preparar examen'), None, 0, len(convs)
     infos = [situacion(c, examen, hoy) for c in convs]
     validos = [i['resultado'] for i in infos if i['resultado']]

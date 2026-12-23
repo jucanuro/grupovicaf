@@ -100,7 +100,9 @@ test.describe('plataforma de correo', () => {
         await expect(ventana.locator('[data-lista-adjuntos] li')).toHaveCount(1);
 
         await ventana.getByRole('button', { name: 'Enviar' }).click();
-        await expect(page.locator('.avisos')).toContainText('Bandeja de salida');
+        // HU-LIMS-62: el aviso trae «Deshacer» con cuenta atrás (aquí Celery corre al instante, así que ya salió).
+        await expect(page.locator('.avisos')).toContainText('Mensaje enviado.');
+        await expect(page.locator('.avisos').getByRole('button', { name: /Deshacer \(\d+\)/ })).toBeVisible();
         await expect(page.locator('[data-flotante]')).toHaveCount(0);
 
         await page.locator('.grupo-cuenta[data-cuenta="informes"]').getByRole('link', { name: 'Enviados' }).click();

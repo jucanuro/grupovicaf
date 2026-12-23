@@ -93,6 +93,11 @@ y quejas de SES (`procesar_evento_ses`: rebote permanente = «Falló el envío»
 `CORREO_SES_CONFIG_SET` añade la cabecera de conjunto de configuración. Guía:
 `deploy/cloudflare/README.md`.
 
+**Barra lateral y modo oscuro (pedido de Frank, 2026-12-22).** Bajo el calendario pequeño va «Actividades para hoy»
+(`correo_tags.actividades_de_hoy`: las del día que la persona ve según `actividades/visibilidad.py`, sin canceladas, hasta 6
+y «y N más»; solo con `calendario.ver`; enlazan al calendario del LIMS en ese día). El cuerpo del correo (iframe) va siempre
+sobre blanco, también en modo oscuro (se deshizo el oscurecido del PR #163); solo la interfaz es oscura.
+
 **Redactar flotante y divisoria (HU-LIMS-60/61, escritorio ≥ 1024 px).** «Nuevo correo», «Responder…», «Reenviar» y los
 borradores abren el mismo redactor (`correo/_redactor.html`) en una ventana flotante abajo a la derecha
 (`static/correo/js/redactar_flotante.js`): un marco con `/redactar/<pk>/?flotante=1` (`redactar_flotante.html`, única vista con
@@ -109,6 +114,14 @@ abajo (radios + `<label>`: la página va con sandbox y sin scripts; abre en la h
 las tablas no está en las celdas: `_formato_tablas` lo arma con `rowItems`, `location` y el nombre del estilo (Light/Medium/Dark
 N → énfasis del tema): encabezado con filtros, subtotales por nivel con ⊟, total general. Valores guardados, sin calcular
 fórmulas. Modo oscuro (cookie `vicaf_tema` o el del sistema) solo cambia encabezados y pestañas; las celdas van sobre blanco.
+
+**Deshacer el envío (HU-LIMS-62, pedido del Gerente 2026-12-22).** `encolar_envio` (`correo/respuestas.py`) guarda el cuerpo sin la
+cita en `Mensaje.cuerpo_antes_de_enviar` y lanza `enviar_mensaje` con `countdown=CORREO_DESHACER_SEGUNDOS` (10; 0 lo apaga) y un «turno»
+(la fecha de puesta en cola: una tarea vieja no envía un mensaje deshecho y vuelto a enviar). `deshacer_envio` (mismo bloqueo de fila que
+la tarea, `nowait`) solo para quien lo envió y antes del primer intento: vuelve a Borradores con lo escrito y los adjuntos, quita el
+evento de envío y deja «deshizo el envío». Web: el aviso de la bandeja (`_app.html`, marca `deshacer:<pk>`) y el de la ventana flotante
+traen «Deshacer (N)» → `POST /redactar/<pk>/deshacer/` y reabren el borrador. App: `POST correo/mensajes/<id>/deshacer/` desde el aviso
+del redactor (`avisarEnviado`). «Reintentar» un fallido no espera ni se deshace.
 
 **Resultados de ensayo (fase 1).** Cada línea de la solicitud
 (`DetalleSolicitudEnsayo`) tiene un `ResultadoEnsayo` (antes `EnsayoCompresion`)
@@ -404,7 +417,7 @@ permisos. Permisos `capacitaciones.administrar` (RR. HH.) y `capacitaciones.ver`
 anula las respuestas y reabre). Avisos en campana y correo desde `capacitaciones@` por el SMTP de SES (`tasks.py`, Celery;
 `Aviso.clave` deduplica; beat diario `barrido_diario` 07:00). Evidencias en el almacén privado del correo (`capacitaciones/…`),
 descarga por Django. Bitácora `EventoCapacitacion`. Alta inicial: `manage.py capacitaciones_alta`. Despliegue:
-`deploy/capacitaciones/README.md`. **Fase 2 (piloto, administración)**: retroalimentación por resultado bajo el umbral (`op.registrar_retroalimentacion`, aviso al trabajador), etapas del plan como el piloto (`op.estado_capacitacion`: Preparar examen, Revisión de RR. HH., En espera/En evaluación/Vencida, Volver a dictar solo con todas las respuestas, Eficaz), seguimiento con filtros rápidos, «Reabrir por N días» (`op.reabrir_vencidas`), primer examen con plazo vencido pide confirmar un plazo nuevo (`op.PlazoVencido`), FOR-008 imprimible (`/resultados/<id>/formato/`), CSV con `;`+BOM y sin fórmulas (`expedientes.py`), expediente ZIP por capacitación y por lote (Celery `armar_expedientes` → aviso con enlace; `capacitaciones/lotes/<perfil>/` en el almacén), Indicadores (anillos y columnas en SVG, barras `<progress>`: la CSP no admite estilos en línea), Inasistencias con CSV y Configuración (`ConfiguracionCapacitacion`, se copia a la capacitación al publicar su primer examen; recordatorio 0 = último día). Pendiente: OneDrive. **Ajustes de RR. HH. (2026-12-22)**: varias fotos de la sesión como etiquetas (`VariasFotosField`, hasta 30 por envío; «Agregar más fotos» en la ficha, quitar deja al menos una), «Editar» también en ejecutadas/canceladas solo con los datos (`op.CAMPOS_DATOS`, convocatoria intacta) y «Eliminar» (`op.eliminar`, solo sin exámenes rendidos; borra la actividad de la Agenda y los archivos, la bitácora queda). Iconos en `_icono.html`.
+`deploy/capacitaciones/README.md`. **Fase 2 (piloto, administración)**: retroalimentación por resultado bajo el umbral (`op.registrar_retroalimentacion`, aviso al trabajador), etapas del plan como el piloto (`op.estado_capacitacion`: Preparar examen, Revisión de RR. HH., En espera/En evaluación/Vencida, Volver a dictar solo con todas las respuestas, Eficaz), seguimiento con filtros rápidos, «Reabrir por N días» (`op.reabrir_vencidas`), primer examen con plazo vencido pide confirmar un plazo nuevo (`op.PlazoVencido`), FOR-008 imprimible (`/resultados/<id>/formato/`), CSV con `;`+BOM y sin fórmulas (`expedientes.py`), expediente ZIP por capacitación y por lote (Celery `armar_expedientes` → aviso con enlace; `capacitaciones/lotes/<perfil>/` en el almacén), Indicadores (anillos y columnas en SVG, barras `<progress>`: la CSP no admite estilos en línea), Inasistencias con CSV y Configuración (`ConfiguracionCapacitacion`, se copia a la capacitación al publicar su primer examen; recordatorio 0 = último día). Pendiente: OneDrive. **Examen en línea del capacitador** (pedido de RR. HH. 2026-12-22, como el «Crear examen en línea» del piloto): «Entregar examen» (`entregar_examen`) abre el mismo editor de 10 preguntas con clave (`_preguntas_editor.html`, compartido con el de RR. HH.); guarda borrador (`op.armar_examen_capacitador`) y «Entregar a RR. HH.» exige las 10 completas, marca `Examen.entregado_en` y avisa; RR. HH. lo revisa y publica en su editor y el sistema califica solo. Adjuntar archivo sigue como opción. Un borrador del capacitador sin entregar no cuenta como entregado (`Examen.ENTREGADO`); lo que guarda RR. HH. sí. Con examen publicado el capacitador ya no lo cambia. **Ajustes de RR. HH. (2026-12-22)**: varias fotos de la sesión como etiquetas (`VariasFotosField`, hasta 30 por envío; «Agregar más fotos» en la ficha, quitar deja al menos una), «Editar» también en ejecutadas/canceladas solo con los datos (`op.CAMPOS_DATOS`, convocatoria intacta) y «Eliminar» (`op.eliminar`, regla estricta, Decisión Gerente 2026-12-23: solo programada o cancelada sin evidencias ni examen y con motivo; lo dictado o con evidencias solo se cancela; borra la actividad de la Agenda y la bitácora guarda el motivo). Iconos en `_icono.html`.
 
 **Calendario (HU-LIMS-21).** `CalendarioCategoria` es el «calendario»: de
 equipo (con `CalendarioMiembro` que ve o ve y crea; sin miembros lo ven todos)

@@ -110,21 +110,8 @@
             }
         } catch (err) { /* sin acceso: queda el alto por defecto */ }
     };
-    // Modo oscuro dentro del cuerpo (correo/cuerpo.html, clase `oscuro`): sigue al de la página.
-    var temaCuerpo = function (iframe) {
-        try {
-            var doc = iframe.contentDocument;
-            if (doc && doc.documentElement) {
-                doc.documentElement.classList.toggle('oscuro', document.documentElement.classList.contains('dark'));
-            }
-        } catch (err) { /* sin acceso: queda como lo pintó el servidor */ }
-    };
-    document.addEventListener('vicaf:tema', function () {
-        document.querySelectorAll('iframe[data-cuerpo]').forEach(temaCuerpo);
-    });
     document.querySelectorAll('iframe[data-cuerpo]').forEach(function (iframe) {
         iframe.addEventListener('load', function () {
-            temaCuerpo(iframe);
             ajustar(iframe);
             // Las imágenes cargan después: reajustar.
             try {
@@ -133,7 +120,6 @@
                 });
             } catch (err) { /* nada */ }
         });
-        temaCuerpo(iframe);
         ajustar(iframe);
     });
 
@@ -321,7 +307,27 @@
         });
     });
 
-    // Avisos: se van solos.
+    // Avisos: se van solos. El de «Deshacer» (HU-LIMS-62) dura lo que dura el plazo y cuenta hacia atrás.
     var avisos = document.querySelector('.avisos');
-    if (avisos) { window.setTimeout(function () { avisos.classList.add('avisos--ocultar'); }, 6000); }
+    if (avisos) {
+        var conDeshacer = avisos.querySelector('[data-deshacer]');
+        var segundos = conDeshacer ? Number(conDeshacer.getAttribute('data-segundos') || 0) : 0;
+        if (conDeshacer && segundos > 0) {
+            var boton = conDeshacer.querySelector('[data-deshacer-boton]');
+            var restan = segundos;
+            var pintar = function () { boton.textContent = 'Deshacer (' + restan + ')'; };
+            pintar();
+            var reloj = window.setInterval(function () {
+                restan -= 1;
+                if (restan <= 0) {
+                    window.clearInterval(reloj);
+                    boton.remove();
+                    window.setTimeout(function () { avisos.classList.add('avisos--ocultar'); }, 2500);
+                } else { pintar(); }
+            }, 1000);
+            conDeshacer.addEventListener('submit', function () { window.clearInterval(reloj); boton.disabled = true; });
+        } else {
+            window.setTimeout(function () { avisos.classList.add('avisos--ocultar'); }, 6000);
+        }
+    }
 })();
