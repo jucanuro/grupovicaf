@@ -915,3 +915,110 @@ Map<String, dynamic> resultadosSolicitud() => {
     },
   ],
 };
+
+// ---------- Capacitaciones (HU-APP-40 a 45) ----------
+
+Map<String, dynamic> capInicio({bool admin = false}) => {
+  'perfil': {'id': 5, 'nombre': 'Frank Vigo', 'cargo': 'Técnico', 'area': 'Laboratorio', 'correo': 'frank@vicaf.test'},
+  'es_admin': admin,
+  've_todo': admin,
+  'avisos_sin_leer': 2,
+  'reaperturas_pendientes': 0,
+};
+
+Map<String, dynamic> capCorta(int id, String tema, {String estado = 'ejecutada', bool publicado = true}) => {
+  'id': id,
+  'tema': tema,
+  'estado': estado,
+  'estado_visible': estado == 'programada' ? 'Programada' : 'Ejecutada',
+  'fecha_programada': '2026-12-10',
+  'fecha_real': estado == 'programada' ? null : '2026-12-10',
+  'fecha': '2026-12-10',
+  'nombre_capacitador': 'Carmen Bernui',
+  'cuando': '10/12/2026 · 09:00',
+  'examen_publicado': publicado,
+  'examen_entregado': false,
+  'examen_borrador': false,
+  'fotos': estado == 'programada' ? 0 : 3,
+};
+
+Map<String, dynamic> capSituacion({bool respondida = false}) => {
+  'convocatoria_id': 301,
+  'estado': respondida ? 'respondida' : 'abierta',
+  'inicio': '2026-12-20',
+  'fin': '2026-12-26',
+  'convocado': true,
+  'asistio': true,
+  'resultado': respondida ? capResultado() : null,
+  'capacitacion': capCorta(11, 'Manejo de la prensa de compresión'),
+};
+
+Map<String, dynamic> capResultado() => {
+  'id': 90,
+  'nota': 4.4,
+  'eficaz': true,
+  'aciertos': 9,
+  'enviado_en': '2026-12-23T10:00:00-05:00',
+  'retroalimentacion': '',
+};
+
+Map<String, dynamic> capPortal({bool respondida = false}) => {
+  'pendientes': [if (!respondida) capSituacion()],
+  'mias': [capSituacion(respondida: respondida)],
+  'resultados': [if (respondida) capSituacion(respondida: true)],
+  'a_cargo': [capCorta(12, 'Uso del termohigrómetro', estado: 'programada', publicado: false)],
+  'tareas': <Object>[],
+  'recuperaciones': <Object>[],
+  'n_pendientes': respondida ? 0 : 1,
+  'avisos_sin_leer': 2,
+};
+
+Map<String, dynamic> capEvaluacion() => {
+  'capacitacion': capCorta(11, 'Manejo de la prensa de compresión'),
+  'situacion': capSituacion(),
+  'version': 1,
+  'peso_reaccion': 20,
+  'peso_conocimiento': 80,
+  'criterios_reaccion': [
+    for (var i = 1; i <= 5; i++) {'clave': 'c$i', 'texto': 'Criterio $i'},
+  ],
+  'escala': [
+    for (var v = 1; v <= 5; v++) {'valor': v, 'texto': 'Nivel $v'},
+  ],
+  'preguntas': [
+    for (var i = 1; i <= 9; i++)
+      {
+        'id': 500 + i,
+        'orden': i,
+        'tipo': 'alternativas',
+        'texto': 'Pregunta $i',
+        'opciones': [
+          {'id': 600 + i * 10 + 1, 'texto': 'A$i'},
+          {'id': 600 + i * 10 + 2, 'texto': 'B$i'},
+        ],
+      },
+    {'id': 510, 'orden': 10, 'tipo': 'corta', 'texto': '¿Qué norma rige el ensayo?', 'opciones': <Object>[]},
+  ],
+};
+
+Map<String, dynamic> capEditorExamen() => {
+  'capacitacion': capCorta(12, 'Uso del termohigrómetro', estado: 'programada', publicado: false),
+  'tipos': [
+    {'valor': 'alternativas', 'texto': 'Alternativas'},
+    {'valor': 'vf', 'texto': 'Verdadero o falso'},
+    {'valor': 'corta', 'texto': 'Respuesta corta'},
+  ],
+  'preguntas': [
+    for (var i = 1; i <= 10; i++)
+      {
+        'tipo': 'alternativas',
+        'texto': 'P$i',
+        'opciones': ['Sí', 'No', ''],
+        'correcta': '1',
+        'respuesta_corta': '',
+      },
+  ],
+  'publicado': false,
+  'puede_entregar': true,
+  'archivos': <Object>[],
+};

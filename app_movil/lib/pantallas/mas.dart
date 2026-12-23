@@ -6,6 +6,7 @@ import '../servicios.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'login.dart';
+import 'capacitaciones/portal.dart';
 import 'pendientes.dart';
 
 /// Perfil, apariencia (sistema, claro u oscuro), firmas del correo y cerrar sesión.
@@ -103,6 +104,17 @@ class _PantallaMasState extends State<PantallaMas> {
                 subtitle: const Text('Plazos de conversaciones y tareas del correo'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaPendientes())),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                key: const Key('mas-capacitaciones'),
+                leading: IconoTonal(Icons.school_rounded, tamano: 38, color: tono(context, const Color(0xFF0D9488))),
+                title: const Text('Capacitaciones'),
+                subtitle: const Text('Evaluaciones, capacitaciones a tu cargo y plan de RR. HH.'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaCapacitaciones())),
               ),
             ),
             const SizedBox(height: 16),
