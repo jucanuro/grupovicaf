@@ -161,7 +161,7 @@ def nombres_adjuntos(hilo):
 def proponer_requerimiento(hilo):
     """Datos que el sistema propone para un requerimiento, con la lista de los que no pudo leer."""
     texto, ultimo, nombres = texto_del_hilo(hilo)
-    referencia = (ultimo.fecha if ultimo else timezone.now()).date()
+    referencia = timezone.localtime(ultimo.fecha if ultimo else None).date()
     llano = sin_tildes(texto)
     datos = {'adjuntos_origen': nombres}
 
@@ -189,7 +189,7 @@ def proponer_requerimiento(hilo):
 
     datos['fecha_vaciado'] = _buscar_fecha(llano, r'vaciad[oa]s?', referencia)
     datos['fecha_recepcion'] = _buscar_fecha(llano, r'recepci[oó]n|recibid[oa]s?', referencia) or (
-        ultimo.fecha.date() if ultimo else None)
+        timezone.localtime(ultimo.fecha).date() if ultimo else None)
     datos['fecha_ensayo'] = _buscar_fecha(llano, r'ensay\w+|rotura', referencia)
     datos['fecha_entrega'] = _buscar_fecha(llano, r'entreg\w+', referencia)
 

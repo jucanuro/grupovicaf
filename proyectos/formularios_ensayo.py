@@ -16,6 +16,8 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
+
 TIPOS = {
     'numero': 'Número',
     'texto': 'Texto corto',
@@ -89,7 +91,7 @@ def leer_valor(campo, texto):
             fecha = datetime.strptime(texto, '%Y-%m-%d').date()
         except ValueError:
             return None, f"«{campo['etiqueta']}» debe ser una fecha válida."
-        if fecha > date.today():
+        if fecha > timezone.localdate():
             return None, f"«{campo['etiqueta']}» no puede ser futura."
         return fecha.isoformat(), None
     if tipo == 'si_no':

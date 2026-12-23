@@ -72,10 +72,10 @@ def actualizar_seguimiento(hilo, usuario, datos):
 
     if 'vence_en' in datos:
         a.vence_en = momento(datos.get('vence_en'))
-        registrar_evento(hilo, EventoMensaje.PLAZO, usuario, a=a.vence_en.strftime('%d/%m %H:%M') if a.vence_en else '(sin fecha)')
+        registrar_evento(hilo, EventoMensaje.PLAZO, usuario, a=timezone.localtime(a.vence_en).strftime('%d/%m %H:%M') if a.vence_en else '(sin fecha)')
     elif datos.get('plazo') == 'cuenta':
         a.vence_en = seg.plazo_por_defecto(hilo.cuenta)
-        registrar_evento(hilo, EventoMensaje.PLAZO, usuario, a=a.vence_en.strftime('%d/%m %H:%M'))
+        registrar_evento(hilo, EventoMensaje.PLAZO, usuario, a=timezone.localtime(a.vence_en).strftime('%d/%m %H:%M'))
 
     if 'recordatorio_en' in datos:
         a.recordatorio_en = momento(datos.get('recordatorio_en'))

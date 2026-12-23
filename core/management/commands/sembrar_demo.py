@@ -319,7 +319,7 @@ class Command(BaseCommand):
         clientes = list(Cliente.objects.all())
         servicios = list(Servicio.objects.all())
         categorias = list(CategoriaServicio.objects.all())
-        hoy = timezone.now().date()
+        hoy = timezone.localdate()
         estados = (["Aceptada"] * 40 + ["Pendiente"] * 4
                    + ["Enviada"] * 3 + ["Rechazada"] * 2 + ["Anulada"] * 1)
         RNG.shuffle(estados)
