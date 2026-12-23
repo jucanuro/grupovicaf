@@ -1,8 +1,8 @@
-import datetime
 import os
 from django.db import models, transaction  
 from django.conf import settings
-from django.urls import reverse 
+from django.urls import reverse
+from django.utils import timezone
 
 class Cliente(models.Model):
     """
@@ -122,7 +122,7 @@ class Cliente(models.Model):
         """Genera el código confidencial de forma segura y robusta."""
         if not self.codigo_confidencial:
             with transaction.atomic():
-                anio = datetime.datetime.now().strftime('%y')
+                anio = timezone.localdate().strftime('%y')
                 prefijo = f"CLI-{anio}-"
                 
                 ultimo_cliente = Cliente.objects.filter(

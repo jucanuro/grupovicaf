@@ -147,7 +147,7 @@ def crear_tipo_muestra_ajax(request):
         'nombre': tipo.nombre,
         'sigla': tipo.sigla,
         'nuevo': created,
-        'siguiente': siguiente_numero_codigo(timezone.now().year, tipo.sigla),
+        'siguiente': siguiente_numero_codigo(timezone.localdate().year, tipo.sigla),
     })
 
 
@@ -270,7 +270,7 @@ def gestionar_recepcion_muestra(request, proyecto_id=None, pk=None):
 
     tipos_qs = TipoMuestra.objects.all().order_by('nombre')
 
-    anio_codigo = timezone.now().year
+    anio_codigo = timezone.localdate().year
     tipos_muestra_json = json.dumps([
         {
             'id': t.id, 'nombre': t.nombre, 'prefijo': t.sigla,
@@ -303,8 +303,8 @@ def gestionar_recepcion_muestra(request, proyecto_id=None, pk=None):
     context = {
         'proyecto': proyecto,
         'recepcion': recepcion,
-        'fecha_hoy': timezone.now().strftime('%Y-%m-%d'),
-        'hora_ahora': timezone.now().strftime('%H:%M'),
+        'fecha_hoy': timezone.localdate().strftime('%Y-%m-%d'),
+        'hora_ahora': timezone.localtime().strftime('%H:%M'),
         'tipos_muestra_json': tipos_muestra_json,
         'unidades_medida_json': unidades_medida_json,
         'muestras_existentes_json': json.dumps(muestras_existentes),
@@ -720,7 +720,7 @@ def cambiar_estado_solicitud(request, pk, nuevo_estado):
 
     if nuevo_estado == 'finalizado':
         if not solicitud.fecha_entrega_real:
-            solicitud.fecha_entrega_real = timezone.now().date()
+            solicitud.fecha_entrega_real = timezone.localdate()
 
     solicitud.save()
 

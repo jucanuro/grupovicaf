@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Count, Q
+from django.utils import timezone
 from django.core.paginator import Paginator
 from django.http import JsonResponse, HttpResponseForbidden
 from django.contrib.auth import get_user_model
@@ -260,7 +261,7 @@ def buscar_trabajadores_api(request):
                 'pk': t['pk'],
                 'nombre_completo': t['nombre_completo'],
                 'role': t['rol__nombre'],
-                'creado_en': t['creado_en'].strftime("%d %b %Y"),
+                'creado_en': timezone.localtime(t['creado_en']).strftime("%d %b %Y"),
                 'email': t['user__email'],
                 'username': t['user__username']
             })

@@ -7,6 +7,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.db import transaction 
 from datetime import date
+from django.utils import timezone
 from django.contrib.auth.decorators import login_required
 from weasyprint import HTML
 from django.forms.models import model_to_dict
@@ -679,7 +680,7 @@ def crear_editar_cotizacion(request, pk=None):
                         pass
 
                 if not cotizacion.fecha_generacion:
-                    cotizacion.fecha_generacion = date.today()
+                    cotizacion.fecha_generacion = timezone.localdate()
 
                 if not cotizacion.es_plantilla:
                     cotizacion.estado = request.POST.get(

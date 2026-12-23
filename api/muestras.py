@@ -354,7 +354,7 @@ class CatalogosMuestrasView(APIView):
                        'unidades': serializers.ListField(child=serializers.DictField())})})
     def get(self, request):
         _exigir(request.user, 'muestras.ver', 'No tienes permiso para ver recepciones de muestras.')
-        anio = timezone.now().year
+        anio = timezone.localdate().year
         return Response({
             'tipos': [_tipo(t, anio) for t in TipoMuestra.objects.order_by('nombre')],
             'unidades': [{'id': u.pk, 'codigo': u.codigo, 'nombre': u.nombre}
@@ -383,7 +383,7 @@ class TiposMuestraView(APIView):
             tipo, _ = crear_tipo_muestra(entrada.validated_data['nombre'], entrada.validated_data['sigla'])
         except TipoMuestraInvalido as e:
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(_tipo(tipo, timezone.now().year), status=status.HTTP_201_CREATED)
+        return Response(_tipo(tipo, timezone.localdate().year), status=status.HTTP_201_CREATED)
 
 
 class PdfRecepcionView(APIView):
