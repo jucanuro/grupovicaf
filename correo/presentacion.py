@@ -38,7 +38,8 @@ def panel_cuentas(user):
     carpetas = (
         Carpeta.objects.filter(cuenta__in=cuentas)
         .annotate(
-            no_leidos=Count('mensajes', filter=Q(mensajes__leido=False)),
+            no_leidos=Count('mensajes', filter=Q(mensajes__leido=False) & (
+                Q(mensajes__enviado_por__isnull=True) | ~Q(mensajes__enviado_por=user.pk))),
             total=Count('mensajes'),
             fallidos=Count('mensajes', filter=Q(mensajes__estado_envio=Mensaje.FALLIDO)),
         )
