@@ -34,6 +34,7 @@ html.dark .bg-gray-50:not(.tema-claro *) { background-color: rgb(22 33 51); }
 html.dark .bg-gray-200:not(.tema-claro *) { background-color: rgb(36 49 70); }
 html.dark .bg-gray-600:not(.tema-claro *) { background-color: rgb(63 77 99); }
 html.dark .bg-red-50:not(.tema-claro *) { background-color: rgb(239 68 68 / 0.12); }
+html.dark .bg-red-100:not(.tema-claro *) { background-color: rgb(239 68 68 / 0.18); }
 html.dark .bg-red-500\/10:not(.tema-claro *) { background-color: rgb(239 68 68 / 0.1); }
 html.dark .bg-red-600:not(.tema-claro *) { background-color: rgb(220 38 38); }
 html.dark .bg-red-700:not(.tema-claro *) { background-color: rgb(185 28 28); }
@@ -172,6 +173,7 @@ html.dark .border-gray-100:not(.tema-claro *) { border-color: rgb(31 43 63); }
 html.dark .border-gray-200:not(.tema-claro *) { border-color: rgb(39 53 75); }
 html.dark .border-gray-300:not(.tema-claro *) { border-color: rgb(51 67 89); }
 html.dark .border-red-200:not(.tema-claro *) { border-color: rgb(239 68 68 / 0.35); }
+html.dark .border-red-300:not(.tema-claro *) { border-color: rgb(239 68 68 / 0.5); }
 html.dark .border-red-500:not(.tema-claro *) { border-color: rgb(239 68 68); }
 html.dark .border-orange-100:not(.tema-claro *) { border-color: rgb(249 115 22 / 0.25); }
 html.dark .border-amber-100:not(.tema-claro *) { border-color: rgb(245 158 11 / 0.25); }
