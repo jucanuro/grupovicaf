@@ -196,6 +196,24 @@ class CancelarForm(forms.Form):
     motivo = forms.CharField(label='Motivo de la cancelación', max_length=200)
 
 
+class CorregirEvidenciaForm(forms.Form):
+    """Solo RR. HH.: cambia el archivo (y, entre registro firmado y examen, el tipo) de una evidencia ya subida."""
+    tipo = forms.ChoiceField(label='Tipo', required=False)
+    archivo = forms.FileField(label='Archivo nuevo', required=False,
+                              help_text='Déjalo vacío para conservar el actual. El anterior queda guardado.')
+    motivo = forms.CharField(label='Motivo de la corrección', max_length=200)
+
+    def __init__(self, *args, evidencia=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .models import Evidencia
+        from .operaciones import TIPOS_INTERCAMBIABLES
+        if evidencia is not None and evidencia.tipo in TIPOS_INTERCAMBIABLES:
+            self.fields['tipo'].choices = [(k, v) for k, v in Evidencia.TIPOS if k in TIPOS_INTERCAMBIABLES]
+            self.fields['tipo'].initial = evidencia.tipo
+        else:
+            del self.fields['tipo']
+
+
 # Fotos de la sesión: varias por envío, como etiquetas (pedido de RR. HH., 2026-12-22). Sin tope fijo de fotos por
 # capacitación; por envío se acepta hasta MAX_FOTOS para no saturar el servidor (cada una hasta 10 MB).
 MAX_FOTOS = 30
