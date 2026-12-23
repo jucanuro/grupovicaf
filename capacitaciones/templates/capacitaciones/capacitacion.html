@@ -136,8 +136,9 @@
   <p class="acciones"><button class="peligro" type="submit">Cancelar capacitación</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
 {% if borrable %}<dialog id="dlg-eliminar"><form method="post" action="{% url 'eliminar' cap.pk %}">{% csrf_token %}
   <h2>Eliminar capacitación</h2>
-  <p>Se borra «<b>{{ cap.tema }}</b>» con su convocatoria{% if cap.estado == 'ejecutada' %}, la asistencia registrada{% endif %}, sus evidencias y su actividad en la Agenda. No se puede deshacer; queda anotado en el historial.</p>
+  <p>Se borra «<b>{{ cap.tema }}</b>» con su convocatoria, sus avisos y su actividad en la Agenda. Es solo para lo creado por error: si ya no va, mejor <b>Cancelar</b>, que conserva todo. No se puede deshacer; queda en el historial quién la eliminó y por qué.</p>
   <p class="muted">Si solo hay que corregir el tema, el origen, la duración o el capacitador, usa «Editar».</p>
+  <label for="id_motivo_eliminar">Motivo *</label><input type="text" id="id_motivo_eliminar" name="motivo" maxlength="200" required>
   <p class="acciones"><button class="peligro" type="submit">{% include 'capacitaciones/_icono.html' with i='eliminar' %} Eliminar definitivamente</button><button type="button" data-cerrar>Volver</button></p></form></dialog>{% endif %}
 <dialog id="dlg-ampliar"><form method="post" action="">{% csrf_token %}
   <h2>Ampliar plazo</h2><p>Para <b data-nombre></b>: la evaluación se abre desde esta fecha por {{ cap.dias_ventana }} días.</p>

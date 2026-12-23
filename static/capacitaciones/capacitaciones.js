@@ -297,4 +297,9 @@
       if (b) { setTimeout(function () { b.disabled = true; b.textContent = 'Enviando…'; }, 0); }
     });
   });
+  // «Eliminar» desde el plan abre el diálogo de la ficha (pide motivo).
+  if (location.hash === '#eliminar') {
+    var dlgE = document.getElementById('dlg-eliminar');
+    if (dlgE && dlgE.showModal) dlgE.showModal();
+  }
 })();

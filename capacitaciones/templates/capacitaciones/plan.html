@@ -79,7 +79,7 @@
       <span>{% if f.promedio is not None %}<b>{{ f.promedio }}</b> {% if f.eficaz %}<span class="etq verde">Eficaz</span>{% else %}<span class="etq rojo">No eficaz</span>{% endif %}{% else %}—{% endif %}</span>
       <span class="linea__acciones">{% if es_admin %}
         <a class="icono-btn" href="{% url 'capacitacion_editar' f.cap.pk %}" title="Editar" aria-label="Editar {{ f.cap.tema }}">{% include 'capacitaciones/_icono.html' with i='editar' %}</a>
-        {% if f.borrable %}<form method="post" action="{% url 'eliminar' f.cap.pk %}" data-confirmar="¿Eliminar «{{ f.cap.tema }}» del {{ f.cap.fecha|date:'d/m/Y' }}? Se borran su convocatoria, asistencia, evidencias y su actividad en la Agenda. No se puede deshacer.">{% csrf_token %}<button class="icono-btn peligro" type="submit" title="Eliminar" aria-label="Eliminar {{ f.cap.tema }}">{% include 'capacitaciones/_icono.html' with i='eliminar' %}</button></form>{% endif %}
+        {% if f.borrable %}<a class="icono-btn peligro" href="{% url 'capacitacion' f.cap.pk %}#eliminar" title="Eliminar (pide motivo)" aria-label="Eliminar {{ f.cap.tema }}">{% include 'capacitaciones/_icono.html' with i='eliminar' %}</a>{% endif %}
       {% endif %}</span>
     </div>
     {% empty %}<div class="vacio">No hay capacitaciones con esos filtros.</div>{% endfor %}

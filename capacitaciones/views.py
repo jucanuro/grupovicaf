@@ -388,7 +388,7 @@ def _resumen(cap, hoy):
             'convocados': sum(1 for c in convs if c.convocado), 'asistentes': sum(1 for c in convs if c.asistio),
             'respondidos': respondidos, 'promedio': promedio if completo else None,
             'eficaz': etapa == 'Eficaz', 'reprogramada': bool(cap.reprogramaciones.all()),
-            'borrable': not any(c.resultados.all() for c in convs)}
+            'borrable': cap.estado != Capacitacion.EJECUTADA and not cap.evidencias.all() and not cap.examenes.all()}
 
 
 def _filas_plan(g, hoy):
@@ -508,7 +508,7 @@ def eliminar(request, pk):
     cap = get_object_or_404(Capacitacion, pk=pk)
     tema = cap.tema
     try:
-        op.eliminar(cap, actor=request.user, request=request)
+        op.eliminar(cap, motivo=request.POST.get('motivo', ''), actor=request.user, request=request)
     except ValidationError as exc:
         _error(request, exc)
         return redirect('capacitacion', pk)

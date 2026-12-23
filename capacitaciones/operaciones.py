@@ -184,22 +184,37 @@ def _guardar_datos(cap, anterior, *, actor=None, request=None):
     return anterior
 
 
+def motivo_no_eliminable(cap):
+    """Por qué no se puede eliminar, o '' si se puede (Decisión Gerente 2026-12-23: lo que tiene evidencias queda;
+    solo se anula). Se elimina únicamente lo creado por error: programada o cancelada, sin evidencias ni examen."""
+    if cap.estado == Capacitacion.EJECUTADA:
+        return 'Ya se dictó: su asistencia, fotos y registro firmado son evidencia (ISO 17025).'
+    if cap.evidencias.exists():
+        return 'Tiene evidencias subidas.'
+    if cap.examenes.exists():
+        return 'Tiene un examen preparado.'
+    return ''
+
+
 def se_puede_eliminar(cap):
-    """Se borra mientras nadie haya rendido su examen: con notas, la evidencia de eficacia se conserva
-    (se cancela o se corrige con «Editar»)."""
-    return not Resultado.objects.filter(convocatoria__capacitacion=cap).exists()
+    return not motivo_no_eliminable(cap)
 
 
 @transaction.atomic
-def eliminar(cap, *, actor=None, request=None):
-    """Borra la capacitación con su convocatoria, exámenes sin respuestas, evidencias y su actividad de la Agenda.
-    La bitácora (EventoCapacitacion) se conserva con lo que se borró."""
+def eliminar(cap, *, motivo, actor=None, request=None):
+    """Borra una capacitación creada por error (programada o cancelada, sin evidencias ni examen) con su
+    convocatoria, avisos y actividad de la Agenda. La bitácora (EventoCapacitacion) guarda qué se borró y por qué."""
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
-    if not se_puede_eliminar(cap):
-        raise ValidationError('Ya hay exámenes rendidos: no se puede borrar. Puedes editar sus datos.')
+    razon = motivo_no_eliminable(cap)
+    if razon:
+        raise ValidationError(f'No se puede eliminar. {razon} Si ya no va, cancélala: se conserva todo.')
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValidationError('Indica por qué se elimina.')
     rutas = list(cap.evidencias.values_list('archivo', flat=True))
     resumen = {'tema': [cap.tema, ''], 'fecha': [str(cap.fecha), ''], 'estado': [cap.get_estado_display(), ''],
-               'convocados': [str(cap.convocatorias.count()), ''], 'evidencias': [str(len(rutas)), '']}
+               'convocados': [str(cap.convocatorias.count()), ''], 'evidencias': [str(len(rutas)), ''],
+               'motivo': ['', motivo]}
     from . import agenda
     act = agenda.actividad_de(cap)
     if act is not None:

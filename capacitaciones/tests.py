@@ -1027,30 +1027,34 @@ class EditarEliminarFotosTests(Base):
         with self.assertRaises(ValidationError):
             op.guardar_capacitacion(cap, [self.ana], actor=self.u_rrhh)
 
-    def test_eliminar_sin_examenes_rendidos(self):
-        cap = self.ejecutada()
+    def test_eliminar_solo_lo_creado_por_error_con_motivo(self):
+        cap = self.capacitacion(date(2027, 2, 1))
         pk = cap.pk
-        rutas = list(cap.evidencias.values_list('archivo', flat=True))
         self.entrar(self.rrhh)
-        self.assertIn('linea__acciones', self.client.get(url('plan') + '?anio=2026').content.decode())
-        with self.captureOnCommitCallbacks(execute=True):
-            r = self.client.post(url('eliminar', pk))
+        self.assertIn('linea__acciones', self.client.get(url('plan') + '?anio=2027').content.decode())
+        self.client.post(url('eliminar', pk), {'motivo': ''})
+        self.assertTrue(Capacitacion.objects.filter(pk=pk).exists())  # sin motivo no se borra
+        r = self.client.post(url('eliminar', pk), {'motivo': 'Se creó duplicada'})
         self.assertRedirects(r, url('plan'))
         self.assertFalse(Capacitacion.objects.filter(pk=pk).exists())
-        self.assertTrue(EventoCapacitacion.objects.filter(accion='Capacitación eliminada', entidad_id=pk).exists())
-        from correo.almacen import obtener_almacen
-        self.assertFalse(any(obtener_almacen().exists(r) for r in rutas))
+        ev = EventoCapacitacion.objects.get(accion='Capacitación eliminada', entidad_id=pk)
+        self.assertEqual(ev.cambios['motivo'][1], 'Se creó duplicada')
         from capacitaciones import agenda
         self.assertIsNone(agenda.actividad_de(cap))
 
-    def test_no_elimina_con_examenes_rendidos(self):
-        cap = self.con_examen()
-        conv = cap.convocatorias.get(perfil=self.ana)
-        Resultado.objects.create(convocatoria=conv, examen=cap.examen_vigente(), reaccion=[4, 4, 4, 4, 4], aciertos=10,
-                                 nota=Decimal('5'), eficaz=True, implementacion='Aplicaré lo aprendido.')
+    def test_lo_dictado_o_con_examen_no_se_elimina_solo_se_cancela(self):
+        dictada = self.ejecutada()  # sin exámenes rendidos, pero con asistencia, foto y registro firmado
+        rutas = list(dictada.evidencias.values_list('archivo', flat=True))
         self.entrar(self.rrhh)
-        self.client.post(url('eliminar', cap.pk))
-        self.assertTrue(Capacitacion.objects.filter(pk=cap.pk).exists())
+        self.client.post(url('eliminar', dictada.pk), {'motivo': 'x'})
+        self.assertTrue(Capacitacion.objects.filter(pk=dictada.pk).exists())
+        from correo.almacen import obtener_almacen
+        self.assertTrue(all(obtener_almacen().exists(r) for r in rutas))
+        self.assertNotContains(self.client.get(url('capacitacion', dictada.pk)), 'dlg-eliminar')
+        con_borrador = self.capacitacion(date(2027, 3, 1))
+        op.guardar_examen(con_borrador, preguntas_validas()[:2], publicar=False, actor=self.u_rrhh)
+        self.client.post(url('eliminar', con_borrador.pk), {'motivo': 'x'})
+        self.assertTrue(Capacitacion.objects.filter(pk=con_borrador.pk).exists())
 
     def test_solo_admin_elimina(self):
         cap = self.capacitacion()
