@@ -256,6 +256,42 @@ def quitar_foto(ev, *, actor=None, request=None):
     transaction.on_commit(lambda: archivos.borrar([ruta]))
 
 
+# Otras evidencias (registro firmado, examen del capacitador, recuperación): el capacitador solo las sube; corregirlas
+# es de RR. HH. (pedido del Gerente 2026-12-23). Nada se borra: el archivo anterior se conserva en el almacén y la
+# bitácora guarda qué había, qué quedó y por qué.
+TIPOS_INTERCAMBIABLES = (Evidencia.REGISTRO_FIRMADO, Evidencia.EXAMEN_CAPACITADOR)
+
+
+@transaction.atomic
+def corregir_evidencia(ev, *, motivo, archivo=None, tipo=None, actor=None, request=None):
+    ev = Evidencia.objects.select_for_update().select_related('capacitacion').get(pk=ev.pk)
+    if ev.tipo == Evidencia.FOTO_SESION:
+        raise ValidationError('Las fotos de la sesión se agregan o se quitan en su galería.')
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValidationError('Indica por qué se corrige la evidencia.')
+    tipo = tipo or ev.tipo
+    if tipo != ev.tipo and not (ev.tipo in TIPOS_INTERCAMBIABLES and tipo in TIPOS_INTERCAMBIABLES):
+        raise ValidationError('Ese cambio de tipo no está permitido.')
+    if tipo == ev.tipo and not archivo:
+        raise ValidationError('Elige el archivo nuevo o cambia el tipo.')
+    cambios = {'motivo': ['', motivo]}
+    if tipo != ev.tipo:
+        cambios['tipo'] = [ev.get_tipo_display(), dict(Evidencia.TIPOS)[tipo]]
+        ev.tipo = tipo
+    if archivo:
+        nuevo = archivos.almacenar(archivo, ev.capacitacion, ev.tipo)
+        cambios.update({'archivo': [ev.nombre, nuevo['nombre']], 'sha256': [ev.sha256, nuevo['sha256']],
+                        'ruta_anterior': [ev.archivo, '']})
+        for k, v in nuevo.items():
+            setattr(ev, k, v)
+        ev.subido_por = actor if getattr(actor, 'is_authenticated', False) else ev.subido_por
+    ev.save()
+    auditoria.registrar(actor, f'Evidencia corregida: {ev.get_tipo_display()}', 'evidencia', ev.pk,
+                        capacitacion=ev.capacitacion, request=request, cambios=cambios)
+    return ev
+
+
 @transaction.atomic
 def reprogramar(cap, *, fecha_nueva, categoria, motivo, detalle='', hora_nueva=None, actor=None, request=None):
     cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)

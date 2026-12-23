@@ -210,7 +210,7 @@ def guardar_solicitud(user, datos, solicitud=None):
     try:
         fecha_solicitud = (
             datetime.strptime(fecha_solicitud_raw, "%Y-%m-%d").date()
-            if fecha_solicitud_raw else timezone.now().date()
+            if fecha_solicitud_raw else timezone.localdate()
         )
     except ValueError:
         raise SolicitudInvalida("La fecha de solicitud no es válida.")
@@ -244,7 +244,7 @@ def guardar_solicitud(user, datos, solicitud=None):
             solicitud.save()
         else:
             cotizacion = get_object_or_404(Cotizacion, pk=cotizacion_id)
-            year_part = str(timezone.now().year)
+            year_part = str(timezone.localdate().year)
             cot_num = cotizacion.numero_oferta.split('-')[-1] if cotizacion.numero_oferta else '000'
             prefix_sol = f'SOL-{cot_num}-{year_part}'
 

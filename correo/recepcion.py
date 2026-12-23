@@ -17,7 +17,7 @@ import hashlib
 import logging
 import mimetypes
 import re
-from datetime import timezone as dt_timezone
+from datetime import timedelta, timezone as dt_timezone
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses
@@ -27,7 +27,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .mensajeria import crear_mensaje
-from .models import Carpeta, CuentaCorreo, Mensaje, ReglaBloqueo, ReglaPermitido
+from .models import AccesoCuenta, Carpeta, CuentaCorreo, Mensaje, ReglaBloqueo, ReglaPermitido
 from .servicios import ServicioRecepcion
 
 logger = logging.getLogger(__name__)
@@ -214,6 +214,32 @@ def _cuerpo_y_adjuntos(msg):
     return html, texto, adjuntos
 
 
+VENTANA_COPIA_PROPIA = timedelta(minutes=10)
+
+
+def enviado_original(cuenta, *, message_id='', asunto='', fecha=None):
+    """El Mensaje que esta cuenta envió y del que `message_id`/asunto/fecha son la copia que volvió.
+
+    Cuando la cuenta va en Para, CC o CCO de su propio correo, SES lo entrega y vuelve por Cloudflare
+    con el Message-ID que puso SES (no el nuestro) y otro .eml: sin esto entraba como recibido a la
+    Bandeja de entrada y los enviados se mezclaban con lo recibido. Se reconoce por el id de SES
+    (`id_proveedor`) o, si no se guardó, por el mismo asunto y la fecha de envío (la cabecera Date que
+    pusimos, que SES conserva).
+    """
+    from .envio import clave_id
+
+    salientes = Mensaje.objects.filter(cuenta=cuenta).exclude(estado_envio__in=(Mensaje.RECIBIDO, Mensaje.BORRADOR))
+    clave = clave_id(message_id)
+    if clave:
+        previo = salientes.filter(id_proveedor=clave).first()
+        if previo:
+            return previo
+    if fecha is None:
+        return None
+    return (salientes.filter(asunto=asunto, fecha__gte=fecha - VENTANA_COPIA_PROPIA,
+                             fecha__lte=fecha + VENTANA_COPIA_PROPIA).order_by('-fecha').first())
+
+
 class RecepcionEML(ServicioRecepcion):
     def recibir(self, crudo: bytes, destinatarios=()):
         if not crudo:
@@ -248,6 +274,13 @@ class RecepcionEML(ServicioRecepcion):
             asunto = f'[POSIBLE SUPLANTACIÓN] {asunto}'[:500]
 
         sin_verificar = suplantado or (not confianza and _sin_verificar(msg, remitente))
+        # De otra cuenta VICAF (p. ej. la personal de quien también gestiona informes@): quién lo envió.
+        enviado_por = None
+        cuenta_remitente = None if (suplantado or bloqueado) else CuentaCorreo.objects.filter(
+            direccion=remitente['correo']).first()
+        if cuenta_remitente is not None:
+            original = enviado_original(cuenta_remitente, message_id=message_id, asunto=asunto, fecha=fecha)
+            enviado_por = original.creado_por if original else None
         sha = hashlib.sha256(crudo).hexdigest()
         creados = []
         for cuenta in cuentas:
@@ -262,13 +295,27 @@ class RecepcionEML(ServicioRecepcion):
                 if repetido.exists():
                     logger.info('Correo repetido en %s (%s): se ignora.', cuenta.direccion, message_id or sha[:12])
                     continue
+                # Lo que la propia cuenta envió (iba en Para, CC o CCO) no es un correo recibido.
+                propio = remitente['correo'] == cuenta.direccion and not (suplantado or bloqueado)
+                destino, estado, leido = carpeta, Mensaje.RECIBIDO, False
+                if propio:
+                    if enviado_original(cuenta, message_id=message_id, asunto=asunto, fecha=fecha):
+                        logger.info('Copia de un correo enviado por %s (%s): ya está en Enviados.',
+                                    cuenta.direccion, message_id or sha[:12])
+                        continue
+                    # Salió desde otro programa (Outlook, el celular…) con copia a sí misma: va a Enviados.
+                    destino, estado, leido = Carpeta.ENVIADOS, Mensaje.ENVIADO, True
+                elif enviado_por is not None and cuenta.personal and AccesoCuenta.objects.filter(
+                        cuenta=cuenta, usuario=enviado_por).exists():
+                    leido = True  # su propia cuenta personal: no es un correo nuevo para nadie
                 creados.append(crear_mensaje(
-                    cuenta, carpeta,
+                    cuenta, destino, estado=estado, leido=leido,
                     de=remitente['correo'], de_nombre=remitente['nombre'], para=para, cc=cc,
                     asunto=asunto, html=html, texto=texto if not html else '',
                     fecha=fecha, message_id=message_id[:998],
                     in_reply_to=_texto(msg.get('In-Reply-To'))[:998], references=_texto(msg.get('References')),
-                    adjuntos=adjuntos, eml=crudo, sin_verificar=sin_verificar,
+                    adjuntos=adjuntos, eml=crudo, sin_verificar=sin_verificar and not propio,
+                    enviado_por=None if propio else enviado_por,
                 ))
         return creados
 

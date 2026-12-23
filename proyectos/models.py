@@ -209,7 +209,7 @@ class MuestraDetalle(models.Model):
     codigo_laboratorio = models.CharField(max_length=50, unique=True, blank=True)
 
     def generar_codigo_laboratorio(self):
-        anio = timezone.now().year
+        anio = timezone.localdate().year
         sigla = self.tipo_muestra.sigla.upper()
         prefijo = f"V-M-{anio}-{sigla}-"
 

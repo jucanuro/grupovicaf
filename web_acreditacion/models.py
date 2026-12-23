@@ -59,7 +59,7 @@ class Acreditacion(models.Model):
 
     @property
     def vigente(self):
-        hoy = timezone.now().date()
+        hoy = timezone.localdate()
         if self.vigencia_hasta and self.vigencia_hasta < hoy:
             return False
         return True

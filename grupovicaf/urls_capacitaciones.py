@@ -40,6 +40,7 @@ urlpatterns = [
     path('plan/<int:pk>/eliminar/', v.eliminar, name='eliminar'),
     path('plan/<int:pk>/fotos/', v.agregar_fotos, name='agregar_fotos'),
     path('evidencias/<int:pk>/quitar/', v.quitar_foto, name='quitar_foto'),
+    path('evidencias/<int:pk>/corregir/', v.corregir_evidencia, name='corregir_evidencia'),
     path('plan/<int:pk>/examen/', v.examen, name='examen'),
     path('plan/<int:pk>/examen/vista-previa/', v.examen_previa, name='examen_previa'),
     path('resultados/<int:pk>/', v.resultado, name='resultado'),

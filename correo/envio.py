@@ -11,6 +11,7 @@ El MIME lleva:
 - Message-ID, In-Reply-To y References, para que el cliente del destinatario
   arme el hilo y su respuesta vuelva al mismo hilo en VICAF.
 """
+import re
 import smtplib
 import socket
 from email.message import EmailMessage
@@ -73,6 +74,31 @@ def construir_mime(mensaje):
     return m
 
 
+def clave_id(valor):
+    """Parte local de un Message-ID («<abc@dominio>» -> «abc»): lo que SES conserva en todas sus formas."""
+    valor = (valor or '').strip().strip('<>').strip()
+    return valor.partition('@')[0][:255]
+
+
+def id_de_respuesta(respuesta):
+    """MessageId que SES devuelve al aceptar el DATA («250 Ok 0100018c…-000000»), o ''.
+
+    SES reescribe el Message-ID (queda «<ese id@….amazonses.com>»): sin guardarlo, la copia que vuelve
+    a una cuenta VICAF (el remitente en CC o CCO) no se reconoce como el mismo correo y caería en la
+    Bandeja de entrada, y la respuesta del cliente no encontraría su hilo por cabeceras.
+    """
+    if isinstance(respuesta, bytes):
+        respuesta = respuesta.decode(errors='replace')
+    respuesta = (respuesta or '').strip()
+    entre = re.search(r'<([^<>\s]+)>', respuesta)
+    if entre:
+        return clave_id(entre.group(1))
+    partes = respuesta.split()
+    if len(partes) >= 2 and partes[0].lower() == 'ok' and re.fullmatch(r'[\w.\-]{10,}', partes[-1]):
+        return partes[-1][:255]
+    return ''
+
+
 class ServicioEnvioSMTP(ServicioEnvio):
     def enviar(self, mensaje) -> ResultadoEnvio:
         destinos = [d['correo'] for d in list(mensaje.para) + list(mensaje.cc) + list(mensaje.cco)]
@@ -87,6 +113,16 @@ class ServicioEnvioSMTP(ServicioEnvio):
                     smtp.starttls()
                 if settings.CORREO_SMTP_USUARIO:
                     smtp.login(settings.CORREO_SMTP_USUARIO, settings.CORREO_SMTP_CLAVE)
+                # send_message no devuelve la respuesta del DATA, que es donde SES dice su MessageId.
+                respuesta_data = {}
+                data_original = smtp.data
+
+                def data(contenido):
+                    codigo, texto = data_original(contenido)
+                    respuesta_data['texto'] = texto
+                    return codigo, texto
+
+                smtp.data = data
                 rechazados = smtp.send_message(mime, from_addr=mensaje.de, to_addrs=destinos)
         except smtplib.SMTPRecipientsRefused as error:
             detalle = '; '.join(f'{d}: {c} {r.decode(errors="replace")}' for d, (c, r) in error.recipients.items())
@@ -99,8 +135,9 @@ class ServicioEnvioSMTP(ServicioEnvio):
         except (smtplib.SMTPException, OSError, socket.timeout) as error:
             return ResultadoEnvio(ok=False, error=f'No se pudo conectar con el servidor de correo: {error}',
                                   reintentar=True)
+        id_proveedor = id_de_respuesta(respuesta_data.get('texto')) or clave_id(mensaje.message_id)
         if rechazados:
             detalle = ', '.join(rechazados)
-            return ResultadoEnvio(ok=True, id_proveedor=mensaje.message_id, eml=mime.as_bytes(),
+            return ResultadoEnvio(ok=True, id_proveedor=id_proveedor, eml=mime.as_bytes(),
                                   error=f'No se entregó a: {detalle}')
-        return ResultadoEnvio(ok=True, id_proveedor=mensaje.message_id, eml=mime.as_bytes())
+        return ResultadoEnvio(ok=True, id_proveedor=id_proveedor, eml=mime.as_bytes())

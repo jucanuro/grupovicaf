@@ -112,7 +112,17 @@
 
 {% if evidencias %}
 <section><h2>{% include 'capacitaciones/_icono.html' with i='archivo' %} Otras evidencias</h2>
-  {% for e in evidencias %}<div class="fila"><span>{{ e.get_tipo_display }} · <a href="{% url 'evidencia' e.pk %}">{{ e.nombre }}</a></span><small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.tamano|filesizeformat }}</small></div>{% endfor %}
+  {% for e, f in evidencias %}<div class="fila"><span>{{ e.get_tipo_display }} · <a href="{% url 'evidencia' e.pk %}">{{ e.nombre }}</a></span>
+    <span><small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.tamano|filesizeformat }}{% if e.subido_por %} · {{ e.subido_por.get_full_name|default:e.subido_por.username }}{% endif %}</small>
+    {% if es_admin %} <button class="chico" type="button" data-abrir="dlg-ev-{{ e.pk }}" title="Corregir evidencia">{% include 'capacitaciones/_icono.html' with i='editar' %} Corregir</button>{% endif %}</span></div>
+  {% if es_admin %}<dialog id="dlg-ev-{{ e.pk }}"><form method="post" action="{% url 'corregir_evidencia' e.pk %}" enctype="multipart/form-data">{% csrf_token %}
+    <h2>Corregir evidencia</h2>
+    <p class="muted">{{ e.get_tipo_display }} · {{ e.nombre }}. Solo RR. HH. corrige; nada se borra: el archivo anterior y el motivo quedan en el historial.</p>
+    {% if f.tipo %}{% include 'capacitaciones/_campo.html' with campo=f.tipo %}{% endif %}
+    {% include 'capacitaciones/_campo.html' with campo=f.archivo %}
+    {% include 'capacitaciones/_campo.html' with campo=f.motivo %}
+    <p class="acciones"><button class="on" type="submit">Guardar corrección</button><button type="button" data-cerrar>Volver</button></p></form></dialog>{% endif %}
+  {% endfor %}
 </section>
 {% endif %}
 

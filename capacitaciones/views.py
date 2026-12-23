@@ -20,6 +20,7 @@ from . import acceso, archivos, operaciones as op, reglas
 from .acceso import requiere_admin, requiere_perfil, requiere_ver_todo
 from .avisos import sin_leer
 from .forms import (AmpliarForm, CancelarForm, CapacitacionForm, CodigoForm, ConfirmarRecuperacionForm,
+                    CorregirEvidenciaForm,
                     EjecucionForm, EntregarExamenForm, FotosForm, IngresarForm, PersonaForm, RecuperacionForm,
                     ReprogramarForm)
 from .models import (Aviso, Capacitacion, Convocatoria, EventoCapacitacion, Evidencia, Examen, PerfilCapacitacion,
@@ -578,6 +579,26 @@ def quitar_foto(request, pk):
     return redirect('capacitacion', ev.capacitacion_id)
 
 
+@requiere_admin
+@require_POST
+def corregir_evidencia(request, pk):
+    """Solo RR. HH. corrige una evidencia ya subida; el capacitador solo sube (pedido del Gerente 2026-12-23)."""
+    ev = get_object_or_404(Evidencia, pk=pk)
+    form = CorregirEvidenciaForm(request.POST, request.FILES, evidencia=ev)
+    if form.is_valid():
+        try:
+            op.corregir_evidencia(ev, motivo=form.cleaned_data['motivo'], archivo=form.cleaned_data.get('archivo'),
+                                  tipo=form.cleaned_data.get('tipo'), actor=request.user, request=request)
+        except ValidationError as exc:
+            _error(request, exc)
+        else:
+            messages.success(request, 'Evidencia corregida. El archivo anterior queda guardado en el historial.')
+    else:
+        for errores in form.errors.values():
+            messages.error(request, ' '.join(errores))
+    return redirect('capacitacion', ev.capacitacion_id)
+
+
 @requiere_ver_todo
 def capacitacion(request, pk):
     cap = get_object_or_404(Capacitacion.objects.select_related('capacitador__trabajador', 'origen'), pk=pk)
@@ -605,7 +626,8 @@ def capacitacion(request, pk):
         'volver_a_dictar': etapa == 'Volver a dictar', 'peso_conocimiento': 100 - cap.peso_reaccion, 'repeticiones': cap.repeticiones.all(),
         'grupos': [(k, nombre, conteo[k]) for k, nombre in GRUPOS_SEGUIMIENTO],
         'por_retroalimentar': [i for i in personas if 'no_eficaz' in i['grupos']],
-        'evidencias': [e for e in cap.evidencias.all() if e.tipo != Evidencia.FOTO_SESION],
+        'evidencias': [(e, CorregirEvidenciaForm(evidencia=e, auto_id=f'ev{e.pk}_%s'))
+                       for e in cap.evidencias.all() if e.tipo != Evidencia.FOTO_SESION],
         'fotos': [e for e in cap.evidencias.all() if e.tipo == Evidencia.FOTO_SESION],
         'fotos_form': FotosForm(), 'borrable': op.se_puede_eliminar(cap),
         'reprogramaciones': cap.reprogramaciones.select_related('actor'),

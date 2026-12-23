@@ -1001,8 +1001,9 @@ def gantt_actividades_json(request):
     data = []
 
     for actividad in actividades:
-        inicio_date = actividad.fecha_inicio.date()
-        fin_date = actividad.fecha_fin.date()
+        # Fechas con hora guardadas en UTC: el día es el de Lima.
+        inicio_date = timezone.localtime(actividad.fecha_inicio).date()
+        fin_date = timezone.localtime(actividad.fecha_fin).date()
         inicio_date, fin_date = normalizar_rango_fechas(inicio_date, fin_date)
 
         metricas = calcular_metricas_tiempo(inicio_date, fin_date, hoy=hoy)

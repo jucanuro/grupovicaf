@@ -76,8 +76,8 @@ def procesar_solicitud_cotizacion(solicitud):
 
     cotizacion = Cotizacion.objects.create(
         cliente=cliente,
-        numero_oferta=siguiente_numero_oferta(timezone.now().year),
-        fecha_generacion=timezone.now().date(),
+        numero_oferta=siguiente_numero_oferta(timezone.localdate().year),
+        fecha_generacion=timezone.localdate(),
         asunto_servicio=_armar_asunto(items),
         persona_contacto=solicitud.persona_contacto,
         correo_contacto=solicitud.correo_contacto,

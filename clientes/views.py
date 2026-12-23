@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.db.models import Q
+from django.utils import timezone
 from django.db import IntegrityError
 from django.core.paginator import Paginator
 from django.http import JsonResponse, HttpResponseForbidden
@@ -92,7 +93,7 @@ def buscar_clientes_api(request):
                 'ruc': cliente.ruc,
                 'persona_contacto': cliente.persona_contacto,
                 'correo_contacto': cliente.correo_contacto,
-                'creado_en': cliente.creado_en.strftime("%d %b %Y") if cliente.creado_en else 'N/A',
+                'creado_en': timezone.localtime(cliente.creado_en).strftime("%d %b %Y") if cliente.creado_en else 'N/A',
                 'logo_url': cliente.logo_empresa.url if cliente.logo_empresa else None,
             })
 

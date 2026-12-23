@@ -44,6 +44,9 @@ def enviar_mensaje(mensaje_id, turno=None):
             mensaje.estado_envio = Mensaje.ENVIADO
             mensaje.carpeta = carpeta(mensaje.cuenta, 'enviados')
             mensaje.ultimo_error = resultado.error[:2000]
+            if resultado.id_proveedor:
+                mensaje.id_proveedor = resultado.id_proveedor[:255]
+                campos.append('id_proveedor')
             if resultado.eml:
                 mensaje.eml.save('enviado.eml', ContentFile(resultado.eml), save=False)
                 mensaje.eml_sha256 = hashlib.sha256(resultado.eml).hexdigest()
@@ -161,6 +164,11 @@ def procesar_evento_ses(self, evento):
             mensaje = Mensaje.objects.select_related('hilo').filter(pk=int(valor), estado_envio__in=estados).first()
     if mensaje is None and message_id:
         mensaje = Mensaje.objects.select_related('hilo').filter(message_id=message_id, estado_envio__in=estados).first()
+    if mensaje is None and (correo.get('messageId') or message_id):
+        from .envio import clave_id
+        mensaje = Mensaje.objects.select_related('hilo').filter(
+            id_proveedor=clave_id(correo.get('messageId') or message_id), estado_envio__in=estados,
+        ).exclude(id_proveedor='').first()
     if mensaje is None:
         # SES puede avisar del rebote antes de que la tarea de envío guarde el
         # message_id (pasa con el simulador): se reintenta unos segundos.

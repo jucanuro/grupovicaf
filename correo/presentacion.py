@@ -73,7 +73,10 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None, por_pagina=POR_
     `filtro`: dict de lookups sobre Mensaje (p. ej. {'carpeta': carpeta}).
     """
     usuario = request.user
-    filtro_mensajes = Q(**{f'mensajes__{k}': v for k, v in filtro.items()})
+    # Lo que la propia persona envió a otra cuenta suya (p. ej. de su cuenta personal a informes@) no le
+    # aparece como recibido: ya lo tiene en Enviados. Los demás de esa cuenta sí lo ven.
+    filtro_mensajes = Q(**{f'mensajes__{k}': v for k, v in filtro.items()}) & (
+        Q(mensajes__enviado_por__isnull=True) | ~Q(mensajes__enviado_por=usuario.pk))
     hilos = (
         Hilo.objects.filter(cuenta__in=cuentas_de(usuario).values('pk'))
         .annotate(
@@ -91,7 +94,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None, por_pagina=POR_
     pagina = Paginator(hilos, por_pagina).get_page(request.GET.get('p'))
     ids = [h.pk for h in pagina]
     ultimos = {}
-    consulta = Mensaje.objects.filter(hilo__in=ids, **filtro)
+    consulta = Mensaje.objects.filter(hilo__in=ids, **filtro).exclude(enviado_por=usuario.pk)
     for m in consulta.order_by('hilo_id', '-fecha').only(
         'pk', 'hilo_id', 'de', 'de_nombre', 'para', 'asunto', 'vista_previa', 'fecha', 'estado_envio', 'ultimo_error',
     ):
@@ -100,7 +103,7 @@ def filas_de_hilos(request, filtro, url_base, seleccionado=None, por_pagina=POR_
     tipos = {}
     adjuntos = Adjunto.objects.filter(
         incrustado=False, mensaje__hilo__in=ids, **{f'mensaje__{k}': v for k, v in filtro.items()},
-    ).order_by('mensaje__fecha', 'pk').values_list('mensaje__hilo_id', 'nombre', 'tipo_mime')
+    ).exclude(mensaje__enviado_por=usuario.pk).order_by('mensaje__fecha', 'pk').values_list('mensaje__hilo_id', 'nombre', 'tipo_mime')
     chips, totales = {}, {}
     for hilo_id, nombre, mime in adjuntos:
         clave, etiqueta = tipo_de(nombre, mime)

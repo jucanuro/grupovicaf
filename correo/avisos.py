@@ -82,7 +82,7 @@ def resumen_avisos(user, desde=None):
     avisar de lo que ya estaba en la bandeja al abrir la página.
     """
     cuentas = list(cuentas_de(user))
-    entrada = Mensaje.objects.filter(cuenta__in=cuentas, carpeta__tipo=Carpeta.ENTRADA)
+    entrada = Mensaje.objects.filter(cuenta__in=cuentas, carpeta__tipo=Carpeta.ENTRADA).exclude(enviado_por=user.pk)
     ultimo = entrada.aggregate(m=Max('pk'))['m'] or 0
     nuevos = []
     if desde is not None:
