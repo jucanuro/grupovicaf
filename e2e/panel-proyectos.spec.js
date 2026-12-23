@@ -5,7 +5,9 @@ const { test, expect } = require('@playwright/test');
 const { LAB_URL, USUARIOS, PROYECTO_AVANCE, SOLICITUD } = require('./datos');
 const { entrarAlLab, cdnLocal } = require('./ayudas');
 
-const PANEL = `${LAB_URL}/proyectos/pendientes/?q=${PROYECTO_AVANCE.codigo}`;
+// «Todas las fechas»: por defecto el panel muestra solo lo que se movió hoy, y
+// P-E2E-AVANCE se movió el día de la siembra (falla si la prueba cruza la medianoche).
+const PANEL = `${LAB_URL}/proyectos/pendientes/?q=${PROYECTO_AVANCE.codigo}&periodo=todas`;
 
 test.beforeEach(async ({ context }) => {
     await cdnLocal(context);
