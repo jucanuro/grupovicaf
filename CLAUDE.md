@@ -93,6 +93,13 @@ y quejas de SES (`procesar_evento_ses`: rebote permanente = «Falló el envío»
 `CORREO_SES_CONFIG_SET` añade la cabecera de conjunto de configuración. Guía:
 `deploy/cloudflare/README.md`.
 
+**Enviados fuera de la Bandeja de entrada (pedido del Gerente 2026-12-23).** SES reescribe el Message-ID: la copia de un correo
+propio que vuelve por Cloudflare (la cuenta en Para/CC/CCO) no coincidía y entraba como recibida. `ServicioEnvioSMTP` lee el
+MessageId de la respuesta del DATA («250 Ok <id>») y lo guarda en `Mensaje.id_proveedor`; `RecepcionEML` descarta la copia propia
+(`recepcion.enviado_original`: por ese id o por asunto + hora ±10 min) y lo que la cuenta envió desde otro programa va a Enviados
+(salvo suplantación o bloqueo). `hilo_para` y los rebotes de SES también buscan por `id_proveedor`. Lo ya mezclado:
+`manage.py reubicar_enviados [--cuenta] [--aplicar]` (copias → Papelera, el resto → Enviados; no borra; sin `--aplicar` solo informa).
+
 **Barra lateral y modo oscuro (pedido de Frank, 2026-12-22).** Bajo el calendario pequeño va «Actividades para hoy»
 (`correo_tags.actividades_de_hoy`: las del día que la persona ve según `actividades/visibilidad.py`, sin canceladas, hasta 6
 y «y N más»; solo con `calendario.ver`; enlazan al calendario del LIMS en ese día). El cuerpo del correo (iframe) va siempre
