@@ -85,6 +85,12 @@ def hilo_para(cuenta, *, asunto, fecha, in_reply_to='', references=''):
     ids = _referencias(references) + _referencias(in_reply_to)
     if ids:
         previo = Mensaje.objects.filter(cuenta=cuenta, message_id__in=ids).select_related('hilo').first()
+        if previo is None:
+            # Lo que salió por SES lleva otro Message-ID («<id de SES@….amazonses.com>»): la respuesta del
+            # cliente lo cita a él, no al nuestro.
+            claves = {i.strip('<>').partition('@')[0] for i in ids} - {''}
+            previo = (Mensaje.objects.filter(cuenta=cuenta, id_proveedor__in=claves)
+                      .select_related('hilo').first() if claves else None)
         if previo:
             return previo.hilo
     base = normalizar_asunto(asunto)

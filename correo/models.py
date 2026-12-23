@@ -160,6 +160,10 @@ class Mensaje(models.Model):
     hilo = models.ForeignKey(Hilo, on_delete=models.CASCADE, related_name='mensajes')
 
     message_id = models.CharField(max_length=998, blank=True, db_index=True)
+    id_proveedor = models.CharField(
+        max_length=255, blank=True, db_index=True,
+        help_text='Id con que salió (el MessageId de SES, que reescribe el Message-ID): reconoce la copia que '
+                  'vuelve a una cuenta VICAF y las respuestas a este correo.')
     in_reply_to = models.CharField(max_length=998, blank=True)
     references = models.TextField(blank=True)
 
