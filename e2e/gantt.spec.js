@@ -23,6 +23,28 @@ async function abrirGantt(page, usuario, grupos = 3) {
 }
 
 const grupo = (page, codigo) => page.locator('#vg-cuerpo .vg-grupo', { has: page.locator('.vg-gt', { hasText: codigo }) });
+/** Fecha de hoy en Lima (AAAA-MM-DD), la misma zona del servidor y del navegador. */
+const hoyLima = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+const diasEntre = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
+
+/**
+ * Atraso esperado de una línea sembrada. Los datos se siembran respecto del día
+ * en que corrió `sembrar_e2e` (G02 vence 4 días antes); si la prueba corre otro
+ * día (pasó la medianoche, o lab ya estaba arriba con datos de ayer) el atraso
+ * real es mayor. Se calcula con la fecha programada que devuelve el servidor.
+ */
+async function atrasoEsperado(page, codigo, ensayo) {
+    const respuesta = await page.request.get(`${LAB_URL}/actividades/gantt/json/`);
+    expect(respuesta.ok()).toBeTruthy();
+    const item = (await respuesta.json()).find((x) => x.tipo === 'ensayo'
+        && x.codigo_solicitud === codigo && String(x.servicio || '').includes(ensayo));
+    expect(item, `${codigo} · ${ensayo} en el JSON del Gantt`).toBeTruthy();
+    const dias = diasEntre(item.programada, hoyLima());
+    expect(dias).toBeGreaterThanOrEqual(4);
+    expect(item.atraso_dias).toBe(dias);
+    return dias;
+}
+
 const linea = (page, ensayo) => page.locator('#vg-cuerpo .vg-fila', { has: page.locator('.vg-s', { hasText: ensayo }) });
 
 test('agrupa por solicitud, pone primero la atrasada y marca el atraso', async ({ page }) => {
@@ -30,7 +52,8 @@ test('agrupa por solicitud, pone primero la atrasada y marca el atraso', async (
     await expect(page.locator('#vg-cuerpo .vg-grupo').first().locator('.vg-gt')).toContainText('SOL-E2E-G02');
     await expect(grupo(page, 'SOL-E2E-G01').locator('.vg-cnt')).toContainText('2/2 listos');
     await expect(grupo(page, 'SOL-E2E-G02').locator('.vg-cnt')).toContainText('1/3 listos');
-    await expect(linea(page, 'Análisis granulométrico').locator('.vg-flag')).toHaveText('+4 d');
+    const atraso = await atrasoEsperado(page, 'SOL-E2E-G02', 'Análisis granulométrico');
+    await expect(linea(page, 'Análisis granulométrico').locator('.vg-flag')).toHaveText(`+${atraso} d`);
     await expect(linea(page, 'Corte directo').locator('.vg-bar')).toHaveClass(/pend/);
 });
 
