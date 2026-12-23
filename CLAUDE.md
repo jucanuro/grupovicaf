@@ -107,6 +107,14 @@ responden `redactar_flotante_listo.html`, que avisa a la bandeja por `postMessag
 ventana sobre la bandeja de su cuenta (`?completo=1` sigue a pantalla completa). En el celular nada cambia. La línea entre lista y
 lectura se arrastra (`static/correo/js/divisoria.js`, `--ancho-lista`, `localStorage` `correo.ancho_lista`, doble clic restablece).
 
+**Vista previa de Excel como en Excel (pedido del Gerente 2026-12-23).** `correo/vista_documento.py` dibuja cada hoja de un
+xlsx/xls como la cuadrícula de Excel (letras A, B, C… y números de fila fijos, cuadrícula, anchos y altos, colores con tinte HLS,
+bordes por lado, sangría, ajuste de texto, combinadas, el texto que sigue sobre las celdas vacías) y una hoja a la vez con pestañas
+abajo (radios + `<label>`: la página va con sandbox y sin scripts; abre en la hoja activa). El estilo de las tablas dinámicas y de
+las tablas no está en las celdas: `_formato_tablas` lo arma con `rowItems`, `location` y el nombre del estilo (Light/Medium/Dark
+N → énfasis del tema): encabezado con filtros, subtotales por nivel con ⊟, total general. Valores guardados, sin calcular
+fórmulas. Modo oscuro (cookie `vicaf_tema` o el del sistema) solo cambia encabezados y pestañas; las celdas van sobre blanco.
+
 **Deshacer el envío (HU-LIMS-62, pedido del Gerente 2026-12-22).** `encolar_envio` (`correo/respuestas.py`) guarda el cuerpo sin la
 cita en `Mensaje.cuerpo_antes_de_enviar` y lanza `enviar_mensaje` con `countdown=CORREO_DESHACER_SEGUNDOS` (10; 0 lo apaga) y un «turno»
 (la fecha de puesta en cola: una tarea vieja no envía un mensaje deshecho y vuelto a enviar). `deshacer_envio` (mismo bloqueo de fila que
