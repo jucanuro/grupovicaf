@@ -351,13 +351,16 @@ def adjunto(request, token):
     if request.GET.get('ver') == '1' and es_documento_previo(adj.nombre) and adj.tamano <= LIMITE_VISTA_DOCUMENTO:
         # Excel, Word y PowerPoint: se convierte a HTML de solo texto y tablas (sin scripts).
         with adj.archivo.open('rb') as f:
-            html = html_de(f.read(), adj.nombre)
+            # Modo oscuro del LIMS (cookie de static/js/tema.js): solo cambia la cuadrícula y las pestañas.
+            tema = request.COOKIES.get('vicaf_tema')
+            html = html_de(f.read(), adj.nombre, tema if tema in ('claro', 'oscuro') else None)
         if html:
             respuesta = HttpResponse(html, content_type='text/html; charset=utf-8')
             # Sin scripts ni recursos externos; solo se permiten los estilos en línea de la tabla.
             respuesta['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
             respuesta['X-Content-Type-Options'] = 'nosniff'
             respuesta['Cache-Control'] = 'private, max-age=300'
+            respuesta['Vary'] = 'Cookie'
             return respuesta
     seguro_en_linea = adj.tipo_mime in ('image/png', 'image/jpeg', 'image/gif', 'image/webp')
     tipo = adj.tipo_mime if seguro_en_linea else (mimetypes.guess_type(adj.nombre)[0] or adj.tipo_mime)
