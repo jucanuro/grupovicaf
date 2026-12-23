@@ -266,7 +266,7 @@ void main() {
     expect(find.text('Cotizaciones emitidas'), findsOneWidget);
     await t.tap(find.text('Más'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Cerrar sesión'));
+    await t.scrollUntilVisible(find.text('Cerrar sesión'), 200, scrollable: find.byType(Scrollable).last);
     await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
