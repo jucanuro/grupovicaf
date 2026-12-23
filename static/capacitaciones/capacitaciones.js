@@ -162,6 +162,60 @@
     ficha.addEventListener('change', function () { aplicarFicha(true); });
     aplicarFicha(false);
   }
+  // Varias fotos de la sesión: cada elección se suma a la lista (etiquetas con miniatura y ×) antes de guardar.
+  document.querySelectorAll('input[type=file][data-fotos]').forEach(function (inp) {
+    if (inp.hasAttribute('data-enviar-solo')) {
+      // «Agregar fotos» en la ficha: al elegirlas se suben.
+      inp.hidden = true;
+      inp.addEventListener('change', function () { if (inp.files.length) inp.form.submit(); });
+      return;
+    }
+    if (typeof DataTransfer === 'undefined') return;   // navegador viejo: queda el campo normal
+    var dt = new DataTransfer();
+    var lista = document.createElement('div');
+    lista.className = 'fotos-lista';
+    var boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'chico fotos-agregar';
+    boton.textContent = '+ Agregar fotos';
+    inp.insertAdjacentElement('afterend', lista);
+    lista.insertAdjacentElement('afterend', boton);
+    inp.classList.add('fotos-oculto');
+    boton.addEventListener('click', function () { inp.click(); });
+    var pintar = function () {
+      lista.innerHTML = '';
+      Array.prototype.forEach.call(dt.files, function (f, i) {
+        var chip = document.createElement('span');
+        chip.className = 'foto-chip';
+        var img = document.createElement('img');
+        img.alt = ''; img.width = 40; img.height = 40;
+        img.src = URL.createObjectURL(f);
+        var nom = document.createElement('span');
+        nom.textContent = f.name;
+        var x = document.createElement('button');
+        x.type = 'button'; x.className = 'tag__x'; x.textContent = '×'; x.setAttribute('aria-label', 'Quitar ' + f.name);
+        x.addEventListener('click', function () {
+          var nuevo = new DataTransfer();
+          Array.prototype.forEach.call(dt.files, function (g, k) { if (k !== i) nuevo.items.add(g); });
+          dt = nuevo; inp.files = dt.files; pintar();
+        });
+        chip.appendChild(img); chip.appendChild(nom); chip.appendChild(x);
+        lista.appendChild(chip);
+      });
+      boton.textContent = dt.files.length ? '+ Agregar más fotos' : '+ Agregar fotos';
+    };
+    inp.addEventListener('change', function () {
+      Array.prototype.forEach.call(inp.files, function (f) {
+        var repetida = Array.prototype.some.call(dt.files, function (g) { return g.name === f.name && g.size === f.size; });
+        if (!repetida) dt.items.add(f);
+      });
+      inp.files = dt.files;
+      pintar();
+    });
+  });
+  document.querySelectorAll('[data-elegir-fotos]').forEach(function (b) {
+    b.addEventListener('click', function () { var i = document.getElementById(b.getAttribute('data-elegir-fotos')); if (i) i.click(); });
+  });
   // Imprimir / Guardar PDF (FOR-008).
   document.querySelectorAll('[data-imprimir]').forEach(function (b) {
     b.addEventListener('click', function () { window.print(); });

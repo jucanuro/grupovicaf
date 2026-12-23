@@ -51,6 +51,8 @@ urlpatterns = [
     # Fase 2 del piloto: seguimiento, FOR-008, exportaciones, indicadores, inasistencias y configuración
     path('plan/<int:pk>/reabrir/', v.reabrir, name='reabrir'),
     path('plan/<int:pk>/hora/', v.definir_hora, name='definir_hora'),
+    path('plan/<int:pk>/eliminar/', v.eliminar_capacitacion, name='eliminar_capacitacion'),
+    path('plan/<int:pk>/fotos/', v.agregar_fotos, name='agregar_fotos'),
     path('plan/<int:pk>/resultados.csv', v.resultados_csv, name='resultados_csv'),
     path('plan/<int:pk>/resultados.xlsx', v.resultados_csv, {'ext': 'xlsx'}, name='resultados_xlsx'),
     path('plan/<int:pk>/expediente.zip', v.expediente, name='expediente'),

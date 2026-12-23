@@ -128,13 +128,13 @@ def guardar_capacitacion(cap, convocados, *, actor=None, request=None, origen=No
     nueva = cap.pk is None
     if not nueva:
         anterior = Capacitacion.objects.select_for_update().get(pk=cap.pk)
-        if anterior.estado != Capacitacion.PROGRAMADA:
-            raise ValidationError('Solo se edita una capacitación programada.')
         if anterior.fecha_programada != cap.fecha_programada or anterior.hora_inicio != cap.hora_inicio:
             raise ValidationError('Para cambiar la fecha o la hora usa «Reprogramar» (pide el motivo).')
     if nueva:
         cap.creado_por = actor
         cap.origen = origen
+    elif anterior.estado != Capacitacion.PROGRAMADA:
+        raise ValidationError('Usa «editar datos» para una capacitación ya dictada.')
     cap.save()
     actuales = {c.perfil_id: c for c in cap.convocatorias.all()}
     deseados = {p.pk: p for p in convocados}
@@ -153,6 +153,72 @@ def guardar_capacitacion(cap, convocados, *, actor=None, request=None, origen=No
     from . import agenda
     agenda.sincronizar(cap, actor)
     return cap
+
+
+CAMPOS_DATOS = ['tema', 'clasificacion', 'tipo', 'duracion_horas', 'capacitador', 'capacitador_externo']
+
+
+@transaction.atomic
+def editar_datos(cap, *, actor=None, request=None):
+    """Corrige los datos de una capacitación ya dictada (tema, clasificación, origen, duración, capacitador). La
+    fecha, la convocatoria, la asistencia y las evaluaciones no se tocan."""
+    anterior = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    if anterior.estado == Capacitacion.CANCELADA:
+        raise ValidationError('Una capacitación cancelada no se edita.')
+    cambios = {c: [str(getattr(anterior, c) or ''), str(getattr(cap, c) or '')] for c in CAMPOS_DATOS
+               if getattr(anterior, c) != getattr(cap, c)}
+    cap.save(update_fields=CAMPOS_DATOS + ['actualizado'])
+    from . import agenda
+    agenda.sincronizar(cap, actor)
+    auditoria.registrar(actor, 'Datos corregidos', 'capacitacion', cap.pk, capacitacion=cap, request=request,
+                        cambios=cambios)
+    return cap
+
+
+def puede_eliminarse(cap):
+    """(sí/no, motivo). Solo lo que aún no tiene registros: sin ejecución, evidencias ni examen."""
+    if cap.estado == Capacitacion.EJECUTADA:
+        return False, 'Ya se dictó: tiene asistencia y evidencias que se conservan (ISO 17025).'
+    if cap.evidencias.exists():
+        return False, 'Tiene evidencias subidas.'
+    if cap.examenes.exists():
+        return False, 'Tiene un examen preparado.'
+    return True, ''
+
+
+@transaction.atomic
+def eliminar(cap, *, motivo, actor=None, request=None):
+    """Borra una capacitación creada por error (programada o cancelada, sin registros). Se va con su convocatoria,
+    sus avisos y su actividad de la Agenda; el historial guarda quién la borró, cuándo y por qué."""
+    cap = Capacitacion.objects.select_for_update().get(pk=cap.pk)
+    ok, razon = puede_eliminarse(cap)
+    if not ok:
+        raise ValidationError(f'No se puede eliminar. {razon} Si ya no va, cancélala.')
+    motivo = (motivo or '').strip()
+    if not motivo:
+        raise ValidationError('Indica por qué se elimina.')
+    from . import agenda
+    act = agenda.actividad_de(cap)
+    if act is not None:
+        act.delete()
+    datos = {'tema': [cap.tema, ''], 'fecha': [str(cap.fecha_programada), ''], 'motivo': ['', motivo],
+             'convocados': [str(cap.convocatorias.count()), '']}
+    pk = cap.pk
+    cap.delete()
+    auditoria.registrar(actor, 'Capacitación eliminada', 'capacitacion', pk, request=request, cambios=datos)
+
+
+@transaction.atomic
+def agregar_fotos(cap, fotos, *, actor=None, request=None):
+    """Más fotos de la sesión después de registrar la ejecución."""
+    if cap.estado != Capacitacion.EJECUTADA:
+        raise ValidationError('Primero registra la ejecución.')
+    for f in fotos:
+        archivos.validar(f, solo_imagen=True)
+    for f in fotos:
+        archivos.guardar(f, cap, Evidencia.FOTO_SESION, actor)
+    auditoria.registrar(actor, 'Fotos de la sesión agregadas', 'capacitacion', cap.pk, capacitacion=cap,
+                        request=request, cambios={'fotos': ['', str(len(fotos))]})
 
 
 @transaction.atomic
@@ -239,7 +305,11 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, foto, registro, actor=No
         raise ValidationError('La fecha real no puede ser futura.')
     if not asistentes:
         raise ValidationError('Marca al menos un asistente.')
-    archivos.validar(foto, solo_imagen=True)
+    fotos = foto if isinstance(foto, (list, tuple)) else [foto]
+    if not fotos:
+        raise ValidationError('Agrega al menos una foto de la sesión.')
+    for f in fotos:
+        archivos.validar(f, solo_imagen=True)
     archivos.validar(registro)
     presentes = {p.pk for p in asistentes}
     for conv in cap.convocatorias.select_for_update():
@@ -251,7 +321,8 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, foto, registro, actor=No
     for perfil in asistentes:
         if perfil.pk not in ya:
             Convocatoria.objects.create(capacitacion=cap, perfil=perfil, convocado=False, asistio=True)
-    archivos.guardar(foto, cap, Evidencia.FOTO_SESION, actor)
+    for f in fotos:
+        archivos.guardar(f, cap, Evidencia.FOTO_SESION, actor)
     archivos.guardar(registro, cap, Evidencia.REGISTRO_FIRMADO, actor)
     cap.fecha_real = fecha_real
     cap.estado = Capacitacion.EJECUTADA
@@ -263,7 +334,8 @@ def registrar_ejecucion(cap, *, fecha_real, asistentes, foto, registro, actor=No
         avisar(cap.capacitador, 'examen_por_entregar', f'examen_por_entregar:{cap.pk}', capacitacion=cap,
                texto=cap.tema, enlace=enlace('portal'), correo=False)
     auditoria.registrar(actor, 'Registro de ejecución', 'capacitacion', cap.pk, capacitacion=cap, request=request,
-                        cambios={'fecha_real': ['', str(fecha_real)], 'asistentes': ['', str(len(presentes))]})
+                        cambios={'fecha_real': ['', str(fecha_real)], 'asistentes': ['', str(len(presentes))],
+                                 'fotos': ['', str(len(fotos))]})
     from . import agenda
     agenda.sincronizar(cap, actor)
     return cap

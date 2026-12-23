@@ -974,3 +974,58 @@ class AltaDesdeFichaTests(Base):
         cap.refresh_from_db()
         self.assertEqual(cap.horario, '08:32 – 09:32')
         self.assertNotContains(self.client.get(url('capacitacion', cap.pk)), 'step="300"')
+
+
+class FotosEditarEliminarTests(Base):
+    """Pedido de RR. HH. (2026-12-22): varias fotos de la sesión, editar capacitaciones y eliminar las creadas por error."""
+
+    def test_registrar_ejecucion_con_varias_fotos_y_agregar_mas(self):
+        from .models import Evidencia
+        cap = self.capacitacion(date(2026, 11, 10))
+        self.entrar(self.capacitador)
+        with mock.patch('capacitaciones.reglas.hoy', return_value=date(2026, 11, 10)):
+            r = self.client.post(url('registrar_ejecucion', cap.pk), {
+                'fecha_real': '2026-11-10', 'asistentes': [self.ana.pk],
+                'foto': [foto('a.jpg'), foto('b.jpg'), foto('c.jpg')], 'registro': pdf()})
+        self.assertRedirects(r, url('portal'), fetch_redirect_response=False)
+        self.assertEqual(cap.evidencias.filter(tipo=Evidencia.FOTO_SESION).count(), 3)
+        self.entrar(self.rrhh)
+        self.client.post(url('agregar_fotos', cap.pk), {'fotos': [foto('d.jpg'), foto('e.jpg')]})
+        self.assertEqual(cap.evidencias.filter(tipo=Evidencia.FOTO_SESION).count(), 5)
+        self.assertContains(self.client.get(url('capacitacion', cap.pk)), 'galeria__foto', count=5)
+
+    def test_editar_capacitacion_ya_dictada_solo_sus_datos(self):
+        cap = self.ejecutada()
+        self.entrar(self.rrhh)
+        r = self.client.get(url('capacitacion_editar', cap.pk))
+        self.assertContains(r, 'Corregir datos')
+        self.assertNotContains(r, 'data-tags')  # la convocatoria no se toca
+        self.client.post(url('capacitacion_editar', cap.pk), {
+            'tema': 'Compresión ASTM C39 (corregido)', 'clasificacion': 'tecnica', 'tipo': 'interna',
+            'duracion_horas': '3', 'fecha_programada': '2026-11-10', 'capacitador': self.capacitador.pk})
+        cap.refresh_from_db()
+        self.assertEqual((cap.tema, cap.duracion_horas, cap.estado), ('Compresión ASTM C39 (corregido)', Decimal('3'),
+                                                                     'ejecutada'))
+        self.assertEqual(cap.convocatorias.count(), 2)
+        self.assertTrue(EventoCapacitacion.objects.filter(accion='Datos corregidos').exists())
+
+    def test_eliminar_solo_lo_creado_por_error(self):
+        from actividades.models import CalendarioActividad
+        self.entrar(self.rrhh)
+        cap = self.capacitacion(date(2027, 2, 1))
+        self.assertEqual(CalendarioActividad.objects.filter(origen_modelo='capacitacion', origen_id=cap.pk).count(), 1)
+        r = self.client.post(url('eliminar_capacitacion', cap.pk), {'motivo': ''})
+        self.assertTrue(Capacitacion.objects.filter(pk=cap.pk).exists())  # pide motivo
+        r = self.client.post(url('eliminar_capacitacion', cap.pk), {'motivo': 'Duplicada'})
+        self.assertRedirects(r, url('plan'), fetch_redirect_response=False)
+        self.assertFalse(Capacitacion.objects.filter(pk=cap.pk).exists())
+        self.assertFalse(CalendarioActividad.objects.filter(origen_modelo='capacitacion', origen_id=cap.pk).exists())
+        ev = EventoCapacitacion.objects.get(accion='Capacitación eliminada')
+        self.assertEqual(ev.cambios['motivo'][1], 'Duplicada')
+        dictada = self.ejecutada()
+        self.client.post(url('eliminar_capacitacion', dictada.pk), {'motivo': 'x'})
+        self.assertTrue(Capacitacion.objects.filter(pk=dictada.pk).exists())  # con evidencias no se borra
+        self.assertNotContains(self.client.get(url('capacitacion', dictada.pk)), 'dlg-eliminar')
+        self.entrar(self.ana)
+        otra = self.capacitacion(date(2027, 3, 1))
+        self.assertEqual(self.client.post(url('eliminar_capacitacion', otra.pk), {'motivo': 'x'}).status_code, 403)

@@ -465,9 +465,22 @@ def plan(request):
 def capacitacion_form(request, pk=None):
     cap = get_object_or_404(Capacitacion, pk=pk) if pk else None
     origen = None
-    if cap and cap.estado != Capacitacion.PROGRAMADA:
-        messages.error(request, 'Solo se edita una capacitación programada.')
+    if cap and cap.estado == Capacitacion.CANCELADA:
+        messages.error(request, 'Una capacitación cancelada no se edita.')
         return redirect('capacitacion', cap.pk)
+    if cap and cap.estado == Capacitacion.EJECUTADA:
+        # Ya se dictó: se corrigen solo sus datos (la fecha, la convocatoria y la asistencia se conservan).
+        form = CapacitacionForm(request.POST or None, instance=cap, solo_datos=True)
+        if request.method == 'POST' and form.is_valid():
+            try:
+                op.editar_datos(form.save(commit=False), actor=request.user, request=request)
+            except ValidationError as exc:
+                _error(request, exc)
+            else:
+                messages.success(request, 'Datos de la capacitación corregidos.')
+                return redirect('capacitacion', cap.pk)
+        return mostrar(request, 'capacitacion_form.html', {'form': form, 'cap': cap, 'origen': None,
+                                                           'solo_datos': True})
     inicial = {}
     if not cap and request.GET.get('origen'):
         origen = get_object_or_404(Capacitacion, pk=request.GET['origen'])
@@ -520,7 +533,8 @@ def capacitacion(request, pk):
         'cap': cap, 'examen': examen, 'personas': personas, 'hoy': hoy, 'promedio': promedio,
         'etapa': etapa, 'clase_etapa': CLASE_ETAPA[etapa], 'respondidos': respondidos, 'elegibles': elegibles,
         'completo': bool(elegibles) and respondidos == elegibles, 'eficaz': etapa == 'Eficaz',
-        'volver_a_dictar': etapa == 'Volver a dictar', 'peso_conocimiento': 100 - cap.peso_reaccion, 'repeticiones': cap.repeticiones.all(),
+        'volver_a_dictar': etapa == 'Volver a dictar', 'peso_conocimiento': 100 - cap.peso_reaccion,
+        'eliminable': op.puede_eliminarse(cap), 'repeticiones': cap.repeticiones.all(),
         'grupos': [(k, nombre, conteo[k]) for k, nombre in GRUPOS_SEGUIMIENTO],
         'por_retroalimentar': [i for i in personas if 'no_eficaz' in i['grupos']],
         'evidencias': cap.evidencias.all(), 'reprogramaciones': cap.reprogramaciones.select_related('actor'),
@@ -752,6 +766,39 @@ def historial(request):
 
 
 # --- Fase 2 del piloto: seguimiento, FOR-008, exportaciones, indicadores, inasistencias y configuración ---------
+
+@requiere_admin
+@require_POST
+def eliminar_capacitacion(request, pk):
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    tema = cap.tema
+    try:
+        op.eliminar(cap, motivo=request.POST.get('motivo', ''), actor=request.user, request=request)
+    except ValidationError as exc:
+        _error(request, exc)
+        return redirect('capacitacion', pk)
+    messages.success(request, f'Se eliminó «{tema}». Queda registrado en el historial.')
+    return redirect('plan')
+
+
+@requiere_admin
+@require_POST
+def agregar_fotos(request, pk):
+    from .forms import FotosForm
+    cap = get_object_or_404(Capacitacion, pk=pk)
+    form = FotosForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            op.agregar_fotos(cap, form.cleaned_data['fotos'], actor=request.user, request=request)
+            messages.success(request, f'{len(form.cleaned_data["fotos"])} foto(s) agregada(s).')
+        except ValidationError as exc:
+            _error(request, exc)
+    else:
+        for errores in form.errors.values():
+            for e in errores:
+                messages.error(request, e)
+    return redirect('capacitacion', cap.pk)
+
 
 @requiere_admin
 @require_POST

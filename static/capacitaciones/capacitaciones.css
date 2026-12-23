@@ -266,3 +266,20 @@ label{font-size:14px}
   .dos-graficos{grid-template-columns:1fr}
   .hbar{grid-template-columns:minmax(0,1fr) 35% 30px}
 }
+
+/* Iconos en botones y fotos de la sesión (2026-12-22) */
+.btn .ic,button .ic,h2 .ic{flex:none;vertical-align:-3px}
+.barra-acciones{gap:8px}
+.fotos-oculto{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.fotos-lista{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.foto-chip{display:inline-flex;align-items:center;gap:8px;background:var(--azul-9);border:1px solid #d6ddf2;border-radius:12px;
+  padding:4px 4px 4px 4px;font-size:13px;font-weight:600;max-width:100%}
+.foto-chip img{width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none}
+.foto-chip span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fotos-agregar{margin-top:2px}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 12px}
+.galeria__foto{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--borde);aspect-ratio:4/3;background:#eef1f7}
+.galeria__foto img{width:100%;height:100%;object-fit:cover;display:block}
+.galeria__foto:hover{outline:2px solid var(--naranja)}
+.agregar-fotos{margin:0}
+dialog h2 .ic{width:20px;height:20px}

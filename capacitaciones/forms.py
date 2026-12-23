@@ -105,18 +105,27 @@ class CapacitacionForm(forms.ModelForm):
                   'capacitador_externo']
         widgets = {'fecha_programada': FECHA}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, solo_datos=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.solo_datos = solo_datos
+        if solo_datos:
+            # Ya se dictó: se corrigen sus datos, no la convocatoria ni la fecha (quedan en la asistencia y la Agenda).
+            for campo in ('convocados', 'todos', 'por_correo', 'del_lims'):
+                del self.fields[campo]
         self.fields['capacitador'].queryset = activos()
-        self.fields['convocados'].queryset = activos()
-        self.fields['del_lims'].queryset = personal_lims_sin_perfil()
+        if 'convocados' in self.fields:
+            self.fields['convocados'].queryset = activos()
+        if 'del_lims' in self.fields:
+            self.fields['del_lims'].queryset = personal_lims_sin_perfil()
         self.fields['clasificacion'].required = True  # como el piloto; lo viejo puede seguir vacío en la base
         self.fields['tipo'].label = 'Origen'
         self.fields['tipo'].help_text = 'Interna, externa o réplica interna de una externa.'
         if self.instance.pk:
             self.fields['fecha_programada'].disabled = True
             self.fields['fecha_programada'].help_text = 'Para cambiarla usa «Reprogramar».'
-            self.initial.setdefault('convocados', list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
+            if 'convocados' in self.fields:
+                self.initial.setdefault('convocados',
+                                        list(self.instance.convocatorias.values_list('perfil_id', flat=True)))
 
     def clean_por_correo(self):
         """Correos pegados → perfiles activos. Como el piloto, solo se convoca a personal registrado y activo:
@@ -149,6 +158,12 @@ class CapacitacionForm(forms.ModelForm):
 
     def clean(self):
         datos = super().clean()
+        if self.solo_datos:
+            if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
+                self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
+            datos.setdefault('convocados', [])
+            datos.setdefault('del_lims', [])
+            return datos
         if not datos.get('capacitador') and not (datos.get('capacitador_externo') or '').strip():
             self.add_error('capacitador', 'Elige al capacitador o escribe el nombre del capacitador externo.')
         convocados = list(activos()) if datos.get('todos') else list(datos.get('convocados') or [])
@@ -179,11 +194,38 @@ class CancelarForm(forms.Form):
     motivo = forms.CharField(label='Motivo de la cancelación', max_length=200)
 
 
+class VariasImagenes(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class VariasFotos(forms.FileField):
+    """Una o varias fotos (hasta MAX_FOTOS). Devuelve la lista de archivos."""
+    MAX_FOTOS = 20
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('widget', VariasImagenes(attrs={'accept': 'image/*', 'multiple': True, 'data-fotos': '1'}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        archivos = [a for a in (data if isinstance(data, (list, tuple)) else [data]) if a]
+        if not archivos:
+            if self.required:
+                raise ValidationError('Agrega al menos una foto de la sesión.')
+            return []
+        if len(archivos) > self.MAX_FOTOS:
+            raise ValidationError(f'Hasta {self.MAX_FOTOS} fotos por vez.')
+        return [super(VariasFotos, self).clean(a, initial) for a in archivos]
+
+
+class FotosForm(forms.Form):
+    fotos = VariasFotos(label='Fotos de la sesión')
+
+
 class EjecucionForm(forms.Form):
     fecha_real = forms.DateField(label='Fecha en que se dictó', widget=FECHA)
     asistentes = PersonasChoice(queryset=PerfilCapacitacion.objects.none(), widget=forms.CheckboxSelectMultiple,
                                 label='Asistentes')
-    foto = forms.FileField(label='Foto de la sesión', widget=forms.ClearableFileInput(attrs={'accept': 'image/*'}))
+    foto = VariasFotos(label='Fotos de la sesión', help_text='Agrega todas las que quieras (máx. 10 MB cada una).')
     registro = forms.FileField(label='Registro de asistencia firmado (foto o PDF)',
                                widget=forms.ClearableFileInput(attrs={'accept': 'image/*,application/pdf'}))
 

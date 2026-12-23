@@ -5,24 +5,25 @@
   <p>{% if cap.fecha_real %}Dictada el {{ cap.fecha_real|date:"d/m/Y" }}{% else %}Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }}{% if cap.hora_inicio %}, {{ cap.horario }}{% else %} · hora por definir{% endif %}{% endif %} · {{ cap.duracion_horas|floatformat:"-2" }} h · Capacitador: {{ cap.nombre_capacitador }}
   {% if cap.origen %} · Nuevo dictado de <a href="{% url 'capacitacion' cap.origen.pk %}">{{ cap.origen.tema }}</a>{% endif %}</p></section>
 
-<div class="acciones">
-  <a class="btn" href="{% url 'plan' %}">← Plan anual</a>
+<div class="acciones barra-acciones">
+  <a class="btn" href="{% url 'plan' %}">{% include 'capacitaciones/_icono.html' with n='volver' %} Plan anual</a>
   {% if es_admin %}
+    {% if cap.estado != 'cancelada' %}<a class="btn" href="{% url 'capacitacion_editar' cap.pk %}" title="{% if cap.estado == 'ejecutada' %}Corregir tema, clasificación, origen, duración o capacitador{% else %}Editar datos y convocatoria{% endif %}">{% include 'capacitaciones/_icono.html' with n='editar' %} Editar</a>{% endif %}
     {% if cap.estado == 'programada' %}
-      <a class="btn" href="{% url 'capacitacion_editar' cap.pk %}">Editar</a>
-      <a class="btn" href="{% url 'reprogramar' cap.pk %}">Reprogramar</a>
-      <button type="button" data-abrir="dlg-hora" class="{% if not cap.hora_inicio %}oro{% endif %}">{% if cap.hora_inicio %}Cambiar hora{% else %}Definir hora{% endif %}</button>
-      <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">Registrar ejecución</a>
-      <a class="btn" href="{% url 'examen' cap.pk %}">{% if borrador %}Continuar borrador del examen{% else %}Preparar examen (borrador){% endif %}</a>
-      <button class="peligro" type="button" data-abrir="dlg-cancelar">Cancelar</button>
+      <a class="btn" href="{% url 'reprogramar' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='calendario' %} Reprogramar</a>
+      <button type="button" data-abrir="dlg-hora" class="{% if not cap.hora_inicio %}oro{% endif %}">{% include 'capacitaciones/_icono.html' with n='reloj' %} {% if cap.hora_inicio %}Cambiar hora{% else %}Definir hora{% endif %}</button>
+      <a class="btn on" href="{% url 'registrar_ejecucion' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='check' %} Registrar ejecución</a>
+      <a class="btn" href="{% url 'examen' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='examen' %} {% if borrador %}Continuar borrador del examen{% else %}Preparar examen (borrador){% endif %}</a>
+      <button class="peligro" type="button" data-abrir="dlg-cancelar">{% include 'capacitaciones/_icono.html' with n='cancelar' %} Cancelar</button>
     {% elif cap.estado == 'ejecutada' %}
-      <a class="btn on" href="{% url 'examen' cap.pk %}">{% if examen or borrador %}Editar examen{% else %}Crear examen{% endif %}</a>
+      <a class="btn on" href="{% url 'examen' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='examen' %} {% if examen or borrador %}Editar examen{% else %}Crear examen{% endif %}</a>
       {% if volver_a_dictar %}<a class="btn oro" href="{% url 'capacitacion_nueva' %}?origen={{ cap.pk }}">Volver a dictar</a>{% endif %}
       {% if grupos.2.2 %}<form method="post" action="{% url 'reabrir' cap.pk %}" data-confirmar="¿Dar {{ cap.dias_ventana }} días calendario desde hoy a quienes aún no respondieron y tienen el plazo vencido? Las notas registradas se conservan.">{% csrf_token %}<button class="oro" type="submit">Reabrir por {{ cap.dias_ventana }} días</button></form>{% endif %}
     {% endif %}
-    {% if cap.estado != 'programada' %}<a class="btn" href="{% url 'expediente' cap.pk %}">Expediente ZIP</a>{% endif %}
+    {% if cap.estado != 'programada' %}<a class="btn" href="{% url 'expediente' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='zip' %} Expediente ZIP</a>{% endif %}
+    {% if eliminable.0 %}<button class="peligro" type="button" data-abrir="dlg-eliminar" title="Eliminar">{% include 'capacitaciones/_icono.html' with n='borrar' %} Eliminar</button>{% endif %}
   {% endif %}
-  {% if examen %}<a class="btn" href="{% url 'resultados_xlsx' cap.pk %}">Resultados Excel</a><a class="btn" href="{% url 'resultados_csv' cap.pk %}">CSV</a>{% endif %}
+  {% if examen %}<a class="btn" href="{% url 'resultados_xlsx' cap.pk %}">{% include 'capacitaciones/_icono.html' with n='excel' %} Resultados Excel</a><a class="btn" href="{% url 'resultados_csv' cap.pk %}">CSV</a>{% endif %}
 </div>
 {% if repeticiones %}<p>{% for r in repeticiones %}<span class="etq azul">Repetición programada</span> <a href="{% url 'capacitacion' r.pk %}">{{ r.tema }} · {{ r.fecha|date:"d/m/Y" }}</a> {% endfor %}</p>{% endif %}
 
@@ -90,9 +91,13 @@
 </section>
 {% endif %}
 
-{% if evidencias %}
-<section><h2>Evidencias</h2>
-  {% for e in evidencias %}<div class="fila"><span>{{ e.get_tipo_display }} · <a href="{% url 'evidencia' e.pk %}">{{ e.nombre }}</a></span><small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.tamano|filesizeformat }}</small></div>{% endfor %}
+{% if evidencias or cap.estado == 'ejecutada' %}
+<section><div class="bloque__cab"><h2>Evidencias</h2>
+  {% if es_admin and cap.estado == 'ejecutada' %}<form method="post" action="{% url 'agregar_fotos' cap.pk %}" enctype="multipart/form-data" class="agregar-fotos">{% csrf_token %}
+    <input type="file" name="fotos" accept="image/*" multiple data-fotos data-enviar-solo id="id_fotos_extra">
+    <button type="button" class="chico" data-elegir-fotos="id_fotos_extra">{% include 'capacitaciones/_icono.html' with n='camara' %} Agregar fotos</button></form>{% endif %}</div>
+  <div class="galeria">{% for e in evidencias %}{% if e.tipo == 'foto_sesion' %}<a class="galeria__foto" href="{% url 'evidencia' e.pk %}?ver=1" target="_blank" rel="noopener" title="{{ e.nombre }}"><img src="{% url 'evidencia' e.pk %}?ver=1" alt="Foto de la sesión" loading="lazy" width="160" height="120"></a>{% endif %}{% endfor %}</div>
+  {% for e in evidencias %}{% if e.tipo != 'foto_sesion' %}<div class="fila"><span>{{ e.get_tipo_display }} · <a href="{% url 'evidencia' e.pk %}">{{ e.nombre }}</a></span><small>{{ e.creado|date:"d/m/Y H:i" }} · {{ e.tamano|filesizeformat }}</small></div>{% endif %}{% endfor %}
 </section>
 {% endif %}
 
@@ -111,6 +116,11 @@
   <h2>Hora de la capacitación</h2><p class="muted">Programada para el {{ cap.fecha_programada|date:"l d/m/Y" }} · {{ cap.duracion_horas|floatformat:"-2" }} h. Al guardar se avisa al personal y se actualiza la Agenda del LIMS.</p>
   <label for="id_hora_definir">Hora de inicio</label><input type="time" id="id_hora_definir" name="hora_inicio" required value="{{ cap.hora_inicio|time:'H:i' }}">
   <p class="acciones"><button class="on" type="submit">Guardar hora</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
+{% if eliminable.0 %}<dialog id="dlg-eliminar"><form method="post" action="{% url 'eliminar_capacitacion' cap.pk %}">{% csrf_token %}
+  <h2>{% include 'capacitaciones/_icono.html' with n='borrar' %} Eliminar capacitación</h2>
+  <p>Se borra «{{ cap.tema }}» con su convocatoria, sus avisos y su actividad en la Agenda del LIMS. Úsalo solo si se creó por error; si ya no va, mejor <b>Cancelar</b>. Queda en el historial quién la eliminó y por qué.</p>
+  <label for="id_motivo_eliminar">Motivo *</label><input type="text" id="id_motivo_eliminar" name="motivo" maxlength="200" required>
+  <p class="acciones"><button class="peligro" type="submit">{% include 'capacitaciones/_icono.html' with n='borrar' %} Eliminar definitivamente</button><button type="button" data-cerrar>Volver</button></p></form></dialog>{% endif %}
 <dialog id="dlg-cancelar"><form method="post" action="{% url 'cancelar' cap.pk %}">{% csrf_token %}
   <h2>Cancelar capacitación</h2>{% include 'capacitaciones/_campo.html' with campo=cancelar_form.motivo %}
   <p class="acciones"><button class="peligro" type="submit">Cancelar capacitación</button><button type="button" data-cerrar>Volver</button></p></form></dialog>
