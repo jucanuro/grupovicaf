@@ -196,6 +196,10 @@ class Mensaje(models.Model):
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
     )
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+        help_text='En un correo recibido de otra cuenta VICAF: quién lo envió desde el sistema. A esa persona '
+                  'no se le muestra en sus bandejas como recibido (ya lo tiene en Enviados).')
     actualizado_en = models.DateTimeField(auto_now=True)
 
     busqueda = SearchVectorField(null=True, editable=False)

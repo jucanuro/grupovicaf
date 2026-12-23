@@ -99,6 +99,9 @@ MessageId de la respuesta del DATA («250 Ok <id>») y lo guarda en `Mensaje.id_
 (`recepcion.enviado_original`: por ese id o por asunto + hora ±10 min) y lo que la cuenta envió desde otro programa va a Enviados
 (salvo suplantación o bloqueo). `hilo_para` y los rebotes de SES también buscan por `id_proveedor`. Lo ya mezclado:
 `manage.py reubicar_enviados [--cuenta] [--aplicar]` (copias → Papelera, el resto → Enviados; no borra; sin `--aplicar` solo informa).
+Entre cuentas de la misma persona (p. ej. Raquel gestiona informes@ y la suya): lo recibido de otra cuenta VICAF guarda
+`Mensaje.enviado_por` (quién lo envió desde el sistema); `filas_de_hilos`, los avisos y el push no se lo muestran a esa persona
+(los demás de la cuenta sí) y en su cuenta personal llega leído. El mismo comando lo anota en lo ya recibido.
 
 **Barra lateral y modo oscuro (pedido de Frank, 2026-12-22).** Bajo el calendario pequeño va «Actividades para hoy»
 (`correo_tags.actividades_de_hoy`: las del día que la persona ve según `actividades/visibilidad.py`, sin canceladas, hasta 6

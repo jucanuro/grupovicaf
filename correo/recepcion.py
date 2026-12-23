@@ -27,7 +27,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .mensajeria import crear_mensaje
-from .models import Carpeta, CuentaCorreo, Mensaje, ReglaBloqueo, ReglaPermitido
+from .models import AccesoCuenta, Carpeta, CuentaCorreo, Mensaje, ReglaBloqueo, ReglaPermitido
 from .servicios import ServicioRecepcion
 
 logger = logging.getLogger(__name__)
@@ -274,6 +274,13 @@ class RecepcionEML(ServicioRecepcion):
             asunto = f'[POSIBLE SUPLANTACIÓN] {asunto}'[:500]
 
         sin_verificar = suplantado or (not confianza and _sin_verificar(msg, remitente))
+        # De otra cuenta VICAF (p. ej. la personal de quien también gestiona informes@): quién lo envió.
+        enviado_por = None
+        cuenta_remitente = None if (suplantado or bloqueado) else CuentaCorreo.objects.filter(
+            direccion=remitente['correo']).first()
+        if cuenta_remitente is not None:
+            original = enviado_original(cuenta_remitente, message_id=message_id, asunto=asunto, fecha=fecha)
+            enviado_por = original.creado_por if original else None
         sha = hashlib.sha256(crudo).hexdigest()
         creados = []
         for cuenta in cuentas:
@@ -298,6 +305,9 @@ class RecepcionEML(ServicioRecepcion):
                         continue
                     # Salió desde otro programa (Outlook, el celular…) con copia a sí misma: va a Enviados.
                     destino, estado, leido = Carpeta.ENVIADOS, Mensaje.ENVIADO, True
+                elif enviado_por is not None and cuenta.personal and AccesoCuenta.objects.filter(
+                        cuenta=cuenta, usuario=enviado_por).exists():
+                    leido = True  # su propia cuenta personal: no es un correo nuevo para nadie
                 creados.append(crear_mensaje(
                     cuenta, destino, estado=estado, leido=leido,
                     de=remitente['correo'], de_nombre=remitente['nombre'], para=para, cc=cc,
@@ -305,6 +315,7 @@ class RecepcionEML(ServicioRecepcion):
                     fecha=fecha, message_id=message_id[:998],
                     in_reply_to=_texto(msg.get('In-Reply-To'))[:998], references=_texto(msg.get('References')),
                     adjuntos=adjuntos, eml=crudo, sin_verificar=sin_verificar and not propio,
+                    enviado_por=None if propio else enviado_por,
                 ))
         return creados
 
