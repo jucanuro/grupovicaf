@@ -399,7 +399,9 @@ class EnviarCotizacionCorreoTests(TestCase):
 
     def test_cliente_sin_voucher_no_aprueba_y_no_ve_el_check_interno(self):
         cot = self._cotizacion(estado='Pendiente')
-        self.client.force_login(self.user)  # sin superusuario ni permiso interno
+        comercial, _ = crear_trabajador('comercial.sin.interno', rol_con_permisos(
+            'Comercial sin interno', 'cotizaciones.ver', 'cotizaciones.editar'))
+        self.client.force_login(comercial)  # sin superusuario ni permiso interno
         html = self.client.get(reverse('servicios:aprobar_cotizacion', args=[cot.pk])).content.decode()
         self.assertNotIn('id="id_usuario_interno"', html)
         r = self.client.post(reverse('servicios:aprobar_cotizacion', args=[cot.pk]), {'usuario_interno': '1'})
@@ -496,3 +498,100 @@ class DocumentoFirmadoOpcionalTests(TestCase):
                              {'documento_firmado': self._archivo('o.pdf', b'%PDF-1.4 o', 'application/pdf')})
         self.assertEqual(r.status_code, 403)
         self.assertFalse(Voucher.objects.get(cotizacion=self.cot).documento_firmado)
+
+
+@override_settings(ROOT_URLCONF='grupovicaf.urls_lab', SITE_ROLE='lab')
+class PermisosComercialesCotizacionTests(TestCase):
+    """C1 y C2 (informe de errores 2026-12-23): aprobar una cotización y cambiar sus condiciones o las de una
+    plantilla piden el permiso comercial; sin él, 403 y nada cambia."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from servicios.models import PlantillaCondicionSeccion, PlantillaCotizacion
+        cls.cliente = Cliente.objects.create(ruc='20123456783', razon_social='Cliente Permisos SAC')
+        cls.tecnico, _ = crear_trabajador('tecnico.permisos', rol_con_permisos('Tecnico permisos', 'ensayos.ver'))
+        cls.solo_ver, _ = crear_trabajador('ver.permisos', rol_con_permisos('Ver permisos', 'cotizaciones.ver'))
+        cls.comercial, _ = crear_trabajador('comercial.permisos', rol_con_permisos(
+            'Comercial permisos', 'cotizaciones.ver', 'cotizaciones.editar'))
+        cls.interno, _ = crear_trabajador('interno.permisos', rol_con_permisos(
+            'Interno permisos', 'cotizaciones.ver', 'cotizaciones.aprobar_interna'))
+        cls.plantilla = PlantillaCotizacion.objects.create(nombre_plantilla='Base', asunto_referencial='Ensayos')
+        PlantillaCondicionSeccion.objects.create(plantilla=cls.plantilla, codigo='S1', titulo='Plazos')
+
+    def _cotizacion(self, numero='T-PER'):
+        cot = Cotizacion.objects.create(
+            cliente=self.cliente, numero_oferta=numero, estado='Enviada', asunto_servicio='Ensayos',
+            persona_contacto='Ana', correo_contacto='ana@example.com', telefono_contacto='999999999',
+        )
+        Cotizacion.objects.filter(pk=cot.pk).update(monto_total=Decimal('236.00'))
+        cot.refresh_from_db()
+        return cot
+
+    def _aprobar(self, cot, **datos):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        base = {'codigo_voucher': '0001', 'monto_pagado': '236',
+                'imagen_voucher': SimpleUploadedFile('v.jpg', b'\xff\xd8\xff\xe0 foto', content_type='image/jpeg')}
+        base.update(datos)
+        return self.client.post(reverse('servicios:aprobar_cotizacion', args=[cot.pk]), base)
+
+    def test_tecnico_no_ve_la_aprobacion_ni_el_monto(self):
+        cot = self._cotizacion()
+        self.client.force_login(self.tecnico)
+        r = self.client.get(reverse('servicios:aprobar_cotizacion', args=[cot.pk]))
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn('236', r.content.decode())
+
+    def test_sin_permiso_comercial_no_aprueba_ni_crea_proyecto(self):
+        from proyectos.models import Proyecto
+        cot = self._cotizacion()
+        for usuario in (self.tecnico, self.solo_ver):
+            self.client.force_login(usuario)
+            self.assertEqual(self._aprobar(cot).status_code, 403)
+            self.assertEqual(self._aprobar(cot, usuario_interno='1').status_code, 403)
+        cot.refresh_from_db()
+        self.assertEqual(cot.estado, 'Enviada')
+        self.assertFalse(Proyecto.objects.filter(cotizacion=cot).exists())
+        self.assertFalse(Voucher.objects.filter(cotizacion=cot).exists())
+
+    def test_con_editar_cotizaciones_aprueba(self):
+        from proyectos.models import Proyecto
+        cot = self._cotizacion()
+        self.client.force_login(self.comercial)
+        self.assertEqual(self._aprobar(cot).status_code, 302)
+        self.assertTrue(Proyecto.objects.filter(cotizacion=cot).exists())
+
+    def test_con_aprobacion_interna_aprueba(self):
+        from proyectos.models import Proyecto
+        cot = self._cotizacion()
+        self.client.force_login(self.interno)
+        r = self.client.post(reverse('servicios:aprobar_cotizacion', args=[cot.pk]), {'usuario_interno': '1'})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Proyecto.objects.filter(cotizacion=cot, codigo_voucher='INTERNO').exists())
+
+    def _guardar_condiciones(self, nombre, pk):
+        import json
+        return self.client.post(reverse(f'servicios:{nombre}', args=[pk]), json.dumps({'secciones': []}),
+                                content_type='application/json')
+
+    def test_sin_editar_no_cambia_condiciones_de_cotizacion(self):
+        cot = self._cotizacion()
+        antes = cot.fecha_actualizacion
+        for usuario in (self.tecnico, self.solo_ver):
+            self.client.force_login(usuario)
+            self.assertEqual(self._guardar_condiciones('guardar_condiciones_cotizacion_json', cot.pk).status_code, 403)
+        cot.refresh_from_db()
+        self.assertEqual(cot.fecha_actualizacion, antes)
+
+    def test_sin_editar_no_borra_condiciones_de_plantilla(self):
+        for usuario in (self.tecnico, self.solo_ver):
+            self.client.force_login(usuario)
+            r = self._guardar_condiciones('guardar_condiciones_plantilla_json', self.plantilla.pk)
+            self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.plantilla.condiciones_secciones.count(), 1)
+
+    def test_con_editar_guarda_condiciones(self):
+        cot = self._cotizacion()
+        self.client.force_login(self.comercial)
+        self.assertEqual(self._guardar_condiciones('guardar_condiciones_cotizacion_json', cot.pk).status_code, 200)
+        self.assertEqual(self._guardar_condiciones('guardar_condiciones_plantilla_json', self.plantilla.pk).status_code,
+                         200)

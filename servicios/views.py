@@ -1334,10 +1334,19 @@ def puede_aprobar_interno(user):
     return user.is_superuser or trabajador_tiene_permiso(user, 'cotizaciones.aprobar_interna')
 
 
+def puede_aprobar_cotizacion(user):
+    """Registrar la aprobación del cliente y generar el proyecto es un acto comercial: pide editar cotizaciones
+    (o la aprobación interna). Quien solo ve cotizaciones, o no tiene ningún permiso comercial, recibe 403."""
+    return puede_aprobar_interno(user) or trabajador_tiene_permiso(user, 'cotizaciones.editar')
+
+
 @login_required
 @transaction.atomic 
 def aprobar_cotizacion(request, pk):
     from .aprobacion import aceptar_y_crear_proyecto, registrar_voucher, validar_voucher
+
+    if not puede_aprobar_cotizacion(request.user):
+        return HttpResponseForbidden('No tienes permiso para aprobar cotizaciones.')
 
     cotizacion = get_object_or_404(Cotizacion, pk=pk)
 
@@ -2066,6 +2075,8 @@ def guardar_condiciones_cotizacion_json(request, pk):
     Guarda el snapshot de condiciones seleccionado para la cotización.
     Reemplaza completamente el snapshot anterior si existe.
     """
+    if not trabajador_tiene_permiso(request.user, 'cotizaciones.editar'):
+        return JsonResponse({'success': False, 'error': 'No tienes permiso para editar cotizaciones.'}, status=403)
     try:
         cotizacion = get_object_or_404(Cotizacion, pk=pk)
 
@@ -2330,6 +2341,10 @@ def condiciones_plantilla_json(request, pk):
 @require_POST
 @transaction.atomic
 def guardar_condiciones_plantilla_json(request, pk):
+    # Las plantillas se editan con el mismo permiso que en crear_editar_plantilla.
+    if not trabajador_tiene_permiso(request.user, 'cotizaciones.editar'):
+        return JsonResponse({'success': False, 'error': 'No tienes permiso para editar plantillas de cotización.'},
+                            status=403)
     try:
         plantilla = get_object_or_404(PlantillaCotizacion, pk=pk)
 
