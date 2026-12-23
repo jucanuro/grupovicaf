@@ -129,14 +129,24 @@ def crear_editar_cliente(request, pk=None):
     if request.method == 'POST':
         data_cliente = request.POST.copy()
 
-        ruc = request.POST.get('ruc')
+        ruc = (request.POST.get('ruc') or '').strip()
+        razon_social = (request.POST.get('razon_social') or '').strip()
 
-        if Cliente.objects.filter(ruc=ruc).exclude(pk=pk).exists():
+        # Misma regla que el alta rápida (crear_cliente_ajax): RUC o DNI de 8 a 11 dígitos y razón social de
+        # 2 a 255 caracteres. Al editar, un RUC antiguo que no cambia no se vuelve a exigir.
+        ruc_sin_cambio = cliente is not None and ruc == (cliente.ruc or '')
+        if not ruc:
+            errors['ruc'] = 'Escribe el RUC o DNI del cliente.'
+        elif not ruc_sin_cambio and not (ruc.isdigit() and 8 <= len(ruc) <= 11):
+            errors['ruc'] = 'El RUC debe tener entre 8 y 11 dígitos.'
+        elif Cliente.objects.filter(ruc=ruc).exclude(pk=pk).exists():
             errors['ruc'] = 'Ya existe un cliente con este número de RUC.'
 
-        razon_social = request.POST.get('razon_social')
-
-        if Cliente.objects.filter(razon_social=razon_social).exclude(pk=pk).exists():
+        if len(razon_social) < 2:
+            errors['razon_social'] = 'Escribe la razón social del cliente.'
+        elif len(razon_social) > 255:
+            errors['razon_social'] = 'La razón social no puede pasar de 255 caracteres.'
+        elif Cliente.objects.filter(razon_social=razon_social).exclude(pk=pk).exists():
             errors['razon_social'] = 'Ya existe un cliente con esta Razón Social.'
 
         if not errors:

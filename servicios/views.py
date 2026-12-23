@@ -1029,11 +1029,11 @@ def eliminar_cotizacion(request, pk):
             with transaction.atomic():
                 cotizacion.delete()
             return redirect('servicios:lista_cotizaciones')
-        except Exception as e:
-            logger.error(f"Error al eliminar cotización {pk}: {e}")
+        except Exception:
+            logger.exception('Error al eliminar cotización %s', pk)
             return render(request, 'servicios/cotizacion_confirm_delete.html', {
                 'cotizacion': cotizacion,
-                'error': f'No se pudo eliminar la cotización: {e}'
+                'error': 'No se pudo eliminar la cotización: tiene registros vinculados.'
             })
 
     return render(request, 'servicios/cotizacion_confirm_delete.html', {'cotizacion': cotizacion})
@@ -1372,38 +1372,40 @@ def aprobar_cotizacion(request, pk):
                 'monto_pagado_value': monto_pagado_str,
             })
 
-        try:
-            # Verificar que no exista ya un voucher para esta cotización
-            if Voucher.objects.filter(cotizacion=cotizacion).exists():
-                return render(request, 'servicios/aprobar_cotizacion.html', {
-                    'cotizacion': cotizacion,
-                    'error': 'Esta cotización ya tiene un voucher registrado.',
-                    'codigo_voucher_value': codigo_voucher,
-                'puede_interno': puede_interno,
-                    'monto_pagado_value': monto_pagado_str,
-                })
-
-            if not interno:
-                registrar_voucher(cotizacion, codigo_voucher, monto_pagado, imagen_voucher, documento_firmado_cliente)
-
-            proyecto, created = aceptar_y_crear_proyecto(cotizacion, codigo_voucher)
-
-            if created:
-                messages.success(request, f'Proyecto "{proyecto.nombre_proyecto}" creado exitosamente.')
-            else:
-                messages.info(request, f'Proyecto ya existía, se actualizó la información.')
-
-            return redirect('proyectos:lista_proyectos_pendientes')
-
-        except Exception as e:
-            logger.error(f"Error en aprobación de cotización {pk}: {str(e)}", exc_info=True)
+        # Verificar que no exista ya un voucher para esta cotización
+        if Voucher.objects.filter(cotizacion=cotizacion).exists():
             return render(request, 'servicios/aprobar_cotizacion.html', {
                 'cotizacion': cotizacion,
-                'error': f'Ocurrió un error al procesar la aprobación: {str(e)}',
+                'error': 'Esta cotización ya tiene un voucher registrado.',
                 'codigo_voucher_value': codigo_voucher,
                 'puede_interno': puede_interno,
                 'monto_pagado_value': monto_pagado_str,
             })
+
+        try:
+            # Voucher, «Aceptada» y proyecto van juntos: si algo falla no queda nada a medias (M1).
+            with transaction.atomic():
+                if not interno:
+                    registrar_voucher(cotizacion, codigo_voucher, monto_pagado, imagen_voucher,
+                                      documento_firmado_cliente)
+                proyecto, created = aceptar_y_crear_proyecto(cotizacion, codigo_voucher)
+        except Exception:
+            logger.exception('Error en aprobación de cotización %s', pk)
+            cotizacion.refresh_from_db()
+            return render(request, 'servicios/aprobar_cotizacion.html', {
+                'cotizacion': cotizacion,
+                'error': 'No se pudo aprobar la cotización ni generar el proyecto; no se guardó ningún cambio. '
+                         'Avisa a sistemas para revisarlo.',
+                'codigo_voucher_value': codigo_voucher,
+                'puede_interno': puede_interno,
+                'monto_pagado_value': monto_pagado_str,
+            })
+
+        if created:
+            messages.success(request, f'Proyecto "{proyecto.nombre_proyecto}" creado exitosamente.')
+        else:
+            messages.info(request, 'Proyecto ya existía, se actualizó la información.')
+        return redirect('proyectos:lista_proyectos_pendientes')
 
     return render(request, 'servicios/aprobar_cotizacion.html', {'cotizacion': cotizacion, 'puede_interno': puede_interno})
 

@@ -9,6 +9,7 @@ import io
 import base64
 import logging
 import re
+import uuid
 from urllib.parse import quote
 from decimal import Decimal, InvalidOperation
 
@@ -31,7 +32,7 @@ from .solicitudes import (
     puede_ver_solicitud,
 )
 from .recepciones import (
-    TipoMuestraInvalido, crear_tipo_muestra, enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion,
+    RecepcionIncompleta, TipoMuestraInvalido, crear_tipo_muestra, enlace_whatsapp, guardar_desde_web, proyectos_para_recepcion,
     siguiente_numero_codigo,
 )
 from .tasks import procesar_informe_final
@@ -264,6 +265,8 @@ def gestionar_recepcion_muestra(request, proyecto_id=None, pk=None):
             )
             return redirect('proyectos:lista_muestras_recepcion', recepcion_id=recepcion.id)
 
+        except RecepcionIncompleta as e:
+            messages.error(request, str(e))
         except Exception as e:
             logger.exception("Error al guardar la recepción de muestras")
             messages.error(request, f"Ocurrió un error al guardar: {str(e)}")
@@ -952,6 +955,11 @@ _INFORME_CAMPOS_PUBLICOS = (
 
 
 def validar_informe_publico(request, slug_validacion):
+    # El QR lleva un UUID; un código mal escrito o de un bot es «no encontrado», no un error 500.
+    try:
+        slug_validacion = uuid.UUID(str(slug_validacion))
+    except ValueError:
+        raise Http404("Informe no encontrado.")
     informe = (
         InformeFinal.objects.filter(slug_validacion=slug_validacion)
         .values(*_INFORME_CAMPOS_PUBLICOS)

@@ -279,9 +279,28 @@ def enlace_whatsapp(recepcion, telefono_manual, pdf_url):
     return f"https://wa.me/{destino}?text={quote(mensaje)}", None
 
 
+class RecepcionIncompleta(ValueError):
+    """Faltan datos obligatorios de una recepción nueva (mismas reglas que la app)."""
+
+
+def validar_recepcion_nueva(procedencia, responsable_cliente, filas):
+    """Como la app (NuevaRecepcionSerializer): procedencia y quien entrega con al menos 2 letras, y una muestra."""
+    faltan = []
+    if len((procedencia or '').strip()) < 2:
+        faltan.append('la procedencia u obra')
+    if len((responsable_cliente or '').strip()) < 2:
+        faltan.append('quién entrega las muestras')
+    if not filas:
+        faltan.append('al menos una muestra')
+    if faltan:
+        raise RecepcionIncompleta('Falta ' + ', '.join(faltan[:-1]) + (' y ' if len(faltan) > 1 else '') + faltan[-1] + '.')
+
+
 def guardar_desde_web(proyecto, user, post, recepcion=None):
     """Lo que hacía la vista web al guardar: cabecera (si es nueva) y muestras, en una transacción."""
     filas = filas_desde_post(post)
+    if recepcion is None:
+        validar_recepcion_nueva(post.get('procedencia', ''), post.get('responsable_entrega', ''), filas)
     with transaction.atomic():
         controlar_tope(proyecto, len(filas), user, motivo=post.get('motivo_exceso', ''))
         if recepcion is None:

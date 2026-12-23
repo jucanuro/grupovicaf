@@ -188,7 +188,16 @@ def eliminar_trabajador(request, pk):
     trabajador = get_object_or_404(TrabajadorProfile, pk=pk)
 
     if request.method == 'POST':
-        trabajador.user.delete()
+        from django.db import IntegrityError, transaction
+        from django.db.models import ProtectedError
+        try:
+            with transaction.atomic():
+                trabajador.user.delete()
+        except (ProtectedError, IntegrityError):
+            return render(request, 'trabajadores/confirmar_eliminar_trabajador.html', {
+                'trabajador': trabajador,
+                'error': 'No se puede eliminar: tiene registros que deben conservarse. Desactiva su usuario en su lugar.',
+            })
         messages.success(request, f'El colaborador "{trabajador.nombre_completo}" fue eliminado correctamente.')
         return redirect('trabajadores:lista_trabajadores')
 
