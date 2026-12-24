@@ -9,7 +9,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 
 from .mensajeria import carpeta, registrar_evento
-from .models import Mensaje
+from .models import PREFIJO_REBOTE_PARCIAL, EventoMensaje, Mensaje
 from .servicios import servicio_envio
 
 logger = logging.getLogger(__name__)
@@ -146,7 +146,8 @@ def recibir_entrante(self, clave, para):
 def procesar_evento_ses(self, evento):
     """Paso 5: rebote o queja que avisa Amazon SES (vía SNS).
 
-    Rebote permanente -> el mensaje queda «Falló el envío» con el motivo; queja
+    Rebote permanente de todos los destinatarios -> «Falló el envío» con el motivo;
+    de solo algunos -> sigue «Enviado» con el aviso de a quién no llegó; queja
     -> solo se anota en la bitácora. Los rebotes temporales no cambian nada.
     """
     tipo = evento.get('eventType') or evento.get('notificationType')
@@ -180,15 +181,36 @@ def procesar_evento_ses(self, evento):
         rebote = evento.get('bounce') or {}
         if rebote.get('bounceType') != 'Permanent':
             return 'temporal'
-        fallos = []
+        fallos, direcciones = [], []
         for d in rebote.get('bouncedRecipients') or []:
-            fallos.append(f"{d.get('emailAddress', '?')}: {d.get('diagnosticCode') or d.get('action') or 'rechazado'}")
-        motivo = 'Rebote permanente. ' + '; '.join(fallos)
-        mensaje.estado_envio = Mensaje.FALLIDO
+            direccion = (d.get('emailAddress') or '?').strip()
+            direcciones.append(direccion.lower())
+            fallos.append(f"{direccion}: {d.get('diagnosticCode') or d.get('action') or 'rechazado'}")
+        # SES avisa por destinatario: un rebote de una sola dirección (p. ej. una que
+        # está en su lista de supresión) no quiere decir que el correo no salió. Solo
+        # queda «Falló el envío» si rebotaron todos los destinatarios; si no, el
+        # mensaje sigue «Enviado» con el aviso de a quién no llegó.
+        previos = EventoMensaje.objects.filter(mensaje=mensaje, detalle__accion='rebote').values_list('detalle', flat=True)
+        rebotados = set(direcciones)
+        for detalle in previos:
+            rebotados.update(detalle.get('direcciones') or [])
+        destinatarios = {
+            (p.get('correo') or '').strip().lower()
+            for p in list(mensaje.para or []) + list(mensaje.cc or []) + list(mensaje.cco or [])
+        } - {''}
+        todos = not destinatarios or destinatarios <= rebotados
+        anterior = mensaje.ultimo_error if mensaje.ultimo_error.startswith(PREFIJO_REBOTE_PARCIAL) else ''
+        if todos:
+            motivo = 'Rebote permanente. ' + '; '.join(fallos)
+            mensaje.estado_envio = Mensaje.FALLIDO
+        else:
+            ya = anterior[len(PREFIJO_REBOTE_PARCIAL):]
+            motivo = PREFIJO_REBOTE_PARCIAL + '; '.join(([ya] if ya else []) + fallos)
         mensaje.ultimo_error = motivo[:2000]
         mensaje.save(update_fields=['estado_envio', 'ultimo_error', 'actualizado_en'])
-        registrar_evento(mensaje.hilo, 'marco', None, mensaje, accion='rebote', detalle=motivo[:500])
-        return 'rebote'
+        registrar_evento(mensaje.hilo, 'marco', None, mensaje, accion='rebote', detalle=motivo[:500],
+                         direcciones=direcciones, parcial=not todos)
+        return 'rebote' if todos else 'rebote_parcial'
     if tipo == 'Complaint':
         quejas = [d.get('emailAddress', '?') for d in (evento.get('complaint') or {}).get('complainedRecipients') or []]
         registrar_evento(mensaje.hilo, 'marco', None, mensaje, accion='queja', detalle=', '.join(quejas))

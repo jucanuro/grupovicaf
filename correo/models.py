@@ -145,6 +145,10 @@ def _ruta_eml(instancia, nombre):
     return f'{instancia.cuenta.slug}/eml/{uuid.uuid4().hex}.eml'
 
 
+# Aviso que deja un rebote permanente de solo algunos destinatarios: el mensaje sigue «Enviado».
+PREFIJO_REBOTE_PARCIAL = 'No llegó a: '
+
+
 class Mensaje(models.Model):
     BORRADOR, EN_COLA, ENVIADO, FALLIDO, RECIBIDO = 'borrador', 'en_cola', 'enviado', 'fallido', 'recibido'
     ESTADOS = [
@@ -222,6 +226,15 @@ class Mensaje(models.Model):
     @property
     def destinatarios(self):
         return list(self.para) + list(self.cc)
+
+    @property
+    def rebote_parcial(self):
+        """Salió, pero SES avisó que no llegó a una parte de los destinatarios."""
+        return self.estado_envio == self.ENVIADO and self.ultimo_error.startswith(PREFIJO_REBOTE_PARCIAL)
+
+    @property
+    def aviso_rebote(self):
+        return self.ultimo_error[len(PREFIJO_REBOTE_PARCIAL):] if self.rebote_parcial else ''
 
 
 def _ruta_adjunto(instancia, nombre):

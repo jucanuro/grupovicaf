@@ -128,6 +128,41 @@ class EventosSESTests(BasePlataforma):
         self.assertIn('user unknown', m.ultimo_error)
         self.assertTrue(EventoMensaje.objects.filter(mensaje=m, detalle__accion='rebote').exists())
 
+    def test_rebote_de_solo_algunos_destinatarios_sigue_enviado(self):
+        """Caso real 2026-12-24: SES suprime una dirección en CC y el resto del correo sí sale."""
+        m = self.hilo_msg
+        m.cc = [{'nombre': '', 'correo': 'raquel@grupovicaf.com'}]
+        m.save(update_fields=['cc'])
+        evento = self.rebote()
+        evento['bounce']['bouncedRecipients'] = [{
+            'emailAddress': 'raquel@grupovicaf.com',
+            'diagnosticCode': 'Amazon SES did not send the message to this address because it is on the suppression list',
+        }]
+        self.assertEqual(self.aviso(evento).status_code, 204)
+        m.refresh_from_db()
+        self.assertEqual(m.estado_envio, Mensaje.ENVIADO)
+        self.assertTrue(m.rebote_parcial)
+        self.assertIn('raquel@grupovicaf.com', m.aviso_rebote)
+        self.assertTrue(EventoMensaje.objects.filter(mensaje=m, detalle__accion='rebote', detalle__parcial=True).exists())
+        # Si después rebota también el otro destinatario, ya no llegó a nadie: «Falló el envío».
+        self.assertEqual(self.aviso(self.rebote()).status_code, 204)
+        m.refresh_from_db()
+        self.assertEqual(m.estado_envio, Mensaje.FALLIDO)
+        self.assertFalse(m.rebote_parcial)
+
+    def test_rebote_parcial_se_ve_como_aviso_y_no_como_fallo(self):
+        m = self.hilo_msg
+        m.cc = [{'nombre': '', 'correo': 'raquel@grupovicaf.com'}]
+        m.save(update_fields=['cc'])
+        evento = self.rebote()
+        evento['bounce']['bouncedRecipients'] = [{'emailAddress': 'raquel@grupovicaf.com'}]
+        self.aviso(evento)
+        self.entrar(self.gestor)
+        html = self.get('mensaje', m.pk).content.decode()
+        self.assertIn('no llegó a todos', html)
+        self.assertIn('raquel@grupovicaf.com', html)
+        self.assertNotIn('No se pudo enviar', html)
+
     def test_rebote_temporal_no_cambia_nada(self):
         self.aviso(self.rebote('Transient'))
         self.assertEqual(Mensaje.objects.get(pk=self.hilo_msg.pk).estado_envio, Mensaje.ENVIADO)
