@@ -113,6 +113,10 @@
                     <form method="post" action="{% url 'reintentar' m.pk %}">{% csrf_token %}<button class="boton boton--suave boton--chico" type="submit">Reintentar</button></form>
                     {% endif %}
                 </div>
+                {% elif m.rebote_parcial %}
+                <div class="aviso aviso--ambar" role="status">
+                    <p><strong>Enviado, pero no llegó a todos.</strong> Los demás destinatarios sí lo recibieron. No llegó a: {{ m.aviso_rebote }}</p>
+                </div>
                 {% elif m.estado_envio == 'en_cola' %}
                 <div class="aviso aviso--ambar" role="status"><p>En la Bandeja de salida: se enviará en unos segundos.</p></div>
                 {% endif %}
